@@ -4,6 +4,8 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+## [0.98.0] — 2026-11-28
+
 ### Adicionado
 
 - **`createPcmPlayer` e `usePcmPlayer`: voz em streaming.** Tocam PCM 16-bit little-endian mono

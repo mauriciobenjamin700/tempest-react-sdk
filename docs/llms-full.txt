@@ -1397,6 +1397,78 @@ O SDK decodifica a 48 kHz e converte com um sinc janelado por Kaiser (`createSin
 !!! note "Safari"
     `AudioWorklet` e `OfflineAudioContext` existem no Safari, mas nada aqui foi medido no WebKit: os números acima são do Chromium.
 
+## Voz em streaming: `createPcmPlayer` / `usePcmPlayer`
+
+Uma resposta falada não precisa esperar o WAV inteiro. Um servidor de síntese em streaming (o `response_format: "pcm"` com `stream_format: "audio"` da API de fala da OpenAI, ou o tempest-ai) entrega **pedaços de PCM 16-bit little-endian, mono, 24 kHz** conforme sintetiza; o `createPcmPlayer` toca cada pedaço exatamente onde o anterior termina, e o som começa com o primeiro.
+
+### Lendo o corpo da resposta em streaming
+
+```typescript
+import { createPcmPlayer } from "tempest-react-sdk";
+
+const voz = createPcmPlayer({ onEnded: () => console.log("terminou de falar") });
+
+async function falar(texto: string): Promise<void> {
+    await voz.unlock();
+    const resposta = await fetch("/api/openai/v1/audio/speech", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ input: texto, response_format: "pcm", stream_format: "audio" }),
+    });
+    if (!resposta.body) return;
+    const leitor = resposta.body.getReader();
+    for (;;) {
+        const { done, value } = await leitor.read();
+        if (done) break;
+        voz.push(value);
+    }
+    voz.end();
+}
+```
+
+### Recebendo os pedaços por SSE, em base64
+
+```tsx
+import { usePcmPlayer } from "tempest-react-sdk";
+
+interface EventoDeVoz {
+    type: "audio_chunk" | "audio_end";
+    pcm?: string;
+}
+
+function base64ParaBytes(texto: string): Uint8Array {
+    const binario = atob(texto);
+    const bytes = new Uint8Array(binario.length);
+    for (let i = 0; i < binario.length; i += 1) bytes[i] = binario.charCodeAt(i);
+    return bytes;
+}
+
+export function useVozDaResposta(): {
+    aoEnviar: () => Promise<void>;
+    aoEvento: (evento: EventoDeVoz) => void;
+    falando: boolean;
+} {
+    const voz = usePcmPlayer();
+    return {
+        aoEnviar: voz.unlock,
+        aoEvento: (evento) => {
+            if (evento.type === "audio_chunk" && evento.pcm) voz.push(base64ParaBytes(evento.pcm));
+            if (evento.type === "audio_end") voz.end();
+        },
+        falando: voz.playing,
+    };
+}
+```
+
+- **Chame `unlock()` no clique que dispara o pedido** (o botão de enviar). O navegador só deixa o áudio começar a partir de um gesto do usuário, e os pedaços que chegam segundos depois já não são um.
+- **Pedaços de qualquer tamanho**: o corpo chega no tamanho dos pacotes de rede, não de amostras. Um byte ímpar no fim de um pedaço é guardado e juntado ao próximo.
+- **Sem lacuna**: cada pedaço vira um `AudioBuffer` na taxa de entrada (24 kHz por padrão, `PCM_PLAYER_SAMPLE_RATE`; `sampleRate` muda) e começa no fim do anterior. Se o `AudioContext` roda em outra taxa (48 kHz é o comum), o próprio Web Audio reamostra na reprodução — não há reamostrador aqui.
+- **Jitter buffer**: o primeiro pedaço espera `startDelayMs` (`DEFAULT_PCM_START_DELAY_MS`, 100 ms) para já haver áudio na fila. Um pedaço que chega depois de a fila esvaziar começa logo, com uma folga curta, em vez de ser agendado no passado (o navegador cortaria o começo).
+- `end()` diz que não vêm mais pedaços; `onEnded` dispara quando o último terminar. Um `push` depois do `end()` começa uma fala nova.
+- `stop()` corta na hora e descarta o resto, sem `onEnded` — é o "parar" do usuário.
+- `close()` para e fecha o `AudioContext` que o player criou. Um `context` passado nas opções nunca é fechado; `destination` liga a saída a um barramento (por exemplo, um `createAudioBus`).
+- `usePcmPlayer` só cria o `AudioContext` no primeiro `push` ou `unlock` e o fecha no unmount. Os callbacks são lidos na hora da chamada, então passar uma função nova a cada render é seguro.
+
 ## Recap
 
 - `playAudio(src, options)` — som one-off no player compartilhado; retorna `null` se o autoplay foi bloqueado. `stopAudio()` para esse player.
@@ -1414,6 +1486,7 @@ O SDK decodifica a 48 kHz e converte com um sinc janelado por Kaiser (`createSin
 - `setAudioOutput` / `isAudioOutputSelectionSupported` — roteamento de saída, só Chromium.
 - `createAudioBus` / `useAudioBus` — ganho **acima de 100%**, limiter depois da soma e `setSinkId`; `attach()` traz a âncora do crbug.687574 que impede o grafo mudo no Chrome.
 - PCM para modelos: `decodeAudioToPcm` (arquivo) e `createPcmStream` (microfone) entregam mono 16 kHz com o mesmo reamostrador; sob o CSP do `tempestCsp()`, passe `workletUrl` de `tempest-react-sdk/pcm-worklet.js?url`.
+- Voz em streaming: `createPcmPlayer` / `usePcmPlayer` tocam PCM 16-bit mono 24 kHz pedaço a pedaço, sem lacuna; `unlock()` no clique de enviar.
 
 ## Veja também
 
@@ -44092,8 +44165,7 @@ const SEM_FALA_MS = 15_000;
 let vadCarregado: Promise<SileroVad> | undefined;
 
 export function carregarVad(): Promise<SileroVad> {
-    vadCarregado ??= loadSileroVad({ modelUrl: "/models/silero_vad.onnx" });
-    return vadCarregado;
+    return (vadCarregado ??= loadSileroVad({ modelUrl: "/models/silero_vad.onnx" }));
 }
 
 export async function gravarAteCalar(): Promise<Blob | null> {

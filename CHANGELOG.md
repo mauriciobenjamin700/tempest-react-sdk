@@ -4,6 +4,20 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Adicionado
+
+- **`createPcmPlayer` e `usePcmPlayer`: voz em streaming.** Tocam PCM 16-bit little-endian mono
+  (24 kHz por padrão, o `response_format: "pcm"` da API de fala da OpenAI) que chega em pedaços,
+  cada um começando exatamente onde o anterior termina. Aceitam pedaços de qualquer tamanho
+  (byte ímpar guardado para o próximo), seguram o primeiro por um jitter buffer (`startDelayMs`,
+  100 ms), recomeçam com folga curta depois de a fila esvaziar, e expõem `end()`/`onEnded`,
+  `stop()`, `unlock()` para o gesto do usuário, `playing` e `bufferedSeconds`. O hook só abre o
+  `AudioContext` no primeiro uso e o fecha no unmount. Até aqui o SDK capturava PCM do microfone
+  (`createPcmStream`), mas uma resposta de TTS em streaming só tocava depois do arquivo inteiro.
+  Fatia nova no `size-limit`: 984 B brotli para `{ createPcmPlayer, usePcmPlayer }` (limite
+  1,05 kB). Os tetos do barrel sobem 0,4 kB (ESM 185,8 → 186,2 kB) e 0,2 kB (CJS 220,3 →
+  220,5 kB), o custo medido dos dois exports (`npx size-limit`, sobre a 0.97.0).
+
 ## [0.97.0] — 2026-11-27
 
 ### Adicionado

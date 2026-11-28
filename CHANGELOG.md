@@ -4,6 +4,17 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Adicionado
+
+- **`locale` em `CopyButton`, `CodeBlock` e `Markdown`.** O botão de copiar do `CodeBlock`
+  dizia "Copy"/"Copied" fixo, e nem o `Markdown` nem o `CodeBlock` repassavam idioma, então um
+  app em pt-BR (o Leviathan, renderizando respostas de IA) mostrava um botão em inglês ao lado de
+  um nome acessível em português. Agora `CopyButton` aceita `locale` (`"en"` por padrão, como
+  antes; `"pt-BR"` mostra "Copiar"/"Copiado"), `CodeBlock` repassa o seu ao botão e ao nome da
+  região (`"Code block"`/`"Bloco de código"`), e `Markdown` repassa aos blocos de código e ao nome
+  da tabela que rola. Sem `locale`, nada muda. O `AIChatTurn` (e por ele o `AIChat`) passa o
+  próprio `locale` ao `Markdown`, então o botão do bloco de código sai em pt-BR por padrão ali.
+
 ## [0.97.0] — 2026-11-27
 
 ### Adicionado

@@ -36,7 +36,20 @@ export interface MarkdownProps extends Omit<HTMLAttributes<HTMLDivElement>, Over
     showLineNumbers?: boolean;
     /** Extra props for every link — `target="_blank"`, an analytics handler. */
     linkProps?: HTMLAttributes<HTMLAnchorElement> & { target?: string; rel?: string };
+    /**
+     * Language of the words the rendered document adds: each code block's copy
+     * button and accessible name, and the scrollable table's name. Omitted, the
+     * behaviour from before this prop existed is kept (Portuguese names, "Copy"
+     * button); pass `"pt-BR"` or `"en"` to have them all in one language.
+     */
+    locale?: "pt-BR" | "en";
 }
+
+/** Accessible name of a table that scrolls sideways, per locale. */
+const TABLE_STRINGS = {
+    "pt-BR": "Tabela rolável",
+    en: "Scrollable table",
+} as const;
 
 /**
  * Render inline nodes, at any depth.
@@ -112,6 +125,7 @@ function alignOf(align: MarkdownAlign): { textAlign: "left" | "center" | "right"
  *
  * @example
  * <Markdown source={comentario.corpo} linkProps={{ target: "_blank", rel: "noreferrer" }} />
+ * <Markdown source={resposta} locale="pt-BR" />
  */
 export function Markdown({
     source,
@@ -119,6 +133,7 @@ export function Markdown({
     highlightCode = true,
     showLineNumbers = false,
     linkProps,
+    locale,
     className,
     ...rest
 }: MarkdownProps) {
@@ -134,6 +149,7 @@ export function Markdown({
                     highlightCode={highlightCode}
                     showLineNumbers={showLineNumbers}
                     linkProps={linkProps}
+                    locale={locale}
                 />
             ))}
         </div>
@@ -146,10 +162,18 @@ interface BlockProps {
     highlightCode: boolean;
     showLineNumbers: boolean;
     linkProps?: MarkdownProps["linkProps"];
+    locale?: MarkdownProps["locale"];
 }
 
 /** One block, and its children. */
-function Block({ block, headingOffset, highlightCode, showLineNumbers, linkProps }: BlockProps) {
+function Block({
+    block,
+    headingOffset,
+    highlightCode,
+    showLineNumbers,
+    linkProps,
+    locale,
+}: BlockProps) {
     const children = (nodes: readonly MarkdownBlock[]): ReactNode =>
         nodes.map((child, index) => (
             <Block
@@ -159,6 +183,7 @@ function Block({ block, headingOffset, highlightCode, showLineNumbers, linkProps
                 highlightCode={highlightCode}
                 showLineNumbers={showLineNumbers}
                 linkProps={linkProps}
+                locale={locale}
             />
         ));
 
@@ -182,6 +207,7 @@ function Block({ block, headingOffset, highlightCode, showLineNumbers, linkProps
                     code={block.value}
                     language={block.language ?? undefined}
                     showLineNumbers={showLineNumbers}
+                    locale={locale}
                 />
             ) : (
                 <pre>
@@ -211,7 +237,7 @@ function Block({ block, headingOffset, highlightCode, showLineNumbers, linkProps
                 </ul>
             );
         case "table":
-            return <Table block={block} inline={inline} />;
+            return <Table block={block} inline={inline} locale={locale} />;
         default:
             return null;
     }
@@ -227,9 +253,11 @@ function Block({ block, headingOffset, highlightCode, showLineNumbers, linkProps
 function Table({
     block,
     inline,
+    locale,
 }: {
     block: Extract<MarkdownBlock, { type: "table" }>;
     inline: (nodes: readonly MarkdownInline[]) => ReactNode;
+    locale?: MarkdownProps["locale"];
 }) {
     const scroll = useRef<HTMLDivElement | null>(null);
     const overflowing = useScrollOverflow(scroll, "horizontal");
@@ -240,7 +268,7 @@ function Table({
             className={styles.tableScroll}
             tabIndex={overflowing ? 0 : undefined}
             role={overflowing ? "region" : undefined}
-            aria-label={overflowing ? "Tabela rolável" : undefined}
+            aria-label={overflowing ? TABLE_STRINGS[locale ?? "pt-BR"] : undefined}
         >
             <table className={styles.table}>
                 <thead>

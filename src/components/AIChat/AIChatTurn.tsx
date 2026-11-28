@@ -118,10 +118,11 @@ export function AIChatTurn({
             <Markdown
                 source={content}
                 showLineNumbers={showLineNumbers}
+                locale={locale}
                 className={styles.markdownRoot}
             />
         ),
-        [content, showLineNumbers],
+        [content, showLineNumbers, locale],
     );
 
     /**

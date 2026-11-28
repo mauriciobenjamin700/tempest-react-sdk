@@ -294,6 +294,7 @@ import { Markdown } from "tempest-react-sdk";
 | `highlightCode` | `boolean` | `true` | Código cercado via `CodeBlock` (copiar, número de linha). |
 | `showLineNumbers` | `boolean` | `false` | Número de linha no código cercado. |
 | `linkProps` | `AnchorHTMLAttributes` | — | Props extras em **todo** link. |
+| `locale` | `"pt-BR" \| "en"` | — | Idioma das palavras que o documento acrescenta: o botão de copiar e o nome de cada `CodeBlock`, e o nome da tabela que rola. O `AIChat`/`AIChatTurn` repassa o `locale` dele. |
 
 !!! danger "A segurança é estrutural, não uma promessa de escape"
     `dangerouslySetInnerHTML` **não existe** neste componente. O parser produz uma árvore de nós e o render vira elementos React — e um filho de React só pode ser texto. Então `<script>alert(1)</script>` num comentário renderiza como os caracteres que a pessoa digitou, e `<img src=x onerror=...>` também.

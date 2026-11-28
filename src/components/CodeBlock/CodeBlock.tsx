@@ -1,8 +1,9 @@
 /**
  * @tempest-limits props-count — code and language drive the scanner; filename,
  * showLineNumbers, highlightLines, maxHeight and wrap are the presentation a docs
- * page picks per block, and copyable plus label are the affordance and its
- * accessible name. All independent, all used in the SDK's own docs gallery.
+ * page picks per block, copyable plus label are the affordance and its accessible
+ * name, and locale is the language of the words the block shows. All independent,
+ * all used in the SDK's own docs gallery.
  */
 import { Fragment, useMemo } from "react";
 import type { HTMLAttributes, ReactNode } from "react";
@@ -12,6 +13,19 @@ import { cn } from "@/utils/cn";
 import { CopyButton } from "../CopyButton";
 import { resolveLanguage, tokenizeLines } from "./tokenize";
 import styles from "./CodeBlock.module.css";
+
+/** Accessible names of the code region, per locale. */
+const STRINGS = {
+    "pt-BR": {
+        file: (filename: string) => `Código: ${filename}`,
+        block: (language: string | null) =>
+            language ? `Bloco de código em ${language}` : "Bloco de código",
+    },
+    en: {
+        file: (filename: string) => `Code: ${filename}`,
+        block: (language: string | null) => (language ? `${language} code block` : "Code block"),
+    },
+} as const;
 
 export interface CodeBlockProps extends Omit<HTMLAttributes<HTMLDivElement>, "children"> {
     /** The source to display. Leading and trailing blank lines are trimmed. */
@@ -35,6 +49,13 @@ export interface CodeBlockProps extends Omit<HTMLAttributes<HTMLDivElement>, "ch
      * to the filename when there is one.
      */
     label?: string;
+    /**
+     * Language of the words the block shows: the copy button and the code
+     * region's accessible name. Omitted, the region is named in Portuguese and the
+     * button reads "Copy", as before this prop existed; pass `"pt-BR"` or `"en"`
+     * to have both in one language.
+     */
+    locale?: "pt-BR" | "en";
 }
 
 /**
@@ -51,6 +72,7 @@ export interface CodeBlockProps extends Omit<HTMLAttributes<HTMLDivElement>, "ch
  * @example
  * <CodeBlock code={snippet} language="ts" filename="src/main.ts" showLineNumbers />
  * <CodeBlock code={log} language="bash" maxHeight={280} />
+ * <CodeBlock code={snippet} language="ts" locale="pt-BR" />
  */
 export function CodeBlock({
     code,
@@ -62,6 +84,7 @@ export function CodeBlock({
     maxHeight,
     wrap = false,
     label,
+    locale,
     className,
     ...rest
 }: CodeBlockProps) {
@@ -70,11 +93,12 @@ export function CodeBlock({
     const resolved = resolveLanguage(language);
     const marked = useMemo(() => new Set(highlightLines ?? []), [highlightLines]);
 
+    const strings = STRINGS[locale ?? "pt-BR"];
     const name =
         label ??
         (filename && typeof filename === "string"
-            ? `Código: ${filename}`
-            : `Bloco de código${resolved === "plain" ? "" : ` em ${resolved}`}`);
+            ? strings.file(filename)
+            : strings.block(resolved === "plain" ? null : resolved));
 
     const hasHeader = Boolean(filename) || copyable;
 
@@ -85,7 +109,9 @@ export function CodeBlock({
                     <span className={styles.filename}>
                         {filename ?? (resolved === "plain" ? "" : resolved)}
                     </span>
-                    {copyable && <CopyButton value={trimmed} className={styles.copy} />}
+                    {copyable && (
+                        <CopyButton value={trimmed} className={styles.copy} locale={locale} />
+                    )}
                 </div>
             )}
 

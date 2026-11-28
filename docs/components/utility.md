@@ -30,6 +30,7 @@ import { CopyButton } from "tempest-react-sdk";
 | `timeout`  | `number` (ms) | `2000`              | Quanto tempo o estado "copiado" fica ativo.                  |
 | `children` | `ReactNode`   | `"Copy"`/`"Copied"` | Label fixo nos dois estados; sem `children` o texto alterna. |
 | `onCopied` | `() => void`  | —                   | Chamado após escrita bem-sucedida.                           |
+| `locale`   | `"pt-BR" \| "en"` | `"en"`         | Idioma do label padrão: `"pt-BR"` mostra `"Copiar"`/`"Copiado"`. Ignorado com `children`. |
 
 Estende `ButtonHTMLAttributes`. Falha de clipboard é silenciada; o timer é limpo no unmount.
 
@@ -393,6 +394,7 @@ import { CodeBlock } from "tempest-react-sdk";
 | `maxHeight`       | `number \| string`  | —       | Limita a altura; o corpo rola.                               |
 | `wrap`            | `boolean`           | `false` | Quebra linha em vez de rolar na horizontal.                  |
 | `label`           | `string`            | —       | Nome acessível da região.                                    |
+| `locale`          | `"pt-BR" \| "en"`   | —       | Idioma do botão de copiar e do nome acessível. Omitido, mantém o comportamento anterior (nome em português, botão `"Copy"`); passe-o para os dois no mesmo idioma. |
 
 Gramáticas: `typescript` · `javascript` · `tsx` · `jsx` · `json` · `css` · `html` · `bash` · `python` · `sql`, com apelidos (`ts`, `js`, `sh`, `py`, `scss`, `xml`, `shell`, `zsh`, `jsonc`…).
 

@@ -46,6 +46,11 @@ describe("Markdown", () => {
         expect(screen.getByRole("button", { name: /copy/i })).toBeInTheDocument();
     });
 
+    it("hands its locale to the code blocks it renders", () => {
+        render(<Markdown source={"```ts\nconst a = 1;\n```"} locale="pt-BR" />);
+        expect(screen.getByRole("button", { name: "Copiar" })).toBeInTheDocument();
+    });
+
     it("renders plain pre when highlighting is off", () => {
         const { container } = render(<Markdown source={"```\nx\n```"} highlightCode={false} />);
         expect(container.querySelector("pre > code")).toHaveTextContent("x");

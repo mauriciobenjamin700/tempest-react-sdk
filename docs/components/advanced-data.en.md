@@ -291,6 +291,7 @@ import { Markdown } from "tempest-react-sdk";
 | `highlightCode` | `boolean` | `true` | Fenced code through `CodeBlock` (copy, line numbers). |
 | `showLineNumbers` | `boolean` | `false` | Line numbers in fenced code. |
 | `linkProps` | `AnchorHTMLAttributes` | — | Extra props on **every** link. |
+| `locale` | `"pt-BR" \| "en"` | — | Language of the words the document adds: each `CodeBlock`'s copy button and name, and the scrollable table's name. `AIChat`/`AIChatTurn` pass their own `locale`. |
 
 !!! danger "The safety is structural, not a promise about escaping"
     `dangerouslySetInnerHTML` **does not exist** in this component. The parser produces a node tree and the renderer turns it into React elements — and a React child can only be text. So `<script>alert(1)</script>` in a comment renders as the characters somebody typed, and so does `<img src=x onerror=...>`.

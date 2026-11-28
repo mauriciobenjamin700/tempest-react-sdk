@@ -33,6 +33,24 @@ describe("CopyButton", () => {
         expect(onCopied).toHaveBeenCalledTimes(1);
     });
 
+    it("speaks Portuguese with locale pt-BR", async () => {
+        render(<CopyButton value="hello" locale="pt-BR" />);
+        expect(screen.getByRole("button")).toHaveTextContent("Copiar");
+
+        fireEvent.click(screen.getByRole("button"));
+
+        await waitFor(() => expect(screen.getByRole("button")).toHaveTextContent("Copiado"));
+    });
+
+    it("keeps children over the locale label", () => {
+        render(
+            <CopyButton value="x" locale="pt-BR">
+                Copy link
+            </CopyButton>,
+        );
+        expect(screen.getByRole("button")).toHaveTextContent("Copy link");
+    });
+
     it("renders custom children", () => {
         render(<CopyButton value="x">Copiar link</CopyButton>);
         expect(screen.getByRole("button")).toHaveTextContent("Copiar link");

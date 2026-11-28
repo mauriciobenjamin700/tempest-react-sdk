@@ -25,6 +25,16 @@ describe("AIChatTurn", () => {
         expect(screen.getByText("negrito").tagName).toBe("STRONG");
     });
 
+    it("labels the copy button of a code block in the turn's locale", () => {
+        render(<AIChatTurn message={turn({ id: "c", content: "```ts\nconst a = 1;\n```" })} />);
+
+        const labels = screen
+            .getAllByRole("button", { name: "Copiar" })
+            .map((button) => button.textContent);
+        expect(labels).toContain("Copiar");
+        expect(screen.queryByRole("button", { name: "Copy" })).not.toBeInTheDocument();
+    });
+
     it("renders a user turn as plain text, so asterisks survive", () => {
         render(
             <AIChatTurn message={turn({ id: "u", role: "user", content: "calcule 2 * 3 * 4" })} />,

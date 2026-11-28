@@ -183,3 +183,23 @@ describe("CodeBlock — hostile input stays linear (#476)", () => {
         expect(rendered(container)).toBe("const a = 1;");
     });
 });
+
+describe("CodeBlock — locale", () => {
+    it("keeps the Portuguese region name and the English button by default", () => {
+        render(<CodeBlock code={SNIPPET} language="ts" />);
+        expect(region()).toHaveAccessibleName("Bloco de código em typescript");
+        expect(screen.getByRole("button")).toHaveTextContent("Copy");
+    });
+
+    it("speaks Portuguese throughout with locale pt-BR", () => {
+        render(<CodeBlock code={SNIPPET} language="ts" locale="pt-BR" />);
+        expect(region()).toHaveAccessibleName("Bloco de código em typescript");
+        expect(screen.getByRole("button")).toHaveTextContent("Copiar");
+    });
+
+    it("speaks English throughout with locale en", () => {
+        render(<CodeBlock code={SNIPPET} filename="src/a.ts" locale="en" />);
+        expect(region()).toHaveAccessibleName("Code: src/a.ts");
+        expect(screen.getByRole("button")).toHaveTextContent("Copy");
+    });
+});

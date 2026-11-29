@@ -6880,7 +6880,7 @@ O catálogo foi dividido por categoria para facilitar navegação. Cada arquivo 
 - **[Ação](./components/actions.md)** — Button, FloatingActionButton, Tooltip, DropdownMenu, Popover, ConfirmDialog, InstallButton, InstallBanner
 - **[Navegação](./components/navigation.md)** — Navbar, AppBar, Sidebar, NavigationRail, BottomNavigation, Tabs, Stepper, Breadcrumbs, Pagination, SegmentedControl
 - **[Overlay](./components/overlay.md)** — Modal, Drawer, BottomSheet, ModalsManager, Lightbox
-- **[Layout](./components/layout.md)** — AppShell, Page, Container, Stack, Grid, Divider, Spacer, Center, AspectRatio, SafeArea, Show, Hide
+- **[Layout](./components/layout.md)** — AppShell, Footer, Page, Container, Stack, Grid, Divider, Spacer, Center, AspectRatio, SafeArea, Show, Hide
 - **[Dados](./components/data.md)** — Table, VirtualList, VirtualTable, DataTable, ListTile, Accordion, Timeline, TreeView, Sparkline
 - **[Status & feedback](./components/feedback.md)** — Alert, Banner, Badge, Tag, Stat, Progress, NProgress, Spinner, Skeleton, RefreshIndicator, Toast, EmptyState, ErrorState, OfflineIndicator, SyncStatusBadge, StorageUsage, UpdatePrompt
 - **[Identidade & micro](./components/identity.md)** — Avatar, AvatarGroup, Card, Kbd
@@ -13645,7 +13645,7 @@ Shell completo + primitivos de espaçamento + utilitários responsivos.
 
 Os componentes de layout não desenham conteúdo — eles **organizam o espaço**. Há três níveis:
 
-1. **Shell de aplicação** (`AppShell` + `Page` + `Container`) — a moldura responsiva que segura navbar, sidebar/bottom-nav, header e conteúdo.
+1. **Shell de aplicação** (`AppShell` + `Footer` + `Page` + `Container`) — a moldura responsiva que segura navbar, sidebar/bottom-nav, header, conteúdo e rodapé.
 2. **Primitivos de espaçamento** (`Stack`, `Grid`, `Divider`, `Spacer`, `Center`, `AspectRatio`) — flex/grid declarativos sem você escrever CSS.
 3. **Utilitários responsivos** (`SafeArea`, `<Show>`/`<Hide>`, `ResponsiveValue`) — adaptam o layout por breakpoint e respeitam notches/barras do sistema.
 
@@ -13750,6 +13750,163 @@ porque esses overlays costumam ser renderizados ao lado do `AppShell`, não dent
     espera que você passe `bottomNav`. Se a navegação principal só existe na
     sidebar, no mobile o app fica sem navegação nenhuma. Ou passe `bottomNav`,
     ou abra a mesma lista num `<Drawer>` a partir de um botão no `Navbar`.
+
+## `Footer`
+
+<!-- gallery:footer -->
+[![Footer na gallery](../assets/gallery/footer.webp)](../gallery.md)
+
+*Seção `footer` da [gallery](../gallery.md) — rode localmente para interagir.*
+<!-- /gallery -->
+
+**Quando usar:** o rodapé da aplicação — marca, colunas de links, redes sociais e a
+linha de copyright. Para o rodapé de um bloco (ações de um `Card`, paginação de uma
+`Page`, botões de um `Modal`), use o slot `footer` do próprio bloco.
+
+```tsx
+import { Footer, type FooterColumn } from "tempest-react-sdk";
+
+const COLUNAS: FooterColumn[] = [
+    {
+        title: "Produto",
+        links: [
+            { label: "Preços", href: "/precos" },
+            { label: "Novidades", href: "/novidades" },
+        ],
+    },
+    {
+        title: "Empresa",
+        links: [
+            { label: "Sobre", href: "/sobre" },
+            { label: "Contato", href: "mailto:contato@tempest.dev" },
+        ],
+    },
+    {
+        title: "Legal",
+        links: [
+            { label: "Termos de uso", href: "/termos" },
+            { label: "Privacidade", href: "/privacidade" },
+        ],
+    },
+];
+
+export function Rodape() {
+    return (
+        <Footer
+            brand={
+                <>
+                    <strong>Tempest</strong>
+                    <p>Ferramentas para times que entregam.</p>
+                </>
+            }
+            columns={COLUNAS}
+            social={<a href="https://github.com/tempest">GitHub</a>}
+            bottom={<small>© 2026 Tempest. Todos os direitos reservados.</small>}
+        />
+    );
+}
+```
+
+O que você ganha sem escrever nada:
+
+- **Landmark.** A raiz é um `<footer>` — o `contentinfo` que o leitor de tela lista
+  junto com `banner` e `main`.
+- **Cada coluna é uma navegação com nome.** O `title` vira `<h2>` e nomeia o `<nav>`
+  por `aria-labelledby`: a lista de landmarks lê "Produto, navegação", não três
+  navegações sem nome.
+- **Responsivo.** As colunas ficam lado a lado a partir de 640px e empilham numa
+  coluna só abaixo disso, onde duas colunas de 150px quebrariam quase todo rótulo.
+- **Safe area.** O padding de baixo soma `env(safe-area-inset-bottom)`: a última
+  linha não fica sob o indicador de home do iPhone.
+- **`href` vetado.** Um link vindo da API com `javascript:` vira texto puro, como no
+  `Breadcrumbs` e no `NavigationMenu` — nunca chega ao DOM como `href` clicável.
+
+### Com o roteador do app
+
+Num SPA, um `<a href>` puro recarrega o documento inteiro. Passe `onSelect` e o
+clique simples vai para o seu roteador; ctrl-clique e botão do meio continuam com o
+browser, então "abrir em nova aba" segue funcionando:
+
+```tsx
+import { useNavigate } from "react-router";
+import { Footer } from "tempest-react-sdk";
+
+export function RodapeRoteado() {
+    const navigate = useNavigate();
+    return (
+        <Footer
+            columns={[
+                {
+                    title: "Ajuda",
+                    links: [
+                        { label: "Central", href: "/ajuda", onSelect: () => navigate("/ajuda") },
+                    ],
+                },
+            ]}
+            bottom={<small>© 2026 Tempest</small>}
+        />
+    );
+}
+```
+
+### Dentro do `AppShell`
+
+Passe o `Footer` no slot `footer`. O `AppShell` envolve o slot num `<footer>` — é o
+que dá o landmark até a um conteúdo simples como `<small>© 2026</small>` —, e o
+`Footer` percebe isso e renderiza a própria raiz como `<div>`. Resultado: **um**
+`contentinfo` e nenhum `<footer>` dentro de `<footer>`.
+
+```tsx
+import { AppShell, Footer, Navbar } from "tempest-react-sdk";
+
+export function App() {
+    return (
+        <AppShell
+            navbar={<Navbar logo={<strong>Tempest</strong>} />}
+            footer={<Footer tone="inverse" bottom={<small>© 2026 Tempest</small>} />}
+        >
+            <h1>Início</h1>
+        </AppShell>
+    );
+}
+```
+
+!!! warning "Não passe um `<footer>` cru no slot"
+    O slot já é o `<footer>`. Um `<footer>` seu dentro dele fica aninhado — HTML
+    inválido e dois `contentinfo`, que o axe acusa
+    (`landmark-no-duplicate-contentinfo`). Passe o conteúdo ou o `<Footer>`.
+
+### `tone` e `bordered`
+
+Os mesmos nomes e valores do [`Navbar`](./navigation.md#navbar), para o rodapé
+combinar com a barra do topo na mesma palavra:
+
+- `"surface"` (default) — superfície da página; links em `--tempest-text-muted`.
+- `"primary"` — fundo da marca. Links (os das colunas e os que você põe em `bottom`
+  e `social`), títulos e o anel de foco seguem a tinta (`currentColor`): o texto
+  esmaecido, a cor de link e o anel do tema não alcançam contraste sobre o azul da
+  marca. Uma regra de `a` do próprio app fora de `@layer` (`.conteudo a { color: … }`)
+  vence a camada `tempest.components` e repinta esses links — no tom `primary`, limite
+  essa regra ao conteúdo e deixe o rodapé de fora.
+- `"inverse"` — superfície inversa (`data-tempest-tone="inverse"`); exige
+  `tempest-react-sdk/styles/inverse.css` ou `createTheme({ inverse })`.
+- `"transparent"` — sem fundo; o texto herda.
+
+`bordered` (default `true`) desenha a borda de **cima**, o espelho da borda de baixo
+do `Navbar`.
+
+| Prop       | Tipo                                                   | Default     |
+| ---------- | ------------------------------------------------------ | ----------- |
+| `brand`    | `ReactNode`                                            | —           |
+| `columns`  | `FooterColumn[]`                                       | —           |
+| `social`   | `ReactNode`                                            | —           |
+| `bottom`   | `ReactNode`                                            | —           |
+| `children` | `ReactNode` (layout livre, entre colunas e linha final) | —           |
+| `tone`     | `"surface" \| "primary" \| "inverse" \| "transparent"` | `"surface"` |
+| `bordered` | `boolean`                                              | `true`      |
+
+`FooterColumn` é `{ title: ReactNode; links: FooterLink[] }` e `FooterLink` é
+`{ label: ReactNode; href: string; onSelect?: () => void }`.
 
 ## `Page`
 
@@ -14261,7 +14418,7 @@ Falls back para o último valor definido por breakpoint cascading.
 ## A11y geral
 
 - `Page.title` é `<h1>` — apenas um por página para hierarquia correta. As seções abaixo dele usam `SectionHeader` (`<h2>` por default) dentro de `Section`, que vira `region` com nome.
-- `AppShell` envolve em `<main>` semântico.
+- `AppShell` envolve o conteúdo em `<main>` semântico e o slot `footer` em `<footer>` (`contentinfo`); um [`Footer`](#footer) passado ali vira `<div>`, então o landmark é um só.
 - `<Show>`/`<Hide>` renderizam `null` no servidor + ajustam no client (no SEO impact, primeira tinta pode flickerizar).
 
 ## Resumo
@@ -21519,74 +21676,75 @@ Cada seção é um arquivo em [`examples/gallery/src/sections/`](https://github.
 | --- | --- | --- | --- |
 | 1 | Buttons | `#buttons` | Componentes |
 | 2 | Layout (AppShell · Page · Container) | `#layout` | Componentes |
-| 3 | Navbar · Sidebar · Bottom nav | `#nav-extra` | Componentes |
-| 4 | Inputs avançados (Date · Pin · Slider) | `#inputs-extra` | Componentes |
-| 5 | Alert · Timeline · BottomSheet | `#feedback-extra` | Componentes |
-| 6 | Headless & render-props | `#headless` | Componentes |
-| 7 | Form fields | `#form-fields` | Componentes |
-| 8 | Checkbox · Radio · Switch | `#form-primitives` | Componentes |
-| 9 | Toggle · Rating · Range · Combobox | `#inputs-advanced` | Componentes |
-| 10 | Badges · Cards · Skeleton | `#feedback` | Componentes |
-| 11 | Stat · Tag · Money · Banner | `#data-display` | Componentes |
-| 12 | Avatar · Image · Carousel | `#display-media` | Componentes |
-| 13 | Modal & Toast | `#modal` | Componentes |
-| 14 | Popover · Dropdown · HoverCard | `#overlays` | Componentes |
-| 15 | Accordion · Collapsible · Scroll | `#disclosure` | Componentes |
-| 16 | AppBar · Tabs · Tooltip · Drawer | `#navigation` | Componentes |
-| 17 | Stepper · Progress · VirtualList | `#advanced` | Componentes |
-| 18 | TreeView · Wizard | `#hierarchy-flow` | Componentes |
-| 19 | SignaturePad · Lightbox · AvatarGroup | `#capture-media` | Componentes |
-| 20 | ImageCropper (recorte) | `#image-cropper` | Componentes |
-| 21 | Table & Pagination | `#table` | Componentes |
-| 22 | DataTable | `#data-table` | Componentes |
-| 23 | VirtualTable (40k linhas) | `#virtual-table` | Componentes |
-| 24 | Scheduler (agenda) | `#scheduler` | Componentes |
-| 25 | BarList (distribuição ranqueada) | `#bar-list` | Componentes |
-| 26 | Sparkline (mini-gráfico inline) | `#sparkline` | Componentes |
-| 27 | QRCode | `#qrcode` | Componentes |
-| 28 | Chat | `#chat` | Componentes |
-| 29 | AIChat | `#aichat` | Componentes |
-| 30 | Mesh WebRTC (createPeerMesh) | `#peer-mesh` | Componentes |
-| 31 | Cadeia de voz (microfone) | `#voice-chain` | Componentes |
-| 32 | VideoPlayer | `#video-player` | Componentes |
-| 33 | Áudio (gravação) | `#audio-capture` | Componentes |
-| 34 | Captura de dispositivo | `#device-capture` | Componentes |
-| 35 | Dashboard (CSS) | `#dashboard-layout` | Componentes |
-| 36 | FilterBar & FilterPanel | `#filterbar` | Componentes |
-| 37 | Markdown | `#markdown` | Componentes |
-| 38 | Masonry | `#masonry` | Componentes |
-| 39 | Reveal | `#reveal` | Componentes |
-| 40 | Tour | `#tour` | Componentes |
-| 41 | Transfer | `#transfer` | Componentes |
-| 42 | CodeBlock | `#codeblock` | Componentes |
-| 43 | Material (ListTile · FAB · Rail) | `#material` | Componentes |
-| 44 | Forms (zod) | `#forms` | Componentes |
-| 45 | Telas de autenticação | `#auth-screens` | Componentes |
-| 46 | BR Forms (CPF/CNPJ/CEP) | `#br-forms` | Componentes |
-| 47 | Hooks — estado | `#hooks-state` | Hooks |
-| 48 | Hooks — DOM & timing | `#hooks-dom` | Hooks |
-| 49 | Network · Clipboard · Share | `#meta` | Hooks |
-| 50 | Formatters | `#utils` | Hooks |
-| 51 | HTTP client | `#recipe-http` | Receitas |
-| 52 | Upload resumível (tus) | `#recipe-resumable-upload` | Receitas |
-| 53 | Passkeys (WebAuthn) | `#recipe-passkeys` | Receitas |
-| 54 | Data fetching (TanStack Query) | `#recipe-query` | Receitas |
-| 55 | Tempo real (WebSocket) | `#recipe-realtime` | Receitas |
-| 56 | Geolocalização (mapas & trajetória) | `#geo` | Receitas |
-| 57 | Mapa do Brasil (UF + cidades) | `#brazil-map` | Receitas |
-| 58 | Pagamentos BR (Pix · boleto · NFe) | `#br-payments` | Receitas |
-| 59 | Checkout (Pix e cartão · Mercado Pago) | `#payments-checkout` | Receitas |
-| 60 | Auth & Access Control | `#recipe-auth` | Receitas |
-| 61 | SSE · Push · Audio | `#integrations` | Receitas |
-| 62 | NotificationCenter (inbox) | `#notification-center` | Receitas |
-| 63 | PWA: Install · Push | `#pwa` | Receitas |
-| 64 | Desempenho: etapas · CPU · bateria | `#perf` | Receitas |
-| 65 | Store (Zustand) | `#foundation` | Fundação |
-| 66 | Escalas contínuas (heatmap) | `#dataviz-scales` | Fundação |
-| 67 | createTheme · presets · tokens de gráfico | `#theme-factory` | Fundação |
-| 68 | Ícones por slug (/icons) | `#icons` | Fundação |
-| 69 | utilities.css (camada opt-in) | `#utilities-css` | Fundação |
-| 70 | Tema + i18n | `#theme-i18n` | Fundação |
+| 3 | Footer | `#footer` | Componentes |
+| 4 | Navbar · Sidebar · Bottom nav | `#nav-extra` | Componentes |
+| 5 | Inputs avançados (Date · Pin · Slider) | `#inputs-extra` | Componentes |
+| 6 | Alert · Timeline · BottomSheet | `#feedback-extra` | Componentes |
+| 7 | Headless & render-props | `#headless` | Componentes |
+| 8 | Form fields | `#form-fields` | Componentes |
+| 9 | Checkbox · Radio · Switch | `#form-primitives` | Componentes |
+| 10 | Toggle · Rating · Range · Combobox | `#inputs-advanced` | Componentes |
+| 11 | Badges · Cards · Skeleton | `#feedback` | Componentes |
+| 12 | Stat · Tag · Money · Banner | `#data-display` | Componentes |
+| 13 | Avatar · Image · Carousel | `#display-media` | Componentes |
+| 14 | Modal & Toast | `#modal` | Componentes |
+| 15 | Popover · Dropdown · HoverCard | `#overlays` | Componentes |
+| 16 | Accordion · Collapsible · Scroll | `#disclosure` | Componentes |
+| 17 | AppBar · Tabs · Tooltip · Drawer | `#navigation` | Componentes |
+| 18 | Stepper · Progress · VirtualList | `#advanced` | Componentes |
+| 19 | TreeView · Wizard | `#hierarchy-flow` | Componentes |
+| 20 | SignaturePad · Lightbox · AvatarGroup | `#capture-media` | Componentes |
+| 21 | ImageCropper (recorte) | `#image-cropper` | Componentes |
+| 22 | Table & Pagination | `#table` | Componentes |
+| 23 | DataTable | `#data-table` | Componentes |
+| 24 | VirtualTable (40k linhas) | `#virtual-table` | Componentes |
+| 25 | Scheduler (agenda) | `#scheduler` | Componentes |
+| 26 | BarList (distribuição ranqueada) | `#bar-list` | Componentes |
+| 27 | Sparkline (mini-gráfico inline) | `#sparkline` | Componentes |
+| 28 | QRCode | `#qrcode` | Componentes |
+| 29 | Chat | `#chat` | Componentes |
+| 30 | AIChat | `#aichat` | Componentes |
+| 31 | Mesh WebRTC (createPeerMesh) | `#peer-mesh` | Componentes |
+| 32 | Cadeia de voz (microfone) | `#voice-chain` | Componentes |
+| 33 | VideoPlayer | `#video-player` | Componentes |
+| 34 | Áudio (gravação) | `#audio-capture` | Componentes |
+| 35 | Captura de dispositivo | `#device-capture` | Componentes |
+| 36 | Dashboard (CSS) | `#dashboard-layout` | Componentes |
+| 37 | FilterBar & FilterPanel | `#filterbar` | Componentes |
+| 38 | Markdown | `#markdown` | Componentes |
+| 39 | Masonry | `#masonry` | Componentes |
+| 40 | Reveal | `#reveal` | Componentes |
+| 41 | Tour | `#tour` | Componentes |
+| 42 | Transfer | `#transfer` | Componentes |
+| 43 | CodeBlock | `#codeblock` | Componentes |
+| 44 | Material (ListTile · FAB · Rail) | `#material` | Componentes |
+| 45 | Forms (zod) | `#forms` | Componentes |
+| 46 | Telas de autenticação | `#auth-screens` | Componentes |
+| 47 | BR Forms (CPF/CNPJ/CEP) | `#br-forms` | Componentes |
+| 48 | Hooks — estado | `#hooks-state` | Hooks |
+| 49 | Hooks — DOM & timing | `#hooks-dom` | Hooks |
+| 50 | Network · Clipboard · Share | `#meta` | Hooks |
+| 51 | Formatters | `#utils` | Hooks |
+| 52 | HTTP client | `#recipe-http` | Receitas |
+| 53 | Upload resumível (tus) | `#recipe-resumable-upload` | Receitas |
+| 54 | Passkeys (WebAuthn) | `#recipe-passkeys` | Receitas |
+| 55 | Data fetching (TanStack Query) | `#recipe-query` | Receitas |
+| 56 | Tempo real (WebSocket) | `#recipe-realtime` | Receitas |
+| 57 | Geolocalização (mapas & trajetória) | `#geo` | Receitas |
+| 58 | Mapa do Brasil (UF + cidades) | `#brazil-map` | Receitas |
+| 59 | Pagamentos BR (Pix · boleto · NFe) | `#br-payments` | Receitas |
+| 60 | Checkout (Pix e cartão · Mercado Pago) | `#payments-checkout` | Receitas |
+| 61 | Auth & Access Control | `#recipe-auth` | Receitas |
+| 62 | SSE · Push · Audio | `#integrations` | Receitas |
+| 63 | NotificationCenter (inbox) | `#notification-center` | Receitas |
+| 64 | PWA: Install · Push | `#pwa` | Receitas |
+| 65 | Desempenho: etapas · CPU · bateria | `#perf` | Receitas |
+| 66 | Store (Zustand) | `#foundation` | Fundação |
+| 67 | Escalas contínuas (heatmap) | `#dataviz-scales` | Fundação |
+| 68 | createTheme · presets · tokens de gráfico | `#theme-factory` | Fundação |
+| 69 | Ícones por slug (/icons) | `#icons` | Fundação |
+| 70 | utilities.css (camada opt-in) | `#utilities-css` | Fundação |
+| 71 | Tema + i18n | `#theme-i18n` | Fundação |
 <!-- /gallery -->
 
 ## Matriz de variantes
@@ -21658,7 +21816,7 @@ Cada exemplo aparece **lado a lado com o código-fonte** (botão "Copiar"), ent�
 gallery é também uma referência copia-e-cola. Capturas do app rodando:
 
 <!-- gallery:screenshots -->
-Cada seção tem a própria captura ao lado do componente que documenta; os pares abaixo são aqueles em que o tema é o assunto. As 80 imagens são regeneradas por `npm run docs:shots`.
+Cada seção tem a própria captura ao lado do componente que documenta; os pares abaixo são aqueles em que o tema é o assunto. As 81 imagens são regeneradas por `npm run docs:shots`.
 
 ### Buttons
 
@@ -21727,7 +21885,7 @@ Cada seção tem a própria captura ao lado do componente que documenta; os pare
   o papel de Storybook.
 - Rode com `npm run build` na raiz, depois `npm run dev` em `examples/gallery`
   (porta `5173`).
-- 70 seções cobrem componentes, overlays, mídia/imagens, inputs avançados,
+- 71 seções cobrem componentes, overlays, mídia/imagens, inputs avançados,
   DataTable, store, tema/i18n, integrações ao vivo, PWA e utils — cada exemplo
   com código copia-e-cola ao lado. A tabela acima sai do registry, então não
   envelhece.
@@ -45547,7 +45705,7 @@ o app não alcança.
     faz.
 
 !!! info "`styles.css` continua publicado — e overrides do app vencem sempre via `@layer`"
-    Uma linha, todos os 138 componentes, e nada quebra. Como `styles.css` e os
+    Uma linha, todos os 140 componentes, e nada quebra. Como `styles.css` e os
     `styles/component/*.css` são arquivos distintos, o CSS do componente pode entrar
     no documento depois do CSS do seu app (por exemplo, numa rota lazy). Para que uma
     classe sua passada em `className` ou `wrapperClassName` sempre vença com a mesma
@@ -45869,7 +46027,7 @@ Aliases:
     build medido duas vezes não devolve sempre a mesma contagem. Medido: 87 e
     depois 88 nós de `color-contrast` em `incomplete`, sem nada mudar entre as
     duas execuções. É um ratchet, não uma allowlist: a gallery
-    renderiza 70 seções de demo e carrega dívida real de acessibilidade, e
+    renderiza 71 seções de demo e carrega dívida real de acessibilidade, e
     reprovar tudo deixaria o build vermelho para sempre — que é como um gate é
     deletado. Cair não falha; os números estão lá para serem baixados.
 
@@ -48351,7 +48509,7 @@ const theme = createTheme({ primary: "#7c3aed" });
 applyTheme(theme);
 ```
 
-Pronto: os 139 componentes passam a usar a marca nova, no claro e no escuro.
+Pronto: os 140 componentes passam a usar a marca nova, no claro e no escuro.
 
 ### O que ele gera
 

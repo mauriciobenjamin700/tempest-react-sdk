@@ -207,6 +207,9 @@ export type {
 export { Navbar } from "./Navbar";
 export type { NavbarProps, NavbarTone } from "./Navbar";
 
+export { Footer } from "./Footer";
+export type { FooterColumn, FooterLink, FooterProps, FooterTone } from "./Footer";
+
 export { nprogress, NProgressBar } from "./NProgress";
 export type {
     NProgressBarProps,

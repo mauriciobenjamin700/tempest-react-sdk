@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/utils/cn";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
+import { FooterLandmarkContext } from "../Footer/landmark";
 import styles from "./AppShell.module.css";
 
 export interface AppShellProps extends HTMLAttributes<HTMLDivElement> {
@@ -11,7 +12,14 @@ export interface AppShellProps extends HTMLAttributes<HTMLDivElement> {
     sidebar?: ReactNode;
     /** Mobile-only bottom navigation (BottomNavigation). Hidden at `md+`. */
     bottomNav?: ReactNode;
-    /** Footer rendered after the main content. */
+    /**
+     * Footer rendered after the main content, inside a `<footer>` — the page's
+     * `contentinfo` landmark, so plain content (`<small>© 2026</small>`) is found
+     * by a screen reader's landmark list without the app remembering the element.
+     * A `<Footer>` passed here renders its own root as a `<div>`, so there is one
+     * landmark and no `<footer>` nested in a `<footer>`. Pass content, not a raw
+     * `<footer>` element: that one would nest.
+     */
     footer?: ReactNode;
     /** Breakpoint at which the sidebar appears. Default `"md"`. */
     sidebarBreakpoint?: "sm" | "md" | "lg" | "xl";
@@ -20,7 +28,7 @@ export interface AppShellProps extends HTMLAttributes<HTMLDivElement> {
 
 /**
  * Full app layout — composes [[Navbar]] + [[Sidebar]] + content +
- * [[BottomNavigation]] + footer with responsive behaviour:
+ * [[BottomNavigation]] + [[Footer]] with responsive behaviour:
  *
  * - **Desktop (`>= sidebarBreakpoint`)**: navbar + sidebar + main + footer.
  * - **Mobile (`< sidebarBreakpoint`)**: navbar + main + bottom nav + footer
@@ -38,7 +46,7 @@ export interface AppShellProps extends HTMLAttributes<HTMLDivElement> {
  *     navbar={<Navbar logo={<Brand />} actions={<UserMenu />} />}
  *     sidebar={<Sidebar items={...} value={tab} onChange={setTab} />}
  *     bottomNav={<BottomNavigation items={...} value={tab} onChange={setTab} />}
- *     footer={<Footer />}
+ *     footer={<Footer brand={<Brand />} bottom={<small>© 2026</small>} />}
  * >
  *     <Page title="Dashboard">{content}</Page>
  * </AppShell>
@@ -80,7 +88,13 @@ export function AppShell({
                 {sidebar && showSidebar && <div className={styles.sidebar}>{sidebar}</div>}
                 <main className={styles.main}>{children}</main>
             </div>
-            {footer && <div className={styles.footer}>{footer}</div>}
+            {footer && (
+                <footer className={styles.footer}>
+                    <FooterLandmarkContext.Provider value={true}>
+                        {footer}
+                    </FooterLandmarkContext.Provider>
+                </footer>
+            )}
             {hasBottomNav && (
                 <div ref={bottomNavRef} className={styles.bottomNav}>
                     {bottomNav}

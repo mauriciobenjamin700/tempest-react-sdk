@@ -6,7 +6,7 @@ Shell completo + primitivos de espaçamento + utilitários responsivos.
 
 Os componentes de layout não desenham conteúdo — eles **organizam o espaço**. Há três níveis:
 
-1. **Shell de aplicação** (`AppShell` + `Page` + `Container`) — a moldura responsiva que segura navbar, sidebar/bottom-nav, header e conteúdo.
+1. **Shell de aplicação** (`AppShell` + `Footer` + `Page` + `Container`) — a moldura responsiva que segura navbar, sidebar/bottom-nav, header, conteúdo e rodapé.
 2. **Primitivos de espaçamento** (`Stack`, `Grid`, `Divider`, `Spacer`, `Center`, `AspectRatio`) — flex/grid declarativos sem você escrever CSS.
 3. **Utilitários responsivos** (`SafeArea`, `<Show>`/`<Hide>`, `ResponsiveValue`) — adaptam o layout por breakpoint e respeitam notches/barras do sistema.
 
@@ -111,6 +111,163 @@ porque esses overlays costumam ser renderizados ao lado do `AppShell`, não dent
     espera que você passe `bottomNav`. Se a navegação principal só existe na
     sidebar, no mobile o app fica sem navegação nenhuma. Ou passe `bottomNav`,
     ou abra a mesma lista num `<Drawer>` a partir de um botão no `Navbar`.
+
+## `Footer`
+
+<!-- gallery:footer -->
+[![Footer na gallery](../assets/gallery/footer.webp)](../gallery.md)
+
+*Seção `footer` da [gallery](../gallery.md) — rode localmente para interagir.*
+<!-- /gallery -->
+
+**Quando usar:** o rodapé da aplicação — marca, colunas de links, redes sociais e a
+linha de copyright. Para o rodapé de um bloco (ações de um `Card`, paginação de uma
+`Page`, botões de um `Modal`), use o slot `footer` do próprio bloco.
+
+```tsx
+import { Footer, type FooterColumn } from "tempest-react-sdk";
+
+const COLUNAS: FooterColumn[] = [
+    {
+        title: "Produto",
+        links: [
+            { label: "Preços", href: "/precos" },
+            { label: "Novidades", href: "/novidades" },
+        ],
+    },
+    {
+        title: "Empresa",
+        links: [
+            { label: "Sobre", href: "/sobre" },
+            { label: "Contato", href: "mailto:contato@tempest.dev" },
+        ],
+    },
+    {
+        title: "Legal",
+        links: [
+            { label: "Termos de uso", href: "/termos" },
+            { label: "Privacidade", href: "/privacidade" },
+        ],
+    },
+];
+
+export function Rodape() {
+    return (
+        <Footer
+            brand={
+                <>
+                    <strong>Tempest</strong>
+                    <p>Ferramentas para times que entregam.</p>
+                </>
+            }
+            columns={COLUNAS}
+            social={<a href="https://github.com/tempest">GitHub</a>}
+            bottom={<small>© 2026 Tempest. Todos os direitos reservados.</small>}
+        />
+    );
+}
+```
+
+O que você ganha sem escrever nada:
+
+- **Landmark.** A raiz é um `<footer>` — o `contentinfo` que o leitor de tela lista
+  junto com `banner` e `main`.
+- **Cada coluna é uma navegação com nome.** O `title` vira `<h2>` e nomeia o `<nav>`
+  por `aria-labelledby`: a lista de landmarks lê "Produto, navegação", não três
+  navegações sem nome.
+- **Responsivo.** As colunas ficam lado a lado a partir de 640px e empilham numa
+  coluna só abaixo disso, onde duas colunas de 150px quebrariam quase todo rótulo.
+- **Safe area.** O padding de baixo soma `env(safe-area-inset-bottom)`: a última
+  linha não fica sob o indicador de home do iPhone.
+- **`href` vetado.** Um link vindo da API com `javascript:` vira texto puro, como no
+  `Breadcrumbs` e no `NavigationMenu` — nunca chega ao DOM como `href` clicável.
+
+### Com o roteador do app
+
+Num SPA, um `<a href>` puro recarrega o documento inteiro. Passe `onSelect` e o
+clique simples vai para o seu roteador; ctrl-clique e botão do meio continuam com o
+browser, então "abrir em nova aba" segue funcionando:
+
+```tsx
+import { useNavigate } from "react-router";
+import { Footer } from "tempest-react-sdk";
+
+export function RodapeRoteado() {
+    const navigate = useNavigate();
+    return (
+        <Footer
+            columns={[
+                {
+                    title: "Ajuda",
+                    links: [
+                        { label: "Central", href: "/ajuda", onSelect: () => navigate("/ajuda") },
+                    ],
+                },
+            ]}
+            bottom={<small>© 2026 Tempest</small>}
+        />
+    );
+}
+```
+
+### Dentro do `AppShell`
+
+Passe o `Footer` no slot `footer`. O `AppShell` envolve o slot num `<footer>` — é o
+que dá o landmark até a um conteúdo simples como `<small>© 2026</small>` —, e o
+`Footer` percebe isso e renderiza a própria raiz como `<div>`. Resultado: **um**
+`contentinfo` e nenhum `<footer>` dentro de `<footer>`.
+
+```tsx
+import { AppShell, Footer, Navbar } from "tempest-react-sdk";
+
+export function App() {
+    return (
+        <AppShell
+            navbar={<Navbar logo={<strong>Tempest</strong>} />}
+            footer={<Footer tone="inverse" bottom={<small>© 2026 Tempest</small>} />}
+        >
+            <h1>Início</h1>
+        </AppShell>
+    );
+}
+```
+
+!!! warning "Não passe um `<footer>` cru no slot"
+    O slot já é o `<footer>`. Um `<footer>` seu dentro dele fica aninhado — HTML
+    inválido e dois `contentinfo`, que o axe acusa
+    (`landmark-no-duplicate-contentinfo`). Passe o conteúdo ou o `<Footer>`.
+
+### `tone` e `bordered`
+
+Os mesmos nomes e valores do [`Navbar`](./navigation.md#navbar), para o rodapé
+combinar com a barra do topo na mesma palavra:
+
+- `"surface"` (default) — superfície da página; links em `--tempest-text-muted`.
+- `"primary"` — fundo da marca. Links (os das colunas e os que você põe em `bottom`
+  e `social`), títulos e o anel de foco seguem a tinta (`currentColor`): o texto
+  esmaecido, a cor de link e o anel do tema não alcançam contraste sobre o azul da
+  marca. Uma regra de `a` do próprio app fora de `@layer` (`.conteudo a { color: … }`)
+  vence a camada `tempest.components` e repinta esses links — no tom `primary`, limite
+  essa regra ao conteúdo e deixe o rodapé de fora.
+- `"inverse"` — superfície inversa (`data-tempest-tone="inverse"`); exige
+  `tempest-react-sdk/styles/inverse.css` ou `createTheme({ inverse })`.
+- `"transparent"` — sem fundo; o texto herda.
+
+`bordered` (default `true`) desenha a borda de **cima**, o espelho da borda de baixo
+do `Navbar`.
+
+| Prop       | Tipo                                                   | Default     |
+| ---------- | ------------------------------------------------------ | ----------- |
+| `brand`    | `ReactNode`                                            | —           |
+| `columns`  | `FooterColumn[]`                                       | —           |
+| `social`   | `ReactNode`                                            | —           |
+| `bottom`   | `ReactNode`                                            | —           |
+| `children` | `ReactNode` (layout livre, entre colunas e linha final) | —           |
+| `tone`     | `"surface" \| "primary" \| "inverse" \| "transparent"` | `"surface"` |
+| `bordered` | `boolean`                                              | `true`      |
+
+`FooterColumn` é `{ title: ReactNode; links: FooterLink[] }` e `FooterLink` é
+`{ label: ReactNode; href: string; onSelect?: () => void }`.
 
 ## `Page`
 
@@ -622,7 +779,7 @@ Falls back para o último valor definido por breakpoint cascading.
 ## A11y geral
 
 - `Page.title` é `<h1>` — apenas um por página para hierarquia correta. As seções abaixo dele usam `SectionHeader` (`<h2>` por default) dentro de `Section`, que vira `region` com nome.
-- `AppShell` envolve em `<main>` semântico.
+- `AppShell` envolve o conteúdo em `<main>` semântico e o slot `footer` em `<footer>` (`contentinfo`); um [`Footer`](#footer) passado ali vira `<div>`, então o landmark é um só.
 - `<Show>`/`<Hide>` renderizam `null` no servidor + ajustam no client (no SEO impact, primeira tinta pode flickerizar).
 
 ## Resumo

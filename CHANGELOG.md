@@ -4,6 +4,8 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+## [0.99.0] — 2026-11-29
+
 ### Adicionado
 
 - **`locale` em `CopyButton`, `CodeBlock` e `Markdown`.** O botão de copiar do `CodeBlock`

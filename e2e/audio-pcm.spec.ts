@@ -6,6 +6,12 @@
  * stand-ins; this spec is what proves the module loads from a `blob:` URL,
  * that the browser's decoder plus the SDK's resampler land on the right
  * length and pitch, and that the live path neither drops nor repeats frames.
+ *
+ * The CSP test waits for its frames instead of sleeping a fixed window: it only
+ * needs to prove the shipped worklet file runs, and a 500 ms sleep counted 2
+ * frames once under the load of a full `make check`, while the same spec passed
+ * 9 of 9 alone (#850). The loop exits as soon as the sixth frame lands, so an
+ * unloaded run takes as long as before.
  */
 
 import { readFileSync } from "node:fs";
@@ -167,7 +173,10 @@ test.describe("audio PCM for models", () => {
             });
             oscillator.start();
             await context.resume();
-            await new Promise((resolve) => setTimeout(resolve, 500));
+            const deadline = performance.now() + 10_000;
+            while (frames.length <= 5 && performance.now() < deadline) {
+                await new Promise((resolve) => setTimeout(resolve, 25));
+            }
             stream.release();
             oscillator.stop();
             return { inline, frames: frames.length };

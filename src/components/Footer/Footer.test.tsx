@@ -4,6 +4,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { findA11yViolations, formatA11yViolations } from "../../../test/a11y";
 import { AppShell } from "../AppShell";
+import { Page } from "../Page";
 import { Footer } from "./Footer";
 import type { FooterColumn } from "./Footer";
 
@@ -132,7 +133,7 @@ describe("Footer inside AppShell", () => {
     it("yields exactly one contentinfo and no <footer> nested in a <footer>", async () => {
         const { container, baseElement } = render(
             <AppShell footer={<Footer columns={COLUMNS} bottom={<small>© 2026</small>} />}>
-                <h1>Início</h1>
+                <Page title="Início" />
             </AppShell>,
         );
         expect(screen.getAllByRole("contentinfo")).toHaveLength(1);

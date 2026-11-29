@@ -333,6 +333,21 @@ export function OrdersPage() {
 }
 ```
 
+!!! info "One `<main>` per page"
+    `Page` is the page's `<main>` (the landmark a screen reader uses to "skip
+    to content"). Inside [`AppShell`](#appshell), whose content area already is
+    the `<main>`, it renders as a `<div>` on its own, so
+    `<AppShell><Page title="…" /></AppShell>` ends up with a single `<main>`.
+    That holds when `Page` sits inside a component of yours too.
+
+    Under any other layout that already has a `<main>` — the scaffold's
+    `RootLayout`, for one —, pass `as="div"`: the SDK cannot see a hand-written
+    `<main>`.
+
+    ```tsx
+    <Page as="div" title="Orders">…</Page>
+    ```
+
 | Prop          | Type        | Default |
 | ------------- | ----------- | ------- |
 | `title`       | `ReactNode` | —       |

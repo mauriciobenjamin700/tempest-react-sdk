@@ -46,6 +46,15 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Corrigido
 
+- **`<AppShell><Page /></AppShell>` não gera mais `<main>` aninhado (#856).** A composição
+  que a doc e o JSDoc do `AppShell` recomendam punha o `<main>` do `Page` dentro do `<main>` do
+  `AppShell`, e o axe reprovava (`landmark-no-duplicate-main`, `landmark-main-is-top-level`,
+  `landmark-unique`). Agora o `AppShell` avisa por contexto interno que já é o `<main>`, e
+  `Page` e `AuthPage` dentro dele se renderizam como `<div>`, inclusive quando estão dentro de
+  um componente do app. Fora do `AppShell` continuam `<main>`. O `Page` ganha `as`
+  (`"main" | "div"`), igual ao do `AuthPage`, para layouts com `<main>` próprio (o `RootLayout`
+  do scaffold); `as` explícito vence o contexto nos dois. **Muda comportamento:** CSS do app
+  que mire `main` pelo seletor de tag deixa de casar no `Page`/`AuthPage` dentro do `AppShell`.
 - **`useViaCEP` não mostra mais erro de parser ao usuário (#848).** Quando o ViaCEP
   respondia 5xx com página HTML, `error` saía como
   `Unexpected token '<', "<html>502 "... is not valid JSON`: o hook não conferia

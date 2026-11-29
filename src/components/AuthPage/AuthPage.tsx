@@ -1,9 +1,10 @@
-import { createElement } from "react";
+import { createElement, useContext } from "react";
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
 import { Link } from "react-router";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/utils/cn";
 import { vettedHref } from "@/utils/safe-url";
+import { MainLandmarkContext } from "../AppShell/landmark";
 import styles from "./AuthPage.module.css";
 
 /** How the page is laid out: brand panel beside the form, or one centered card. */
@@ -74,9 +75,10 @@ export interface AuthPageProps extends Omit<HTMLAttributes<HTMLElement>, "title"
     /** Heading level of `title`. Default `1`, since the auth screen is usually the whole page. */
     headingLevel?: AuthPageHeadingLevel;
     /**
-     * Root element. Default `"main"`, the page's main landmark. Use `"div"` when
-     * the page is rendered inside a layout that already owns a `<main>` — two
-     * nested main landmarks are an accessibility violation.
+     * Root element. Default `"main"`, the page's main landmark — or `"div"` when
+     * rendered inside `AppShell`, whose content area already is the `<main>`. Use
+     * `"div"` yourself under any other layout that owns a `<main>` — two nested
+     * main landmarks are an accessibility violation.
      */
     as?: "main" | "div";
     /** The form — usually an `AuthForm` or one of its presets. */
@@ -157,12 +159,13 @@ export function AuthPage({
     back,
     footer,
     headingLevel = 1,
-    as = "main",
+    as,
     children,
     className,
     style,
     ...props
 }: AuthPageProps): ReactNode {
+    const insideMain = useContext(MainLandmarkContext);
     const wide = useMediaQuery(`(min-width: ${breakpoint}px)`);
     const layout = variant === "card" ? "card" : wide ? "split" : "stacked";
     const rootStyle = {
@@ -176,7 +179,7 @@ export function AuthPage({
             : createElement(`h${headingLevel}`, { className: styles.title }, title);
 
     return createElement(
-        as,
+        as ?? (insideMain ? "div" : "main"),
         {
             ...props,
             className: cn(styles.root, styles[layout], className),

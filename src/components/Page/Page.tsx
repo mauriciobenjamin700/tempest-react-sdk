@@ -3,9 +3,10 @@
  * actions, toolbar, footer and children, with padded as the one behavioural switch.
  * Slots are the component.
  */
-import type { HTMLAttributes, ReactNode } from "react";
+import { useContext, type HTMLAttributes, type ReactNode } from "react";
 import { cn } from "@/utils/cn";
 import { SectionHeader } from "../SectionHeader";
+import { MainLandmarkContext } from "../AppShell/landmark";
 import styles from "./Page.module.css";
 
 export interface PageProps extends Omit<HTMLAttributes<HTMLElement>, "title"> {
@@ -23,6 +24,14 @@ export interface PageProps extends Omit<HTMLAttributes<HTMLElement>, "title"> {
     footer?: ReactNode;
     /** Page-level padding. Default `true`. */
     padded?: boolean;
+    /**
+     * Root element. Default `"main"`, the page's main landmark — or `"div"` when
+     * the page renders inside `AppShell`, whose content area already is the
+     * `<main>`. Pass `"div"` yourself under any other layout that owns a `<main>`
+     * (the scaffold's `RootLayout`, for one): two nested main landmarks are an
+     * accessibility violation.
+     */
+    as?: "main" | "div";
     children?: ReactNode;
 }
 
@@ -33,6 +42,9 @@ export interface PageProps extends Omit<HTMLAttributes<HTMLElement>, "title"> {
  * The header is a `SectionHeader` at `level={1}`, so the page title and the
  * `<h2>` of each section below it share one look; when every header slot is
  * empty no `<header>` is rendered.
+ *
+ * The root is the page's `<main>` landmark, except inside `AppShell`, where it
+ * renders as a `<div>` so the document keeps a single `<main>` (#856).
  *
  * @example
  * <Page title="Pedidos" description="Acompanhe seus pedidos" actions={<Button>Novo</Button>}>
@@ -47,12 +59,15 @@ export function Page({
     toolbar,
     footer,
     padded = true,
+    as,
     className,
     children,
     ...props
 }: PageProps) {
+    const insideMain = useContext(MainLandmarkContext);
+    const Root = as ?? (insideMain ? "div" : "main");
     return (
-        <main className={cn(styles.page, padded && styles.padded, className)} {...props}>
+        <Root className={cn(styles.page, padded && styles.padded, className)} {...props}>
             <SectionHeader
                 level={1}
                 eyebrow={eyebrow}
@@ -63,6 +78,6 @@ export function Page({
             {toolbar && <div className={styles.toolbar}>{toolbar}</div>}
             <div className={styles.content}>{children}</div>
             {footer && <footer className={styles.footer}>{footer}</footer>}
-        </main>
+        </Root>
     );
 }

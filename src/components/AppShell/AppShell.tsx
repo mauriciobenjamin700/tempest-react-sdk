@@ -3,6 +3,7 @@ import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/utils/cn";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { FooterLandmarkContext } from "../Footer/landmark";
+import { MainLandmarkContext } from "./landmark";
 import styles from "./AppShell.module.css";
 
 export interface AppShellProps extends HTMLAttributes<HTMLDivElement> {
@@ -86,7 +87,11 @@ export function AppShell({
             {navbar && <div className={styles.navbar}>{navbar}</div>}
             <div className={styles.row}>
                 {sidebar && showSidebar && <div className={styles.sidebar}>{sidebar}</div>}
-                <main className={styles.main}>{children}</main>
+                <main className={styles.main}>
+                    <MainLandmarkContext.Provider value={true}>
+                        {children}
+                    </MainLandmarkContext.Provider>
+                </main>
             </div>
             {footer && (
                 <footer className={styles.footer}>

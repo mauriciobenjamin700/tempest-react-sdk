@@ -306,6 +306,17 @@ describe("createPcmPlayer — end, stop and close", () => {
         expect(context().resumed).toBe(1);
     });
 
+    it("swallows a refused resume of a suspended context while pushing", async () => {
+        const player = createPcmPlayer();
+        player.push(pcm(1));
+        context().state = "suspended";
+        context().resume = (): Promise<void> => Promise.reject(new Error("not allowed"));
+        player.push(pcm(2));
+        await Promise.resolve();
+
+        expect(context().sources).toHaveLength(2);
+    });
+
     it("reports Web Audio missing through onError", () => {
         (globalThis as { AudioContext?: unknown }).AudioContext = undefined;
         const onError = vi.fn();

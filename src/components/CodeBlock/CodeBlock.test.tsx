@@ -202,4 +202,9 @@ describe("CodeBlock — locale", () => {
         expect(region()).toHaveAccessibleName("Code: src/a.ts");
         expect(screen.getByRole("button")).toHaveTextContent("Copy");
     });
+
+    it("names itself by language in English without a filename", () => {
+        render(<CodeBlock code={SNIPPET} language="ts" locale="en" />);
+        expect(region()).toHaveAccessibleName("typescript code block");
+    });
 });

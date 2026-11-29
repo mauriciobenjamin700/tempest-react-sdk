@@ -136,6 +136,25 @@ describe("usePcmPlayer", () => {
         expect(HookContext.instances).toHaveLength(0);
     });
 
+    it("hands an error to the latest onError", () => {
+        (globalThis as { AudioContext?: unknown }).AudioContext = undefined;
+        const onError = vi.fn();
+        const { result } = renderHook(() => usePcmPlayer({ onError }));
+        act(() => result.current.push(new Int16Array([1])));
+
+        expect(onError).toHaveBeenCalledTimes(1);
+    });
+
+    it("swallows a refused close on unmount", async () => {
+        const { result, unmount } = renderHook(() => usePcmPlayer());
+        act(() => result.current.push(new Int16Array([1])));
+        HookContext.instances[0].close = (): Promise<void> => Promise.reject(new Error("gone"));
+        unmount();
+        await Promise.resolve();
+
+        expect(HookContext.instances[0].sources[0].stopped).toBe(true);
+    });
+
     it("closes the context it opened on unmount", () => {
         const { result, unmount } = renderHook(() => usePcmPlayer());
         act(() => result.current.push(new Int16Array([1])));

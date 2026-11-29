@@ -121,7 +121,7 @@ export function ForgotPasswordScreen() {
 | `back` | `string \| { to?, label?, onClick? }` | — | Botão voltar. String é a rota; objeto troca o texto ou usa só `onClick`. |
 | `footer` | `ReactNode` | — | Conteúdo abaixo do formulário, dentro da folha/card. |
 | `headingLevel` | `1`–`6` | `1` | Nível do heading do `title`. |
-| `as` | `"main" \| "div"` | `"main"` | Elemento raiz. Use `"div"` dentro de um layout que já tem `<main>`. |
+| `as` | `"main" \| "div"` | `"main"` (`"div"` dentro do `AppShell`) | Elemento raiz. Dentro do `AppShell` já vira `<div>`; use `"div"` em outro layout que já tem `<main>`. |
 
 ### `aside.background` aceita qualquer CSS
 

@@ -319,6 +319,20 @@ export function PedidosPage() {
 }
 ```
 
+!!! info "Um `<main>` só na página"
+    O `Page` é o `<main>` da página (o landmark que o leitor de tela usa para
+    "pular para o conteúdo"). Dentro do [`AppShell`](#appshell), cuja área de
+    conteúdo já é o `<main>`, ele se renderiza como `<div>` sozinho, então
+    `<AppShell><Page title="…" /></AppShell>` sai com um `<main>` só. Isso vale
+    também quando o `Page` está dentro de um componente seu.
+
+    Sob outro layout que já tenha `<main>` — o `RootLayout` do scaffold, por
+    exemplo —, passe `as="div"`: o SDK não tem como ver um `<main>` escrito à mão.
+
+    ```tsx
+    <Page as="div" title="Pedidos">…</Page>
+    ```
+
 | Prop          | Tipo        | Default |
 | ------------- | ----------- | ------- |
 | `title`       | `ReactNode` | —       |

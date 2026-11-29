@@ -74,7 +74,7 @@ import "tempest-react-sdk/styles.css";
 **`react`**, **`react-dom`** and **`react-router`** (`^7 || ^8`) are peer
 dependencies — all three carry React context, and a second copy breaks at
 runtime. Everything else — `zustand`, `@tanstack/react-query`, `zod`,
-`react-hook-form`, `dexie`, `lucide-react` — is a **direct dependency**,
+`react-hook-form`, `dexie`, `fflate`, `lucide-react` — is a **direct dependency**,
 installed automatically with the SDK and externalized in the bundle (your
 bundler tree-shakes what you don't use). Details in
 [Architecture](architecture.md).

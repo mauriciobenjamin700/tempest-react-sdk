@@ -16,13 +16,20 @@ React precisa repetir — roteamento, estado, cache de dados, formulários,
 autenticação, tema — atrás de **uma só superfície de import**. Você importa tudo
 de `"tempest-react-sdk"` e nunca precisa colar a integração na mão.
 
-!!! info "Só `react` e `react-dom` são peer deps"
+!!! info "Você instala `react`, `react-dom` e `react-router`; o resto vem junto"
 
-    Quando você instala o SDK, **todo o resto vem junto** automaticamente:
-    `react-router`, `zustand`, `@tanstack/react-query`, `zod`,
-    `react-hook-form`, `dexie`, `lucide-react`. São **dependências diretas** do
-    SDK. As únicas dependências que **você** precisa garantir são `react` e
-    `react-dom` — porque o React exige uma única instância no app inteiro.
+    São três **peer dependencies**: o app instala, porque os três carregam
+    contexto React, e uma segunda cópia quebra em runtime — o React exige uma
+    única instância no app inteiro, e o mesmo vale para o `<Router>`. O scaffold
+    do Passo 1 já as declara.
+
+    Todo o resto vem junto automaticamente: `zustand`, `@tanstack/react-query`,
+    `zod`, `react-hook-form`, `dexie`, `fflate` e `lucide-react` são
+    **dependências diretas** do SDK. Não dá para instalar só parte delas, como
+    nos extras do pip: o import da raiz alcança todas, e o bundler recusa o app
+    se faltar uma. O tree-shaking garante que só entra no seu bundle o que você
+    usa. O porquê, medido, está em
+    [Arquitetura — Posso instalar só o que uso?](../architecture.md#posso-instalar-so-o-que-uso).
 
 ## Passo 1 — Crie o app com `create-tempest-app`
 

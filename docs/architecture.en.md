@@ -80,8 +80,12 @@ and tree-shakes).
 | `zod` (`^4.6.6`)               | Direct dep          | `parseResponse`, `validateForm`, `zodResolver`, `useZodForm`                    |
 | `react-hook-form`              | Direct dep          | `useZodForm`, `FormField`, masked inputs                                        |
 | `dexie`                        | Direct dep          | `createOfflineStore`                                                            |
+| `fflate`                       | Direct dep          | `createZip`, `writeXlsx`, `compressedStorage`, Whisper (`/speech`)                         |
 | `lucide-react`                 | Direct dep          | Icons (`leftIcon`/`rightIcon`)                                                  |
 | `vite`, `@vitejs/plugin-react` | **Optional peer**   | `createViteConfig` (subpath `tempest-react-sdk/vite`) — already in any Vite app |
+| `recharts`, `@tiptap/*`        | **Optional peer**   | `/charts` and `/editor` subpaths                                                |
+| `onnxruntime-web`              | **Optional peer**   | `/vision`, `/tabular` and `/speech` subpaths                                    |
+| `@sapphi-red/web-noise-suppressor` | **Optional peer** | `/neural` subpath                                                             |
 
 !!! warning "Why `react-router` is a peer, not a direct dep"
     It holds React context. A copy nested under
@@ -95,10 +99,43 @@ and tree-shakes).
     inside `react-router` itself (there is no separate `react-router-dom`).
 
 !!! note "The rest stays a direct dep"
-    `zustand`, `zod`, `dexie`, `react-hook-form`, `@tanstack/react-query` and
-    `lucide-react` are direct dependencies — `npm install tempest-react-sdk`
-    pulls them all in, with nothing for you to list by hand. Two copies of those
-    cost bytes, not correctness.
+    `zustand`, `zod`, `dexie`, `fflate`, `react-hook-form`,
+    `@tanstack/react-query` and `lucide-react` are direct dependencies —
+    `npm install tempest-react-sdk` pulls them all in, with nothing for you to
+    list by hand. For most of them, two copies cost only bytes.
+    `@tanstack/react-query` and `react-hook-form` are the exception: they carry
+    context too, and a duplicated copy doesn't see the other's
+    `QueryClientProvider` or `FormProvider`. The wide ranges let npm dedupe
+    almost always; if your app pins a version outside the range, align it with
+    the SDK's.
+
+### Can I install only what I use?
+
+No. npm has nothing equivalent to pip extras (`pip install "package[auth]"`),
+and the closest thing — an optional peer — only works when the code using the
+dependency lives in **its own subpath**. That's the case for `recharts`
+(`/charts`), `@tiptap/*` (`/editor`) and `onnxruntime-web` (`/vision`,
+`/tabular`, `/speech`): if you never import the subpath you never reach the
+import, so you don't need to install it.
+
+The direct dependencies are used by modules exported from the root import
+(`"tempest-react-sdk"`), and the bundler resolves **every** import in the graph,
+including those of modules you don't use. Importing just a `Button` with `dexie`
+and `fflate` missing breaks both the build and the dev server (measured on
+2026-11-29, v0.99.0, Vite 8.4.0):
+
+```bash
+npm pack   # at the SDK root, with dist/ built
+# clean Vite 8 app: npm install ./tempest-react-sdk-0.99.0.tgz react react-dom react-router vite @vitejs/plugin-react
+rm -rf node_modules/dexie node_modules/fflate
+npx vite build   # Rolldown failed to resolve import "fflate" from ".../dist/utils/compressed-storage.js"
+npx vite         # Failed to resolve import "dexie" from "node_modules/.vite/deps/tempest-react-sdk.js"
+```
+
+None of this weighs on your app: tree-shaking drops everything you don't import,
+so `dexie` only enters the bundle if you use `createOfflineStore`. The cost of
+installing them all is disk space in `node_modules`, and three quarters of it is
+`lucide-react`, which the components use anyway.
 
 Adapters for external SDKs (Sentry, PostHog, GrowthBook, LaunchDarkly) are **not**
 declared — the caller injects the instance into the factory.

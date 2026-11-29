@@ -81,8 +81,12 @@ tree-shake).
 | `zod` (`^4.6.6`)               | Dep direta          | `parseResponse`, `validateForm`, `zodResolver`, `useZodForm`                             |
 | `react-hook-form`              | Dep direta          | `useZodForm`, `FormField`, inputs mascarados                                             |
 | `dexie`                        | Dep direta          | `createOfflineStore`                                                                     |
+| `fflate`                       | Dep direta          | `createZip`, `writeXlsx`, `compressedStorage`, Whisper (`/speech`)                                  |
 | `lucide-react`                 | Dep direta          | Ícones (`leftIcon`/`rightIcon`)                                                          |
 | `vite`, `@vitejs/plugin-react` | **Peer opcional**   | `createViteConfig` (subpath `tempest-react-sdk/vite`) — já presente em qualquer app Vite |
+| `recharts`, `@tiptap/*`        | **Peer opcional**   | Subpaths `/charts` e `/editor`                                                           |
+| `onnxruntime-web`              | **Peer opcional**   | Subpaths `/vision`, `/tabular` e `/speech`                                               |
+| `@sapphi-red/web-noise-suppressor` | **Peer opcional** | Subpath `/neural`                                                                      |
 
 !!! warning "Por que `react-router` é peer, e não dep direta"
     Ele guarda contexto React. Uma cópia aninhada em
@@ -96,10 +100,40 @@ tree-shake).
     dentro do próprio `react-router` (não existe `react-router-dom` separado).
 
 !!! note "O resto continua dep direta"
-    `zustand`, `zod`, `dexie`, `react-hook-form`, `@tanstack/react-query` e
-    `lucide-react` são dependências diretas — `npm install tempest-react-sdk` já
-    traz tudo, sem você listar nada à mão. Duas cópias dessas custam bytes, não
-    correção.
+    `zustand`, `zod`, `dexie`, `fflate`, `react-hook-form`, `@tanstack/react-query`
+    e `lucide-react` são dependências diretas — `npm install tempest-react-sdk` já
+    traz tudo, sem você listar nada à mão. Para a maioria, duas cópias custam só
+    bytes. `@tanstack/react-query` e `react-hook-form` são a exceção: também
+    carregam contexto, e uma cópia duplicada não enxerga o `QueryClientProvider`
+    ou o `FormProvider` da outra. Os ranges largos fazem o npm deduplicar quase
+    sempre; se o seu app fixar uma versão fora do range, alinhe-a com a do SDK.
+
+### Posso instalar só o que uso?
+
+Não. O npm não tem nada equivalente aos extras do pip
+(`pip install "pacote[auth]"`), e o que mais se aproxima — peer opcional — só
+funciona quando o código que usa a dependência mora num **subpath próprio**. É o
+caso de `recharts` (`/charts`), `@tiptap/*` (`/editor`) e `onnxruntime-web`
+(`/vision`, `/tabular`, `/speech`): quem não importa o subpath nunca chega no
+import, então não precisa instalar.
+
+As dependências diretas são usadas por módulos que saem pelo import da raiz
+(`"tempest-react-sdk"`), e o bundler resolve **todo** import do grafo, inclusive o
+dos módulos que você não usa. Importar só um `Button` com `dexie` e `fflate`
+ausentes quebra o build e o dev server (medido em 29/11/2026, v0.99.0, Vite 8.4.0):
+
+```bash
+npm pack   # na raiz do SDK, com dist/ buildado
+# app Vite 8 limpo: npm install ./tempest-react-sdk-0.99.0.tgz react react-dom react-router vite @vitejs/plugin-react
+rm -rf node_modules/dexie node_modules/fflate
+npx vite build   # Rolldown failed to resolve import "fflate" from ".../dist/utils/compressed-storage.js"
+npx vite         # Failed to resolve import "dexie" from "node_modules/.vite/deps/tempest-react-sdk.js"
+```
+
+Isso não pesa no seu app: o tree-shaking descarta tudo que você não importa, então
+`dexie` só entra no bundle se você usar `createOfflineStore`. O custo de instalar
+todas é só disco no `node_modules`, e três quartos dele é o `lucide-react`, que os
+componentes usam de qualquer jeito.
 
 Adapters de SDKs externos (Sentry, PostHog, GrowthBook, LaunchDarkly) **não**
 são declarados — o caller injeta a instância na factory.

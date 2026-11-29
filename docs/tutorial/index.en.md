@@ -16,13 +16,20 @@ app keeps repeating — routing, state, data caching, forms, authentication,
 theming — behind **one single import surface**. You import everything from
 `"tempest-react-sdk"` and never wire the integration by hand.
 
-!!! info "Only `react` and `react-dom` are peer deps"
+!!! info "You install `react`, `react-dom` and `react-router`; the rest comes along"
 
-    When you install the SDK, **everything else comes along** automatically:
-    `react-router`, `zustand`, `@tanstack/react-query`, `zod`,
-    `react-hook-form`, `dexie`, `lucide-react`. They are **direct dependencies**
-    of the SDK. The only dependencies **you** must provide are `react` and
-    `react-dom` — because React requires a single instance across the whole app.
+    Those three are **peer dependencies**: the app installs them, because all
+    three carry React context and a second copy breaks at runtime — React
+    requires a single instance across the whole app, and so does the `<Router>`.
+    The Step 1 scaffold already declares them.
+
+    Everything else comes along automatically: `zustand`,
+    `@tanstack/react-query`, `zod`, `react-hook-form`, `dexie`, `fflate` and
+    `lucide-react` are **direct dependencies** of the SDK. You can't install
+    just some of them, the way pip extras work: the root import reaches all of
+    them, and the bundler rejects the app if one is missing. Tree-shaking makes
+    sure only what you use enters your bundle. The why, measured, is in
+    [Architecture — Can I install only what I use?](../architecture.en.md#can-i-install-only-what-i-use).
 
 ## Step 1 — Create the app with `create-tempest-app`
 

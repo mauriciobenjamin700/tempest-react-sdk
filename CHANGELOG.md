@@ -4,6 +4,8 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+## [0.100.0] — 2026-11-29
+
 ### Adicionado
 
 - **`create-tempest-app` pergunta se o app é PWA (#853).** Antes, o template PWA só saía com `--pwa`,

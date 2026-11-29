@@ -14,6 +14,25 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
   perguntar; os dois juntos são recusados. Fora de um TTY (pipe, CI, script) a CLI não
   pergunta e o resultado é o de antes: app base.
 
+### Corrigido
+
+- **`useViaCEP` não mostra mais erro de parser ao usuário (#848).** Quando o ViaCEP
+  respondia 5xx com página HTML, `error` saía como
+  `Unexpected token '<', "<html>502 "... is not valid JSON`: o hook não conferia
+  `response.ok` e repassava a mensagem do `JSON.parse`. Agora status fora de 2xx, corpo que
+  não é JSON e falha de rede viram `"Serviço de CEP indisponível. Tente novamente."`. O novo
+  campo `errorCode` (`"invalid" | "not-found" | "unavailable"`, tipo `ViaCEPErrorCode`)
+  deixa o app decidir sem comparar texto. **Muda comportamento:** falha de rede antes punha
+  em `error` a mensagem crua da exceção (`"Failed to fetch"`) e mantinha o `data` do CEP
+  anterior. Agora usa a mensagem fixa e zera o `data`, para o endereço antigo não ficar na
+  tela ao lado de um CEP novo.
+- **`useViaCEP` só aplica a consulta mais recente (#849).** Duas consultas em sequência
+  rápida terminavam com o endereço de quem respondesse por último, não de quem foi pedido
+  por último. Reproduzido com `fetch` resolvendo fora de ordem: digitado `20040-002`,
+  `data` ficava `01001-000`. Cada `lookup` agora aborta a requisição anterior e descarta a
+  resposta dela (a chamada descartada resolve `null`, sem mexer em `error` nem `loading`).
+  `reset()` e o unmount também abortam a requisição em voo.
+
 ## [0.99.0] — 2026-11-29
 
 ### Adicionado

@@ -267,11 +267,26 @@ function AddressForm() {
 
 No backend — uses `https://viacep.com.br/ws/<cep>/json/`.
 
-!!! note "Two kinds of failure"
-    `viacep.error` is set both for an **invalid format** (≠ 8 digits, no network
-    call) and for a **not-found CEP** (the API replied `{ erro: true }`). In both
-    cases `lookup` resolves with `null` — always check the return value before
-    using it.
+!!! note "Three kinds of failure"
+    `viacep.error` is always one of three fixed messages, safe to show the user
+    as is, and `viacep.errorCode` says which one it was:
+
+    | `errorCode`     | When                                                                   | `error`                                          |
+    | --------------- | ---------------------------------------------------------------------- | ------------------------------------------------ |
+    | `"invalid"`     | CEP without 8 digits; no request is made                               | `CEP inválido.`                                  |
+    | `"not-found"`   | The API replied `{ erro: true }`                                       | `CEP não encontrado.`                            |
+    | `"unavailable"` | Network failed, ViaCEP answered outside 2xx, or the body was not JSON  | `Serviço de CEP indisponível. Tente novamente.`  |
+
+    In all three, `lookup` resolves with `null` and `data` is `null`: always
+    check the return value before using it. Branch on `errorCode`, not on the
+    text.
+
+!!! info "Only the latest lookup counts"
+    Each `lookup` aborts the request before it (`AbortController`) and drops its
+    answer: if the user corrects the CEP before the first one responds, the old
+    CEP's address never overwrites the new one. The dropped call resolves with
+    `null`. `reset()` and unmounting the component abort the request in flight
+    the same way.
 
 !!! tip "Fire on `onBlur`, not on every keystroke"
     `lookup` makes an HTTP request. Call it when the field loses focus (`onBlur`)

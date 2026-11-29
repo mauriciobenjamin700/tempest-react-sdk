@@ -49657,18 +49657,27 @@ importa pra você em `src/main.tsx`:
 
 ```tsx
 // src/main.tsx
-import { createRoot } from "react-dom/client";
 import "tempest-react-sdk/styles.css";
+
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+
 import { App } from "@/App";
 
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+        <App />
+    </StrictMode>,
+);
 ```
 
 !!! warning "É `tempest-react-sdk/styles.css`, sem `/dist/`"
 
     O import correto é `import "tempest-react-sdk/styles.css"`. Não use
     `tempest-react-sdk/dist/styles.css` — esse caminho não é exposto pelo pacote.
-    Sem essa linha, os componentes renderizam **sem estilo**.
+    Cada componente já traz o próprio CSS, mas esse CSS lê os tokens
+    `--tempest-*` (cor, raio, espaçamento) que **só este arquivo define**: sem
+    ele, os componentes perdem tema e espaçamento, e a página fica sem o reset.
 
 ## Passo 3 — Conheça os arquivos gerados
 

@@ -133,18 +133,28 @@ already imports it for you in `src/main.tsx`:
 
 ```tsx
 // src/main.tsx
-import { createRoot } from "react-dom/client";
 import "tempest-react-sdk/styles.css";
+
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+
 import { App } from "@/App";
 
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+        <App />
+    </StrictMode>,
+);
 ```
 
 !!! warning "It's `tempest-react-sdk/styles.css`, no `/dist/`"
 
     The correct import is `import "tempest-react-sdk/styles.css"`. Do not use
     `tempest-react-sdk/dist/styles.css` — that path is not exposed by the package.
-    Without this line, components render **unstyled**.
+    Each component already carries its own CSS, but that CSS reads the
+    `--tempest-*` tokens (color, radius, spacing) that **only this file
+    defines**: without it, components lose their theme and spacing, and the
+    page loses the reset.
 
 ## Step 3 — Tour the generated files
 

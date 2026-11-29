@@ -6,6 +6,7 @@ import { AuthPage } from "./AuthPage";
 import { ForgotPasswordForm, LoginForm } from "./AuthForm";
 import { Breadcrumbs } from "./Breadcrumbs";
 import { Button } from "./Button";
+import { Footer } from "./Footer";
 import { NavigationMenu } from "./NavigationMenu";
 import { Sidebar } from "./Sidebar";
 
@@ -118,6 +119,32 @@ describe("navigation props never put a script URL in an href", () => {
         );
         expect(hrefsIn(container)).toEqual([]);
         expect(screen.getByText("Início").closest("button")).not.toBeNull();
+    });
+
+    it.each(SCRIPT_URLS)("Footer renders a column link with %j as text", (url) => {
+        const { container } = render(
+            <Footer columns={[{ title: "Legal", links: [{ label: "Termos", href: url }] }]} />,
+        );
+        expect(hrefsIn(container)).toEqual([]);
+        expect(screen.queryByRole("link")).toBeNull();
+        expect(screen.getByText("Termos").tagName).toBe("SPAN");
+    });
+
+    it("Footer keeps the onSelect of a link whose href was dropped, as a button", () => {
+        const onSelect = vi.fn();
+        const { container } = render(
+            <Footer
+                columns={[
+                    {
+                        title: "Legal",
+                        links: [{ label: "Termos", href: "javascript:x", onSelect }],
+                    },
+                ]}
+            />,
+        );
+        expect(hrefsIn(container)).toEqual([]);
+        screen.getByRole("button", { name: "Termos" }).click();
+        expect(onSelect).toHaveBeenCalledTimes(1);
     });
 
     it.each(SCRIPT_URLS)(

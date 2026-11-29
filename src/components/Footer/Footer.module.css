@@ -1,0 +1,196 @@
+.footer {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tempest-space-8);
+    width: 100%;
+    padding: var(--tempest-space-10) var(--tempest-space-4);
+    padding-bottom: max(var(--tempest-space-6), env(safe-area-inset-bottom, 0));
+    font-family: var(--tempest-font-sans);
+    font-size: var(--tempest-text-sm);
+    line-height: var(--tempest-leading-normal);
+}
+
+.footer.surface {
+    background: var(--tempest-surface);
+    color: var(--tempest-text);
+}
+
+.footer.primary {
+    background: var(--tempest-primary);
+    color: var(--tempest-primary-foreground);
+}
+
+.footer.inverse {
+    background: var(--tempest-bg);
+    color: var(--tempest-text);
+}
+
+.footer.transparent {
+    background: transparent;
+    color: inherit;
+}
+
+.footer.bordered {
+    border-top: 1px solid var(--tempest-border);
+}
+
+.top {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--tempest-space-8);
+}
+
+.brand {
+    flex: 1 1 14rem;
+    max-width: 22rem;
+    min-width: 0;
+}
+
+.columns {
+    flex: 3 1 24rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: var(--tempest-space-6);
+    min-width: 0;
+}
+
+.column {
+    min-width: 0;
+}
+
+.heading {
+    margin: 0 0 var(--tempest-space-3);
+    font-size: var(--tempest-text-sm);
+    font-weight: var(--tempest-weight-semibold);
+    color: inherit;
+}
+
+.links {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tempest-space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.link,
+.text {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    color: var(--tempest-text-muted);
+    font: inherit;
+}
+
+.link {
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: start;
+    text-decoration: none;
+    border-radius: var(--tempest-radius-sm);
+    cursor: pointer;
+    transition: var(--tempest-transition-color);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .link:hover {
+        color: var(--tempest-text);
+        text-decoration: underline;
+    }
+}
+
+.link:focus-visible {
+    outline: var(--tempest-focus-ring-width) solid var(--tempest-focus-ring-color);
+    outline-offset: var(--tempest-focus-ring-offset);
+}
+
+/*
+ * Bare anchors the app puts in `bottom` and `social` follow the footer's link
+ * colour. `:where()` keeps these rules at element specificity, so a classed
+ * link — a `Button` with `href`, an icon button — keeps its own colours.
+ */
+:where(.legal, .social) a {
+    color: var(--tempest-text-muted);
+    border-radius: var(--tempest-radius-sm);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    :where(.legal, .social) a:hover {
+        color: var(--tempest-text);
+    }
+}
+
+:where(.legal, .social) a:focus-visible {
+    outline: var(--tempest-focus-ring-width) solid var(--tempest-focus-ring-color);
+    outline-offset: var(--tempest-focus-ring-offset);
+}
+
+.footer.primary .link,
+.footer.primary .text,
+.footer.transparent .link,
+.footer.transparent .text {
+    color: inherit;
+}
+
+:where(.footer.primary, .footer.transparent) :where(.legal, .social) a,
+:where(.footer.primary, .footer.transparent) :where(.legal, .social) a:hover {
+    color: inherit;
+}
+
+.footer.primary .link:focus-visible {
+    outline-color: currentColor;
+}
+
+:where(.footer.primary) :where(.legal, .social) a:focus-visible {
+    outline-color: currentColor;
+}
+
+.bottom {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--tempest-space-3) var(--tempest-space-6);
+}
+
+.bottom.separated {
+    padding-top: var(--tempest-space-6);
+    border-top: 1px solid var(--tempest-border);
+}
+
+.footer.primary .bottom.separated {
+    border-top-color: currentColor;
+}
+
+.legal {
+    min-width: 0;
+}
+
+.social {
+    display: flex;
+    align-items: center;
+    gap: var(--tempest-space-2);
+    margin-left: auto;
+}
+
+@media (max-width: 639.98px) {
+    .top {
+        flex-direction: column;
+    }
+
+    .brand {
+        flex-basis: auto;
+        max-width: 100%;
+    }
+
+    .columns {
+        flex-basis: auto;
+        grid-template-columns: 1fr;
+    }
+
+    .social {
+        margin-left: 0;
+    }
+}

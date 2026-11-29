@@ -50,6 +50,7 @@ import { PerfSection } from "./PerfSection";
 import { PWASection } from "./PWASection";
 import { UtilsSection } from "./UtilsSection";
 import { LayoutSection } from "./LayoutSection";
+import { FooterSection } from "./FooterSection";
 import { NavExtraSection } from "./NavExtraSection";
 import { InputsExtraSection } from "./InputsExtraSection";
 import { FeedbackExtraSection } from "./FeedbackExtraSection";
@@ -108,6 +109,13 @@ export const SECTIONS: SectionEntry[] = [
             "appshell page sectionheader section container center spacer divider safearea show hide layout",
         group: "Componentes",
         Component: LayoutSection,
+    },
+    {
+        id: "footer",
+        label: "Footer",
+        keywords: "footer rodape contentinfo copyright links colunas",
+        group: "Componentes",
+        Component: FooterSection,
     },
     {
         id: "nav-extra",

@@ -13,6 +13,36 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
   PWA; Enter → base). `--pwa` continua forçando o PWA, e o novo `--no-pwa` força o base sem
   perguntar; os dois juntos são recusados. Fora de um TTY (pipe, CI, script) a CLI não
   pergunta e o resultado é o de antes: app base.
+- **`Footer`: rodapé de aplicação (#851).** O SDK tinha três cabeçalhos (`Navbar`, `AppBar`,
+  `SectionHeader`) e nenhum rodapé; todo app escrevia o seu. `brand`, `columns` (cada coluna vira
+  um `<nav>` nomeado pelo título `<h2>` via `aria-labelledby`; lado a lado a partir de 640px, uma
+  coluna só abaixo), `social`, `bottom` e `children`, com `tone`/`bordered` de mesmos nomes e
+  valores do `Navbar`. Raiz `<footer>` (landmark `contentinfo`), padding de baixo com
+  `env(safe-area-inset-bottom)`. Os links passam pelo mesmo `vettedHref` de `Breadcrumbs` e
+  `NavigationMenu` (`javascript:` vira texto) e aceitam `onSelect` para o roteador do app, com o
+  contrato do #612 (ctrl-clique fica com o browser). No tom `primary`, links, títulos e anel de
+  foco seguem a tinta (`currentColor`), porque o texto esmaecido e o anel do tema não alcançam
+  contraste sobre o azul da marca.
+
+### Alterado
+
+- **O slot `footer` do `AppShell` agora é um `<footer>` (#851).** Era um `<div>` sem landmark: o
+  leitor de tela só achava o `contentinfo` se o app lembrasse de usar `<footer>` no conteúdo. Um
+  `<Footer>` passado no slot percebe o landmark do pai (contexto interno) e renderiza a própria
+  raiz como `<div>`, então o documento tem **um** `contentinfo` e nenhum `<footer>` aninhado —
+  vale também para um componente do app que embrulha o `<Footer>`. Quem passava um `<footer>`
+  cru no slot passa a ter um aninhado: passe o conteúdo, ou o `<Footer>`. O exemplo do JSDoc do
+  `AppShell` (`footer={<Footer />}`) agora aponta para um componente que existe.
+
+### Budgets
+
+- **#851, medido com `npm run build && npx size-limit --json` sobre a `main` em `54e0457` e sobre
+  este branch já com a `main` em `dc1a326` mergeada**, bytes brotli: fatia nova
+  `slice: app footer` (`{ Footer }`) com 1 194 B (teto 1,3 kB); `ceiling: full barrel ESM`
+  186 174 → 186 730 (+556 B, teto 186,3 → 186,8 kB); `ceiling: full barrel CJS` 220 355 → 220 937
+  (+582 B, teto 220,5 → 221,3 kB); `styles.css` 33 530 → 33 995 (+465 B, teto 33,7 → 34,1 kB), a
+  folha do `Footer`. Fora a `slice: forms + BR masks` (+157 B, do #848/#849), nenhuma outra fatia
+  variou mais que o ruído (≤ 36 B).
 
 ### Corrigido
 

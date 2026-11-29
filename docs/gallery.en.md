@@ -76,74 +76,75 @@ Each section is a file under [`examples/gallery/src/sections/`](https://github.c
 | --- | --- | --- | --- |
 | 1 | Buttons | `#buttons` | Componentes |
 | 2 | Layout (AppShell · Page · Container) | `#layout` | Componentes |
-| 3 | Navbar · Sidebar · Bottom nav | `#nav-extra` | Componentes |
-| 4 | Inputs avançados (Date · Pin · Slider) | `#inputs-extra` | Componentes |
-| 5 | Alert · Timeline · BottomSheet | `#feedback-extra` | Componentes |
-| 6 | Headless & render-props | `#headless` | Componentes |
-| 7 | Form fields | `#form-fields` | Componentes |
-| 8 | Checkbox · Radio · Switch | `#form-primitives` | Componentes |
-| 9 | Toggle · Rating · Range · Combobox | `#inputs-advanced` | Componentes |
-| 10 | Badges · Cards · Skeleton | `#feedback` | Componentes |
-| 11 | Stat · Tag · Money · Banner | `#data-display` | Componentes |
-| 12 | Avatar · Image · Carousel | `#display-media` | Componentes |
-| 13 | Modal & Toast | `#modal` | Componentes |
-| 14 | Popover · Dropdown · HoverCard | `#overlays` | Componentes |
-| 15 | Accordion · Collapsible · Scroll | `#disclosure` | Componentes |
-| 16 | AppBar · Tabs · Tooltip · Drawer | `#navigation` | Componentes |
-| 17 | Stepper · Progress · VirtualList | `#advanced` | Componentes |
-| 18 | TreeView · Wizard | `#hierarchy-flow` | Componentes |
-| 19 | SignaturePad · Lightbox · AvatarGroup | `#capture-media` | Componentes |
-| 20 | ImageCropper (recorte) | `#image-cropper` | Componentes |
-| 21 | Table & Pagination | `#table` | Componentes |
-| 22 | DataTable | `#data-table` | Componentes |
-| 23 | VirtualTable (40k linhas) | `#virtual-table` | Componentes |
-| 24 | Scheduler (agenda) | `#scheduler` | Componentes |
-| 25 | BarList (distribuição ranqueada) | `#bar-list` | Componentes |
-| 26 | Sparkline (mini-gráfico inline) | `#sparkline` | Componentes |
-| 27 | QRCode | `#qrcode` | Componentes |
-| 28 | Chat | `#chat` | Componentes |
-| 29 | AIChat | `#aichat` | Componentes |
-| 30 | Mesh WebRTC (createPeerMesh) | `#peer-mesh` | Componentes |
-| 31 | Cadeia de voz (microfone) | `#voice-chain` | Componentes |
-| 32 | VideoPlayer | `#video-player` | Componentes |
-| 33 | Áudio (gravação) | `#audio-capture` | Componentes |
-| 34 | Captura de dispositivo | `#device-capture` | Componentes |
-| 35 | Dashboard (CSS) | `#dashboard-layout` | Componentes |
-| 36 | FilterBar & FilterPanel | `#filterbar` | Componentes |
-| 37 | Markdown | `#markdown` | Componentes |
-| 38 | Masonry | `#masonry` | Componentes |
-| 39 | Reveal | `#reveal` | Componentes |
-| 40 | Tour | `#tour` | Componentes |
-| 41 | Transfer | `#transfer` | Componentes |
-| 42 | CodeBlock | `#codeblock` | Componentes |
-| 43 | Material (ListTile · FAB · Rail) | `#material` | Componentes |
-| 44 | Forms (zod) | `#forms` | Componentes |
-| 45 | Telas de autenticação | `#auth-screens` | Componentes |
-| 46 | BR Forms (CPF/CNPJ/CEP) | `#br-forms` | Componentes |
-| 47 | Hooks — estado | `#hooks-state` | Hooks |
-| 48 | Hooks — DOM & timing | `#hooks-dom` | Hooks |
-| 49 | Network · Clipboard · Share | `#meta` | Hooks |
-| 50 | Formatters | `#utils` | Hooks |
-| 51 | HTTP client | `#recipe-http` | Receitas |
-| 52 | Upload resumível (tus) | `#recipe-resumable-upload` | Receitas |
-| 53 | Passkeys (WebAuthn) | `#recipe-passkeys` | Receitas |
-| 54 | Data fetching (TanStack Query) | `#recipe-query` | Receitas |
-| 55 | Tempo real (WebSocket) | `#recipe-realtime` | Receitas |
-| 56 | Geolocalização (mapas & trajetória) | `#geo` | Receitas |
-| 57 | Mapa do Brasil (UF + cidades) | `#brazil-map` | Receitas |
-| 58 | Pagamentos BR (Pix · boleto · NFe) | `#br-payments` | Receitas |
-| 59 | Checkout (Pix e cartão · Mercado Pago) | `#payments-checkout` | Receitas |
-| 60 | Auth & Access Control | `#recipe-auth` | Receitas |
-| 61 | SSE · Push · Audio | `#integrations` | Receitas |
-| 62 | NotificationCenter (inbox) | `#notification-center` | Receitas |
-| 63 | PWA: Install · Push | `#pwa` | Receitas |
-| 64 | Desempenho: etapas · CPU · bateria | `#perf` | Receitas |
-| 65 | Store (Zustand) | `#foundation` | Fundação |
-| 66 | Escalas contínuas (heatmap) | `#dataviz-scales` | Fundação |
-| 67 | createTheme · presets · tokens de gráfico | `#theme-factory` | Fundação |
-| 68 | Ícones por slug (/icons) | `#icons` | Fundação |
-| 69 | utilities.css (camada opt-in) | `#utilities-css` | Fundação |
-| 70 | Tema + i18n | `#theme-i18n` | Fundação |
+| 3 | Footer | `#footer` | Componentes |
+| 4 | Navbar · Sidebar · Bottom nav | `#nav-extra` | Componentes |
+| 5 | Inputs avançados (Date · Pin · Slider) | `#inputs-extra` | Componentes |
+| 6 | Alert · Timeline · BottomSheet | `#feedback-extra` | Componentes |
+| 7 | Headless & render-props | `#headless` | Componentes |
+| 8 | Form fields | `#form-fields` | Componentes |
+| 9 | Checkbox · Radio · Switch | `#form-primitives` | Componentes |
+| 10 | Toggle · Rating · Range · Combobox | `#inputs-advanced` | Componentes |
+| 11 | Badges · Cards · Skeleton | `#feedback` | Componentes |
+| 12 | Stat · Tag · Money · Banner | `#data-display` | Componentes |
+| 13 | Avatar · Image · Carousel | `#display-media` | Componentes |
+| 14 | Modal & Toast | `#modal` | Componentes |
+| 15 | Popover · Dropdown · HoverCard | `#overlays` | Componentes |
+| 16 | Accordion · Collapsible · Scroll | `#disclosure` | Componentes |
+| 17 | AppBar · Tabs · Tooltip · Drawer | `#navigation` | Componentes |
+| 18 | Stepper · Progress · VirtualList | `#advanced` | Componentes |
+| 19 | TreeView · Wizard | `#hierarchy-flow` | Componentes |
+| 20 | SignaturePad · Lightbox · AvatarGroup | `#capture-media` | Componentes |
+| 21 | ImageCropper (recorte) | `#image-cropper` | Componentes |
+| 22 | Table & Pagination | `#table` | Componentes |
+| 23 | DataTable | `#data-table` | Componentes |
+| 24 | VirtualTable (40k linhas) | `#virtual-table` | Componentes |
+| 25 | Scheduler (agenda) | `#scheduler` | Componentes |
+| 26 | BarList (distribuição ranqueada) | `#bar-list` | Componentes |
+| 27 | Sparkline (mini-gráfico inline) | `#sparkline` | Componentes |
+| 28 | QRCode | `#qrcode` | Componentes |
+| 29 | Chat | `#chat` | Componentes |
+| 30 | AIChat | `#aichat` | Componentes |
+| 31 | Mesh WebRTC (createPeerMesh) | `#peer-mesh` | Componentes |
+| 32 | Cadeia de voz (microfone) | `#voice-chain` | Componentes |
+| 33 | VideoPlayer | `#video-player` | Componentes |
+| 34 | Áudio (gravação) | `#audio-capture` | Componentes |
+| 35 | Captura de dispositivo | `#device-capture` | Componentes |
+| 36 | Dashboard (CSS) | `#dashboard-layout` | Componentes |
+| 37 | FilterBar & FilterPanel | `#filterbar` | Componentes |
+| 38 | Markdown | `#markdown` | Componentes |
+| 39 | Masonry | `#masonry` | Componentes |
+| 40 | Reveal | `#reveal` | Componentes |
+| 41 | Tour | `#tour` | Componentes |
+| 42 | Transfer | `#transfer` | Componentes |
+| 43 | CodeBlock | `#codeblock` | Componentes |
+| 44 | Material (ListTile · FAB · Rail) | `#material` | Componentes |
+| 45 | Forms (zod) | `#forms` | Componentes |
+| 46 | Telas de autenticação | `#auth-screens` | Componentes |
+| 47 | BR Forms (CPF/CNPJ/CEP) | `#br-forms` | Componentes |
+| 48 | Hooks — estado | `#hooks-state` | Hooks |
+| 49 | Hooks — DOM & timing | `#hooks-dom` | Hooks |
+| 50 | Network · Clipboard · Share | `#meta` | Hooks |
+| 51 | Formatters | `#utils` | Hooks |
+| 52 | HTTP client | `#recipe-http` | Receitas |
+| 53 | Upload resumível (tus) | `#recipe-resumable-upload` | Receitas |
+| 54 | Passkeys (WebAuthn) | `#recipe-passkeys` | Receitas |
+| 55 | Data fetching (TanStack Query) | `#recipe-query` | Receitas |
+| 56 | Tempo real (WebSocket) | `#recipe-realtime` | Receitas |
+| 57 | Geolocalização (mapas & trajetória) | `#geo` | Receitas |
+| 58 | Mapa do Brasil (UF + cidades) | `#brazil-map` | Receitas |
+| 59 | Pagamentos BR (Pix · boleto · NFe) | `#br-payments` | Receitas |
+| 60 | Checkout (Pix e cartão · Mercado Pago) | `#payments-checkout` | Receitas |
+| 61 | Auth & Access Control | `#recipe-auth` | Receitas |
+| 62 | SSE · Push · Audio | `#integrations` | Receitas |
+| 63 | NotificationCenter (inbox) | `#notification-center` | Receitas |
+| 64 | PWA: Install · Push | `#pwa` | Receitas |
+| 65 | Desempenho: etapas · CPU · bateria | `#perf` | Receitas |
+| 66 | Store (Zustand) | `#foundation` | Fundação |
+| 67 | Escalas contínuas (heatmap) | `#dataviz-scales` | Fundação |
+| 68 | createTheme · presets · tokens de gráfico | `#theme-factory` | Fundação |
+| 69 | Ícones por slug (/icons) | `#icons` | Fundação |
+| 70 | utilities.css (camada opt-in) | `#utilities-css` | Fundação |
+| 71 | Tema + i18n | `#theme-i18n` | Fundação |
 <!-- /gallery -->
 
 ## Variant matrix
@@ -215,7 +216,7 @@ Every example sits **next to its source code** (with a "Copy" button), so the
 gallery doubles as a copy-paste reference. Captures of the running app:
 
 <!-- gallery:screenshots -->
-Every section has its own capture next to the component it documents; the pairs below are the ones where the theme is the point. All 80 images are regenerated by `npm run docs:shots`.
+Every section has its own capture next to the component it documents; the pairs below are the ones where the theme is the point. All 81 images are regenerated by `npm run docs:shots`.
 
 ### Buttons
 
@@ -284,7 +285,7 @@ Every section has its own capture next to the component it documents; the pairs 
   it plays the role of Storybook.
 - Run it with `npm run build` at the root, then `npm run dev` in
   `examples/gallery` (port `5173`).
-- 70 sections cover components, overlays, media/images, advanced inputs,
+- 71 sections cover components, overlays, media/images, advanced inputs,
   DataTable, store, theme/i18n, live integrations, PWA and utils — each example
   with copy-paste code next to it. The table above is generated from the
   registry, so it cannot go stale.

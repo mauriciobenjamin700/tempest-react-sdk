@@ -147,7 +147,7 @@ mais voltam:
   (0.1.0 → 0.99.0); até a 0.82.0 com provenance via OIDC, depois publicadas da
   máquina do mantenedor, sem provenance. Histórico em `RELEASES.md`
   (gerado por `make releases-md`) e `CHANGELOG.md` — **não duplicar aqui**.
-- **Superfície**: 43 módulos em `src/` (`ls -d src/*/`), 138 componentes
+- **Superfície**: 43 módulos em `src/` (`ls -d src/*/`), 140 componentes
   (`ls -d src/components/*/`), 55 hooks `useX` no barrel de `hooks/`, 21 subpaths
   — os quatro aferidos por `test/docs-counts.test.ts`. Exports de runtime na
   raiz: **673 em 13/11/2026** (70 em `/br`, 21 em `/icons`); o método de
@@ -164,7 +164,7 @@ mais voltam:
 - **Docs**: 121 páginas base (242 com as traduções `.en.md`) + `llms.txt` /
   `llms-full.txt`. Site MkDocs bilíngue no GitHub Pages; `docs/internal/` fica
   fora dele.
-- **Demo vivo**: `examples/gallery`, app Vite com 70 seções consumindo o SDK via
+- **Demo vivo**: `examples/gallery`, app Vite com 71 seções consumindo o SDK via
   `file:../..`.
 
 Os números acima envelhecem — quando divergirem do repo, o repo está certo e esta

@@ -21,7 +21,7 @@ export { centsFromDigits, useMoneyMask } from "./money-mask";
 export type { MoneyMaskInputProps, UseMoneyMaskOptions } from "./money-mask";
 
 export { useViaCEP } from "./use-viacep";
-export type { UseViaCEPResult, ViaCEPResult } from "./use-viacep";
+export type { UseViaCEPResult, ViaCEPErrorCode, ViaCEPResult } from "./use-viacep";
 
 // React Hook Form re-exports — convenience pass-through so apps can import
 // everything from one place. `useZodForm` already wraps `useForm` + zod.

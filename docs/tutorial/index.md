@@ -109,10 +109,12 @@ Esse comando parece longo, mas cada pedaço tem um papel:
 
 !!! tip "Quer um PWA?"
 
-    Some `--pwa` em qualquer um dos modos
-    (`npx -p tempest-react-sdk create-tempest-app . --pwa`) e o scaffold sai com
-    service worker, manifest e wiring de web push. Detalhes em
-    [Scaffold](../scaffold.md) e [PWA](../pwa.md).
+    A CLI pergunta: `Is this app a PWA (installable, offline cache, web push)? (y/N)`.
+    Responda `y` e o scaffold sai com service worker, manifest e wiring de web
+    push; Enter mantém o app base. Para pular a pergunta (script, CI), passe a
+    resposta como flag: `--pwa` ou `--no-pwa`. Fora de um terminal interativo a
+    CLI não pergunta e usa o app base. Detalhes em [Scaffold](../scaffold.md) e
+    [PWA](../pwa.md).
 
 ### Fixando a versão do SDK
 

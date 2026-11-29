@@ -32754,8 +32754,8 @@ receita [Lista paginada com busca e ordenação](search-list.md).
     `npx create-tempest-app .`. A CLI gera `src/` e as configs no diretório atual,
     **preserva** os arquivos que já existem e mescla o `package.json`.
 
-    Para um app instalável, com service worker e push, acrescente `--pwa`:
-    `npx -p tempest-react-sdk create-tempest-app . --pwa`. Detalhes em
+    Para um app instalável, com service worker e push, responda `y` quando a CLI
+    perguntar se o app é PWA (ou passe `--pwa`). Detalhes em
     [Modo PWA](../scaffold.md#modo-pwa-pwa).
 
 ## Recap
@@ -43315,13 +43315,25 @@ O `configureApiAuth` no fim liga a store ao cliente HTTP: o `lib/api.ts` não im
 
 ## Modo PWA (`--pwa`)
 
-Quer que o app já nasça **instalável** (ícone na home screen), capaz de **emitir notificações web push** e **funcionar offline** (app shell + cache)? Passe a flag `--pwa`:
+Quer que o app já nasça **instalável** (ícone na home screen), capaz de **emitir notificações web push** e **funcionar offline** (app shell + cache)? Responda `y` quando a CLI perguntar:
 
-```bash
-npx -p tempest-react-sdk create-tempest-app . --pwa
+```text
+Is this app a PWA (installable, offline cache, web push)? (y/N)
 ```
 
-A flag funciona nos dois modos (pasta nova **e** `.`/merge). Ela **sobrepõe** o template PWA por cima do base: tudo do app normal continua igual, mais alguns arquivos novos e alguns sobrescritos.
+A resposta padrão é **não** (Enter mantém o app base). Para não ser perguntado —
+num script, num CI ou porque você já sabe — passe a resposta como flag:
+
+```bash
+npx -p tempest-react-sdk create-tempest-app . --pwa      # PWA, sem perguntar
+npx -p tempest-react-sdk create-tempest-app . --no-pwa   # app base, sem perguntar
+```
+
+Fora de um terminal interativo (stdin ou stdout que não é TTY) a CLI **não
+pergunta**: sem flag, sai o app base, como antes da pergunta existir. `--pwa` e
+`--no-pwa` juntos são recusados.
+
+A escolha funciona nos dois modos (pasta nova **e** `.`/merge). Ela **sobrepõe** o template PWA por cima do base: tudo do app normal continua igual, mais alguns arquivos novos e alguns sobrescritos.
 
 !!! info "Sem `vite-plugin-pwa`, sem Workbox"
     Instalação, push **e** o cache offline são montados com os próprios helpers do SDK (`tempest-react-sdk/sw` + `tempest-react-sdk/vite`) e empacotados por um build dedicado. Nada de dependência extra de PWA — o app PWA usa exatamente as mesmas deps do app base. (Comparação completa vs `vite-plugin-pwa` mais abaixo.)
@@ -49621,10 +49633,12 @@ Esse comando parece longo, mas cada pedaço tem um papel:
 
 !!! tip "Quer um PWA?"
 
-    Some `--pwa` em qualquer um dos modos
-    (`npx -p tempest-react-sdk create-tempest-app . --pwa`) e o scaffold sai com
-    service worker, manifest e wiring de web push. Detalhes em
-    [Scaffold](../scaffold.md) e [PWA](../pwa.md).
+    A CLI pergunta: `Is this app a PWA (installable, offline cache, web push)? (y/N)`.
+    Responda `y` e o scaffold sai com service worker, manifest e wiring de web
+    push; Enter mantém o app base. Para pular a pergunta (script, CI), passe a
+    resposta como flag: `--pwa` ou `--no-pwa`. Fora de um terminal interativo a
+    CLI não pergunta e usa o app base. Detalhes em [Scaffold](../scaffold.md) e
+    [PWA](../pwa.md).
 
 ### Fixando a versão do SDK
 

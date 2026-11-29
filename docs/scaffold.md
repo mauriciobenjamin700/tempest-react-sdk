@@ -192,13 +192,25 @@ O `configureApiAuth` no fim liga a store ao cliente HTTP: o `lib/api.ts` não im
 
 ## Modo PWA (`--pwa`)
 
-Quer que o app já nasça **instalável** (ícone na home screen), capaz de **emitir notificações web push** e **funcionar offline** (app shell + cache)? Passe a flag `--pwa`:
+Quer que o app já nasça **instalável** (ícone na home screen), capaz de **emitir notificações web push** e **funcionar offline** (app shell + cache)? Responda `y` quando a CLI perguntar:
 
-```bash
-npx -p tempest-react-sdk create-tempest-app . --pwa
+```text
+Is this app a PWA (installable, offline cache, web push)? (y/N)
 ```
 
-A flag funciona nos dois modos (pasta nova **e** `.`/merge). Ela **sobrepõe** o template PWA por cima do base: tudo do app normal continua igual, mais alguns arquivos novos e alguns sobrescritos.
+A resposta padrão é **não** (Enter mantém o app base). Para não ser perguntado —
+num script, num CI ou porque você já sabe — passe a resposta como flag:
+
+```bash
+npx -p tempest-react-sdk create-tempest-app . --pwa      # PWA, sem perguntar
+npx -p tempest-react-sdk create-tempest-app . --no-pwa   # app base, sem perguntar
+```
+
+Fora de um terminal interativo (stdin ou stdout que não é TTY) a CLI **não
+pergunta**: sem flag, sai o app base, como antes da pergunta existir. `--pwa` e
+`--no-pwa` juntos são recusados.
+
+A escolha funciona nos dois modos (pasta nova **e** `.`/merge). Ela **sobrepõe** o template PWA por cima do base: tudo do app normal continua igual, mais alguns arquivos novos e alguns sobrescritos.
 
 !!! info "Sem `vite-plugin-pwa`, sem Workbox"
     Instalação, push **e** o cache offline são montados com os próprios helpers do SDK (`tempest-react-sdk/sw` + `tempest-react-sdk/vite`) e empacotados por um build dedicado. Nada de dependência extra de PWA — o app PWA usa exatamente as mesmas deps do app base. (Comparação completa vs `vite-plugin-pwa` mais abaixo.)

@@ -4779,12 +4779,18 @@ React precisa repetir — roteamento, estado, cache de dados, formulários,
 autenticação, tema — atrás de <strong>uma só superfície de import</strong>. Você importa tudo
 de <code>"tempest-react-sdk"</code> e nunca precisa colar a integração na mão.</p>
 <div class="admonition info">
-<p class="admonition-title">Só <code>react</code> e <code>react-dom</code> são peer deps</p>
-<p>Quando você instala o SDK, <strong>todo o resto vem junto</strong> automaticamente:
-<code>react-router</code>, <code>zustand</code>, <code>@tanstack/react-query</code>, <code>zod</code>,
-<code>react-hook-form</code>, <code>dexie</code>, <code>lucide-react</code>. São <strong>dependências diretas</strong> do
-SDK. As únicas dependências que <strong>você</strong> precisa garantir são <code>react</code> e
-<code>react-dom</code> — porque o React exige uma única instância no app inteiro.</p>
+<p class="admonition-title">Você instala <code>react</code>, <code>react-dom</code> e <code>react-router</code>; o resto vem junto</p>
+<p>São três <strong>peer dependencies</strong>: o app instala, porque os três carregam
+contexto React, e uma segunda cópia quebra em runtime — o React exige uma
+única instância no app inteiro, e o mesmo vale para o <code>&lt;Router&gt;</code>. O scaffold
+do Passo 1 já as declara.</p>
+<p>Todo o resto vem junto automaticamente: <code>zustand</code>, <code>@tanstack/react-query</code>,
+<code>zod</code>, <code>react-hook-form</code>, <code>dexie</code>, <code>fflate</code> e <code>lucide-react</code> são
+<strong>dependências diretas</strong> do SDK. Não dá para instalar só parte delas, como
+nos extras do pip: o import da raiz alcança todas, e o bundler recusa o app
+se faltar uma. O tree-shaking garante que só entra no seu bundle o que você
+usa. O porquê, medido, está em
+<a href="../architecture/#posso-instalar-so-o-que-uso">Arquitetura — Posso instalar só o que uso?</a>.</p>
 </div>
 <h2 id="passo-1-crie-o-app-com-create-tempest-app">Passo 1 — Crie o app com <code>create-tempest-app</code></h2>
 <p>A CLI oficial de scaffolding <strong>vem dentro do próprio SDK</strong> (é o <code>bin</code> do pacote —
@@ -4895,10 +4901,12 @@ npx<span class="w"> </span>create-tempest-app<span class="w"> </span>.
 </table>
 <div class="admonition tip">
 <p class="admonition-title">Quer um PWA?</p>
-<p>Some <code>--pwa</code> em qualquer um dos modos
-(<code>npx -p tempest-react-sdk create-tempest-app . --pwa</code>) e o scaffold sai com
-service worker, manifest e wiring de web push. Detalhes em
-<a href="../scaffold/">Scaffold</a> e <a href="../pwa/">PWA</a>.</p>
+<p>A CLI pergunta: <code>Is this app a PWA (installable, offline cache, web push)? (y/N)</code>.
+Responda <code>y</code> e o scaffold sai com service worker, manifest e wiring de web
+push; Enter mantém o app base. Para pular a pergunta (script, CI), passe a
+resposta como flag: <code>--pwa</code> ou <code>--no-pwa</code>. Fora de um terminal interativo a
+CLI não pergunta e usa o app base. Detalhes em <a href="../scaffold/">Scaffold</a> e
+<a href="../pwa/">PWA</a>.</p>
 </div>
 <h3 id="fixando-a-versao-do-sdk">Fixando a versão do SDK</h3>
 <p>O app gerado nasce com a dependência <code>tempest-react-sdk</code> <strong>carimbada na mesma
@@ -4910,17 +4918,26 @@ versão da CLI que rodou o scaffold</strong>. Pra escolher essa versão, ponha o
 <p>O SDK envia seu próprio CSS (tokens de cor, tipografia, reset). O app gerado já
 importa pra você em <code>src/main.tsx</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="c1">// src/main.tsx</span>
-<span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">createRoot</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"react-dom/client"</span><span class="p">;</span>
 <span class="k">import</span><span class="w"> </span><span class="s2">"tempest-react-sdk/styles.css"</span><span class="p">;</span>
+
+<span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">StrictMode</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"react"</span><span class="p">;</span>
+<span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">createRoot</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"react-dom/client"</span><span class="p">;</span>
+
 <span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">App</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"@/App"</span><span class="p">;</span>
 
-<span class="nx">createRoot</span><span class="p">(</span><span class="nb">document</span><span class="p">.</span><span class="nx">getElementById</span><span class="p">(</span><span class="s2">"root"</span><span class="p">)</span><span class="o">!</span><span class="p">).</span><span class="nx">render</span><span class="p">(&lt;</span><span class="nt">App</span><span class="w"> </span><span class="p">/&gt;);</span>
+<span class="nx">createRoot</span><span class="p">(</span><span class="nb">document</span><span class="p">.</span><span class="nx">getElementById</span><span class="p">(</span><span class="s2">"root"</span><span class="p">)</span><span class="o">!</span><span class="p">).</span><span class="nx">render</span><span class="p">(</span>
+<span class="w">    </span><span class="p">&lt;</span><span class="nt">StrictMode</span><span class="p">&gt;</span>
+<span class="w">        </span><span class="p">&lt;</span><span class="nt">App</span><span class="w"> </span><span class="p">/&gt;</span>
+<span class="w">    </span><span class="p">&lt;/</span><span class="nt">StrictMode</span><span class="p">&gt;,</span>
+<span class="p">);</span>
 </code></pre></div>
 <div class="admonition warning">
 <p class="admonition-title">É <code>tempest-react-sdk/styles.css</code>, sem <code>/dist/</code></p>
 <p>O import correto é <code>import "tempest-react-sdk/styles.css"</code>. Não use
 <code>tempest-react-sdk/dist/styles.css</code> — esse caminho não é exposto pelo pacote.
-Sem essa linha, os componentes renderizam <strong>sem estilo</strong>.</p>
+Cada componente já traz o próprio CSS, mas esse CSS lê os tokens
+<code>--tempest-*</code> (cor, raio, espaçamento) que <strong>só este arquivo define</strong>: sem
+ele, os componentes perdem tema e espaçamento, e a página fica sem o reset.</p>
 </div>
 <h2 id="passo-3-conheca-os-arquivos-gerados">Passo 3 — Conheça os arquivos gerados</h2>
 <p>O projeto é enxuto de propósito: cada arquivo demonstra <strong>um recurso</strong> que você

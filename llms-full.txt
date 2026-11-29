@@ -600,8 +600,12 @@ tree-shake).
 | `zod` (`^4.6.6`)               | Dep direta          | `parseResponse`, `validateForm`, `zodResolver`, `useZodForm`                             |
 | `react-hook-form`              | Dep direta          | `useZodForm`, `FormField`, inputs mascarados                                             |
 | `dexie`                        | Dep direta          | `createOfflineStore`                                                                     |
+| `fflate`                       | Dep direta          | `createZip`, `writeXlsx`, `compressedStorage`, Whisper (`/speech`)                                  |
 | `lucide-react`                 | Dep direta          | Ícones (`leftIcon`/`rightIcon`)                                                          |
 | `vite`, `@vitejs/plugin-react` | **Peer opcional**   | `createViteConfig` (subpath `tempest-react-sdk/vite`) — já presente em qualquer app Vite |
+| `recharts`, `@tiptap/*`        | **Peer opcional**   | Subpaths `/charts` e `/editor`                                                           |
+| `onnxruntime-web`              | **Peer opcional**   | Subpaths `/vision`, `/tabular` e `/speech`                                               |
+| `@sapphi-red/web-noise-suppressor` | **Peer opcional** | Subpath `/neural`                                                                      |
 
 !!! warning "Por que `react-router` é peer, e não dep direta"
     Ele guarda contexto React. Uma cópia aninhada em
@@ -615,10 +619,40 @@ tree-shake).
     dentro do próprio `react-router` (não existe `react-router-dom` separado).
 
 !!! note "O resto continua dep direta"
-    `zustand`, `zod`, `dexie`, `react-hook-form`, `@tanstack/react-query` e
-    `lucide-react` são dependências diretas — `npm install tempest-react-sdk` já
-    traz tudo, sem você listar nada à mão. Duas cópias dessas custam bytes, não
-    correção.
+    `zustand`, `zod`, `dexie`, `fflate`, `react-hook-form`, `@tanstack/react-query`
+    e `lucide-react` são dependências diretas — `npm install tempest-react-sdk` já
+    traz tudo, sem você listar nada à mão. Para a maioria, duas cópias custam só
+    bytes. `@tanstack/react-query` e `react-hook-form` são a exceção: também
+    carregam contexto, e uma cópia duplicada não enxerga o `QueryClientProvider`
+    ou o `FormProvider` da outra. Os ranges largos fazem o npm deduplicar quase
+    sempre; se o seu app fixar uma versão fora do range, alinhe-a com a do SDK.
+
+### Posso instalar só o que uso?
+
+Não. O npm não tem nada equivalente aos extras do pip
+(`pip install "pacote[auth]"`), e o que mais se aproxima — peer opcional — só
+funciona quando o código que usa a dependência mora num **subpath próprio**. É o
+caso de `recharts` (`/charts`), `@tiptap/*` (`/editor`) e `onnxruntime-web`
+(`/vision`, `/tabular`, `/speech`): quem não importa o subpath nunca chega no
+import, então não precisa instalar.
+
+As dependências diretas são usadas por módulos que saem pelo import da raiz
+(`"tempest-react-sdk"`), e o bundler resolve **todo** import do grafo, inclusive o
+dos módulos que você não usa. Importar só um `Button` com `dexie` e `fflate`
+ausentes quebra o build e o dev server (medido em 29/11/2026, v0.99.0, Vite 8.4.0):
+
+```bash
+npm pack   # na raiz do SDK, com dist/ buildado
+# app Vite 8 limpo: npm install ./tempest-react-sdk-0.99.0.tgz react react-dom react-router vite @vitejs/plugin-react
+rm -rf node_modules/dexie node_modules/fflate
+npx vite build   # Rolldown failed to resolve import "fflate" from ".../dist/utils/compressed-storage.js"
+npx vite         # Failed to resolve import "dexie" from "node_modules/.vite/deps/tempest-react-sdk.js"
+```
+
+Isso não pesa no seu app: o tree-shaking descarta tudo que você não importa, então
+`dexie` só entra no bundle se você usar `createOfflineStore`. O custo de instalar
+todas é só disco no `node_modules`, e três quartos dele é o `lucide-react`, que os
+componentes usam de qualquer jeito.
 
 Adapters de SDKs externos (Sentry, PostHog, GrowthBook, LaunchDarkly) **não**
 são declarados — o caller injeta a instância na factory.
@@ -1397,6 +1431,78 @@ O SDK decodifica a 48 kHz e converte com um sinc janelado por Kaiser (`createSin
 !!! note "Safari"
     `AudioWorklet` e `OfflineAudioContext` existem no Safari, mas nada aqui foi medido no WebKit: os números acima são do Chromium.
 
+## Voz em streaming: `createPcmPlayer` / `usePcmPlayer`
+
+Uma resposta falada não precisa esperar o WAV inteiro. Um servidor de síntese em streaming (o `response_format: "pcm"` com `stream_format: "audio"` da API de fala da OpenAI, ou o tempest-ai) entrega **pedaços de PCM 16-bit little-endian, mono, 24 kHz** conforme sintetiza; o `createPcmPlayer` toca cada pedaço exatamente onde o anterior termina, e o som começa com o primeiro.
+
+### Lendo o corpo da resposta em streaming
+
+```typescript
+import { createPcmPlayer } from "tempest-react-sdk";
+
+const voz = createPcmPlayer({ onEnded: () => console.log("terminou de falar") });
+
+async function falar(texto: string): Promise<void> {
+    await voz.unlock();
+    const resposta = await fetch("/api/openai/v1/audio/speech", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ input: texto, response_format: "pcm", stream_format: "audio" }),
+    });
+    if (!resposta.body) return;
+    const leitor = resposta.body.getReader();
+    for (;;) {
+        const { done, value } = await leitor.read();
+        if (done) break;
+        voz.push(value);
+    }
+    voz.end();
+}
+```
+
+### Recebendo os pedaços por SSE, em base64
+
+```tsx
+import { usePcmPlayer } from "tempest-react-sdk";
+
+interface EventoDeVoz {
+    type: "audio_chunk" | "audio_end";
+    pcm?: string;
+}
+
+function base64ParaBytes(texto: string): Uint8Array {
+    const binario = atob(texto);
+    const bytes = new Uint8Array(binario.length);
+    for (let i = 0; i < binario.length; i += 1) bytes[i] = binario.charCodeAt(i);
+    return bytes;
+}
+
+export function useVozDaResposta(): {
+    aoEnviar: () => Promise<void>;
+    aoEvento: (evento: EventoDeVoz) => void;
+    falando: boolean;
+} {
+    const voz = usePcmPlayer();
+    return {
+        aoEnviar: voz.unlock,
+        aoEvento: (evento) => {
+            if (evento.type === "audio_chunk" && evento.pcm) voz.push(base64ParaBytes(evento.pcm));
+            if (evento.type === "audio_end") voz.end();
+        },
+        falando: voz.playing,
+    };
+}
+```
+
+- **Chame `unlock()` no clique que dispara o pedido** (o botão de enviar). O navegador só deixa o áudio começar a partir de um gesto do usuário, e os pedaços que chegam segundos depois já não são um.
+- **Pedaços de qualquer tamanho**: o corpo chega no tamanho dos pacotes de rede, não de amostras. Um byte ímpar no fim de um pedaço é guardado e juntado ao próximo.
+- **Sem lacuna**: cada pedaço vira um `AudioBuffer` na taxa de entrada (24 kHz por padrão, `PCM_PLAYER_SAMPLE_RATE`; `sampleRate` muda) e começa no fim do anterior. Se o `AudioContext` roda em outra taxa (48 kHz é o comum), o próprio Web Audio reamostra na reprodução — não há reamostrador aqui.
+- **Jitter buffer**: o primeiro pedaço espera `startDelayMs` (`DEFAULT_PCM_START_DELAY_MS`, 100 ms) para já haver áudio na fila. Um pedaço que chega depois de a fila esvaziar começa logo, com uma folga curta, em vez de ser agendado no passado (o navegador cortaria o começo).
+- `end()` diz que não vêm mais pedaços; `onEnded` dispara quando o último terminar. Um `push` depois do `end()` começa uma fala nova.
+- `stop()` corta na hora e descarta o resto, sem `onEnded` — é o "parar" do usuário.
+- `close()` para e fecha o `AudioContext` que o player criou. Um `context` passado nas opções nunca é fechado; `destination` liga a saída a um barramento (por exemplo, um `createAudioBus`).
+- `usePcmPlayer` só cria o `AudioContext` no primeiro `push` ou `unlock` e o fecha no unmount. Os callbacks são lidos na hora da chamada, então passar uma função nova a cada render é seguro.
+
 ## Recap
 
 - `playAudio(src, options)` — som one-off no player compartilhado; retorna `null` se o autoplay foi bloqueado. `stopAudio()` para esse player.
@@ -1414,6 +1520,7 @@ O SDK decodifica a 48 kHz e converte com um sinc janelado por Kaiser (`createSin
 - `setAudioOutput` / `isAudioOutputSelectionSupported` — roteamento de saída, só Chromium.
 - `createAudioBus` / `useAudioBus` — ganho **acima de 100%**, limiter depois da soma e `setSinkId`; `attach()` traz a âncora do crbug.687574 que impede o grafo mudo no Chrome.
 - PCM para modelos: `decodeAudioToPcm` (arquivo) e `createPcmStream` (microfone) entregam mono 16 kHz com o mesmo reamostrador; sob o CSP do `tempestCsp()`, passe `workletUrl` de `tempest-react-sdk/pcm-worklet.js?url`.
+- Voz em streaming: `createPcmPlayer` / `usePcmPlayer` tocam PCM 16-bit mono 24 kHz pedaço a pedaço, sem lacuna; `unlock()` no clique de enviar.
 
 ## Veja também
 
@@ -6770,12 +6877,13 @@ O catálogo foi dividido por categoria para facilitar navegação. Cada arquivo 
 ## Categorias
 
 - **[Entrada de dados](./components/inputs.md)** — Input, Textarea, Select, Combobox, MultiSelect, Checkbox, Radio/RadioGroup, Switch, ChipInput, SearchBar, DatePicker, DateRangePicker, TimePicker, FileUpload, Dropzone, Slider, RangeSlider, RatingStars, PinInput, PasswordInput, StepperInput, Form\*, ImageCropper, SignaturePad
-- **[Ação](./components/actions.md)** — Button, FloatingActionButton, Tooltip, DropdownMenu, Popover, ConfirmDialog, InstallButton, InstallBanner
+- **[Ação](./components/actions.md)** — Button, FloatingActionButton, Tooltip, DropdownMenu, Popover, ConfirmDialog, InstallButton, InstallBanner, PostInstallPrompt, ShareButton, ShareActions
 - **[Navegação](./components/navigation.md)** — Navbar, AppBar, Sidebar, NavigationRail, BottomNavigation, Tabs, Stepper, Breadcrumbs, Pagination, SegmentedControl
 - **[Overlay](./components/overlay.md)** — Modal, Drawer, BottomSheet, ModalsManager, Lightbox
-- **[Layout](./components/layout.md)** — AppShell, Page, Container, Stack, Grid, Divider, Spacer, Center, AspectRatio, SafeArea, Show, Hide
-- **[Dados](./components/data.md)** — Table, VirtualList, VirtualTable, DataTable, ListTile, Accordion, Timeline, TreeView, Sparkline
-- **[Status & feedback](./components/feedback.md)** — Alert, Banner, Badge, Tag, Stat, Progress, NProgress, Spinner, Skeleton, RefreshIndicator, Toast, EmptyState, ErrorState, OfflineIndicator, SyncStatusBadge, StorageUsage, UpdatePrompt
+- **[Layout](./components/layout.md)** — AppShell, Footer, Page, Container, Stack, Grid, Divider, Spacer, Center, AspectRatio, SafeArea, Show, Hide, SectionHeader/Section
+- **[Dados](./components/data.md)** — Table, VirtualList, VirtualTable, DataTable, ListTile, Accordion, Timeline, TreeView, Sparkline, BarList
+- **[Status & feedback](./components/feedback.md)** — Alert, Banner, Badge, Tag, Stat, Progress, NProgress, Spinner, Skeleton, RefreshIndicator, Toast, EmptyState, ErrorState, OfflineIndicator, SyncStatusBadge, StorageUsage, UpdatePrompt, PerfHud, NotificationCenter (em [Web Push](./push.md#inbox-na-aplicacao-notificationcenter))
+- **Mídia & captura** — AudioPlayer, AudioRecorder (em [Áudio](./audio.md)), VideoPlayer, BarcodeScanner (em [Captura do dispositivo](./device-capture.md))
 - **[Identidade & micro](./components/identity.md)** — Avatar, AvatarGroup, Card, Kbd
 - **[Utilitários & headless](./components/utility.md)** — CopyButton, RelativeTime, Money, TruncateText, VisuallyHidden, Reveal, Portal, ClickOutside, ConditionalWrapper, For, ErrorText, Image, DataList, DescriptionList, CodeBlock, QRCode
 - **[Telas de autenticação](./components/auth-screens.md)** — AuthPage, AuthForm, LoginForm, SignUpForm, ForgotPasswordForm, ResetPasswordForm
@@ -8554,6 +8662,7 @@ import { Markdown } from "tempest-react-sdk";
 | `highlightCode` | `boolean` | `true` | Código cercado via `CodeBlock` (copiar, número de linha). |
 | `showLineNumbers` | `boolean` | `false` | Número de linha no código cercado. |
 | `linkProps` | `AnchorHTMLAttributes` | — | Props extras em **todo** link. |
+| `locale` | `"pt-BR" \| "en"` | — | Idioma das palavras que o documento acrescenta: o botão de copiar e o nome de cada `CodeBlock`, e o nome da tabela que rola. O `AIChat`/`AIChatTurn` repassa o `locale` dele. |
 
 !!! danger "A segurança é estrutural, não uma promessa de escape"
     `dangerouslySetInnerHTML` **não existe** neste componente. O parser produz uma árvore de nós e o render vira elementos React — e um filho de React só pode ser texto. Então `<script>alert(1)</script>` num comentário renderiza como os caracteres que a pessoa digitou, e `<img src=x onerror=...>` também.
@@ -9871,7 +9980,7 @@ export function ForgotPasswordScreen() {
 | `back` | `string \| { to?, label?, onClick? }` | — | Botão voltar. String é a rota; objeto troca o texto ou usa só `onClick`. |
 | `footer` | `ReactNode` | — | Conteúdo abaixo do formulário, dentro da folha/card. |
 | `headingLevel` | `1`–`6` | `1` | Nível do heading do `title`. |
-| `as` | `"main" \| "div"` | `"main"` | Elemento raiz. Use `"div"` dentro de um layout que já tem `<main>`. |
+| `as` | `"main" \| "div"` | `"main"` (`"div"` dentro do `AppShell`) | Elemento raiz. Dentro do `AppShell` já vira `<div>`; use `"div"` em outro layout que já tem `<main>`. |
 
 ### `aside.background` aceita qualquer CSS
 
@@ -13537,7 +13646,7 @@ Shell completo + primitivos de espaçamento + utilitários responsivos.
 
 Os componentes de layout não desenham conteúdo — eles **organizam o espaço**. Há três níveis:
 
-1. **Shell de aplicação** (`AppShell` + `Page` + `Container`) — a moldura responsiva que segura navbar, sidebar/bottom-nav, header e conteúdo.
+1. **Shell de aplicação** (`AppShell` + `Footer` + `Page` + `Container`) — a moldura responsiva que segura navbar, sidebar/bottom-nav, header, conteúdo e rodapé.
 2. **Primitivos de espaçamento** (`Stack`, `Grid`, `Divider`, `Spacer`, `Center`, `AspectRatio`) — flex/grid declarativos sem você escrever CSS.
 3. **Utilitários responsivos** (`SafeArea`, `<Show>`/`<Hide>`, `ResponsiveValue`) — adaptam o layout por breakpoint e respeitam notches/barras do sistema.
 
@@ -13643,6 +13752,163 @@ porque esses overlays costumam ser renderizados ao lado do `AppShell`, não dent
     sidebar, no mobile o app fica sem navegação nenhuma. Ou passe `bottomNav`,
     ou abra a mesma lista num `<Drawer>` a partir de um botão no `Navbar`.
 
+## `Footer`
+
+<!-- gallery:footer -->
+[![Footer na gallery](../assets/gallery/footer.webp)](../gallery.md)
+
+*Seção `footer` da [gallery](../gallery.md) — rode localmente para interagir.*
+<!-- /gallery -->
+
+**Quando usar:** o rodapé da aplicação — marca, colunas de links, redes sociais e a
+linha de copyright. Para o rodapé de um bloco (ações de um `Card`, paginação de uma
+`Page`, botões de um `Modal`), use o slot `footer` do próprio bloco.
+
+```tsx
+import { Footer, type FooterColumn } from "tempest-react-sdk";
+
+const COLUNAS: FooterColumn[] = [
+    {
+        title: "Produto",
+        links: [
+            { label: "Preços", href: "/precos" },
+            { label: "Novidades", href: "/novidades" },
+        ],
+    },
+    {
+        title: "Empresa",
+        links: [
+            { label: "Sobre", href: "/sobre" },
+            { label: "Contato", href: "mailto:contato@tempest.dev" },
+        ],
+    },
+    {
+        title: "Legal",
+        links: [
+            { label: "Termos de uso", href: "/termos" },
+            { label: "Privacidade", href: "/privacidade" },
+        ],
+    },
+];
+
+export function Rodape() {
+    return (
+        <Footer
+            brand={
+                <>
+                    <strong>Tempest</strong>
+                    <p>Ferramentas para times que entregam.</p>
+                </>
+            }
+            columns={COLUNAS}
+            social={<a href="https://github.com/tempest">GitHub</a>}
+            bottom={<small>© 2026 Tempest. Todos os direitos reservados.</small>}
+        />
+    );
+}
+```
+
+O que você ganha sem escrever nada:
+
+- **Landmark.** A raiz é um `<footer>` — o `contentinfo` que o leitor de tela lista
+  junto com `banner` e `main`.
+- **Cada coluna é uma navegação com nome.** O `title` vira `<h2>` e nomeia o `<nav>`
+  por `aria-labelledby`: a lista de landmarks lê "Produto, navegação", não três
+  navegações sem nome.
+- **Responsivo.** As colunas ficam lado a lado a partir de 640px e empilham numa
+  coluna só abaixo disso, onde duas colunas de 150px quebrariam quase todo rótulo.
+- **Safe area.** O padding de baixo soma `env(safe-area-inset-bottom)`: a última
+  linha não fica sob o indicador de home do iPhone.
+- **`href` vetado.** Um link vindo da API com `javascript:` vira texto puro, como no
+  `Breadcrumbs` e no `NavigationMenu` — nunca chega ao DOM como `href` clicável.
+
+### Com o roteador do app
+
+Num SPA, um `<a href>` puro recarrega o documento inteiro. Passe `onSelect` e o
+clique simples vai para o seu roteador; ctrl-clique e botão do meio continuam com o
+browser, então "abrir em nova aba" segue funcionando:
+
+```tsx
+import { useNavigate } from "react-router";
+import { Footer } from "tempest-react-sdk";
+
+export function RodapeRoteado() {
+    const navigate = useNavigate();
+    return (
+        <Footer
+            columns={[
+                {
+                    title: "Ajuda",
+                    links: [
+                        { label: "Central", href: "/ajuda", onSelect: () => navigate("/ajuda") },
+                    ],
+                },
+            ]}
+            bottom={<small>© 2026 Tempest</small>}
+        />
+    );
+}
+```
+
+### Dentro do `AppShell`
+
+Passe o `Footer` no slot `footer`. O `AppShell` envolve o slot num `<footer>` — é o
+que dá o landmark até a um conteúdo simples como `<small>© 2026</small>` —, e o
+`Footer` percebe isso e renderiza a própria raiz como `<div>`. Resultado: **um**
+`contentinfo` e nenhum `<footer>` dentro de `<footer>`.
+
+```tsx
+import { AppShell, Footer, Navbar } from "tempest-react-sdk";
+
+export function App() {
+    return (
+        <AppShell
+            navbar={<Navbar logo={<strong>Tempest</strong>} />}
+            footer={<Footer tone="inverse" bottom={<small>© 2026 Tempest</small>} />}
+        >
+            <h1>Início</h1>
+        </AppShell>
+    );
+}
+```
+
+!!! warning "Não passe um `<footer>` cru no slot"
+    O slot já é o `<footer>`. Um `<footer>` seu dentro dele fica aninhado — HTML
+    inválido e dois `contentinfo`, que o axe acusa
+    (`landmark-no-duplicate-contentinfo`). Passe o conteúdo ou o `<Footer>`.
+
+### `tone` e `bordered`
+
+Os mesmos nomes e valores do [`Navbar`](./navigation.md#navbar), para o rodapé
+combinar com a barra do topo na mesma palavra:
+
+- `"surface"` (default) — superfície da página; links em `--tempest-text-muted`.
+- `"primary"` — fundo da marca. Links (os das colunas e os que você põe em `bottom`
+  e `social`), títulos e o anel de foco seguem a tinta (`currentColor`): o texto
+  esmaecido, a cor de link e o anel do tema não alcançam contraste sobre o azul da
+  marca. Uma regra de `a` do próprio app fora de `@layer` (`.conteudo a { color: … }`)
+  vence a camada `tempest.components` e repinta esses links — no tom `primary`, limite
+  essa regra ao conteúdo e deixe o rodapé de fora.
+- `"inverse"` — superfície inversa (`data-tempest-tone="inverse"`); exige
+  `tempest-react-sdk/styles/inverse.css` ou `createTheme({ inverse })`.
+- `"transparent"` — sem fundo; o texto herda.
+
+`bordered` (default `true`) desenha a borda de **cima**, o espelho da borda de baixo
+do `Navbar`.
+
+| Prop       | Tipo                                                   | Default     |
+| ---------- | ------------------------------------------------------ | ----------- |
+| `brand`    | `ReactNode`                                            | —           |
+| `columns`  | `FooterColumn[]`                                       | —           |
+| `social`   | `ReactNode`                                            | —           |
+| `bottom`   | `ReactNode`                                            | —           |
+| `children` | `ReactNode` (layout livre, entre colunas e linha final) | —           |
+| `tone`     | `"surface" \| "primary" \| "inverse" \| "transparent"` | `"surface"` |
+| `bordered` | `boolean`                                              | `true`      |
+
+`FooterColumn` é `{ title: ReactNode; links: FooterLink[] }` e `FooterLink` é
+`{ label: ReactNode; href: string; onSelect?: () => void }`.
+
 ## `Page`
 
 Page wrapper com header (`eyebrow` + `title` + `description` + `actions`) + `toolbar` + `content` + `footer`.
@@ -13692,6 +13958,20 @@ export function PedidosPage() {
     );
 }
 ```
+
+!!! info "Um `<main>` só na página"
+    O `Page` é o `<main>` da página (o landmark que o leitor de tela usa para
+    "pular para o conteúdo"). Dentro do [`AppShell`](#appshell), cuja área de
+    conteúdo já é o `<main>`, ele se renderiza como `<div>` sozinho, então
+    `<AppShell><Page title="…" /></AppShell>` sai com um `<main>` só. Isso vale
+    também quando o `Page` está dentro de um componente seu.
+
+    Sob outro layout que já tenha `<main>` — o `RootLayout` do scaffold, por
+    exemplo —, passe `as="div"`: o SDK não tem como ver um `<main>` escrito à mão.
+
+    ```tsx
+    <Page as="div" title="Pedidos">…</Page>
+    ```
 
 | Prop          | Tipo        | Default |
 | ------------- | ----------- | ------- |
@@ -14153,7 +14433,7 @@ Falls back para o último valor definido por breakpoint cascading.
 ## A11y geral
 
 - `Page.title` é `<h1>` — apenas um por página para hierarquia correta. As seções abaixo dele usam `SectionHeader` (`<h2>` por default) dentro de `Section`, que vira `region` com nome.
-- `AppShell` envolve em `<main>` semântico.
+- `AppShell` envolve o conteúdo em `<main>` semântico e o slot `footer` em `<footer>` (`contentinfo`); um [`Footer`](#footer) passado ali vira `<div>`, então o landmark é um só.
 - `<Show>`/`<Hide>` renderizam `null` no servidor + ajustam no client (no SEO impact, primeira tinta pode flickerizar).
 
 ## Resumo
@@ -15517,6 +15797,7 @@ import { CopyButton } from "tempest-react-sdk";
 | `timeout`  | `number` (ms) | `2000`              | Quanto tempo o estado "copiado" fica ativo.                  |
 | `children` | `ReactNode`   | `"Copy"`/`"Copied"` | Label fixo nos dois estados; sem `children` o texto alterna. |
 | `onCopied` | `() => void`  | —                   | Chamado após escrita bem-sucedida.                           |
+| `locale`   | `"pt-BR" \| "en"` | `"en"`         | Idioma do label padrão: `"pt-BR"` mostra `"Copiar"`/`"Copiado"`. Ignorado com `children`. |
 
 Estende `ButtonHTMLAttributes`. Falha de clipboard é silenciada; o timer é limpo no unmount.
 
@@ -15880,6 +16161,7 @@ import { CodeBlock } from "tempest-react-sdk";
 | `maxHeight`       | `number \| string`  | —       | Limita a altura; o corpo rola.                               |
 | `wrap`            | `boolean`           | `false` | Quebra linha em vez de rolar na horizontal.                  |
 | `label`           | `string`            | —       | Nome acessível da região.                                    |
+| `locale`          | `"pt-BR" \| "en"`   | —       | Idioma do botão de copiar e do nome acessível. Omitido, mantém o comportamento anterior (nome em português, botão `"Copy"`); passe-o para os dois no mesmo idioma. |
 
 Gramáticas: `typescript` · `javascript` · `tsx` · `jsx` · `json` · `css` · `html` · `bash` · `python` · `sql`, com apelidos (`ts`, `js`, `sh`, `py`, `scss`, `xml`, `shell`, `zsh`, `jsonc`…).
 
@@ -20724,10 +21006,25 @@ function AddressForm() {
 
 Sem backend — usa `https://viacep.com.br/ws/<cep>/json/`.
 
-!!! note "Dois tipos de falha"
-    `viacep.error` é setado tanto pra **CEP com formato inválido** (≠ 8 dígitos, sem
-    chamada de rede) quanto pra **CEP não encontrado** (a API respondeu `{ erro: true }`).
-    Em ambos `lookup` resolve com `null` — sempre cheque o retorno antes de usar.
+!!! note "Três tipos de falha"
+    `viacep.error` é sempre uma de três mensagens fixas, que dá para mostrar direto ao
+    usuário, e `viacep.errorCode` diz qual foi:
+
+    | `errorCode`     | Quando                                                              | `error`                                          |
+    | --------------- | ------------------------------------------------------------------- | ------------------------------------------------ |
+    | `"invalid"`     | CEP sem 8 dígitos; nenhuma requisição sai                           | `CEP inválido.`                                  |
+    | `"not-found"`   | A API respondeu `{ erro: true }`                                    | `CEP não encontrado.`                            |
+    | `"unavailable"` | Rede caiu, o ViaCEP respondeu fora de 2xx ou o corpo não era JSON   | `Serviço de CEP indisponível. Tente novamente.`  |
+
+    Nos três, `lookup` resolve com `null` e `data` fica `null`: sempre cheque o
+    retorno antes de usar. Decida pelo `errorCode`, não comparando o texto.
+
+!!! info "Só a última consulta vale"
+    Cada `lookup` aborta a requisição anterior (`AbortController`) e descarta a
+    resposta dela: se o usuário corrige o CEP antes de o primeiro responder, o
+    endereço do CEP antigo nunca sobrescreve o novo. A chamada descartada resolve
+    com `null`. `reset()` e o unmount do componente abortam a requisição em voo do
+    mesmo jeito.
 
 !!! tip "Dispare no `onBlur`, não a cada tecla"
     `lookup` faz uma requisição HTTP. Chame quando o campo perde foco (`onBlur`) ou
@@ -21409,74 +21706,75 @@ Cada seção é um arquivo em [`examples/gallery/src/sections/`](https://github.
 | --- | --- | --- | --- |
 | 1 | Buttons | `#buttons` | Componentes |
 | 2 | Layout (AppShell · Page · Container) | `#layout` | Componentes |
-| 3 | Navbar · Sidebar · Bottom nav | `#nav-extra` | Componentes |
-| 4 | Inputs avançados (Date · Pin · Slider) | `#inputs-extra` | Componentes |
-| 5 | Alert · Timeline · BottomSheet | `#feedback-extra` | Componentes |
-| 6 | Headless & render-props | `#headless` | Componentes |
-| 7 | Form fields | `#form-fields` | Componentes |
-| 8 | Checkbox · Radio · Switch | `#form-primitives` | Componentes |
-| 9 | Toggle · Rating · Range · Combobox | `#inputs-advanced` | Componentes |
-| 10 | Badges · Cards · Skeleton | `#feedback` | Componentes |
-| 11 | Stat · Tag · Money · Banner | `#data-display` | Componentes |
-| 12 | Avatar · Image · Carousel | `#display-media` | Componentes |
-| 13 | Modal & Toast | `#modal` | Componentes |
-| 14 | Popover · Dropdown · HoverCard | `#overlays` | Componentes |
-| 15 | Accordion · Collapsible · Scroll | `#disclosure` | Componentes |
-| 16 | AppBar · Tabs · Tooltip · Drawer | `#navigation` | Componentes |
-| 17 | Stepper · Progress · VirtualList | `#advanced` | Componentes |
-| 18 | TreeView · Wizard | `#hierarchy-flow` | Componentes |
-| 19 | SignaturePad · Lightbox · AvatarGroup | `#capture-media` | Componentes |
-| 20 | ImageCropper (recorte) | `#image-cropper` | Componentes |
-| 21 | Table & Pagination | `#table` | Componentes |
-| 22 | DataTable | `#data-table` | Componentes |
-| 23 | VirtualTable (40k linhas) | `#virtual-table` | Componentes |
-| 24 | Scheduler (agenda) | `#scheduler` | Componentes |
-| 25 | BarList (distribuição ranqueada) | `#bar-list` | Componentes |
-| 26 | Sparkline (mini-gráfico inline) | `#sparkline` | Componentes |
-| 27 | QRCode | `#qrcode` | Componentes |
-| 28 | Chat | `#chat` | Componentes |
-| 29 | AIChat | `#aichat` | Componentes |
-| 30 | Mesh WebRTC (createPeerMesh) | `#peer-mesh` | Componentes |
-| 31 | Cadeia de voz (microfone) | `#voice-chain` | Componentes |
-| 32 | VideoPlayer | `#video-player` | Componentes |
-| 33 | Áudio (gravação) | `#audio-capture` | Componentes |
-| 34 | Captura de dispositivo | `#device-capture` | Componentes |
-| 35 | Dashboard (CSS) | `#dashboard-layout` | Componentes |
-| 36 | FilterBar & FilterPanel | `#filterbar` | Componentes |
-| 37 | Markdown | `#markdown` | Componentes |
-| 38 | Masonry | `#masonry` | Componentes |
-| 39 | Reveal | `#reveal` | Componentes |
-| 40 | Tour | `#tour` | Componentes |
-| 41 | Transfer | `#transfer` | Componentes |
-| 42 | CodeBlock | `#codeblock` | Componentes |
-| 43 | Material (ListTile · FAB · Rail) | `#material` | Componentes |
-| 44 | Forms (zod) | `#forms` | Componentes |
-| 45 | Telas de autenticação | `#auth-screens` | Componentes |
-| 46 | BR Forms (CPF/CNPJ/CEP) | `#br-forms` | Componentes |
-| 47 | Hooks — estado | `#hooks-state` | Hooks |
-| 48 | Hooks — DOM & timing | `#hooks-dom` | Hooks |
-| 49 | Network · Clipboard · Share | `#meta` | Hooks |
-| 50 | Formatters | `#utils` | Hooks |
-| 51 | HTTP client | `#recipe-http` | Receitas |
-| 52 | Upload resumível (tus) | `#recipe-resumable-upload` | Receitas |
-| 53 | Passkeys (WebAuthn) | `#recipe-passkeys` | Receitas |
-| 54 | Data fetching (TanStack Query) | `#recipe-query` | Receitas |
-| 55 | Tempo real (WebSocket) | `#recipe-realtime` | Receitas |
-| 56 | Geolocalização (mapas & trajetória) | `#geo` | Receitas |
-| 57 | Mapa do Brasil (UF + cidades) | `#brazil-map` | Receitas |
-| 58 | Pagamentos BR (Pix · boleto · NFe) | `#br-payments` | Receitas |
-| 59 | Checkout (Pix e cartão · Mercado Pago) | `#payments-checkout` | Receitas |
-| 60 | Auth & Access Control | `#recipe-auth` | Receitas |
-| 61 | SSE · Push · Audio | `#integrations` | Receitas |
-| 62 | NotificationCenter (inbox) | `#notification-center` | Receitas |
-| 63 | PWA: Install · Push | `#pwa` | Receitas |
-| 64 | Desempenho: etapas · CPU · bateria | `#perf` | Receitas |
-| 65 | Store (Zustand) | `#foundation` | Fundação |
-| 66 | Escalas contínuas (heatmap) | `#dataviz-scales` | Fundação |
-| 67 | createTheme · presets · tokens de gráfico | `#theme-factory` | Fundação |
-| 68 | Ícones por slug (/icons) | `#icons` | Fundação |
-| 69 | utilities.css (camada opt-in) | `#utilities-css` | Fundação |
-| 70 | Tema + i18n | `#theme-i18n` | Fundação |
+| 3 | Footer | `#footer` | Componentes |
+| 4 | Navbar · Sidebar · Bottom nav | `#nav-extra` | Componentes |
+| 5 | Inputs avançados (Date · Pin · Slider) | `#inputs-extra` | Componentes |
+| 6 | Alert · Timeline · BottomSheet | `#feedback-extra` | Componentes |
+| 7 | Headless & render-props | `#headless` | Componentes |
+| 8 | Form fields | `#form-fields` | Componentes |
+| 9 | Checkbox · Radio · Switch | `#form-primitives` | Componentes |
+| 10 | Toggle · Rating · Range · Combobox | `#inputs-advanced` | Componentes |
+| 11 | Badges · Cards · Skeleton | `#feedback` | Componentes |
+| 12 | Stat · Tag · Money · Banner | `#data-display` | Componentes |
+| 13 | Avatar · Image · Carousel | `#display-media` | Componentes |
+| 14 | Modal & Toast | `#modal` | Componentes |
+| 15 | Popover · Dropdown · HoverCard | `#overlays` | Componentes |
+| 16 | Accordion · Collapsible · Scroll | `#disclosure` | Componentes |
+| 17 | AppBar · Tabs · Tooltip · Drawer | `#navigation` | Componentes |
+| 18 | Stepper · Progress · VirtualList | `#advanced` | Componentes |
+| 19 | TreeView · Wizard | `#hierarchy-flow` | Componentes |
+| 20 | SignaturePad · Lightbox · AvatarGroup | `#capture-media` | Componentes |
+| 21 | ImageCropper (recorte) | `#image-cropper` | Componentes |
+| 22 | Table & Pagination | `#table` | Componentes |
+| 23 | DataTable | `#data-table` | Componentes |
+| 24 | VirtualTable (40k linhas) | `#virtual-table` | Componentes |
+| 25 | Scheduler (agenda) | `#scheduler` | Componentes |
+| 26 | BarList (distribuição ranqueada) | `#bar-list` | Componentes |
+| 27 | Sparkline (mini-gráfico inline) | `#sparkline` | Componentes |
+| 28 | QRCode | `#qrcode` | Componentes |
+| 29 | Chat | `#chat` | Componentes |
+| 30 | AIChat | `#aichat` | Componentes |
+| 31 | Mesh WebRTC (createPeerMesh) | `#peer-mesh` | Componentes |
+| 32 | Cadeia de voz (microfone) | `#voice-chain` | Componentes |
+| 33 | VideoPlayer | `#video-player` | Componentes |
+| 34 | Áudio (gravação) | `#audio-capture` | Componentes |
+| 35 | Captura de dispositivo | `#device-capture` | Componentes |
+| 36 | Dashboard (CSS) | `#dashboard-layout` | Componentes |
+| 37 | FilterBar & FilterPanel | `#filterbar` | Componentes |
+| 38 | Markdown | `#markdown` | Componentes |
+| 39 | Masonry | `#masonry` | Componentes |
+| 40 | Reveal | `#reveal` | Componentes |
+| 41 | Tour | `#tour` | Componentes |
+| 42 | Transfer | `#transfer` | Componentes |
+| 43 | CodeBlock | `#codeblock` | Componentes |
+| 44 | Material (ListTile · FAB · Rail) | `#material` | Componentes |
+| 45 | Forms (zod) | `#forms` | Componentes |
+| 46 | Telas de autenticação | `#auth-screens` | Componentes |
+| 47 | BR Forms (CPF/CNPJ/CEP) | `#br-forms` | Componentes |
+| 48 | Hooks — estado | `#hooks-state` | Hooks |
+| 49 | Hooks — DOM & timing | `#hooks-dom` | Hooks |
+| 50 | Network · Clipboard · Share | `#meta` | Hooks |
+| 51 | Formatters | `#utils` | Hooks |
+| 52 | HTTP client | `#recipe-http` | Receitas |
+| 53 | Upload resumível (tus) | `#recipe-resumable-upload` | Receitas |
+| 54 | Passkeys (WebAuthn) | `#recipe-passkeys` | Receitas |
+| 55 | Data fetching (TanStack Query) | `#recipe-query` | Receitas |
+| 56 | Tempo real (WebSocket) | `#recipe-realtime` | Receitas |
+| 57 | Geolocalização (mapas & trajetória) | `#geo` | Receitas |
+| 58 | Mapa do Brasil (UF + cidades) | `#brazil-map` | Receitas |
+| 59 | Pagamentos BR (Pix · boleto · NFe) | `#br-payments` | Receitas |
+| 60 | Checkout (Pix e cartão · Mercado Pago) | `#payments-checkout` | Receitas |
+| 61 | Auth & Access Control | `#recipe-auth` | Receitas |
+| 62 | SSE · Push · Audio | `#integrations` | Receitas |
+| 63 | NotificationCenter (inbox) | `#notification-center` | Receitas |
+| 64 | PWA: Install · Push | `#pwa` | Receitas |
+| 65 | Desempenho: etapas · CPU · bateria | `#perf` | Receitas |
+| 66 | Store (Zustand) | `#foundation` | Fundação |
+| 67 | Escalas contínuas (heatmap) | `#dataviz-scales` | Fundação |
+| 68 | createTheme · presets · tokens de gráfico | `#theme-factory` | Fundação |
+| 69 | Ícones por slug (/icons) | `#icons` | Fundação |
+| 70 | utilities.css (camada opt-in) | `#utilities-css` | Fundação |
+| 71 | Tema + i18n | `#theme-i18n` | Fundação |
 <!-- /gallery -->
 
 ## Matriz de variantes
@@ -21548,7 +21846,7 @@ Cada exemplo aparece **lado a lado com o código-fonte** (botão "Copiar"), ent�
 gallery é também uma referência copia-e-cola. Capturas do app rodando:
 
 <!-- gallery:screenshots -->
-Cada seção tem a própria captura ao lado do componente que documenta; os pares abaixo são aqueles em que o tema é o assunto. As 80 imagens são regeneradas por `npm run docs:shots`.
+Cada seção tem a própria captura ao lado do componente que documenta; os pares abaixo são aqueles em que o tema é o assunto. As 81 imagens são regeneradas por `npm run docs:shots`.
 
 ### Buttons
 
@@ -21617,7 +21915,7 @@ Cada seção tem a própria captura ao lado do componente que documenta; os pare
   o papel de Storybook.
 - Rode com `npm run build` na raiz, depois `npm run dev` em `examples/gallery`
   (porta `5173`).
-- 70 seções cobrem componentes, overlays, mídia/imagens, inputs avançados,
+- 71 seções cobrem componentes, overlays, mídia/imagens, inputs avançados,
   DataTable, store, tema/i18n, integrações ao vivo, PWA e utils — cada exemplo
   com código copia-e-cola ao lado. A tabela acima sai do registry, então não
   envelhece.
@@ -26391,7 +26689,7 @@ import "tempest-react-sdk/styles.css";
 **`react`**, **`react-dom`** e **`react-router`** (`^7 || ^8`) são peer
 dependencies — os três carregam contexto React, e uma segunda cópia quebra em
 runtime. Todo o resto — `zustand`, `@tanstack/react-query`, `zod`,
-`react-hook-form`, `dexie`, `lucide-react` — é **dependência direta**, instalada
+`react-hook-form`, `dexie`, `fflate`, `lucide-react` — é **dependência direta**, instalada
 automaticamente com o SDK e externalizada no bundle (seu bundler faz tree-shake
 do que não usar). Detalhes em [Arquitetura](architecture.md).
 
@@ -32644,8 +32942,8 @@ receita [Lista paginada com busca e ordenação](search-list.md).
     `npx create-tempest-app .`. A CLI gera `src/` e as configs no diretório atual,
     **preserva** os arquivos que já existem e mescla o `package.json`.
 
-    Para um app instalável, com service worker e push, acrescente `--pwa`:
-    `npx -p tempest-react-sdk create-tempest-app . --pwa`. Detalhes em
+    Para um app instalável, com service worker e push, responda `y` quando a CLI
+    perguntar se o app é PWA (ou passe `--pwa`). Detalhes em
     [Modo PWA](../scaffold.md#modo-pwa-pwa).
 
 ## Recap
@@ -43205,13 +43503,25 @@ O `configureApiAuth` no fim liga a store ao cliente HTTP: o `lib/api.ts` não im
 
 ## Modo PWA (`--pwa`)
 
-Quer que o app já nasça **instalável** (ícone na home screen), capaz de **emitir notificações web push** e **funcionar offline** (app shell + cache)? Passe a flag `--pwa`:
+Quer que o app já nasça **instalável** (ícone na home screen), capaz de **emitir notificações web push** e **funcionar offline** (app shell + cache)? Responda `y` quando a CLI perguntar:
 
-```bash
-npx -p tempest-react-sdk create-tempest-app . --pwa
+```text
+Is this app a PWA (installable, offline cache, web push)? (y/N)
 ```
 
-A flag funciona nos dois modos (pasta nova **e** `.`/merge). Ela **sobrepõe** o template PWA por cima do base: tudo do app normal continua igual, mais alguns arquivos novos e alguns sobrescritos.
+A resposta padrão é **não** (Enter mantém o app base). Para não ser perguntado —
+num script, num CI ou porque você já sabe — passe a resposta como flag:
+
+```bash
+npx -p tempest-react-sdk create-tempest-app . --pwa      # PWA, sem perguntar
+npx -p tempest-react-sdk create-tempest-app . --no-pwa   # app base, sem perguntar
+```
+
+Fora de um terminal interativo (stdin ou stdout que não é TTY) a CLI **não
+pergunta**: sem flag, sai o app base, como antes da pergunta existir. `--pwa` e
+`--no-pwa` juntos são recusados.
+
+A escolha funciona nos dois modos (pasta nova **e** `.`/merge). Ela **sobrepõe** o template PWA por cima do base: tudo do app normal continua igual, mais alguns arquivos novos e alguns sobrescritos.
 
 !!! info "Sem `vite-plugin-pwa`, sem Workbox"
     Instalação, push **e** o cache offline são montados com os próprios helpers do SDK (`tempest-react-sdk/sw` + `tempest-react-sdk/vite`) e empacotados por um build dedicado. Nada de dependência extra de PWA — o app PWA usa exatamente as mesmas deps do app base. (Comparação completa vs `vite-plugin-pwa` mais abaixo.)
@@ -44092,8 +44402,7 @@ const SEM_FALA_MS = 15_000;
 let vadCarregado: Promise<SileroVad> | undefined;
 
 export function carregarVad(): Promise<SileroVad> {
-    vadCarregado ??= loadSileroVad({ modelUrl: "/models/silero_vad.onnx" });
-    return vadCarregado;
+    return (vadCarregado ??= loadSileroVad({ modelUrl: "/models/silero_vad.onnx" }));
 }
 
 export async function gravarAteCalar(): Promise<Blob | null> {
@@ -45426,7 +45735,7 @@ o app não alcança.
     faz.
 
 !!! info "`styles.css` continua publicado — e overrides do app vencem sempre via `@layer`"
-    Uma linha, todos os 138 componentes, e nada quebra. Como `styles.css` e os
+    Uma linha, todos os 140 componentes, e nada quebra. Como `styles.css` e os
     `styles/component/*.css` são arquivos distintos, o CSS do componente pode entrar
     no documento depois do CSS do seu app (por exemplo, numa rota lazy). Para que uma
     classe sua passada em `className` ou `wrapperClassName` sempre vença com a mesma
@@ -45748,7 +46057,7 @@ Aliases:
     build medido duas vezes não devolve sempre a mesma contagem. Medido: 87 e
     depois 88 nós de `color-contrast` em `incomplete`, sem nada mudar entre as
     duas execuções. É um ratchet, não uma allowlist: a gallery
-    renderiza 70 seções de demo e carrega dívida real de acessibilidade, e
+    renderiza 71 seções de demo e carrega dívida real de acessibilidade, e
     reprovar tudo deixaria o build vermelho para sempre — que é como um gate é
     deletado. Cair não falha; os números estão lá para serem baixados.
 
@@ -48230,7 +48539,7 @@ const theme = createTheme({ primary: "#7c3aed" });
 applyTheme(theme);
 ```
 
-Pronto: os 139 componentes passam a usar a marca nova, no claro e no escuro.
+Pronto: os 140 componentes passam a usar a marca nova, no claro e no escuro.
 
 ### O que ele gera
 
@@ -49419,13 +49728,20 @@ React precisa repetir — roteamento, estado, cache de dados, formulários,
 autenticação, tema — atrás de **uma só superfície de import**. Você importa tudo
 de `"tempest-react-sdk"` e nunca precisa colar a integração na mão.
 
-!!! info "Só `react` e `react-dom` são peer deps"
+!!! info "Você instala `react`, `react-dom` e `react-router`; o resto vem junto"
 
-    Quando você instala o SDK, **todo o resto vem junto** automaticamente:
-    `react-router`, `zustand`, `@tanstack/react-query`, `zod`,
-    `react-hook-form`, `dexie`, `lucide-react`. São **dependências diretas** do
-    SDK. As únicas dependências que **você** precisa garantir são `react` e
-    `react-dom` — porque o React exige uma única instância no app inteiro.
+    São três **peer dependencies**: o app instala, porque os três carregam
+    contexto React, e uma segunda cópia quebra em runtime — o React exige uma
+    única instância no app inteiro, e o mesmo vale para o `<Router>`. O scaffold
+    do Passo 1 já as declara.
+
+    Todo o resto vem junto automaticamente: `zustand`, `@tanstack/react-query`,
+    `zod`, `react-hook-form`, `dexie`, `fflate` e `lucide-react` são
+    **dependências diretas** do SDK. Não dá para instalar só parte delas, como
+    nos extras do pip: o import da raiz alcança todas, e o bundler recusa o app
+    se faltar uma. O tree-shaking garante que só entra no seu bundle o que você
+    usa. O porquê, medido, está em
+    [Arquitetura — Posso instalar só o que uso?](../architecture.md#posso-instalar-so-o-que-uso).
 
 ## Passo 1 — Crie o app com `create-tempest-app`
 
@@ -49505,10 +49821,12 @@ Esse comando parece longo, mas cada pedaço tem um papel:
 
 !!! tip "Quer um PWA?"
 
-    Some `--pwa` em qualquer um dos modos
-    (`npx -p tempest-react-sdk create-tempest-app . --pwa`) e o scaffold sai com
-    service worker, manifest e wiring de web push. Detalhes em
-    [Scaffold](../scaffold.md) e [PWA](../pwa.md).
+    A CLI pergunta: `Is this app a PWA (installable, offline cache, web push)? (y/N)`.
+    Responda `y` e o scaffold sai com service worker, manifest e wiring de web
+    push; Enter mantém o app base. Para pular a pergunta (script, CI), passe a
+    resposta como flag: `--pwa` ou `--no-pwa`. Fora de um terminal interativo a
+    CLI não pergunta e usa o app base. Detalhes em [Scaffold](../scaffold.md) e
+    [PWA](../pwa.md).
 
 ### Fixando a versão do SDK
 
@@ -49527,18 +49845,27 @@ importa pra você em `src/main.tsx`:
 
 ```tsx
 // src/main.tsx
-import { createRoot } from "react-dom/client";
 import "tempest-react-sdk/styles.css";
+
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+
 import { App } from "@/App";
 
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+        <App />
+    </StrictMode>,
+);
 ```
 
 !!! warning "É `tempest-react-sdk/styles.css`, sem `/dist/`"
 
     O import correto é `import "tempest-react-sdk/styles.css"`. Não use
     `tempest-react-sdk/dist/styles.css` — esse caminho não é exposto pelo pacote.
-    Sem essa linha, os componentes renderizam **sem estilo**.
+    Cada componente já traz o próprio CSS, mas esse CSS lê os tokens
+    `--tempest-*` (cor, raio, espaçamento) que **só este arquivo define**: sem
+    ele, os componentes perdem tema e espaçamento, e a página fica sem o reset.
 
 ## Passo 3 — Conheça os arquivos gerados
 

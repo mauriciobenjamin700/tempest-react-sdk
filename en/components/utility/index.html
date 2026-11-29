@@ -5228,6 +5228,12 @@
 <td>—</td>
 <td>Called after a successful write.</td>
 </tr>
+<tr>
+<td><code>locale</code></td>
+<td><code>"pt-BR" \| "en"</code></td>
+<td><code>"en"</code></td>
+<td>Language of the default label: <code>"pt-BR"</code> shows <code>"Copiar"</code>/<code>"Copiado"</code>. Ignored with <code>children</code>.</td>
+</tr>
 </tbody>
 </table>
 <p>Extends <code>ButtonHTMLAttributes</code>. Clipboard failures are silenced; the timer is cleared on unmount.</p>
@@ -5865,6 +5871,12 @@
 <td><code>string</code></td>
 <td>—</td>
 <td>Accessible name for the region.</td>
+</tr>
+<tr>
+<td><code>locale</code></td>
+<td><code>"pt-BR" \| "en"</code></td>
+<td>—</td>
+<td>Language of the copy button and the accessible name. Omitted, keeps the previous behaviour (Portuguese name, <code>"Copy"</code> button); pass it to have both in one language.</td>
 </tr>
 </tbody>
 </table>

@@ -3543,6 +3543,39 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#streaming-voice-createpcmplayer-usepcmplayer" class="md-nav__link">
+    <span class="md-ellipsis">
+      Streaming voice: createPcmPlayer / usePcmPlayer
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Streaming voice: createPcmPlayer / usePcmPlayer">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reading-a-streamed-response-body" class="md-nav__link">
+    <span class="md-ellipsis">
+      Reading a streamed response body
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#receiving-the-pieces-over-sse-as-base64" class="md-nav__link">
+    <span class="md-ellipsis">
+      Receiving the pieces over SSE, as base64
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#recap" class="md-nav__link">
     <span class="md-ellipsis">
       Recap
@@ -5373,6 +5406,39 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#streaming-voice-createpcmplayer-usepcmplayer" class="md-nav__link">
+    <span class="md-ellipsis">
+      Streaming voice: createPcmPlayer / usePcmPlayer
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Streaming voice: createPcmPlayer / usePcmPlayer">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reading-a-streamed-response-body" class="md-nav__link">
+    <span class="md-ellipsis">
+      Reading a streamed response body
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#receiving-the-pieces-over-sse-as-base64" class="md-nav__link">
+    <span class="md-ellipsis">
+      Receiving the pieces over SSE, as base64
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#recap" class="md-nav__link">
     <span class="md-ellipsis">
       Recap
@@ -6312,6 +6378,71 @@ both.</p>
 <p class="admonition-title">Safari</p>
 <p><code>AudioWorklet</code> and <code>OfflineAudioContext</code> exist in Safari, but nothing here was measured on WebKit: the numbers above are from Chromium.</p>
 </div>
+<h2 id="streaming-voice-createpcmplayer-usepcmplayer">Streaming voice: <code>createPcmPlayer</code> / <code>usePcmPlayer</code></h2>
+<p>A spoken reply does not have to wait for the whole WAV. A streaming speech server (<code>response_format: "pcm"</code> with <code>stream_format: "audio"</code> in OpenAI's speech API, or tempest-ai) delivers <strong>pieces of 16-bit little-endian mono PCM at 24 kHz</strong> as it synthesizes; <code>createPcmPlayer</code> plays each piece exactly where the previous one ends, so sound starts with the first piece.</p>
+<h3 id="reading-a-streamed-response-body">Reading a streamed response body</h3>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">createPcmPlayer</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">voice</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">createPcmPlayer</span><span class="p">({</span><span class="w"> </span><span class="nx">onEnded</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="s2">"done speaking"</span><span class="p">)</span><span class="w"> </span><span class="p">});</span>
+
+<span class="k">async</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">speak</span><span class="p">(</span><span class="nx">text</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">)</span><span class="o">:</span><span class="w"> </span><span class="nb">Promise</span><span class="o">&lt;</span><span class="ow">void</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">await</span><span class="w"> </span><span class="nx">voice</span><span class="p">.</span><span class="nx">unlock</span><span class="p">();</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">response</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">fetch</span><span class="p">(</span><span class="s2">"/api/openai/v1/audio/speech"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">method</span><span class="o">:</span><span class="w"> </span><span class="s2">"POST"</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">headers</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="s2">"Content-Type"</span><span class="o">:</span><span class="w"> </span><span class="s2">"application/json"</span><span class="w"> </span><span class="p">},</span>
+<span class="w">        </span><span class="nx">body</span><span class="o">:</span><span class="w"> </span><span class="kt">JSON.stringify</span><span class="p">({</span><span class="w"> </span><span class="nx">input</span><span class="o">:</span><span class="w"> </span><span class="kt">text</span><span class="p">,</span><span class="w"> </span><span class="nx">response_format</span><span class="o">:</span><span class="w"> </span><span class="s2">"pcm"</span><span class="p">,</span><span class="w"> </span><span class="nx">stream_format</span><span class="o">:</span><span class="w"> </span><span class="s2">"audio"</span><span class="w"> </span><span class="p">}),</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">response</span><span class="p">.</span><span class="nx">body</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">reader</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">response</span><span class="p">.</span><span class="nx">body</span><span class="p">.</span><span class="nx">getReader</span><span class="p">();</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(;;)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">done</span><span class="p">,</span><span class="w"> </span><span class="nx">value</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">reader</span><span class="p">.</span><span class="nx">read</span><span class="p">();</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">done</span><span class="p">)</span><span class="w"> </span><span class="k">break</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">voice</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">value</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="nx">voice</span><span class="p">.</span><span class="nx">end</span><span class="p">();</span>
+<span class="p">}</span>
+</code></pre></div>
+<h3 id="receiving-the-pieces-over-sse-as-base64">Receiving the pieces over SSE, as base64</h3>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">usePcmPlayer</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="kd">interface</span><span class="w"> </span><span class="nx">VoiceEvent</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kr">type</span><span class="o">:</span><span class="w"> </span><span class="s2">"audio_chunk"</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="s2">"audio_end"</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">pcm?</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="kd">function</span><span class="w"> </span><span class="nx">base64ToBytes</span><span class="p">(</span><span class="nx">text</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">)</span><span class="o">:</span><span class="w"> </span><span class="nb">Uint8Array</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">binary</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">atob</span><span class="p">(</span><span class="nx">text</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Uint8Array</span><span class="p">(</span><span class="nx">binary</span><span class="p">.</span><span class="nx">length</span><span class="p">);</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">binary</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="nx">bytes</span><span class="p">[</span><span class="nx">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">binary</span><span class="p">.</span><span class="nx">charCodeAt</span><span class="p">(</span><span class="nx">i</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">bytes</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">useReplyVoice</span><span class="p">()</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">onSend</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nb">Promise</span><span class="p">&lt;</span><span class="nt">void</span><span class="p">&gt;;</span>
+<span class="w">    </span><span class="nx">onEvent</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">event</span><span class="o">:</span><span class="w"> </span><span class="kt">VoiceEvent</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="ow">void</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">speaking</span><span class="o">:</span><span class="w"> </span><span class="kt">boolean</span><span class="p">;</span>
+<span class="p">}</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">voice</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">usePcmPlayer</span><span class="p">();</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">onSend</span><span class="o">:</span><span class="w"> </span><span class="kt">voice.unlock</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">onEvent</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">event</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">event</span><span class="p">.</span><span class="kr">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s2">"audio_chunk"</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">event</span><span class="p">.</span><span class="nx">pcm</span><span class="p">)</span><span class="w"> </span><span class="nx">voice</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">base64ToBytes</span><span class="p">(</span><span class="nx">event</span><span class="p">.</span><span class="nx">pcm</span><span class="p">));</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">event</span><span class="p">.</span><span class="kr">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s2">"audio_end"</span><span class="p">)</span><span class="w"> </span><span class="nx">voice</span><span class="p">.</span><span class="nx">end</span><span class="p">();</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="nx">speaking</span><span class="o">:</span><span class="w"> </span><span class="kt">voice.playing</span><span class="p">,</span>
+<span class="w">    </span><span class="p">};</span>
+<span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><strong>Call <code>unlock()</code> inside the click that starts the request</strong> (the send button). Browsers only let audio start from a user gesture, and pieces that arrive seconds later are no longer one.</li>
+<li><strong>Pieces of any size</strong>: the body arrives in network packet sizes, not samples. An odd byte at the end of a piece is kept and joined to the next one.</li>
+<li><strong>No gaps</strong>: each piece becomes an <code>AudioBuffer</code> at the incoming rate (24 kHz by default, <code>PCM_PLAYER_SAMPLE_RATE</code>; <code>sampleRate</code> changes it) and starts where the previous one ends. When the <code>AudioContext</code> runs at another rate (48 kHz is common), Web Audio itself resamples on playback — no resampler runs here.</li>
+<li><strong>Jitter buffer</strong>: the first piece waits <code>startDelayMs</code> (<code>DEFAULT_PCM_START_DELAY_MS</code>, 100 ms) so some audio is already queued. A piece that arrives after the queue ran dry starts right away with a short lead, instead of being scheduled in the past (the browser would clip its start).</li>
+<li><code>end()</code> says no more pieces will come; <code>onEnded</code> fires when the last one finishes. A <code>push</code> after <code>end()</code> starts a new utterance.</li>
+<li><code>stop()</code> cuts off immediately and drops the rest, without <code>onEnded</code> — it is the user's "stop".</li>
+<li><code>close()</code> stops and closes the <code>AudioContext</code> the player created. A <code>context</code> passed in the options is never closed; <code>destination</code> routes the output to a bus (for example a <code>createAudioBus</code>).</li>
+<li><code>usePcmPlayer</code> only creates the <code>AudioContext</code> on the first <code>push</code> or <code>unlock</code>, and closes it on unmount. Callbacks are read at call time, so passing a new function on every render is safe.</li>
+</ul>
 <h2 id="recap">Recap</h2>
 <ul>
 <li><code>playAudio(src, options)</code> — one-off sound on the shared player; returns <code>null</code> if autoplay was blocked. <code>stopAudio()</code> stops that player.</li>
@@ -6329,6 +6460,7 @@ both.</p>
 <li><code>setAudioOutput</code> / <code>isAudioOutputSelectionSupported</code> — output routing, Chromium only.</li>
 <li><code>createAudioBus</code> / <code>useAudioBus</code> — gain <strong>above 100%</strong>, a limiter after the sum and <code>setSinkId</code>; <code>attach()</code> brings the crbug.687574 anchor that keeps the graph from going silent in Chrome.</li>
 <li>PCM for models: <code>decodeAudioToPcm</code> (file) and <code>createPcmStream</code> (microphone) deliver mono 16 kHz through the same resampler; under the <code>tempestCsp()</code> CSP, pass <code>workletUrl</code> from <code>tempest-react-sdk/pcm-worklet.js?url</code>.</li>
+<li>Streaming voice: <code>createPcmPlayer</code> / <code>usePcmPlayer</code> play 16-bit mono 24 kHz PCM piece by piece, gapless; <code>unlock()</code> in the send click.</li>
 </ul>
 <h2 id="see-also">See also</h2>
 <ul>

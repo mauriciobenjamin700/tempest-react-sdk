@@ -2130,6 +2130,48 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#footer" class="md-nav__link">
+    <span class="md-ellipsis">
+      Footer
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Footer">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#com-o-roteador-do-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      Com o roteador do app
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dentro-do-appshell" class="md-nav__link">
+    <span class="md-ellipsis">
+      Dentro do AppShell
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tone-e-bordered" class="md-nav__link">
+    <span class="md-ellipsis">
+      tone e bordered
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#page" class="md-nav__link">
     <span class="md-ellipsis">
       Page
@@ -4849,6 +4891,48 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#footer" class="md-nav__link">
+    <span class="md-ellipsis">
+      Footer
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Footer">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#com-o-roteador-do-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      Com o roteador do app
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dentro-do-appshell" class="md-nav__link">
+    <span class="md-ellipsis">
+      Dentro do AppShell
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tone-e-bordered" class="md-nav__link">
+    <span class="md-ellipsis">
+      tone e bordered
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#page" class="md-nav__link">
     <span class="md-ellipsis">
       Page
@@ -5025,7 +5109,7 @@
 <h2 id="o-que-e-esta-categoria">O que é esta categoria</h2>
 <p>Os componentes de layout não desenham conteúdo — eles <strong>organizam o espaço</strong>. Há três níveis:</p>
 <ol>
-<li><strong>Shell de aplicação</strong> (<code>AppShell</code> + <code>Page</code> + <code>Container</code>) — a moldura responsiva que segura navbar, sidebar/bottom-nav, header e conteúdo.</li>
+<li><strong>Shell de aplicação</strong> (<code>AppShell</code> + <code>Footer</code> + <code>Page</code> + <code>Container</code>) — a moldura responsiva que segura navbar, sidebar/bottom-nav, header, conteúdo e rodapé.</li>
 <li><strong>Primitivos de espaçamento</strong> (<code>Stack</code>, <code>Grid</code>, <code>Divider</code>, <code>Spacer</code>, <code>Center</code>, <code>AspectRatio</code>) — flex/grid declarativos sem você escrever CSS.</li>
 <li><strong>Utilitários responsivos</strong> (<code>SafeArea</code>, <code>&lt;Show&gt;</code>/<code>&lt;Hide&gt;</code>, <code>ResponsiveValue</code>) — adaptam o layout por breakpoint e respeitam notches/barras do sistema.</li>
 </ol>
@@ -5151,6 +5235,184 @@ espera que você passe <code>bottomNav</code>. Se a navegação principal só ex
 sidebar, no mobile o app fica sem navegação nenhuma. Ou passe <code>bottomNav</code>,
 ou abra a mesma lista num <code>&lt;Drawer&gt;</code> a partir de um botão no <code>Navbar</code>.</p>
 </div>
+<h2 id="footer"><code>Footer</code></h2>
+<!-- gallery:footer -->
+<p><a href="../../gallery/"><img alt="Footer na gallery" src="../../assets/gallery/footer.webp" /></a></p>
+<p><em>Seção <code>footer</code> da <a href="../../gallery/">gallery</a> — rode localmente para interagir.</em></p>
+<!-- /gallery -->
+
+<p><strong>Quando usar:</strong> o rodapé da aplicação — marca, colunas de links, redes sociais e a
+linha de copyright. Para o rodapé de um bloco (ações de um <code>Card</code>, paginação de uma
+<code>Page</code>, botões de um <code>Modal</code>), use o slot <code>footer</code> do próprio bloco.</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Footer</span><span class="p">,</span><span class="w"> </span><span class="kr">type</span><span class="w"> </span><span class="nx">FooterColumn</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">COLUNAS</span><span class="o">:</span><span class="w"> </span><span class="kt">FooterColumn</span><span class="p">[]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">title</span><span class="o">:</span><span class="w"> </span><span class="s2">"Produto"</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">links</span><span class="o">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">            </span><span class="p">{</span><span class="w"> </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s2">"Preços"</span><span class="p">,</span><span class="w"> </span><span class="nx">href</span><span class="o">:</span><span class="w"> </span><span class="s2">"/precos"</span><span class="w"> </span><span class="p">},</span>
+<span class="w">            </span><span class="p">{</span><span class="w"> </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s2">"Novidades"</span><span class="p">,</span><span class="w"> </span><span class="nx">href</span><span class="o">:</span><span class="w"> </span><span class="s2">"/novidades"</span><span class="w"> </span><span class="p">},</span>
+<span class="w">        </span><span class="p">],</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">title</span><span class="o">:</span><span class="w"> </span><span class="s2">"Empresa"</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">links</span><span class="o">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">            </span><span class="p">{</span><span class="w"> </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s2">"Sobre"</span><span class="p">,</span><span class="w"> </span><span class="nx">href</span><span class="o">:</span><span class="w"> </span><span class="s2">"/sobre"</span><span class="w"> </span><span class="p">},</span>
+<span class="w">            </span><span class="p">{</span><span class="w"> </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s2">"Contato"</span><span class="p">,</span><span class="w"> </span><span class="nx">href</span><span class="o">:</span><span class="w"> </span><span class="s2">"mailto:contato@tempest.dev"</span><span class="w"> </span><span class="p">},</span>
+<span class="w">        </span><span class="p">],</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">title</span><span class="o">:</span><span class="w"> </span><span class="s2">"Legal"</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">links</span><span class="o">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">            </span><span class="p">{</span><span class="w"> </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s2">"Termos de uso"</span><span class="p">,</span><span class="w"> </span><span class="nx">href</span><span class="o">:</span><span class="w"> </span><span class="s2">"/termos"</span><span class="w"> </span><span class="p">},</span>
+<span class="w">            </span><span class="p">{</span><span class="w"> </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s2">"Privacidade"</span><span class="p">,</span><span class="w"> </span><span class="nx">href</span><span class="o">:</span><span class="w"> </span><span class="s2">"/privacidade"</span><span class="w"> </span><span class="p">},</span>
+<span class="w">        </span><span class="p">],</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="p">];</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">Rodape</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">        </span><span class="p">&lt;</span><span class="nt">Footer</span>
+<span class="w">            </span><span class="na">brand</span><span class="o">=</span><span class="p">{</span>
+<span class="w">                </span><span class="p">&lt;&gt;</span>
+<span class="w">                    </span><span class="p">&lt;</span><span class="nt">strong</span><span class="p">&gt;</span><span class="nx">Tempest</span><span class="p">&lt;/</span><span class="nt">strong</span><span class="p">&gt;</span>
+<span class="w">                    </span><span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span><span class="nx">Ferramentas</span><span class="w"> </span><span class="nx">para</span><span class="w"> </span><span class="nx">times</span><span class="w"> </span><span class="nx">que</span><span class="w"> </span><span class="nx">entregam</span><span class="p">.&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+<span class="w">                </span><span class="p">&lt;/&gt;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="na">columns</span><span class="o">=</span><span class="p">{</span><span class="nx">COLUNAS</span><span class="p">}</span>
+<span class="w">            </span><span class="na">social</span><span class="o">=</span><span class="p">{&lt;</span><span class="nt">a</span><span class="w"> </span><span class="na">href</span><span class="o">=</span><span class="s">"https://github.com/tempest"</span><span class="p">&gt;</span><span class="nx">GitHub</span><span class="p">&lt;/</span><span class="nt">a</span><span class="p">&gt;}</span>
+<span class="w">            </span><span class="na">bottom</span><span class="o">=</span><span class="p">{&lt;</span><span class="nt">small</span><span class="p">&gt;</span><span class="err">©</span><span class="w"> </span><span class="mf">2026</span><span class="w"> </span><span class="nx">Tempest</span><span class="p">.</span><span class="w"> </span><span class="nx">Todos</span><span class="w"> </span><span class="nx">os</span><span class="w"> </span><span class="nx">direitos</span><span class="w"> </span><span class="nx">reservados</span><span class="p">.&lt;/</span><span class="nt">small</span><span class="p">&gt;}</span>
+<span class="w">        </span><span class="p">/&gt;</span>
+<span class="w">    </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>O que você ganha sem escrever nada:</p>
+<ul>
+<li><strong>Landmark.</strong> A raiz é um <code>&lt;footer&gt;</code> — o <code>contentinfo</code> que o leitor de tela lista
+  junto com <code>banner</code> e <code>main</code>.</li>
+<li><strong>Cada coluna é uma navegação com nome.</strong> O <code>title</code> vira <code>&lt;h2&gt;</code> e nomeia o <code>&lt;nav&gt;</code>
+  por <code>aria-labelledby</code>: a lista de landmarks lê "Produto, navegação", não três
+  navegações sem nome.</li>
+<li><strong>Responsivo.</strong> As colunas ficam lado a lado a partir de 640px e empilham numa
+  coluna só abaixo disso, onde duas colunas de 150px quebrariam quase todo rótulo.</li>
+<li><strong>Safe area.</strong> O padding de baixo soma <code>env(safe-area-inset-bottom)</code>: a última
+  linha não fica sob o indicador de home do iPhone.</li>
+<li><strong><code>href</code> vetado.</strong> Um link vindo da API com <code>javascript:</code> vira texto puro, como no
+  <code>Breadcrumbs</code> e no <code>NavigationMenu</code> — nunca chega ao DOM como <code>href</code> clicável.</li>
+</ul>
+<h3 id="com-o-roteador-do-app">Com o roteador do app</h3>
+<p>Num SPA, um <code>&lt;a href&gt;</code> puro recarrega o documento inteiro. Passe <code>onSelect</code> e o
+clique simples vai para o seu roteador; ctrl-clique e botão do meio continuam com o
+browser, então "abrir em nova aba" segue funcionando:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">useNavigate</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"react-router"</span><span class="p">;</span>
+<span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Footer</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">RodapeRoteado</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">navigate</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">useNavigate</span><span class="p">();</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">        </span><span class="p">&lt;</span><span class="nt">Footer</span>
+<span class="w">            </span><span class="na">columns</span><span class="o">=</span><span class="p">{[</span>
+<span class="w">                </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">title</span><span class="o">:</span><span class="w"> </span><span class="s2">"Ajuda"</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">links</span><span class="o">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">                        </span><span class="p">{</span><span class="w"> </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s2">"Central"</span><span class="p">,</span><span class="w"> </span><span class="nx">href</span><span class="o">:</span><span class="w"> </span><span class="s2">"/ajuda"</span><span class="p">,</span><span class="w"> </span><span class="nx">onSelect</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">navigate</span><span class="p">(</span><span class="s2">"/ajuda"</span><span class="p">)</span><span class="w"> </span><span class="p">},</span>
+<span class="w">                    </span><span class="p">],</span>
+<span class="w">                </span><span class="p">},</span>
+<span class="w">            </span><span class="p">]}</span>
+<span class="w">            </span><span class="na">bottom</span><span class="o">=</span><span class="p">{&lt;</span><span class="nt">small</span><span class="p">&gt;</span><span class="err">©</span><span class="w"> </span><span class="mf">2026</span><span class="w"> </span><span class="nx">Tempest</span><span class="p">&lt;/</span><span class="nt">small</span><span class="p">&gt;}</span>
+<span class="w">        </span><span class="p">/&gt;</span>
+<span class="w">    </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<h3 id="dentro-do-appshell">Dentro do <code>AppShell</code></h3>
+<p>Passe o <code>Footer</code> no slot <code>footer</code>. O <code>AppShell</code> envolve o slot num <code>&lt;footer&gt;</code> — é o
+que dá o landmark até a um conteúdo simples como <code>&lt;small&gt;© 2026&lt;/small&gt;</code> —, e o
+<code>Footer</code> percebe isso e renderiza a própria raiz como <code>&lt;div&gt;</code>. Resultado: <strong>um</strong>
+<code>contentinfo</code> e nenhum <code>&lt;footer&gt;</code> dentro de <code>&lt;footer&gt;</code>.</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">AppShell</span><span class="p">,</span><span class="w"> </span><span class="nx">Footer</span><span class="p">,</span><span class="w"> </span><span class="nx">Navbar</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">App</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">        </span><span class="p">&lt;</span><span class="nt">AppShell</span>
+<span class="w">            </span><span class="na">navbar</span><span class="o">=</span><span class="p">{&lt;</span><span class="nt">Navbar</span><span class="w"> </span><span class="na">logo</span><span class="o">=</span><span class="p">{&lt;</span><span class="nt">strong</span><span class="p">&gt;</span><span class="nx">Tempest</span><span class="p">&lt;/</span><span class="nt">strong</span><span class="p">&gt;}</span><span class="w"> </span><span class="p">/&gt;}</span>
+<span class="w">            </span><span class="na">footer</span><span class="o">=</span><span class="p">{&lt;</span><span class="nt">Footer</span><span class="w"> </span><span class="na">tone</span><span class="o">=</span><span class="s">"inverse"</span><span class="w"> </span><span class="na">bottom</span><span class="o">=</span><span class="p">{&lt;</span><span class="nt">small</span><span class="p">&gt;</span><span class="err">©</span><span class="w"> </span><span class="mf">2026</span><span class="w"> </span><span class="nx">Tempest</span><span class="p">&lt;/</span><span class="nt">small</span><span class="p">&gt;}</span><span class="w"> </span><span class="p">/&gt;}</span>
+<span class="w">        </span><span class="p">&gt;</span>
+<span class="w">            </span><span class="p">&lt;</span><span class="nt">h1</span><span class="p">&gt;</span><span class="nx">Início</span><span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+<span class="w">        </span><span class="p">&lt;/</span><span class="nt">AppShell</span><span class="p">&gt;</span>
+<span class="w">    </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<div class="admonition warning">
+<p class="admonition-title">Não passe um <code>&lt;footer&gt;</code> cru no slot</p>
+<p>O slot já é o <code>&lt;footer&gt;</code>. Um <code>&lt;footer&gt;</code> seu dentro dele fica aninhado — HTML
+inválido e dois <code>contentinfo</code>, que o axe acusa
+(<code>landmark-no-duplicate-contentinfo</code>). Passe o conteúdo ou o <code>&lt;Footer&gt;</code>.</p>
+</div>
+<h3 id="tone-e-bordered"><code>tone</code> e <code>bordered</code></h3>
+<p>Os mesmos nomes e valores do <a href="../navigation/#navbar"><code>Navbar</code></a>, para o rodapé
+combinar com a barra do topo na mesma palavra:</p>
+<ul>
+<li><code>"surface"</code> (default) — superfície da página; links em <code>--tempest-text-muted</code>.</li>
+<li><code>"primary"</code> — fundo da marca. Links (os das colunas e os que você põe em <code>bottom</code>
+  e <code>social</code>), títulos e o anel de foco seguem a tinta (<code>currentColor</code>): o texto
+  esmaecido, a cor de link e o anel do tema não alcançam contraste sobre o azul da
+  marca. Uma regra de <code>a</code> do próprio app fora de <code>@layer</code> (<code>.conteudo a { color: … }</code>)
+  vence a camada <code>tempest.components</code> e repinta esses links — no tom <code>primary</code>, limite
+  essa regra ao conteúdo e deixe o rodapé de fora.</li>
+<li><code>"inverse"</code> — superfície inversa (<code>data-tempest-tone="inverse"</code>); exige
+  <code>tempest-react-sdk/styles/inverse.css</code> ou <code>createTheme({ inverse })</code>.</li>
+<li><code>"transparent"</code> — sem fundo; o texto herda.</li>
+</ul>
+<p><code>bordered</code> (default <code>true</code>) desenha a borda de <strong>cima</strong>, o espelho da borda de baixo
+do <code>Navbar</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Prop</th>
+<th>Tipo</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>brand</code></td>
+<td><code>ReactNode</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>columns</code></td>
+<td><code>FooterColumn[]</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>social</code></td>
+<td><code>ReactNode</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>bottom</code></td>
+<td><code>ReactNode</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>children</code></td>
+<td><code>ReactNode</code> (layout livre, entre colunas e linha final)</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>tone</code></td>
+<td><code>"surface" \| "primary" \| "inverse" \| "transparent"</code></td>
+<td><code>"surface"</code></td>
+</tr>
+<tr>
+<td><code>bordered</code></td>
+<td><code>boolean</code></td>
+<td><code>true</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>FooterColumn</code> é <code>{ title: ReactNode; links: FooterLink[] }</code> e <code>FooterLink</code> é
+<code>{ label: ReactNode; href: string; onSelect?: () =&gt; void }</code>.</p>
 <h2 id="page"><code>Page</code></h2>
 <p>Page wrapper com header (<code>eyebrow</code> + <code>title</code> + <code>description</code> + <code>actions</code>) + <code>toolbar</code> + <code>content</code> + <code>footer</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Button</span><span class="p">,</span><span class="w"> </span><span class="nx">Page</span><span class="p">,</span><span class="w"> </span><span class="nx">Pagination</span><span class="p">,</span><span class="w"> </span><span class="nx">Table</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
@@ -5197,6 +5459,18 @@ ou abra a mesma lista num <code>&lt;Drawer&gt;</code> a partir de um botão no <
 <span class="w">    </span><span class="p">);</span>
 <span class="p">}</span>
 </code></pre></div>
+<div class="admonition info">
+<p class="admonition-title">Um <code>&lt;main&gt;</code> só na página</p>
+<p>O <code>Page</code> é o <code>&lt;main&gt;</code> da página (o landmark que o leitor de tela usa para
+"pular para o conteúdo"). Dentro do <a href="#appshell"><code>AppShell</code></a>, cuja área de
+conteúdo já é o <code>&lt;main&gt;</code>, ele se renderiza como <code>&lt;div&gt;</code> sozinho, então
+<code>&lt;AppShell&gt;&lt;Page title="…" /&gt;&lt;/AppShell&gt;</code> sai com um <code>&lt;main&gt;</code> só. Isso vale
+também quando o <code>Page</code> está dentro de um componente seu.</p>
+<p>Sob outro layout que já tenha <code>&lt;main&gt;</code> — o <code>RootLayout</code> do scaffold, por
+exemplo —, passe <code>as="div"</code>: o SDK não tem como ver um <code>&lt;main&gt;</code> escrito à mão.</p>
+<div class="highlight"><pre><span></span><code><span class="p">&lt;</span><span class="nt">Page</span><span class="w"> </span><span class="na">as</span><span class="o">=</span><span class="s">"div"</span><span class="w"> </span><span class="na">title</span><span class="o">=</span><span class="s">"Pedidos"</span><span class="p">&gt;</span><span class="err">…</span><span class="p">&lt;/</span><span class="nt">Page</span><span class="p">&gt;</span>
+</code></pre></div>
+</div>
 <table>
 <thead>
 <tr>
@@ -5842,7 +6116,7 @@ o que é correto para um SPA e não é render de servidor.</p>
 <h2 id="a11y-geral">A11y geral</h2>
 <ul>
 <li><code>Page.title</code> é <code>&lt;h1&gt;</code> — apenas um por página para hierarquia correta. As seções abaixo dele usam <code>SectionHeader</code> (<code>&lt;h2&gt;</code> por default) dentro de <code>Section</code>, que vira <code>region</code> com nome.</li>
-<li><code>AppShell</code> envolve em <code>&lt;main&gt;</code> semântico.</li>
+<li><code>AppShell</code> envolve o conteúdo em <code>&lt;main&gt;</code> semântico e o slot <code>footer</code> em <code>&lt;footer&gt;</code> (<code>contentinfo</code>); um <a href="#footer"><code>Footer</code></a> passado ali vira <code>&lt;div&gt;</code>, então o landmark é um só.</li>
 <li><code>&lt;Show&gt;</code>/<code>&lt;Hide&gt;</code> renderizam <code>null</code> no servidor + ajustam no client (no SEO impact, primeira tinta pode flickerizar).</li>
 </ul>
 <h2 id="resumo">Resumo</h2>

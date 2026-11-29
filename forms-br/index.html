@@ -5187,10 +5187,45 @@ backend próprio.</p>
 </code></pre></div>
 <p>Sem backend — usa <code>https://viacep.com.br/ws/&lt;cep&gt;/json/</code>.</p>
 <div class="admonition note">
-<p class="admonition-title">Dois tipos de falha</p>
-<p><code>viacep.error</code> é setado tanto pra <strong>CEP com formato inválido</strong> (≠ 8 dígitos, sem
-chamada de rede) quanto pra <strong>CEP não encontrado</strong> (a API respondeu <code>{ erro: true }</code>).
-Em ambos <code>lookup</code> resolve com <code>null</code> — sempre cheque o retorno antes de usar.</p>
+<p class="admonition-title">Três tipos de falha</p>
+<p><code>viacep.error</code> é sempre uma de três mensagens fixas, que dá para mostrar direto ao
+usuário, e <code>viacep.errorCode</code> diz qual foi:</p>
+<table>
+<thead>
+<tr>
+<th><code>errorCode</code></th>
+<th>Quando</th>
+<th><code>error</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>"invalid"</code></td>
+<td>CEP sem 8 dígitos; nenhuma requisição sai</td>
+<td><code>CEP inválido.</code></td>
+</tr>
+<tr>
+<td><code>"not-found"</code></td>
+<td>A API respondeu <code>{ erro: true }</code></td>
+<td><code>CEP não encontrado.</code></td>
+</tr>
+<tr>
+<td><code>"unavailable"</code></td>
+<td>Rede caiu, o ViaCEP respondeu fora de 2xx ou o corpo não era JSON</td>
+<td><code>Serviço de CEP indisponível. Tente novamente.</code></td>
+</tr>
+</tbody>
+</table>
+<p>Nos três, <code>lookup</code> resolve com <code>null</code> e <code>data</code> fica <code>null</code>: sempre cheque o
+retorno antes de usar. Decida pelo <code>errorCode</code>, não comparando o texto.</p>
+</div>
+<div class="admonition info">
+<p class="admonition-title">Só a última consulta vale</p>
+<p>Cada <code>lookup</code> aborta a requisição anterior (<code>AbortController</code>) e descarta a
+resposta dela: se o usuário corrige o CEP antes de o primeiro responder, o
+endereço do CEP antigo nunca sobrescreve o novo. A chamada descartada resolve
+com <code>null</code>. <code>reset()</code> e o unmount do componente abortam a requisição em voo do
+mesmo jeito.</p>
 </div>
 <div class="admonition tip">
 <p class="admonition-title">Dispare no <code>onBlur</code>, não a cada tecla</p>

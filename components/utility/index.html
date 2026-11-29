@@ -5228,6 +5228,12 @@
 <td>—</td>
 <td>Chamado após escrita bem-sucedida.</td>
 </tr>
+<tr>
+<td><code>locale</code></td>
+<td><code>"pt-BR" \| "en"</code></td>
+<td><code>"en"</code></td>
+<td>Idioma do label padrão: <code>"pt-BR"</code> mostra <code>"Copiar"</code>/<code>"Copiado"</code>. Ignorado com <code>children</code>.</td>
+</tr>
 </tbody>
 </table>
 <p>Estende <code>ButtonHTMLAttributes</code>. Falha de clipboard é silenciada; o timer é limpo no unmount.</p>
@@ -5865,6 +5871,12 @@
 <td><code>string</code></td>
 <td>—</td>
 <td>Nome acessível da região.</td>
+</tr>
+<tr>
+<td><code>locale</code></td>
+<td><code>"pt-BR" \| "en"</code></td>
+<td>—</td>
+<td>Idioma do botão de copiar e do nome acessível. Omitido, mantém o comportamento anterior (nome em português, botão <code>"Copy"</code>); passe-o para os dois no mesmo idioma.</td>
 </tr>
 </tbody>
 </table>

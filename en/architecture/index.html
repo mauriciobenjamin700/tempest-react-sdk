@@ -2537,6 +2537,21 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Dependencies">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#can-i-install-only-what-i-use" class="md-nav__link">
+    <span class="md-ellipsis">
+      Can I install only what I use?
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -4822,6 +4837,21 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Dependencies">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#can-i-install-only-what-i-use" class="md-nav__link">
+    <span class="md-ellipsis">
+      Can I install only what I use?
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -5063,6 +5093,11 @@ and tree-shakes).</p>
 <td><code>createOfflineStore</code></td>
 </tr>
 <tr>
+<td><code>fflate</code></td>
+<td>Direct dep</td>
+<td><code>createZip</code>, <code>writeXlsx</code>, <code>compressedStorage</code>, Whisper (<code>/speech</code>)</td>
+</tr>
+<tr>
 <td><code>lucide-react</code></td>
 <td>Direct dep</td>
 <td>Icons (<code>leftIcon</code>/<code>rightIcon</code>)</td>
@@ -5071,6 +5106,21 @@ and tree-shakes).</p>
 <td><code>vite</code>, <code>@vitejs/plugin-react</code></td>
 <td><strong>Optional peer</strong></td>
 <td><code>createViteConfig</code> (subpath <code>tempest-react-sdk/vite</code>) — already in any Vite app</td>
+</tr>
+<tr>
+<td><code>recharts</code>, <code>@tiptap/*</code></td>
+<td><strong>Optional peer</strong></td>
+<td><code>/charts</code> and <code>/editor</code> subpaths</td>
+</tr>
+<tr>
+<td><code>onnxruntime-web</code></td>
+<td><strong>Optional peer</strong></td>
+<td><code>/vision</code>, <code>/tabular</code> and <code>/speech</code> subpaths</td>
+</tr>
+<tr>
+<td><code>@sapphi-red/web-noise-suppressor</code></td>
+<td><strong>Optional peer</strong></td>
+<td><code>/neural</code> subpath</td>
 </tr>
 </tbody>
 </table>
@@ -5088,11 +5138,38 @@ inside <code>react-router</code> itself (there is no separate <code>react-router
 </div>
 <div class="admonition note">
 <p class="admonition-title">The rest stays a direct dep</p>
-<p><code>zustand</code>, <code>zod</code>, <code>dexie</code>, <code>react-hook-form</code>, <code>@tanstack/react-query</code> and
-<code>lucide-react</code> are direct dependencies — <code>npm install tempest-react-sdk</code>
-pulls them all in, with nothing for you to list by hand. Two copies of those
-cost bytes, not correctness.</p>
+<p><code>zustand</code>, <code>zod</code>, <code>dexie</code>, <code>fflate</code>, <code>react-hook-form</code>,
+<code>@tanstack/react-query</code> and <code>lucide-react</code> are direct dependencies —
+<code>npm install tempest-react-sdk</code> pulls them all in, with nothing for you to
+list by hand. For most of them, two copies cost only bytes.
+<code>@tanstack/react-query</code> and <code>react-hook-form</code> are the exception: they carry
+context too, and a duplicated copy doesn't see the other's
+<code>QueryClientProvider</code> or <code>FormProvider</code>. The wide ranges let npm dedupe
+almost always; if your app pins a version outside the range, align it with
+the SDK's.</p>
 </div>
+<h3 id="can-i-install-only-what-i-use">Can I install only what I use?</h3>
+<p>No. npm has nothing equivalent to pip extras (<code>pip install "package[auth]"</code>),
+and the closest thing — an optional peer — only works when the code using the
+dependency lives in <strong>its own subpath</strong>. That's the case for <code>recharts</code>
+(<code>/charts</code>), <code>@tiptap/*</code> (<code>/editor</code>) and <code>onnxruntime-web</code> (<code>/vision</code>,
+<code>/tabular</code>, <code>/speech</code>): if you never import the subpath you never reach the
+import, so you don't need to install it.</p>
+<p>The direct dependencies are used by modules exported from the root import
+(<code>"tempest-react-sdk"</code>), and the bundler resolves <strong>every</strong> import in the graph,
+including those of modules you don't use. Importing just a <code>Button</code> with <code>dexie</code>
+and <code>fflate</code> missing breaks both the build and the dev server (measured on
+2026-11-29, v0.99.0, Vite 8.4.0):</p>
+<div class="highlight"><pre><span></span><code>npm<span class="w"> </span>pack<span class="w">   </span><span class="c1"># at the SDK root, with dist/ built</span>
+<span class="c1"># clean Vite 8 app: npm install ./tempest-react-sdk-0.99.0.tgz react react-dom react-router vite @vitejs/plugin-react</span>
+rm<span class="w"> </span>-rf<span class="w"> </span>node_modules/dexie<span class="w"> </span>node_modules/fflate
+npx<span class="w"> </span>vite<span class="w"> </span>build<span class="w">   </span><span class="c1"># Rolldown failed to resolve import "fflate" from ".../dist/utils/compressed-storage.js"</span>
+npx<span class="w"> </span>vite<span class="w">         </span><span class="c1"># Failed to resolve import "dexie" from "node_modules/.vite/deps/tempest-react-sdk.js"</span>
+</code></pre></div>
+<p>None of this weighs on your app: tree-shaking drops everything you don't import,
+so <code>dexie</code> only enters the bundle if you use <code>createOfflineStore</code>. The cost of
+installing them all is disk space in <code>node_modules</code>, and three quarters of it is
+<code>lucide-react</code>, which the components use anyway.</p>
 <p>Adapters for external SDKs (Sentry, PostHog, GrowthBook, LaunchDarkly) are <strong>not</strong>
 declared — the caller injects the instance into the factory.</p>
 <h2 id="subpaths">Subpaths</h2>

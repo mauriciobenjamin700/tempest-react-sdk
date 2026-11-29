@@ -5595,10 +5595,18 @@ npx<span class="w"> </span>create-tempest-app<span class="w"> </span>.
 <p><code>routes.tsx</code> uses <code>defineRoutes([...])</code> with an index route, a login route, and a <code>dashboard</code> that is both <strong>lazy</strong> and <strong>guarded</strong>. <code>lib/api.ts</code> instantiates <code>createApiClient</code> reading the token through whatever <code>configureApiAuth</code> registered, and exports <code>queryKeys = createQueryKeys("app", { me })</code> so you can organize your cache keys.</p>
 </div>
 <h2 id="pwa-mode-pwa">PWA mode (<code>--pwa</code>)</h2>
-<p>Want the app to be <strong>installable</strong> (home-screen icon), able to <strong>emit web push notifications</strong>, and to <strong>work offline</strong> (app shell + cache) out of the box? Pass the <code>--pwa</code> flag:</p>
-<div class="highlight"><pre><span></span><code>npx<span class="w"> </span>-p<span class="w"> </span>tempest-react-sdk<span class="w"> </span>create-tempest-app<span class="w"> </span>.<span class="w"> </span>--pwa
+<p>Want the app to be <strong>installable</strong> (home-screen icon), able to <strong>emit web push notifications</strong>, and to <strong>work offline</strong> (app shell + cache) out of the box? Answer <code>y</code> when the CLI asks:</p>
+<div class="highlight"><pre><span></span><code>Is this app a PWA (installable, offline cache, web push)? (y/N)
 </code></pre></div>
-<p>The flag works in both modes (new folder <strong>and</strong> <code>.</code>/merge). It <strong>overlays</strong> the PWA template on top of the base: everything from the normal app stays the same, plus a few new files and a few overwritten ones.</p>
+<p>The default answer is <strong>no</strong> (Enter keeps the base app). To skip the question —
+in a script, in CI, or because you already know — pass the answer as a flag:</p>
+<div class="highlight"><pre><span></span><code>npx<span class="w"> </span>-p<span class="w"> </span>tempest-react-sdk<span class="w"> </span>create-tempest-app<span class="w"> </span>.<span class="w"> </span>--pwa<span class="w">      </span><span class="c1"># PWA, no question</span>
+npx<span class="w"> </span>-p<span class="w"> </span>tempest-react-sdk<span class="w"> </span>create-tempest-app<span class="w"> </span>.<span class="w"> </span>--no-pwa<span class="w">   </span><span class="c1"># base app, no question</span>
+</code></pre></div>
+<p>Outside an interactive terminal (stdin or stdout not a TTY) the CLI <strong>doesn't
+ask</strong>: with no flag you get the base app, as before the question existed.
+<code>--pwa</code> and <code>--no-pwa</code> together are refused.</p>
+<p>The choice works in both modes (new folder <strong>and</strong> <code>.</code>/merge). It <strong>overlays</strong> the PWA template on top of the base: everything from the normal app stays the same, plus a few new files and a few overwritten ones.</p>
 <div class="admonition info">
 <p class="admonition-title">No <code>vite-plugin-pwa</code>, no Workbox</p>
 <p>Install, push <strong>and</strong> offline caching are assembled from the SDK's own helpers (<code>tempest-react-sdk/sw</code> + <code>tempest-react-sdk/vite</code>) and bundled by a dedicated build. No extra PWA dependency — the PWA app uses the exact same deps as the base app. (Full comparison vs <code>vite-plugin-pwa</code> below.)</p>

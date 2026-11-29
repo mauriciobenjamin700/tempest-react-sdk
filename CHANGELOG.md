@@ -14,6 +14,8 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
   região (`"Code block"`/`"Bloco de código"`), e `Markdown` repassa aos blocos de código e ao nome
   da tabela que rola. Sem `locale`, nada muda. O `AIChatTurn` (e por ele o `AIChat`) passa o
   próprio `locale` ao `Markdown`, então o botão do bloco de código sai em pt-BR por padrão ali.
+  A tabela de textos do `CopyButton` custa 17 B na fatia Pix do `size-limit`, que usa o botão no
+  `PixQRCode`: o teto sobe de 6,8 para 6,85 kB (medido: 6,82 kB).
 
 ## [0.98.0] — 2026-11-28
 

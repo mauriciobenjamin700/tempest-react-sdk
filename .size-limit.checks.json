@@ -181,7 +181,7 @@
     "import": {
       "./dist/tempest-react-sdk.js": "{ FormField, useZodForm, zodResolver, CPFInput, CNPJInput, PhoneInput, CEPInput, MoneyInput, useViaCEP }"
     },
-    "limit": "3 KB",
+    "limit": "3.05 kB",
     "ignore": [
       "react",
       "react-dom",

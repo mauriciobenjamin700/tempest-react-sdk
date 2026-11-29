@@ -37,11 +37,31 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 ### Budgets
 
 - **#851, medido com `npm run build && npx size-limit --json` sobre a `main` em `54e0457` e sobre
-  este branch**, bytes brotli: fatia nova `slice: app footer` (`{ Footer }`) com 1 194 B (teto
-  1,3 kB); `ceiling: full barrel ESM` 186 174 → 186 742 (+568 B, teto 186,2 → 186,8 kB);
-  `ceiling: full barrel CJS` 220 355 → 221 202 (+847 B, teto 220,5 → 221,3 kB); `styles.css`
-  33 530 → 34 004 (+474 B, teto 33,7 → 34,1 kB), a folha do `Footer`. Nenhuma outra fatia variou
-  mais que o ruído (≤ 36 B).
+  este branch já com a `main` em `dc1a326` mergeada**, bytes brotli: fatia nova
+  `slice: app footer` (`{ Footer }`) com 1 194 B (teto 1,3 kB); `ceiling: full barrel ESM`
+  186 174 → 186 730 (+556 B, teto 186,3 → 186,8 kB); `ceiling: full barrel CJS` 220 355 → 220 937
+  (+582 B, teto 220,5 → 221,3 kB); `styles.css` 33 530 → 33 995 (+465 B, teto 33,7 → 34,1 kB), a
+  folha do `Footer`. Fora a `slice: forms + BR masks` (+157 B, do #848/#849), nenhuma outra fatia
+  variou mais que o ruído (≤ 36 B).
+
+### Corrigido
+
+- **`useViaCEP` não mostra mais erro de parser ao usuário (#848).** Quando o ViaCEP
+  respondia 5xx com página HTML, `error` saía como
+  `Unexpected token '<', "<html>502 "... is not valid JSON`: o hook não conferia
+  `response.ok` e repassava a mensagem do `JSON.parse`. Agora status fora de 2xx, corpo que
+  não é JSON e falha de rede viram `"Serviço de CEP indisponível. Tente novamente."`. O novo
+  campo `errorCode` (`"invalid" | "not-found" | "unavailable"`, tipo `ViaCEPErrorCode`)
+  deixa o app decidir sem comparar texto. **Muda comportamento:** falha de rede antes punha
+  em `error` a mensagem crua da exceção (`"Failed to fetch"`) e mantinha o `data` do CEP
+  anterior. Agora usa a mensagem fixa e zera o `data`, para o endereço antigo não ficar na
+  tela ao lado de um CEP novo.
+- **`useViaCEP` só aplica a consulta mais recente (#849).** Duas consultas em sequência
+  rápida terminavam com o endereço de quem respondesse por último, não de quem foi pedido
+  por último. Reproduzido com `fetch` resolvendo fora de ordem: digitado `20040-002`,
+  `data` ficava `01001-000`. Cada `lookup` agora aborta a requisição anterior e descarta a
+  resposta dela (a chamada descartada resolve `null`, sem mexer em `error` nem `loading`).
+  `reset()` e o unmount também abortam a requisição em voo.
 
 ## [0.99.0] — 2026-11-29
 

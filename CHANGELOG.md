@@ -4,9 +4,11 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+## [0.100.0] — 2026-11-29
+
 ### Adicionado
 
-- **`create-tempest-app` pergunta se o app é PWA.** Antes, o template PWA só saía com `--pwa`,
+- **`create-tempest-app` pergunta se o app é PWA (#853).** Antes, o template PWA só saía com `--pwa`,
   e quem não lembrava da flag ao ler a doc criava o app base e descobria depois. Agora, num
   terminal interativo e sem flag, a CLI pergunta
   `Is this app a PWA (installable, offline cache, web push)? (y/N)` (`y`/`yes`/`s`/`sim` →
@@ -36,6 +38,10 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Budgets
 
+- **#848/#849, medido com `npx size-limit` sobre o branch do #854**: o `AbortController` e o
+  `errorCode` do `useViaCEP` passaram dois tetos por poucos bytes. `slice: forms + BR masks`
+  3 004 B, teto 3 KB → 3,05 kB; `ceiling: full barrel ESM` 186 202 B, teto 186,2 → 186,3 kB
+  (depois subido de novo pelo #851, abaixo).
 - **#851, medido com `npm run build && npx size-limit --json` sobre a `main` em `54e0457` e sobre
   este branch já com a `main` em `dc1a326` mergeada**, bytes brotli: fatia nova
   `slice: app footer` (`{ Footer }`) com 1 194 B (teto 1,3 kB); `ceiling: full barrel ESM`

@@ -192,13 +192,25 @@ The `configureApiAuth` call at the end wires the store into the HTTP client: `li
 
 ## PWA mode (`--pwa`)
 
-Want the app to be **installable** (home-screen icon), able to **emit web push notifications**, and to **work offline** (app shell + cache) out of the box? Pass the `--pwa` flag:
+Want the app to be **installable** (home-screen icon), able to **emit web push notifications**, and to **work offline** (app shell + cache) out of the box? Answer `y` when the CLI asks:
 
-```bash
-npx -p tempest-react-sdk create-tempest-app . --pwa
+```text
+Is this app a PWA (installable, offline cache, web push)? (y/N)
 ```
 
-The flag works in both modes (new folder **and** `.`/merge). It **overlays** the PWA template on top of the base: everything from the normal app stays the same, plus a few new files and a few overwritten ones.
+The default answer is **no** (Enter keeps the base app). To skip the question —
+in a script, in CI, or because you already know — pass the answer as a flag:
+
+```bash
+npx -p tempest-react-sdk create-tempest-app . --pwa      # PWA, no question
+npx -p tempest-react-sdk create-tempest-app . --no-pwa   # base app, no question
+```
+
+Outside an interactive terminal (stdin or stdout not a TTY) the CLI **doesn't
+ask**: with no flag you get the base app, as before the question existed.
+`--pwa` and `--no-pwa` together are refused.
+
+The choice works in both modes (new folder **and** `.`/merge). It **overlays** the PWA template on top of the base: everything from the normal app stays the same, plus a few new files and a few overwritten ones.
 
 !!! info "No `vite-plugin-pwa`, no Workbox"
     Install, push **and** offline caching are assembled from the SDK's own helpers (`tempest-react-sdk/sw` + `tempest-react-sdk/vite`) and bundled by a dedicated build. No extra PWA dependency — the PWA app uses the exact same deps as the base app. (Full comparison vs `vite-plugin-pwa` below.)

@@ -4,6 +4,16 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Adicionado
+
+- **`create-tempest-app` pergunta se o app é PWA.** Antes, o template PWA só saía com `--pwa`,
+  e quem não lembrava da flag ao ler a doc criava o app base e descobria depois. Agora, num
+  terminal interativo e sem flag, a CLI pergunta
+  `Is this app a PWA (installable, offline cache, web push)? (y/N)` (`y`/`yes`/`s`/`sim` →
+  PWA; Enter → base). `--pwa` continua forçando o PWA, e o novo `--no-pwa` força o base sem
+  perguntar; os dois juntos são recusados. Fora de um TTY (pipe, CI, script) a CLI não
+  pergunta e o resultado é o de antes: app base.
+
 ## [0.99.0] — 2026-11-29
 
 ### Adicionado

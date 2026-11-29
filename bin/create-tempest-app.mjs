@@ -5,6 +5,10 @@
 //   npx create-tempest-app .              → scaffold into the current directory
 //   npx create-tempest-app                → same as "." (merge into the current dir)
 //   npx create-tempest-app my-app --pwa   → also wire installability + web-push
+//   npx create-tempest-app my-app --no-pwa → base template, without asking
+//
+// With neither flag, an interactive terminal is asked whether the app is a PWA;
+// a pipe, CI or script gets the base template without a prompt.
 //
 // In merge mode, files the user already has are left untouched and an existing
 // package.json has the Tempest scripts/deps merged in (your name/version are
@@ -17,6 +21,8 @@ import { cp, lstat, mkdir, readdir, readFile, realpath, writeFile } from "node:f
 import { existsSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { askTerminal, resolvePwa } from "./lib/prompt/pwa.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PKG_ROOT = resolve(__dirname, "..");
@@ -224,7 +230,7 @@ function parseArgs(argv) {
     const rest = argv.slice(2);
     const flags = new Set(rest.filter((a) => a.startsWith("--")));
     const positionals = rest.filter((a) => !a.startsWith("--"));
-    return { name: positionals[0], pwa: flags.has("--pwa") };
+    return { name: positionals[0], flags };
 }
 
 async function main() {
@@ -235,7 +241,12 @@ async function main() {
         process.exit(1);
     }
 
-    const { name: arg, pwa } = parseArgs(process.argv);
+    const { name: arg, flags } = parseArgs(process.argv);
+    const pwa = await resolvePwa({
+        flags,
+        interactive: Boolean(process.stdin.isTTY && process.stdout.isTTY),
+        ask: askTerminal,
+    });
 
     if (pwa && !existsSync(TEMPLATE_PWA_DIR)) {
         console.error(`${c.red}✗ PWA template not found at ${TEMPLATE_PWA_DIR}${c.reset}`);

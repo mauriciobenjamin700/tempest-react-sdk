@@ -247,8 +247,8 @@ receita [Lista paginada com busca e ordenação](search-list.md).
     `npx create-tempest-app .`. A CLI gera `src/` e as configs no diretório atual,
     **preserva** os arquivos que já existem e mescla o `package.json`.
 
-    Para um app instalável, com service worker e push, acrescente `--pwa`:
-    `npx -p tempest-react-sdk create-tempest-app . --pwa`. Detalhes em
+    Para um app instalável, com service worker e push, responda `y` quando a CLI
+    perguntar se o app é PWA (ou passe `--pwa`). Detalhes em
     [Modo PWA](../scaffold.md#modo-pwa-pwa).
 
 ## Recap

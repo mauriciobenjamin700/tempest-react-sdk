@@ -1,14 +1,15 @@
-import { useEffect } from "react";
 import type { ReactNode } from "react";
+import { useEffect } from "react";
 import {
     OfflineIndicator,
-    UpdatePrompt,
     provideBackgroundSyncCredentials,
     registerPeriodicSync,
     requestPersistentStorage,
+    UpdatePrompt,
     useServiceWorkerUpdate,
 } from "tempest-react-sdk";
 import { clearSessionData } from "tempest-react-sdk/sw";
+
 import { useAuth } from "@/stores/auth";
 
 /**

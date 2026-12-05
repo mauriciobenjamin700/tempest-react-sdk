@@ -870,3 +870,115 @@ describe("createResumableUpload — discard of a token-bound handle keeps anothe
         expect(tus.seen.filter((request) => request.method === "DELETE")).toHaveLength(1);
     });
 });
+
+/**
+ * Security audit run-18 (#782): a handle bound only to a bare token getter
+ * cannot see an account switch, and it wrote over and deleted whatever sat
+ * under the file fingerprint. Once B signed in and B's own run of the same
+ * file wrote its record there, A's next `persist()` replaced it with A's
+ * upload URL restamped with **B's** token — so B's next handle adopted A's
+ * upload — and A's completion deleted it unconditionally. Both now touch the
+ * record only while it is still this run's (same `Idempotency-Key`).
+ */
+describe("createResumableUpload — a run only writes and deletes its own record (#782)", () => {
+    let tus: TusDouble;
+    let token: string;
+    const recordKey = uploadFingerprint("/api/uploads", file);
+    const recordOfB: ResumableUploadRecord = {
+        url: "http://localhost:3000/api/uploads/of-B",
+        offset: 4,
+        size: file.size,
+        idempotencyKey: "key-of-B",
+        updatedAt: 1,
+        owner: "t:of-B",
+    };
+
+    beforeEach(() => {
+        localStorage.clear();
+        token = "A-tok";
+        tus = new TusDouble();
+        installXhr(tus);
+        vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+    });
+
+    function uploadOfA(): ReturnType<typeof createResumableUpload> {
+        return createResumableUpload({
+            endpoint: "/api/uploads",
+            file,
+            chunkSize: 4,
+            getToken: () => token,
+            retry: { shouldRetry: () => false },
+        });
+    }
+
+    function switchToBAtPatch(n: number, write: () => void): void {
+        tus.beforePatch = (patch) => {
+            if (patch !== n) return;
+            token = "B-tok";
+            write();
+        };
+    }
+
+    it("keeps B's record when A's run completes after the switch", async () => {
+        switchToBAtPatch(3, () => createLocalUploadStorage().set(recordKey, recordOfB));
+
+        await expect(uploadOfA().start()).resolves.toMatchObject({
+            url: "http://localhost:3000/api/uploads/1",
+        });
+
+        expect(createLocalUploadStorage().get(recordKey)).toEqual(recordOfB);
+    });
+
+    it("does not restamp A's upload URL over B's record with B's token", async () => {
+        tus.failPatchAt = 3;
+        switchToBAtPatch(2, () => createLocalUploadStorage().set(recordKey, recordOfB));
+
+        await expect(uploadOfA().start()).rejects.toBeInstanceOf(TempestApiError);
+
+        expect(createLocalUploadStorage().get(recordKey)).toEqual(recordOfB);
+    });
+
+    it("does not bring back a record that was forgotten under it", async () => {
+        tus.failPatchAt = 3;
+        switchToBAtPatch(2, () => createLocalUploadStorage().delete(recordKey));
+
+        await expect(uploadOfA().start()).rejects.toBeInstanceOf(TempestApiError);
+        expect(createLocalUploadStorage().get(recordKey)).toBeNull();
+
+        tus.failPatchAt = null;
+        tus.seen = [];
+        await createResumableUpload({
+            endpoint: "/api/uploads",
+            file,
+            chunkSize: 4,
+            getToken: () => token,
+        }).start();
+        expect(tus.seen.map((request) => request.url)).not.toContain(
+            "http://localhost:3000/api/uploads/1",
+        );
+    });
+
+    it("still restamps and forgets its own record while nobody else wrote", async () => {
+        tus.failPatchAt = 3;
+        tus.beforePatch = (patch) => {
+            if (patch === 2) token = "A-tok-refreshed";
+        };
+
+        await expect(uploadOfA().start()).rejects.toBeInstanceOf(TempestApiError);
+        const own = createLocalUploadStorage().get(recordKey) as ResumableUploadRecord | null;
+        expect(own?.url).toBe("http://localhost:3000/api/uploads/1");
+        expect(own?.offset).toBe(8);
+
+        tus.failPatchAt = null;
+        tus.beforePatch = null;
+        await expect(uploadOfA().start()).resolves.toMatchObject({
+            url: "http://localhost:3000/api/uploads/1",
+        });
+        expect(createLocalUploadStorage().get(recordKey)).toBeNull();
+    });
+});

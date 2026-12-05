@@ -947,10 +947,12 @@ describe("createResumableUpload — the edges the protocol still has to survive"
     it("replays a failure that carries no status at all, because a transport error has none", async () => {
         server = acceptingServer(4);
         installXhr();
+        let kept: ResumableUploadRecord | null = null;
         const storage: ResumableUploadStorage = {
-            get: () => null,
+            get: () => kept,
             set: (_key, record) => {
                 if (record.offset > 0) throw new Error("disco cheio");
+                kept = record;
             },
             delete: () => undefined,
         };
@@ -1028,14 +1030,19 @@ describe("createResumableUpload — stopping between chunks, not inside one", ()
      * in flight, which is exactly what a `set` running after a completed chunk
      * gives us.
      *
+     * It keeps the last record written, since a run only writes over its own
+     * record (#782).
+     *
      * @param stop - What to call on the first persisted chunk.
-     * @returns A storage that keeps nothing.
+     * @returns A storage that keeps the last record.
      */
     function stoppingStorage(stop: () => void): ResumableUploadStorage {
         let stopped = false;
+        let kept: ResumableUploadRecord | null = null;
         return {
-            get: () => null,
+            get: () => kept,
             set: (_key, record) => {
+                kept = record;
                 if (record.offset > 0 && !stopped) {
                     stopped = true;
                     stop();

@@ -4,6 +4,38 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Segurança
+
+- **Upload resumível: o run só regrava e só apaga o registro que ainda é dele** (#782, auditoria
+  run-18). Um handle amarrado só a um `getToken` próprio (sem `getPrincipal`, sem o getter do
+  `createTempestAuth`) não enxerga a troca de conta e escrevia sobre o que estivesse sob o
+  fingerprint do arquivo: depois que o upload de B do mesmo arquivo gravava o registro dele, o
+  próximo chunk de A punha a URL de upload de A de volta sob a chave, **carimbada com o token de
+  B** — e o próximo handle de B adotava o upload de A —, e o fim do upload de A apagava o registro
+  de B sem conferir de quem era. Um registro esquecido no meio do run (fim do upload de B, descarte)
+  também voltava. Agora `persist()` só grava quando o registro guardado carrega a `Idempotency-Key`
+  do run, e o fim do upload apaga só esse registro (por `deleteIf` quando o storage tem). O upload
+  segue; só deixa de gravar ponto de retomada. Testes: `resumable-upload.session.test.ts` › "a run
+  only writes and deletes its own record (#782)" (3 de 4 falham sobre a `main` em `e5662d4`;
+  `npx vitest run src/http/resumable-upload.session.test.ts`). Dois storages de teste que não
+  guardavam nada (`get: () => null`) passaram a guardar o último registro — o `get` de um `storage`
+  próprio precisa devolver o que o `set` gravou, agora escrito na doc.
+- **Telemetria: versão lida do user agent com o formato das versões reais** (#782, auditoria
+  run-18). `Android <v>;`, `OS <v>` (iOS) e o `Version/<v>` do iPad em modo desktop eram só dígitos,
+  mas sem limite de tamanho (`[\d.]+` aceitava até `"..."`): o user agent de um WebView era um canal
+  de qualquer comprimento até o `os_version`. Passam pelo mesmo formato do `platformVersion` (até
+  três grupos de até três dígitos, sem zero à esquerda); o que não passa vira a família sem versão
+  (`"Android"`, `"iOS"`, `"iPadOS"`). Teste: `device-facts.test.ts` › "parseUserAgent — version
+  shape (#782)" (11 de 15 falham sobre a `main` em `e5662d4`).
+
+### Budgets
+
+- **#782, medido com `npm run build && npx size-limit --json` sobre a `main` em `e5662d4` e sobre
+  este branch**, bytes brotli: `slice: device facts` 1 255 → 1 279 (teto 1,26 → 1,28 kB);
+  `slice: resumable upload` 5 416 → 5 427 (teto 5,42 → 5,43 kB); `ceiling: full barrel ESM`
+  186 697 → 186 889 (teto 186,8 → 186,9 kB). `ceiling: full barrel CJS` 221 170 → 221 192, dentro
+  do teto.
+
 ## [0.101.0] — 2026-12-05
 
 ### Alterado

@@ -4,6 +4,7 @@ import {
     tempestPwaDevSw,
     tempestPwaIcons,
     tempestPwaManifest,
+    tempestStyles,
     tempestThemeInit,
 } from "tempest-react-sdk/vite";
 
@@ -19,12 +20,16 @@ import {
 //    `tempestCsp({ connect: [...] })`.
 //  - tempestThemeInit  — inlines the anti-flash theme script at the top of <head>
 //    (same storageKey/defaultTheme as the ThemeProvider); tempestCsp hashes it.
+//  - tempestStyles     — cuts tempest-react-sdk/styles/auto.css (src/main.tsx) to the
+//    CSS of the components the app imports; whole token sheet under `npm run dev`.
+//    `reset: "global"`: the SDK owns this page, so html/body get the reset too.
 export default createViteConfig({
     // proxy: { "/api": "http://127.0.0.1:8000" },
     plugins: [
         tempestPwaIcons({ source: "public/icon.svg", appleSplash: true }),
         tempestPwaManifest({ additionalUrls: ["/manifest.webmanifest", "/icon.svg"] }),
         tempestPwaDevSw(),
+        tempestStyles({ reset: "global" }),
         tempestThemeInit(),
         tempestCsp(),
     ],

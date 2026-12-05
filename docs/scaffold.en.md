@@ -107,11 +107,11 @@ my-app/
 ├── index.html
 ├── package.json          # deps: react, react-dom, tempest-react-sdk; devDeps: vite, @vitejs/plugin-react, typescript, @types/*
 ├── tsconfig.json         # @ -> ./src alias in "paths"
-├── vite.config.ts        # createViteConfig({ plugins: [tempestThemeInit(), tempestCsp()] })
+├── vite.config.ts        # createViteConfig({ plugins: [tempestStyles({ reset: "global" }), tempestThemeInit(), tempestCsp()] })
 ├── .env.example          # VITE_API_URL
 ├── .gitignore
 └── src/
-    ├── main.tsx          # createRoot + "tempest-react-sdk/styles.css" + <App/>
+    ├── main.tsx          # createRoot + "tempest-react-sdk/styles/auto.css" + <App/>
     ├── App.tsx           # <AppProviders> wrapping <AppRouter routes fallback/>
     ├── routes.tsx        # defineRoutes([...]) with index, login, and a lazy + guarded dashboard
     ├── layouts/RootLayout.tsx   # nav (Link) + <Outlet/>, reads useAuth.use.isAuthenticated()

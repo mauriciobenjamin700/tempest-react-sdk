@@ -318,6 +318,7 @@ export function tempestStyles(options: TempestStylesOptions = {}): TempestVitePl
     const { dir = "src", include = [], skipDirs, reset = "scoped", tokens = "used" } = options;
     const skip = new Set<string>(skipDirs ?? SKIP_DIRS);
     let root = process.cwd();
+    let serving = false;
     let names: string[] | null = [...include];
     let appStyleUsage = "";
 
@@ -354,6 +355,11 @@ export function tempestStyles(options: TempestStylesOptions = {}): TempestVitePl
     /**
      * The token block for this build, or `null` to `@import` the whole sheet.
      *
+     * Under `vite dev` it is always `null`. The scan runs once, at `buildStart`,
+     * and the developer keeps importing components afterwards: a block narrowed at
+     * start would leave each new component reading tokens nobody declared until the
+     * server restarts. Dev bytes are not what the plugin exists to cut.
+     *
      * Reads the stylesheets the entry is about to load and closes over the tokens
      * they consult, plus the ones the app's own CSS consults. Any read it cannot
      * resolve statically — a name assembled at runtime, an unreadable sheet, a
@@ -366,7 +372,7 @@ export function tempestStyles(options: TempestStylesOptions = {}): TempestVitePl
      * @returns The narrowed sheet, or `null`.
      */
     const narrowedTokens = (manifest: StyleManifest, styleDir: string): string | null => {
-        if (tokens === "all" || names === null) return null;
+        if (serving || tokens === "all" || names === null) return null;
         let tokensCss: string;
         try {
             tokensCss = readFileSync(join(styleDir, "tokens.css"), "utf8");
@@ -388,8 +394,9 @@ export function tempestStyles(options: TempestStylesOptions = {}): TempestVitePl
         name: "tempest-styles",
         enforce: "pre",
 
-        configResolved(config: { root?: string }) {
+        configResolved(config: { root?: string; command?: string }) {
             root = config.root ?? root;
+            serving = config.command === "serve";
         },
 
         async buildStart() {

@@ -275,7 +275,53 @@ describe("tempest doctor — a project that does use the SDK", () => {
 
     it("asks for the stylesheet import, which is a real defect without it", () => {
         write("src/main.tsx", "export const main = 1;");
-        expect(doctor().out).toContain("styles.css");
+        expect(doctor().out).toContain('add import "tempest-react-sdk/styles/auto.css"');
+    });
+
+    it("passes styles/auto.css cut by tempestStyles() with nothing to add", () => {
+        write(
+            "src/main.tsx",
+            'import "tempest-react-sdk/styles/auto.css";\nexport const main = 1;',
+        );
+        write(
+            "vite.config.ts",
+            'import { createViteConfig, tempestStyles } from "tempest-react-sdk/vite";\nexport default createViteConfig({ plugins: [tempestStyles()] });',
+        );
+        const { out } = doctor();
+        expect(out).toContain("imports styles/auto.css, cut by tempestStyles()");
+        expect(out).not.toContain("tempestStyles() not in the Vite config");
+    });
+
+    it("points at tempestStyles() when styles/auto.css has no plugin to cut it", () => {
+        write(
+            "src/main.tsx",
+            'import "tempest-react-sdk/styles/auto.css";\nexport const main = 1;',
+        );
+        expect(doctor().out).toContain("tempestStyles() not in the Vite config");
+    });
+
+    it("keeps styles.css passing and suggests the cut sheet", () => {
+        write("src/main.tsx", 'import "tempest-react-sdk/styles.css";\nexport const main = 1;');
+        const { out } = doctor();
+        expect(out).toContain("imports styles.css");
+        expect(out).toContain("styles.css ships every component's CSS");
+    });
+
+    it("accepts a hand-picked foundation sheet", () => {
+        write(
+            "src/main.tsx",
+            'import "tempest-react-sdk/styles/tokens.css";\nexport const main = 1;',
+        );
+        expect(doctor().out).toContain("imports the SDK foundation by hand");
+    });
+
+    it("warns when styles.css and styles/auto.css are both imported", () => {
+        write(
+            "src/main.tsx",
+            'import "tempest-react-sdk/styles/auto.css";\nexport const main = 1;',
+        );
+        write("src/late.ts", 'import "tempest-react-sdk/styles.css";\nexport const late = 1;');
+        expect(doctor().out).toContain("styles.css and styles/auto.css both imported");
     });
 
     it("omits the adoption hint — it has already adopted", () => {

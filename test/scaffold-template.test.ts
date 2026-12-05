@@ -347,3 +347,26 @@ describe("scaffold declares what the docs import (#747)", () => {
         }
     });
 });
+
+/**
+ * The scaffold's stylesheet: `styles/auto.css` cut by `tempestStyles()`, with the
+ * global reset. `styles.css` ships every component's CSS — 33.3 kB brotli of
+ * first-load CSS on the generated app with `Button`, `Card`, `Badge` and `Input`,
+ * against 4.2 kB cut, with computed styles identical in light and dark. The
+ * global reset is what keeps them identical: the plugin's default (`"scoped"`)
+ * leaves `html`/`body` unstyled, and the scaffold's pages are plain elements.
+ */
+describe("scaffold stylesheet", () => {
+    for (const template of ["template", "template-pwa"]) {
+        it(`${template} imports styles/auto.css, not the whole sheet`, () => {
+            const entry = readFileSync(join(ROOT, template, "src", "main.tsx"), "utf8");
+            expect(entry).toContain('import "tempest-react-sdk/styles/auto.css";');
+            expect(entry).not.toContain("tempest-react-sdk/styles.css");
+        });
+
+        it(`${template} cuts it with tempestStyles() and the global reset`, () => {
+            const config = readFileSync(join(ROOT, template, "vite.config.ts"), "utf8");
+            expect(config).toContain('tempestStyles({ reset: "global" })');
+        });
+    }
+});

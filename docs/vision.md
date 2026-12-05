@@ -51,7 +51,7 @@ npm i onnxruntime-web
 
 !!! warning "Atualizando: `onnxruntime-web` agora precisa ser >= 1.22"
     Abaixo da 1.22 o `onnxruntime-web` não informa os shapes de entrada e saída
-    da sessão. A vision vendorada (`0.12.0`) lê esses shapes do próprio `.onnx`
+    da sessão. A vision vendorada (`0.13.0`) lê esses shapes do próprio `.onnx`
     quando o runtime não informa, então um modelo continua abrindo com o tamanho
     certo — mas é da 1.22 em diante que ela é testada contra o runtime real. O
     `/tabular` usa o mesmo dado para saber quantas features o modelo declara.
@@ -117,6 +117,28 @@ descartado", não "confirmado rodando".
     `InferenceSession.create` rejeita com `no available backend found` e a
     página fica **sem inferência nenhuma**, em vez de com o fallback lento que o
     aviso descreve.
+
+!!! info "Falha do WebGPU na primeira execução cai para o WASM"
+    O ORT-Web só confere os kernels do WebGPU contra o grafo no primeiro `run`,
+    não na criação: um modelo que o WebGPU não roda abria normalmente e falhava
+    em todo `predict()` — um detector YOLO float16 (opset 12) falha com
+    `[WebGPU] Kernel "[Resize] ..." failed. Error: Invalid data type` numa GPU
+    Mali de Android. Desde a vision `0.13.0`, um `run` que falha dentro do
+    backend WebGPU (erro começando com `[WebGPU]`) reconstrói a sessão com os
+    providers restantes (`wasm` quando não sobra nenhum), repete a mesma
+    execução, tira `webgpu` de `session.providers` e avisa uma vez no console.
+    Qualquer outro erro sobe como antes. Modelo carregado por URL é baixado de
+    novo para a reconstrução, e `session.raw` passa a ser outro objeto.
+
+!!! warning "Modelo float16 sem `shader-f16` não usa o WebGPU"
+    Num adapter sem o recurso `shader-f16`, o ORT-Web cria a sessão e todo `run`
+    devolve **saída zerada** — nenhuma caixa, nenhum score, nenhum erro. Medido
+    no `onnxruntime-web` 1.25.1 (SwiftShader) com um YOLO11n em meia precisão:
+    0 detecções, contra 1 com confiança 0,9458 no WASM. O `OrtSession.create`
+    agora lê os pesos do modelo e, quando algum é float16 e o adapter não tem
+    `shader-f16`, descarta `webgpu` com um aviso. Só é conferido o modelo cujos
+    bytes o SDK tem em mãos: URL com `readMetadata: false` e sem cache vai ao ORT
+    sem leitura.
 
 ## A imagem de entrada
 

@@ -52,7 +52,7 @@ npm i onnxruntime-web
 
 !!! warning "Upgrading: `onnxruntime-web` now has to be >= 1.22"
     Below 1.22, `onnxruntime-web` does not report a session's input and output
-    shapes. The vendored vision (`0.12.0`) reads those shapes from the `.onnx`
+    shapes. The vendored vision (`0.13.0`) reads those shapes from the `.onnx`
     itself when the runtime reports none, so a model still opens at the right
     size — but 1.22 onward is what it is tested against on a real runtime.
     `/tabular` reads the same data to learn how many features the model
@@ -120,6 +120,28 @@ out", not "confirmed running".
     `InferenceSession.create` rejects with `no available backend found` and the
     page gets **no inference at all**, rather than the slow-but-working fallback
     the warning describes.
+
+!!! info "A WebGPU failure on the first run falls back to WASM"
+    ORT-Web checks WebGPU kernels against the graph on the first `run`, not at
+    creation: a model WebGPU cannot run opened fine and then failed every
+    `predict()` — a float16 YOLO detector (opset 12) fails with
+    `[WebGPU] Kernel "[Resize] ..." failed. Error: Invalid data type` on an
+    Android Mali GPU. Since vision `0.13.0`, a `run` that fails inside the
+    WebGPU backend (an error starting with `[WebGPU]`) rebuilds the session on
+    the remaining providers (`wasm` when none is left), retries the same run,
+    drops `webgpu` from `session.providers` and warns once. Any other error is
+    raised as before. A URL model is fetched again for the rebuild, and
+    `session.raw` is a different object afterwards.
+
+!!! warning "A float16 model without `shader-f16` skips WebGPU"
+    On an adapter without the `shader-f16` feature, ORT-Web builds the session
+    and every `run` returns an **all-zero output** — no boxes, no scores, no
+    error. Measured on `onnxruntime-web` 1.25.1 (SwiftShader) with a
+    half-precision YOLO11n: 0 detections, against 1 at confidence 0.9458 on
+    WASM. `OrtSession.create` now reads the model's weights and, when any is
+    float16 and the adapter lacks `shader-f16`, drops `webgpu` with a warning.
+    Only models whose bytes the SDK holds are checked: a URL loaded with
+    `readMetadata: false` and no cache goes to ORT unread.
 
 ## The input image
 

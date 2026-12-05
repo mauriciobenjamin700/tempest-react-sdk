@@ -51,7 +51,7 @@ npm i onnxruntime-web
 
 !!! warning "Atualizando: `onnxruntime-web` agora precisa ser >= 1.22"
     Abaixo da 1.22 o `onnxruntime-web` não informa os shapes de entrada e saída
-    da sessão. A vision vendorada (`0.13.0`) lê esses shapes do próprio `.onnx`
+    da sessão. A vision vendorada (`0.14.0`) lê esses shapes do próprio `.onnx`
     quando o runtime não informa, então um modelo continua abrindo com o tamanho
     certo — mas é da 1.22 em diante que ela é testada contra o runtime real. O
     `/tabular` usa o mesmo dado para saber quantas features o modelo declara.
@@ -936,6 +936,33 @@ console.log(DEFAULT_MODEL_CACHE); // "ort-vision-sdk-models"
     Publicou um modelo novo na mesma URL? Quem já tinha o antigo continua com
     ele. Versione a URL (`yolo.v2.onnx`, `?v=2`) ou apague o bucket com
     `caches.delete(DEFAULT_MODEL_CACHE)`.
+
+### O ORT fica fora da abertura da página
+
+Desde a vision `0.14.0` o `/vision` não importa o `onnxruntime-web`
+estaticamente: o módulo é baixado na primeira criação de sessão. Antes, importar
+uma tarefa de um módulo que a página carrega na abertura — ou de um barrel que
+re-exporta uma — punha o JavaScript do ORT no chunk inicial, mesmo numa tela sem
+modelo. Medido num PWA em produção: 101,6 kB brotli dos 283,6 kB que o
+`index.html` carregava eram o chunk do runtime, puxado por um barrel de
+services. Num app de uma linha (`import { Classifier }`, esbuild com
+`--splitting`), o chunk inicial foi de 98,2 para **8,8 kB** brotli, com o ORT
+(90,2 kB) num chunk sob demanda.
+
+Você não muda nada. Para adiantar o download — enquanto o usuário ainda está na
+tela anterior à câmera, por exemplo — chame `loadOrtRuntime()`:
+
+```tsx
+import { loadOrtRuntime } from "tempest-react-sdk/vision";
+
+void loadOrtRuntime();
+```
+
+!!! note "Monta tensor sem criar sessão? Carregue o runtime antes"
+    `toFloat32Tensor` é síncrono e precisa do runtime carregado. Nas tarefas
+    isso é sempre verdade, porque toda sessão passa por `OrtSession.create`.
+    Fora delas, `await loadOrtRuntime()` antes da primeira chamada; sem isso ela
+    lança `OrtVisionError`.
 
 ### Modelos preparados no Python
 

@@ -52,7 +52,7 @@ npm i onnxruntime-web
 
 !!! warning "Upgrading: `onnxruntime-web` now has to be >= 1.22"
     Below 1.22, `onnxruntime-web` does not report a session's input and output
-    shapes. The vendored vision (`0.13.0`) reads those shapes from the `.onnx`
+    shapes. The vendored vision (`0.14.0`) reads those shapes from the `.onnx`
     itself when the runtime reports none, so a model still opens at the right
     size — but 1.22 onward is what it is tested against on a real runtime.
     `/tabular` reads the same data to learn how many features the model
@@ -939,6 +939,32 @@ console.log(DEFAULT_MODEL_CACHE); // "ort-vision-sdk-models"
     Published a new model at the same URL? Whoever had the old one keeps it.
     Version the URL (`yolo.v2.onnx`, `?v=2`) or delete the bucket with
     `caches.delete(DEFAULT_MODEL_CACHE)`.
+
+### ORT stays out of the page's first load
+
+Since vision `0.14.0`, `/vision` does not import `onnxruntime-web` statically:
+the module is fetched on the first session creation. Before, importing a task
+from a module the page loads at startup — or from a barrel that re-exports one —
+put ORT's JavaScript in the initial chunk, even on a screen with no model.
+Measured on a production PWA: 101.6 kB brotli of the 283.6 kB its `index.html`
+loaded was the runtime chunk, pulled in by a services barrel. In a one-line app
+(`import { Classifier }`, esbuild with `--splitting`), the initial chunk went
+from 98.2 to **8.8 kB** brotli, with ORT (90.2 kB) in an on-demand chunk.
+
+You change nothing. To start the download earlier — while the user is still on
+the screen before the camera, say — call `loadOrtRuntime()`:
+
+```tsx
+import { loadOrtRuntime } from "tempest-react-sdk/vision";
+
+void loadOrtRuntime();
+```
+
+!!! note "Building a tensor without a session? Load the runtime first"
+    `toFloat32Tensor` is synchronous and needs the runtime loaded. Inside the
+    tasks that always holds, because every session goes through
+    `OrtSession.create`. Outside them, `await loadOrtRuntime()` before the first
+    call; without it, it throws `OrtVisionError`.
 
 ### Models prepared in Python
 

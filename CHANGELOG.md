@@ -251,6 +251,43 @@ doctor` pula arquivo com esse banner, então os dois saíam da análise. O scrip
   teto 6,3 → 6,4 kB); `ceiling: full barrel ESM` 186 697 → 186 997 (+300 B, teto 186,8 →
   187,1 kB). Os bytes são o `activateWaiting` e as releituras do worker em espera; o
   `full barrel CJS` variou +35 B, dentro do teto.
+- **`/charts`: eixo, grid, tooltip e legenda seguem o tema (#766).** Os gráficos deixavam o
+  recharts desenhar com os cinzas dele (`#666` no texto do eixo, `#ccc` no grid, tooltip branco) e
+  com o texto da legenda e do tooltip na cor da série. Medido no Chromium headless, gallery
+  buildada, seção `#ex-chart-labels-axis`, transições desligadas, 1280 e 390 px
+  (`node measure.mjs <url> <largura>`, script no PR):
+
+  | Peça                               | Claro antes → depois | Escuro antes → depois |
+  | ---------------------------------- | -------------------- | --------------------- |
+  | texto do eixo sobre `--tempest-bg` | 5,74 → 4,97          | **3,38** → 5,19       |
+  | linha do grid                      | 1,61 → 1,24          | 12,10 → 1,50          |
+  | rótulo do tooltip                  | 17,75 → 16,85        | **1,11** → 16,14      |
+  | linha do tooltip (série 2)         | **3,30** → 16,85     | **1,74** → 16,14      |
+  | texto da legenda (série 2)         | **3,30** → 7,69      | 11,15 → 9,11          |
+
+  O tooltip passa a usar `--tempest-surface`/`--tempest-border`/`--tempest-text`, e o texto da
+  legenda `--tempest-text-muted` — o ícone da legenda continua na cor da série.
+
+- **Os tokens `--tempest-chart-axis` / `--tempest-chart-grid` do tema escuro estavam errados.** A
+  rampa de cinza não vira no escuro, então o `gray-600` do eixo dava **2,53:1** sobre o fundo
+  escuro (pior que o `#666` que de fato aparecia) e o `gray-300` acendia o grid a 13,18:1. Os dois
+  temas agora apontam para `--tempest-text-subtle` e `--tempest-border` — no claro, o mesmo valor
+  de antes. `src/styles/contrast.test.ts` passa a fixar o eixo sobre `bg` e `surface`.
+
+### Adicionado
+
+- **`useChartChrome()` e `CHART_TOOLTIP_STYLES` em `tempest-react-sdk/charts`**, as mesmas peças
+  que os gráficos usam, para quem monta um gráfico recharts à mão. `useChartChrome` re-resolve na
+  troca de tema, como `useChartColors`; o tipo `ChartChrome` acompanha.
+
+### Budgets
+
+- **#766, medido com `npm run build && npx size-limit --json` sobre a `main` em `e5662d4` e sobre
+  este branch**, bytes brotli: `ceiling: full barrel ESM` 186 697 → 187 045 (+348 B, teto 186,8 →
+  187,1 kB); `ceiling: full barrel CJS` 221 170 → 221 649 (+479 B, teto 221,3 → 221,7 kB). O barrel
+  só alcança `/charts` pelo `useChartColors` do `BarList`, que passou a usar o `useThemeResolved`
+  compartilhado (`slice: BarList` 1 257 → 1 279 B, teto 1,3 kB mantido). `charts entry` 1 855 →
+  2 127 B (teto 3 kB mantido).
 
 ## [0.101.0] — 2026-12-05
 

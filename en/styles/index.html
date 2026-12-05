@@ -6613,6 +6613,25 @@ namespace-import fallback below. A token read from outside <code>dir</code> (ano
 a <code>&lt;style&gt;</code> block in <code>index.html</code>) is what <code>tokens: "all"</code> is for.</p>
 </div>
 <div class="admonition tip">
+<p class="admonition-title">Under <code>vite dev</code>, the token sheet ships whole</p>
+<p>The scan runs once, when the server starts, and you keep importing components
+after that. A token block cut at startup would leave a new component reading
+properties nobody declared until the server restarts. So under <code>vite dev</code> the
+plugin serves <code>tokens.css</code> whole; the cut applies to <code>vite build</code>, which is what
+the user downloads.</p>
+</div>
+<div class="admonition tip">
+<p class="admonition-title">An app that is all SDK: global reset</p>
+<p>The default <code>"scoped"</code> applies the reset only inside the components and leaves
+<code>html</code> and <code>body</code> to the app — right for an app with a reset of its own. An app
+built on the SDK, like the one <code>create-tempest-app</code> generates, would lose the
+document's zero margin, background, text color and <code>box-sizing</code>. The scaffold
+uses <code>tempestStyles({ reset: "global" })</code>: measured on the generated app (3
+routes, light and dark, with <code>Button</code>, <code>Card</code>, <code>Badge</code> and <code>Input</code>), computed
+styles identical to <code>styles.css</code>, with first-load CSS at 4.2 kB brotli against
+33.3 kB.</p>
+</div>
+<div class="admonition tip">
 <p class="admonition-title">Without the plugin, <code>auto.css</code> is still correct</p>
 <p><code>tempest-react-sdk/styles/auto.css</code> is a <strong>real</strong> file, which without the plugin
 resolves to the complete sheet. Dropping the plugin costs bytes, never

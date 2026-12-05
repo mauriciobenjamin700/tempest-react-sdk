@@ -3683,6 +3683,15 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#ort-stays-out-of-the-pages-first-load" class="md-nav__link">
+    <span class="md-ellipsis">
+      ORT stays out of the page's first load
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#models-prepared-in-python" class="md-nav__link">
     <span class="md-ellipsis">
       Models prepared in Python
@@ -5293,6 +5302,15 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#ort-stays-out-of-the-pages-first-load" class="md-nav__link">
+    <span class="md-ellipsis">
+      ORT stays out of the page's first load
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#models-prepared-in-python" class="md-nav__link">
     <span class="md-ellipsis">
       Models prepared in Python
@@ -5434,7 +5452,7 @@ app installs it once and the vision subpath reuses it. Accepted range:
 <div class="admonition warning">
 <p class="admonition-title">Upgrading: <code>onnxruntime-web</code> now has to be &gt;= 1.22</p>
 <p>Below 1.22, <code>onnxruntime-web</code> does not report a session's input and output
-shapes. The vendored vision (<code>0.12.0</code>) reads those shapes from the <code>.onnx</code>
+shapes. The vendored vision (<code>0.14.0</code>) reads those shapes from the <code>.onnx</code>
 itself when the runtime reports none, so a model still opens at the right
 size — but 1.22 onward is what it is tested against on a real runtime.
 <code>/tabular</code> reads the same data to learn how many features the model
@@ -5502,6 +5520,30 @@ Handing ORT the unsatisfiable list instead is not a graceful failure:
 <code>InferenceSession.create</code> rejects with <code>no available backend found</code> and the
 page gets <strong>no inference at all</strong>, rather than the slow-but-working fallback
 the warning describes.</p>
+</div>
+<div class="admonition info">
+<p class="admonition-title">A WebGPU failure on the first run falls back to WASM</p>
+<p>ORT-Web checks WebGPU kernels against the graph on the first <code>run</code>, not at
+creation: a model WebGPU cannot run opened fine and then failed every
+<code>predict()</code> — a float16 YOLO detector (opset 12) fails with
+<code>[WebGPU] Kernel "[Resize] ..." failed. Error: Invalid data type</code> on an
+Android Mali GPU. Since vision <code>0.13.0</code>, a <code>run</code> that fails inside the
+WebGPU backend (an error starting with <code>[WebGPU]</code>) rebuilds the session on
+the remaining providers (<code>wasm</code> when none is left), retries the same run,
+drops <code>webgpu</code> from <code>session.providers</code> and warns once. Any other error is
+raised as before. A URL model is fetched again for the rebuild, and
+<code>session.raw</code> is a different object afterwards.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">A float16 model without <code>shader-f16</code> skips WebGPU</p>
+<p>On an adapter without the <code>shader-f16</code> feature, ORT-Web builds the session
+and every <code>run</code> returns an <strong>all-zero output</strong> — no boxes, no scores, no
+error. Measured on <code>onnxruntime-web</code> 1.25.1 (SwiftShader) with a
+half-precision YOLO11n: 0 detections, against 1 at confidence 0.9458 on
+WASM. <code>OrtSession.create</code> now reads the model's weights and, when any is
+float16 and the adapter lacks <code>shader-f16</code>, drops <code>webgpu</code> with a warning.
+Only models whose bytes the SDK holds are checked: a URL loaded with
+<code>readMetadata: false</code> and no cache goes to ORT unread.</p>
 </div>
 <h2 id="the-input-image">The input image</h2>
 <p>All tasks accept the <strong>same</strong> set of inputs — the <code>ImageInput</code> type. You don't
@@ -6376,6 +6418,28 @@ rest is opt-in:</p>
 <p>Published a new model at the same URL? Whoever had the old one keeps it.
 Version the URL (<code>yolo.v2.onnx</code>, <code>?v=2</code>) or delete the bucket with
 <code>caches.delete(DEFAULT_MODEL_CACHE)</code>.</p>
+</div>
+<h3 id="ort-stays-out-of-the-pages-first-load">ORT stays out of the page's first load</h3>
+<p>Since vision <code>0.14.0</code>, <code>/vision</code> does not import <code>onnxruntime-web</code> statically:
+the module is fetched on the first session creation. Before, importing a task
+from a module the page loads at startup — or from a barrel that re-exports one —
+put ORT's JavaScript in the initial chunk, even on a screen with no model.
+Measured on a production PWA: 101.6 kB brotli of the 283.6 kB its <code>index.html</code>
+loaded was the runtime chunk, pulled in by a services barrel. In a one-line app
+(<code>import { Classifier }</code>, esbuild with <code>--splitting</code>), the initial chunk went
+from 98.2 to <strong>8.8 kB</strong> brotli, with ORT (90.2 kB) in an on-demand chunk.</p>
+<p>You change nothing. To start the download earlier — while the user is still on
+the screen before the camera, say — call <code>loadOrtRuntime()</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">loadOrtRuntime</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk/vision"</span><span class="p">;</span>
+
+<span class="ow">void</span><span class="w"> </span><span class="nx">loadOrtRuntime</span><span class="p">();</span>
+</code></pre></div>
+<div class="admonition note">
+<p class="admonition-title">Building a tensor without a session? Load the runtime first</p>
+<p><code>toFloat32Tensor</code> is synchronous and needs the runtime loaded. Inside the
+tasks that always holds, because every session goes through
+<code>OrtSession.create</code>. Outside them, <code>await loadOrtRuntime()</code> before the first
+call; without it, it throws <code>OrtVisionError</code>.</p>
 </div>
 <h3 id="models-prepared-in-python">Models prepared in Python</h3>
 <p>Two build steps of the Python <code>ort-vision-sdk</code> (0.12.0+) leave a mark in the

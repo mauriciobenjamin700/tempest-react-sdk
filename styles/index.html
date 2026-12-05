@@ -6608,6 +6608,24 @@ desenho do fallback de namespace import, abaixo. Token lido de fora de <code>dir
 (outro pacote, um <code>&lt;style&gt;</code> no <code>index.html</code>) é o caso de <code>tokens: "all"</code>.</p>
 </div>
 <div class="admonition tip">
+<p class="admonition-title">No <code>vite dev</code>, a folha de tokens vai inteira</p>
+<p>A varredura roda uma vez, quando o servidor sobe, e você continua importando
+componentes depois disso. Um bloco de tokens recortado na subida deixaria o
+componente novo lendo propriedade que ninguém declarou até reiniciar o servidor.
+Por isso, sob <code>vite dev</code> o plugin serve o <code>tokens.css</code> inteiro; o recorte vale
+para o <code>vite build</code>, que é o que o usuário baixa.</p>
+</div>
+<div class="admonition tip">
+<p class="admonition-title">App que é todo SDK: reset global</p>
+<p>O default <code>"scoped"</code> aplica o reset só dentro dos componentes e deixa <code>html</code> e
+<code>body</code> com o app — certo para quem já tem reset próprio. Um app montado sobre o
+SDK, como o que o <code>create-tempest-app</code> gera, perde assim a margem zero, o fundo,
+a cor do texto e o <code>box-sizing</code> do documento. O scaffold usa
+<code>tempestStyles({ reset: "global" })</code>: medido no app gerado (3 rotas, claro e
+escuro, com <code>Button</code>, <code>Card</code>, <code>Badge</code> e <code>Input</code>), estilos computados idênticos aos
+do <code>styles.css</code>, com o CSS da abertura em 4,2 kB brotli contra 33,3 kB.</p>
+</div>
+<div class="admonition tip">
 <p class="admonition-title">Sem o plugin, <code>auto.css</code> continua correto</p>
 <p><code>tempest-react-sdk/styles/auto.css</code> é um arquivo <strong>real</strong>, que sem o plugin
 resolve para a folha completa. Tirar o plugin custa bytes, nunca correção —

@@ -3683,6 +3683,15 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#o-ort-fica-fora-da-abertura-da-pagina" class="md-nav__link">
+    <span class="md-ellipsis">
+      O ORT fica fora da abertura da página
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#modelos-preparados-no-python" class="md-nav__link">
     <span class="md-ellipsis">
       Modelos preparados no Python
@@ -5293,6 +5302,15 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#o-ort-fica-fora-da-abertura-da-pagina" class="md-nav__link">
+    <span class="md-ellipsis">
+      O ORT fica fora da abertura da página
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#modelos-preparados-no-python" class="md-nav__link">
     <span class="md-ellipsis">
       Modelos preparados no Python
@@ -5433,7 +5451,7 @@ vez, e o subpath de visão o reutiliza. Faixa aceita: <strong><code>&gt;=1.22.0<
 <div class="admonition warning">
 <p class="admonition-title">Atualizando: <code>onnxruntime-web</code> agora precisa ser &gt;= 1.22</p>
 <p>Abaixo da 1.22 o <code>onnxruntime-web</code> não informa os shapes de entrada e saída
-da sessão. A vision vendorada (<code>0.12.0</code>) lê esses shapes do próprio <code>.onnx</code>
+da sessão. A vision vendorada (<code>0.14.0</code>) lê esses shapes do próprio <code>.onnx</code>
 quando o runtime não informa, então um modelo continua abrindo com o tamanho
 certo — mas é da 1.22 em diante que ela é testada contra o runtime real. O
 <code>/tabular</code> usa o mesmo dado para saber quantas features o modelo declara.
@@ -5499,6 +5517,30 @@ ORT a lista insatisfazível não é falha graciosa: o
 <code>InferenceSession.create</code> rejeita com <code>no available backend found</code> e a
 página fica <strong>sem inferência nenhuma</strong>, em vez de com o fallback lento que o
 aviso descreve.</p>
+</div>
+<div class="admonition info">
+<p class="admonition-title">Falha do WebGPU na primeira execução cai para o WASM</p>
+<p>O ORT-Web só confere os kernels do WebGPU contra o grafo no primeiro <code>run</code>,
+não na criação: um modelo que o WebGPU não roda abria normalmente e falhava
+em todo <code>predict()</code> — um detector YOLO float16 (opset 12) falha com
+<code>[WebGPU] Kernel "[Resize] ..." failed. Error: Invalid data type</code> numa GPU
+Mali de Android. Desde a vision <code>0.13.0</code>, um <code>run</code> que falha dentro do
+backend WebGPU (erro começando com <code>[WebGPU]</code>) reconstrói a sessão com os
+providers restantes (<code>wasm</code> quando não sobra nenhum), repete a mesma
+execução, tira <code>webgpu</code> de <code>session.providers</code> e avisa uma vez no console.
+Qualquer outro erro sobe como antes. Modelo carregado por URL é baixado de
+novo para a reconstrução, e <code>session.raw</code> passa a ser outro objeto.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Modelo float16 sem <code>shader-f16</code> não usa o WebGPU</p>
+<p>Num adapter sem o recurso <code>shader-f16</code>, o ORT-Web cria a sessão e todo <code>run</code>
+devolve <strong>saída zerada</strong> — nenhuma caixa, nenhum score, nenhum erro. Medido
+no <code>onnxruntime-web</code> 1.25.1 (SwiftShader) com um YOLO11n em meia precisão:
+0 detecções, contra 1 com confiança 0,9458 no WASM. O <code>OrtSession.create</code>
+agora lê os pesos do modelo e, quando algum é float16 e o adapter não tem
+<code>shader-f16</code>, descarta <code>webgpu</code> com um aviso. Só é conferido o modelo cujos
+bytes o SDK tem em mãos: URL com <code>readMetadata: false</code> e sem cache vai ao ORT
+sem leitura.</p>
 </div>
 <h2 id="a-imagem-de-entrada">A imagem de entrada</h2>
 <p>Todas as tarefas aceitam o <strong>mesmo</strong> conjunto de entradas — o tipo <code>ImageInput</code>.
@@ -6373,6 +6415,29 @@ correm em paralelo sozinhos — a primeira criação a 5 MB/s caiu de 5,1 para
 <p>Publicou um modelo novo na mesma URL? Quem já tinha o antigo continua com
 ele. Versione a URL (<code>yolo.v2.onnx</code>, <code>?v=2</code>) ou apague o bucket com
 <code>caches.delete(DEFAULT_MODEL_CACHE)</code>.</p>
+</div>
+<h3 id="o-ort-fica-fora-da-abertura-da-pagina">O ORT fica fora da abertura da página</h3>
+<p>Desde a vision <code>0.14.0</code> o <code>/vision</code> não importa o <code>onnxruntime-web</code>
+estaticamente: o módulo é baixado na primeira criação de sessão. Antes, importar
+uma tarefa de um módulo que a página carrega na abertura — ou de um barrel que
+re-exporta uma — punha o JavaScript do ORT no chunk inicial, mesmo numa tela sem
+modelo. Medido num PWA em produção: 101,6 kB brotli dos 283,6 kB que o
+<code>index.html</code> carregava eram o chunk do runtime, puxado por um barrel de
+services. Num app de uma linha (<code>import { Classifier }</code>, esbuild com
+<code>--splitting</code>), o chunk inicial foi de 98,2 para <strong>8,8 kB</strong> brotli, com o ORT
+(90,2 kB) num chunk sob demanda.</p>
+<p>Você não muda nada. Para adiantar o download — enquanto o usuário ainda está na
+tela anterior à câmera, por exemplo — chame <code>loadOrtRuntime()</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">loadOrtRuntime</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk/vision"</span><span class="p">;</span>
+
+<span class="ow">void</span><span class="w"> </span><span class="nx">loadOrtRuntime</span><span class="p">();</span>
+</code></pre></div>
+<div class="admonition note">
+<p class="admonition-title">Monta tensor sem criar sessão? Carregue o runtime antes</p>
+<p><code>toFloat32Tensor</code> é síncrono e precisa do runtime carregado. Nas tarefas
+isso é sempre verdade, porque toda sessão passa por <code>OrtSession.create</code>.
+Fora delas, <code>await loadOrtRuntime()</code> antes da primeira chamada; sem isso ela
+lança <code>OrtVisionError</code>.</p>
 </div>
 <h3 id="modelos-preparados-no-python">Modelos preparados no Python</h3>
 <p>Dois passos de build do <code>ort-vision-sdk</code> em Python (0.12.0+) deixam uma marca no

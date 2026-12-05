@@ -24,7 +24,6 @@ set -uo pipefail
 
 QUEUE_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$QUEUE_DIR/.." && pwd)"
-TRAILER="Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 fail() {
   echo "FAIL #$1: $2"
@@ -60,7 +59,7 @@ for item in "$@"; do
 
   if npm run build >/dev/null 2>&1 && node "$QUEUE_DIR/merge-queue.mjs" remeasure "$pr" | grep -q '^bumped'; then
     npx prettier --write CHANGELOG.md .size-limit.checks.json >/dev/null
-    git add -A && git commit -q -m "chore: re-measure budgets over main for #$pr" -m "$TRAILER" \
+    git add -A && git commit -q -m "chore: re-measure budgets over main for #$pr" \
       || fail "$pr" "commit da remedição"
     echo "  budgets remedidos"
   fi

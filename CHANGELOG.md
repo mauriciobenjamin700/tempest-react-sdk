@@ -32,6 +32,14 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
   Chromium 159 o reload imediato caiu no worker novo em 10 de 10 tentativas, mas é uma corrida
   com a entrega da mensagem, não uma garantia.
 
+### Budgets
+
+- **#861/#783, medido com `npm run build && npx size-limit --json` sobre a `main` em `e5662d4`
+  e sobre este branch**, bytes brotli: `slice: offline + PWA surface` 6 235 → 6 345 (+110 B,
+  teto 6,3 → 6,4 kB); `ceiling: full barrel ESM` 186 697 → 186 997 (+300 B, teto 186,8 →
+  187,1 kB). Os bytes são o `activateWaiting` e as releituras do worker em espera; o
+  `full barrel CJS` variou +35 B, dentro do teto.
+
 ## [0.101.0] — 2026-12-05
 
 ### Alterado

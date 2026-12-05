@@ -220,14 +220,22 @@ if (namingGraph.has(SHARD_INDEX)) {
  * Matched as a bare specifier in the static imports of each module of a graph:
  * `staticGraph` follows relative specifiers only, so the peer itself never enters
  * the set — the modules that import it do.
+ *
+ * A literal `import("onnxruntime-web")` counts too. esbuild, webpack and Rollup
+ * resolve a string-literal dynamic import at build time just like a static one,
+ * so an app without the peer fails the same way; and since vision 0.14.0 that is
+ * the only form the vendored tree uses (the runtime loads on the first session).
  */
 const ONNX_PEER = "onnxruntime-web";
+
+const DYNAMIC_ONNX_IMPORT = /\bimport\(\s*["']onnxruntime-web["']\s*\)/;
 
 /**
  * Modules of a static graph that import the ONNX Runtime peer.
  *
  * @param {Set<string>} graph - Dist-relative paths, as `staticGraph` returns them.
- * @returns {string[]} The members whose own static imports name `onnxruntime-web`.
+ * @returns {string[]} The members whose own static or literal dynamic imports name
+ *   `onnxruntime-web`.
  */
 function importersOfOnnx(graph) {
     return [...graph].filter((key) => {
@@ -237,8 +245,11 @@ function importersOfOnnx(graph) {
         } catch {
             return false;
         }
-        return [...source.matchAll(STATIC_IMPORT)].some(
-            (match) => (match[1] ?? match[2]) === ONNX_PEER,
+        return (
+            DYNAMIC_ONNX_IMPORT.test(source) ||
+            [...source.matchAll(STATIC_IMPORT)].some(
+                (match) => (match[1] ?? match[2]) === ONNX_PEER,
+            )
         );
     });
 }

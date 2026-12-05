@@ -212,3 +212,18 @@ describe("merge-queue remeasure", () => {
         );
     });
 });
+
+describe("merge-queue commits", () => {
+    /**
+     * The re-measure commit the queue writes on each PR carried a hardcoded
+     * `Co-Authored-By: Claude` trailer until 05/12/2026, and one reached `main`
+     * (`e92f90bc`, #870). The owner's rule is no AI attribution in any commit,
+     * whichever path writes it, so the scripts that commit must not carry one.
+     */
+    it("writes no AI attribution trailer", () => {
+        const scripts = ["merge-queue.sh", "merge-queue.mjs"].map((name) =>
+            readFileSync(resolve(import.meta.dirname, "..", "scripts", name), "utf8"),
+        );
+        for (const text of scripts) expect(text).not.toMatch(/Co-Authored-By/i);
+    });
+});

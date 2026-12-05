@@ -5,6 +5,9 @@ import {
     LowLuminanceError,
     LUMINANCE_SAMPLE_MAX_EDGE,
 } from "./luminance";
+import { useLiveLuminance } from "./use-live-luminance";
+import * as root from "@/index";
+import * as vision from "@/vision/public";
 
 /** A drawable source of a given natural size (jsdom cannot rasterize a real one). */
 function makeSource(size = 8): HTMLImageElement {
@@ -172,5 +175,31 @@ describe("computeImageLuminance — source shapes", () => {
         expect(computeImageLuminance(makeSource(4))).toBe(0);
         expect(created).toHaveLength(1);
         spy.mockRestore();
+    });
+});
+
+describe("luminance helpers — entry points (#790)", () => {
+    /**
+     * Until 0.100.0 these helpers shipped only from `/vision`, whose barrel then imported
+     * `onnxruntime-web` statically: measured on the 0.100.0 tarball without the peer,
+     * esbuild failed with 6 lines naming `onnxruntime-web` and plain Node failed to load
+     * the module. They read pixels off a canvas and need no model, so they live in
+     * `capture` and ship at the root, which `scripts/check-dist-guards.mjs` keeps free of
+     * any ONNX importer. `/vision` keeps the very same bindings for the apps already on it.
+     */
+    it("are exported from the root entry", () => {
+        expect(root.computeImageLuminance).toBe(computeImageLuminance);
+        expect(root.isLuminanceAcceptable).toBe(isLuminanceAcceptable);
+        expect(root.LowLuminanceError).toBe(LowLuminanceError);
+        expect(root.LUMINANCE_SAMPLE_MAX_EDGE).toBe(LUMINANCE_SAMPLE_MAX_EDGE);
+        expect(root.useLiveLuminance).toBe(useLiveLuminance);
+    });
+
+    it("keep the /vision exports as the very same bindings", () => {
+        expect(vision.computeImageLuminance).toBe(root.computeImageLuminance);
+        expect(vision.isLuminanceAcceptable).toBe(root.isLuminanceAcceptable);
+        expect(vision.LowLuminanceError).toBe(root.LowLuminanceError);
+        expect(vision.LUMINANCE_SAMPLE_MAX_EDGE).toBe(root.LUMINANCE_SAMPLE_MAX_EDGE);
+        expect(vision.useLiveLuminance).toBe(root.useLiveLuminance);
     });
 });

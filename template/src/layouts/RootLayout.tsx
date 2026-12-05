@@ -8,7 +8,14 @@ export function RootLayout() {
     const logout = useAuth.use.logout();
 
     return (
-        <div style={{ fontFamily: "system-ui, sans-serif", maxWidth: 720, margin: "0 auto", padding: 24 }}>
+        <div
+            style={{
+                fontFamily: "system-ui, sans-serif",
+                maxWidth: 720,
+                margin: "0 auto",
+                padding: 24,
+            }}
+        >
             <header style={{ display: "flex", gap: 16, alignItems: "center", marginBottom: 24 }}>
                 <strong>Tempest App</strong>
                 <nav style={{ display: "flex", gap: 12 }}>

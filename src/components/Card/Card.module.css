@@ -2,7 +2,6 @@
     background-color: var(--tempest-bg);
     border: 1px solid var(--tempest-border);
     border-radius: var(--tempest-radius-lg);
-    padding: var(--tempest-space-5);
     box-shadow: var(--tempest-shadow-sm);
     color: var(--tempest-text);
     transition:
@@ -47,6 +46,12 @@
     outline-offset: var(--tempest-focus-ring-offset);
 }
 
+/*
+ * The padding lives in `.padded` (no header), `.header`, `.body` and `.footer`, never
+ * on `.card` itself: a padded card around a header inset the header by another
+ * 20px on each side, so its divider stopped short of the card edges and the title
+ * row lost 40px (a 306px card had a 266px header at 390px).
+ */
 .padded {
     padding: var(--tempest-space-5);
 }
@@ -70,8 +75,14 @@
 }
 
 /*
- * The header wraps: actions that do not fit beside the title move under it instead
- * of pushing the card, and the page, wider than the screen.
+ * The header keeps the actions on the title's row (#829). The title's flex basis
+ * is 0 with an 8rem floor (`--tempest-card-title-min`), so only the floor counts
+ * when the line breaks: a long title wraps its own text next to a short action,
+ * instead of its one-line width pushing the action down. The header still wraps,
+ * so actions too wide to leave the title its floor move under it instead of
+ * pushing the card, and the page, wider than the screen; they stay right-aligned
+ * and wrap among themselves. The actions align to the top, so next to a title
+ * that wrapped to three lines they sit on its first line, not in the middle.
  */
 .header {
     display: flex;
@@ -81,6 +92,24 @@
     gap: var(--tempest-space-3);
     padding: var(--tempest-space-4) var(--tempest-space-5);
     border-bottom: 1px solid var(--tempest-border);
+}
+
+.heading {
+    flex: 1 1 0;
+    min-width: min(var(--tempest-card-title-min, 8rem), 100%);
+    overflow-wrap: anywhere;
+}
+
+.actions {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--tempest-space-2);
+    align-self: flex-start;
+    max-width: 100%;
+    margin-inline-start: auto;
 }
 
 .title {

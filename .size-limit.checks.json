@@ -737,7 +737,7 @@
   {
     "name": "ceiling: full barrel ESM (nobody imports this — tree-shaking is the real cost)",
     "path": "dist/tempest-react-sdk.js",
-    "limit": "187.1 kB",
+    "limit": "188 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -756,7 +756,7 @@
   {
     "name": "ceiling: full barrel CJS (no tree-shaking — worst case for require() consumers)",
     "path": "dist/tempest-react-sdk.cjs",
-    "limit": "221.6 kB",
+    "limit": "222.5 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -1110,7 +1110,7 @@
   {
     "name": "styles.css",
     "path": "dist/styles.css",
-    "limit": "34.1 kB"
+    "limit": "34.2 kB"
   },
   {
     "name": "styles/core.css (foundation alone — no component)",

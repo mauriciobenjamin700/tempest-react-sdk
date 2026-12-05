@@ -34,6 +34,8 @@ const required = [
     "registerServiceWorker",
     "playAudio",
     "useCameraStream",
+    "computeImageLuminance",
+    "useLiveLuminance",
     "share",
     "cn",
     "formatCurrency",

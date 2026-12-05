@@ -1,24 +1,42 @@
+.root {
+    min-width: 0;
+}
+
 .tablist {
+    --tempest-tabs-fade-start: 0px;
+    --tempest-tabs-fade-end: 0px;
     position: relative;
     display: flex;
     gap: var(--tempest-space-1);
     border-bottom: 1px solid var(--tempest-border);
     overflow-x: auto;
+    scroll-padding-inline: var(--tempest-space-4);
     scrollbar-width: none;
     -ms-overflow-style: none;
-    /* Fade indicator on both edges when overflow horizontal. */
+}
+
+.tablist[data-overflow-start] {
+    --tempest-tabs-fade-start: var(--tempest-space-4);
+}
+
+.tablist[data-overflow-end] {
+    --tempest-tabs-fade-end: var(--tempest-space-4);
+}
+
+.tablist[data-overflow-start],
+.tablist[data-overflow-end] {
     mask-image: linear-gradient(
         to right,
         transparent 0,
-        #000 var(--tempest-space-4),
-        #000 calc(100% - var(--tempest-space-4)),
+        #000 var(--tempest-tabs-fade-start),
+        #000 calc(100% - var(--tempest-tabs-fade-end)),
         transparent 100%
     );
     -webkit-mask-image: linear-gradient(
         to right,
         transparent 0,
-        #000 var(--tempest-space-4),
-        #000 calc(100% - var(--tempest-space-4)),
+        #000 var(--tempest-tabs-fade-start),
+        #000 calc(100% - var(--tempest-tabs-fade-end)),
         transparent 100%
     );
 }

@@ -7,6 +7,8 @@
 import { forwardRef } from "react";
 import type { ReactNode } from "react";
 import { clamp } from "@/utils/numbers";
+import { STEPPER_INPUT_MESSAGES } from "@/i18n/messages/stepper-input";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import styles from "./StepperInput.module.css";
 
@@ -52,11 +54,16 @@ export const StepperInput = forwardRef<HTMLDivElement, StepperInputProps>(functi
         disabled = false,
         label,
         format,
-        labels = { decrement: "Diminuir", increment: "Aumentar" },
+        labels: labelsProp,
         className,
     },
     ref,
 ) {
+    const text = useTempestText(STEPPER_INPUT_MESSAGES);
+    const labels = labelsProp ?? {
+        decrement: text.t("tempest.stepper.decrement"),
+        increment: text.t("tempest.stepper.increment"),
+    };
     const decrement = (): void => {
         if (disabled) return;
         onChange(clamp(value - step, min, max));

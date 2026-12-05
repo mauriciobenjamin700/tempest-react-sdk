@@ -8,6 +8,7 @@
 import { Fragment, useMemo } from "react";
 import type { HTMLAttributes, ReactNode } from "react";
 
+import { useTempestLocale } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 
 import { CopyButton } from "../CopyButton";
@@ -51,9 +52,10 @@ export interface CodeBlockProps extends Omit<HTMLAttributes<HTMLDivElement>, "ch
     label?: string;
     /**
      * Language of the words the block shows: the copy button and the code
-     * region's accessible name. Omitted, the region is named in Portuguese and the
-     * button reads "Copy", as before this prop existed; pass `"pt-BR"` or `"en"`
-     * to have both in one language.
+     * region's accessible name. Omitted, both follow the active `I18nProvider`
+     * (`en`/`en-*` English, otherwise Portuguese); with no provider the region is
+     * named in Portuguese and the button reads "Copy", as before this prop
+     * existed. Pass `"pt-BR"` or `"en"` to pin both to one language.
      */
     locale?: "pt-BR" | "en";
 }
@@ -93,7 +95,7 @@ export function CodeBlock({
     const resolved = resolveLanguage(language);
     const marked = useMemo(() => new Set(highlightLines ?? []), [highlightLines]);
 
-    const strings = STRINGS[locale ?? "pt-BR"];
+    const strings = STRINGS[useTempestLocale(locale)];
     const name =
         label ??
         (filename && typeof filename === "string"

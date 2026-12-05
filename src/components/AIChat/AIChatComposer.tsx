@@ -22,6 +22,7 @@ import { cn } from "@/utils/cn";
 
 import { aiChatStrings } from "./ai-chat-turns";
 import styles from "./AIChat.module.css";
+import { useTempestLocale } from "@/i18n/use-tempest-text";
 
 /** DOM attributes the composer redefines. */
 type OverriddenDomProps = "onSubmit" | "value" | "defaultValue" | "rows";
@@ -41,7 +42,7 @@ export interface AIChatComposerProps extends Omit<
     onStop?: () => void;
     /** A turn is being generated. Replaces send with stop and refuses to send. */
     generating?: boolean;
-    /** Locale for the placeholder and the button labels. Default `"pt-BR"`. */
+    /** Locale for the placeholder and the button labels. Default: the active `I18nProvider` (`en`/`en-*` reads `"en"`, any other locale `"pt-BR"`), or `"pt-BR"` with no provider. */
     locale?: "pt-BR" | "en";
     /** Left of the send button — an attach control, a model picker, a tool toggle. */
     actions?: ReactNode;
@@ -101,7 +102,7 @@ export const AIChatComposer = forwardRef<AIChatComposerHandle, AIChatComposerPro
             onSend,
             onStop,
             generating = false,
-            locale = "pt-BR",
+            locale: localeProp,
             actions,
             footer,
             maxRows = 8,
@@ -115,6 +116,7 @@ export const AIChatComposer = forwardRef<AIChatComposerHandle, AIChatComposerPro
         },
         ref,
     ) {
+        const locale = useTempestLocale(localeProp);
         const strings = aiChatStrings(locale);
         const textarea = useRef<HTMLTextAreaElement | null>(null);
         const [value, setValue] = useState("");

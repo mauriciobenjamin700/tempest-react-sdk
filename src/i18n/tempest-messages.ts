@@ -1,3 +1,18 @@
+import { BOTTOM_SHEET_MESSAGES } from "./messages/bottom-sheet";
+import { CHIP_INPUT_MESSAGES } from "./messages/chip-input";
+import { COMMAND_MESSAGES } from "./messages/command";
+import { DATA_TABLE_MESSAGES } from "./messages/data-table";
+import { NOTIFICATION_CENTER_MESSAGES } from "./messages/notification-center";
+import { OFFLINE_INDICATOR_MESSAGES } from "./messages/offline-indicator";
+import { PASSWORD_INPUT_MESSAGES } from "./messages/password-input";
+import { PICKER_MESSAGES } from "./messages/pickers";
+import { SCHEDULER_MESSAGES } from "./messages/scheduler";
+import { STEPPER_INPUT_MESSAGES } from "./messages/stepper-input";
+import { SYNC_STATUS_MESSAGES } from "./messages/sync-status";
+import { TABLE_MESSAGES } from "./messages/table";
+import { TOAST_MESSAGES } from "./messages/toast";
+import { UPDATE_PROMPT_MESSAGES } from "./messages/update-prompt";
+import { UPLOAD_MESSAGES } from "./messages/upload";
 import { COMMON_MESSAGES } from "./messages/common";
 import { CONFIRM_DIALOG_MESSAGES } from "./messages/confirm-dialog";
 import { ERROR_STATE_MESSAGES } from "./messages/error-state";
@@ -18,6 +33,21 @@ const TABLES = [
     TAG_MESSAGES,
     SEARCH_BAR_MESSAGES,
     SHARE_MESSAGES,
+    BOTTOM_SHEET_MESSAGES,
+    CHIP_INPUT_MESSAGES,
+    COMMAND_MESSAGES,
+    DATA_TABLE_MESSAGES,
+    NOTIFICATION_CENTER_MESSAGES,
+    OFFLINE_INDICATOR_MESSAGES,
+    PASSWORD_INPUT_MESSAGES,
+    PICKER_MESSAGES,
+    SCHEDULER_MESSAGES,
+    STEPPER_INPUT_MESSAGES,
+    SYNC_STATUS_MESSAGES,
+    TABLE_MESSAGES,
+    TOAST_MESSAGES,
+    UPDATE_PROMPT_MESSAGES,
+    UPLOAD_MESSAGES,
 ] as const;
 
 /**

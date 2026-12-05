@@ -1,7 +1,10 @@
 /** Where a commit should send focus next. */
 export type CellCommitMove = "none" | "next" | "previous";
 
-/** Copy for the inline-editing affordances. Every entry has a PT-BR default. */
+/**
+ * Copy for the inline-editing affordances. Every entry has a default from the SDK's
+ * i18n table (`tempest.dataTable.*`): pt-BR, or English under an `en` provider.
+ */
 export interface DataTableEditLabels {
     /**
      * Visually hidden prefix that turns a cell's own content into the button's name.
@@ -22,17 +25,3 @@ export interface DataTableEditLabels {
     /** Shown in the cell when the save was rejected and no reason was thrown. */
     saveFailed: (column: string) => string;
 }
-
-/**
- * PT-BR defaults, matching the rest of the component copy in the SDK.
- *
- * In their own module rather than next to `EditableCell` so that file exports
- * components and nothing else, which is what keeps Fast Refresh working for
- * anyone editing the component.
- */
-export const DEFAULT_EDIT_LABELS: DataTableEditLabels = {
-    editCell: (column) => `Editar ${column}:`,
-    editor: (column, rowNumber) => `${column}, linha ${rowNumber}`,
-    saved: (column) => `${column} salvo`,
-    saveFailed: (column) => `Não foi possível salvar ${column}.`,
-};

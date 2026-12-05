@@ -2,6 +2,7 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/utils/cn";
 import styles from "./CopyButton.module.css";
+import { useTempestLocale } from "@/i18n/use-tempest-text";
 
 /** Default labels, per locale, shown when no `children` are given. */
 const STRINGS = {
@@ -20,8 +21,10 @@ export interface CopyButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>
      */
     children?: ReactNode;
     /**
-     * Language of the default label. Default `"en"` ("Copy" / "Copied");
-     * `"pt-BR"` shows "Copiar" / "Copiado". Ignored when `children` are given.
+     * Language of the default label. Omitted, it follows the active
+     * `I18nProvider` (`en`/`en-*` reads "Copy" / "Copied", any other locale
+     * "Copiar" / "Copiado"); with no provider it stays `"en"`, the default this
+     * button always had. Ignored when `children` are given.
      */
     locale?: "pt-BR" | "en";
     /** Called after a successful clipboard write. */
@@ -33,8 +36,9 @@ export interface CopyButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>
  * state for `timeout` milliseconds.
  *
  * When `children` are provided they are rendered in both states; otherwise the
- * label toggles between the `locale`'s "Copy" and "Copied" (English by default,
- * kept for compatibility; pass `locale="pt-BR"` for "Copiar" / "Copiado"). The reset timer is cleared on
+ * label toggles between the `locale`'s "Copy" and "Copied" (the provider's
+ * language, or English with no provider — kept for compatibility; pass
+ * `locale="pt-BR"` for "Copiar" / "Copiado"). The reset timer is cleared on
  * unmount to avoid setting state on an unmounted component.
  *
  * @tempest-limits empty-catch — `navigator.clipboard.writeText` rejects when the
@@ -52,11 +56,12 @@ export function CopyButton({
     timeout = 2000,
     children,
     onCopied,
-    locale = "en",
+    locale: localeProp,
     className,
     onClick,
     ...props
 }: CopyButtonProps) {
+    const locale = useTempestLocale(localeProp, "en");
     const [copied, setCopied] = useState(false);
     const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 

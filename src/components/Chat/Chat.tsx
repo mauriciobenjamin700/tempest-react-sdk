@@ -15,6 +15,7 @@ import { ChatBubble } from "./ChatBubble";
 import { ChatComposer, type ChatComposerHandle } from "./ChatComposer";
 import { chatStrings, dayLabel, groupMessages, typingLabel, type ChatMessage } from "./chat-groups";
 import styles from "./Chat.module.css";
+import { useTempestLocale } from "@/i18n/use-tempest-text";
 
 /** DOM attributes this component redefines. */
 type OverriddenDomProps = "children" | "onSubmit";
@@ -38,7 +39,7 @@ export interface ChatProps extends Omit<HTMLAttributes<HTMLDivElement>, Overridd
     emptyState?: ReactNode;
     /** Gap that still keeps consecutive messages in one run. Default 5 min. */
     groupWindowMs?: number;
-    /** Locale for labels. Default `"pt-BR"`. */
+    /** Locale for labels. Default: the active `I18nProvider` (`en`/`en-*` reads `"en"`, any other locale `"pt-BR"`), or `"pt-BR"` with no provider. */
     locale?: "pt-BR" | "en";
     /** Reference instant for "Hoje"/"Ontem". Default: now, at render time. */
     now?: number;
@@ -102,7 +103,7 @@ export function Chat({
     header,
     emptyState,
     groupWindowMs,
-    locale = "pt-BR",
+    locale: localeProp,
     now,
     placeholder,
     composerActions,
@@ -114,6 +115,7 @@ export function Chat({
     className,
     ...rest
 }: ChatProps) {
+    const locale = useTempestLocale(localeProp);
     const strings = chatStrings(locale);
     const sections = groupMessages({ messages, currentUserId, windowMs: groupWindowMs });
     const composer = useRef<ChatComposerHandle | null>(null);

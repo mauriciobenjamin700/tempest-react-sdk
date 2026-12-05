@@ -93,7 +93,7 @@
     "import": {
       "./dist/tempest-react-sdk.js": "{ Button, Input, Modal, Table, ToastProvider, AppProviders, AppRouter, createApiClient, createAuthStore, useDebounce }"
     },
-    "limit": "13.5 kB",
+    "limit": "13.6 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -359,7 +359,7 @@
     "import": {
       "./dist/tempest-react-sdk.js": "{ AuthPage, LoginForm }"
     },
-    "limit": "9.35 kB",
+    "limit": "9.5 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -381,7 +381,7 @@
     "import": {
       "./dist/tempest-react-sdk.js": "{ createOfflineStore, createOfflineSync, useOfflineSync, useSyncStatus, useServiceWorkerUpdate, useStorageEstimate, OfflineIndicator, SyncStatusBadge, UpdatePrompt }"
     },
-    "limit": "6.3 kB",
+    "limit": "6.75 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -469,7 +469,7 @@
     "import": {
       "./dist/tempest-react-sdk.js": "{ PixCheckout, usePixCharge }"
     },
-    "limit": "6.6 kB",
+    "limit": "6.7 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -579,7 +579,7 @@
     "import": {
       "./dist/tempest-react-sdk.js": "{ DataTable }"
     },
-    "limit": "7.7 kB",
+    "limit": "7.95 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -737,7 +737,7 @@
   {
     "name": "ceiling: full barrel ESM (nobody imports this — tree-shaking is the real cost)",
     "path": "dist/tempest-react-sdk.js",
-    "limit": "186.8 kB",
+    "limit": "188.4 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -756,7 +756,7 @@
   {
     "name": "ceiling: full barrel CJS (no tree-shaking — worst case for require() consumers)",
     "path": "dist/tempest-react-sdk.cjs",
-    "limit": "221.3 kB",
+    "limit": "223.5 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -802,7 +802,7 @@
     "import": {
       "./dist/tempest-react-sdk.js": "{ VideoPlayer }"
     },
-    "limit": "4.8 KB",
+    "limit": "4.95 kB",
     "ignore": ["react", "react-dom", "react/jsx-runtime"]
   },
   {
@@ -853,7 +853,7 @@
     "import": {
       "./dist/br.js": "{ pixPayload, parsePixPayload, PixQRCode }"
     },
-    "limit": "6.85 KB",
+    "limit": "6.95 kB",
     "ignore": ["react", "react-dom", "react/jsx-runtime"]
   },
   {
@@ -915,7 +915,7 @@
     "import": {
       "./dist/br.js": "{ pixPayload, parsePixPayload, PixQRCode, parseLinhaDigitavel, parseCodigoBarras, validateBoleto, parseChaveNFe, validateChaveNFe, holidaysFor, isBusinessDay, addBusinessDays }"
     },
-    "limit": "10 KB",
+    "limit": "10.15 kB",
     "ignore": ["react", "react-dom", "react/jsx-runtime"]
   },
   {
@@ -1047,7 +1047,7 @@
     "import": {
       "./dist/tempest-react-sdk.js": "{ AIChat }"
     },
-    "limit": "11.4 KB",
+    "limit": "11.6 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -1091,7 +1091,7 @@
     "import": {
       "./dist/tempest-react-sdk.js": "{ BarcodeScanner, useBarcodeScanner, useVideoRecorder, useScreenCapture, useSpeechRecognition, useTorch, createVideoRecorder }"
     },
-    "limit": "5.8 KB",
+    "limit": "5.9 kB",
     "ignore": [
       "react",
       "react-dom",

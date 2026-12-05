@@ -6262,7 +6262,7 @@ TypeScript
 
 Integration
   [✓] vite.config.ts uses createViteConfig
-  [✓] src/main.tsx imports styles.css
+  [✓] src/main.tsx imports styles/auto.css, cut by tempestStyles()
 
 Stylesheets
   [i] 34 stylesheet(s) · 210 rules · 806 declarations
@@ -6322,7 +6322,7 @@ Tooling
     …
     Adopting the SDK (optional)
       [i] install — npm i tempest-react-sdk
-      [i] import the stylesheet once, in your entry — import "tempest-react-sdk/styles.css"
+      [i] import the stylesheet once, in your entry — import "tempest-react-sdk/styles/auto.css" — with tempestStyles() in vite.config it ships only the CSS of the components you import
       [i] not all-or-nothing — one component at a time works
     ```
 
@@ -6354,7 +6354,7 @@ Tooling
 
 **TypeScript** — alias `@/*`; **`moduleResolution`** ∈ `bundler`/`node16`/`nodenext` (senão os _subpath exports_ como `tempest-react-sdk/br` não resolvem tipos — silencioso!); **`jsx: "react-jsx"`**; **`strict: true`**; **`skipLibCheck`** ligado; com testes + `vitest`, avisa se o `types` do tsconfig omite `vitest/globals`.
 
-**Integration** — `vite.config.*` usando `createViteConfig`; num projeto com o SDK e o `vitest` instalado, a config que o Vitest carrega (`vitest.config.*`, senão `vite.config.*`) incluindo o `tempestVitest()` — sem ele, todo teste que importa o SDK cai com `Unknown file extension ".css"` ([Testes com Vitest](./vite-config.md#testes-com-vitest)); **`@vitejs/plugin-react`** instalado (JSX/Fast Refresh); import do `styles.css` no entry (e aviso se importado **mais de uma vez**).
+**Integration** — `vite.config.*` usando `createViteConfig`; num projeto com o SDK e o `vitest` instalado, a config que o Vitest carrega (`vitest.config.*`, senão `vite.config.*`) incluindo o `tempestVitest()` — sem ele, todo teste que importa o SDK cai com `Unknown file extension ".css"` ([Testes com Vitest](./vite-config.md#testes-com-vitest)); **`@vitejs/plugin-react`** instalado (JSX/Fast Refresh); import da folha de fundação no entry: `styles/auto.css` com o `tempestStyles()` no `vite.config` passa direto; `styles/auto.css` sem o plugin, ou o `styles.css` inteiro, passam com uma dica de recorte (num PWA em produção, o CSS da abertura foi de 32,1 para 11,0 kB brotli na troca); `styles/tokens.css` ou `styles/core.css` escolhidos à mão também passam; sem nenhum, aviso. Aviso também se uma folha for importada **mais de uma vez**, ou se `styles.css` e `styles/auto.css` aparecerem juntos.
 
 **Stylesheets** — análise de **sintaxe e semântica** de todo `.css` do projeto (CSS Modules incluídos): CSS que o browser derruba, declaração morta, nome que não existe, e bloco repetido que pede uma classe global. É a seção detalhada na próxima seção deste guia — [Análise de CSS](#analise-de-css). Aqui o `doctor` mostra no máximo **6 achados por severidade** e diz quantos ficaram de fora; a lista completa sai no `tempest fix --dry-run`.
 
@@ -25292,13 +25292,100 @@ As chaves, com o padrão em pt-BR / en:
 | `tempest.share.copied`               | Link copiado                                   | Link copied                          | `ShareActions`                                 |
 | `tempest.share.manual`               | Toque e segure o link para copiar.             | Press and hold the link to copy it.  | `ShareActions`                                 |
 | `tempest.share.field`                | Link para compartilhar                         | Link to share                        | `ShareActions`                                 |
+| `tempest.table.empty` | Nenhum registro encontrado. | No records found. | `Table`, `VirtualTable`, `DataTable` |
+| `tempest.table.scroll` | Tabela rolável horizontalmente | Horizontally scrollable table | `Table`, `DataTable` |
+| `tempest.dataTable.search` | Buscar na tabela | Search the table | `DataTable` |
+| `tempest.dataTable.actions` | Ações | Actions | `DataTable` |
+| `tempest.dataTable.selectAll` | Selecionar todas as linhas desta página | Select every row on this page | `DataTable` |
+| `tempest.dataTable.selectRow` | Selecionar linha {row} | Select row {row} | `DataTable` |
+| `tempest.dataTable.sortBy` | Ordenar por {column} | Sort by {column} | `DataTable` |
+| `tempest.dataTable.editCell` | Editar {column}: | Edit {column}: | `DataTable` |
+| `tempest.dataTable.editor` | {column}, linha {row} | {column}, row {row} | `DataTable` |
+| `tempest.dataTable.saved` | {column} salvo | {column} saved | `DataTable` |
+| `tempest.dataTable.saveFailed` | Não foi possível salvar {column}. | Couldn't save {column}. | `DataTable` |
+| `tempest.picker.placeholder` | Selecione | Select | `Combobox`, `MultiSelect` |
+| `tempest.picker.empty` | Nenhuma opção encontrada | No options found | `Combobox`, `MultiSelect` |
+| `tempest.picker.remove` | Remover {label} | Remove {label} | `Combobox`, `MultiSelect` |
+| `tempest.command.placeholder` | Digite um comando… | Type a command… | `Command` |
+| `tempest.command.empty` | Nenhum resultado | No results | `Command` |
+| `tempest.command.label` | Paleta de comandos | Command palette | `Command` |
+| `tempest.upload.prompt` | Arraste arquivos aqui ou clique para selecionar | Drag files here or click to select | `Dropzone`, `FileUpload` |
+| `tempest.upload.remove` | Remover {name} | Remove {name} | `Dropzone`, `FileUpload` |
+| `tempest.chipInput.placeholder` | Adicionar e pressionar Enter… | Add and press Enter… | `ChipInput` |
+| `tempest.chipInput.remove` | Remover {chip} | Remove {chip} | `ChipInput` |
+| `tempest.password.show` | Mostrar senha | Show password | `PasswordInput` |
+| `tempest.password.hide` | Esconder senha | Hide password | `PasswordInput` |
+| `tempest.password.strength0` | Muito fraca | Very weak | `PasswordInput` |
+| `tempest.password.strength1` | Fraca | Weak | `PasswordInput` |
+| `tempest.password.strength2` | Razoável | Fair | `PasswordInput` |
+| `tempest.password.strength3` | Forte | Strong | `PasswordInput` |
+| `tempest.password.strength4` | Excelente | Excellent | `PasswordInput` |
+| `tempest.stepper.decrement` | Diminuir | Decrease | `StepperInput` |
+| `tempest.stepper.increment` | Aumentar | Increase | `StepperInput` |
+| `tempest.toast.close` | Fechar notificação | Close notification | `ToastProvider` |
+| `tempest.notifications.title` | Notificações | Notifications | `NotificationCenter` |
+| `tempest.notifications.unread` | {count} não lidas | {count} unread | `NotificationCenter` |
+| `tempest.notifications.markAllRead` | Marcar todas como lidas | Mark all as read | `NotificationCenter` |
+| `tempest.notifications.empty` | Nenhuma notificação | No notifications | `NotificationCenter` |
+| `tempest.notifications.dismiss` | Descartar: {title} | Dismiss: {title} | `NotificationCenter` |
+| `tempest.offline.offline` | Você está offline. As alterações serão sincronizadas ao reconectar. | You're offline. Changes will sync when you reconnect. | `OfflineIndicator` |
+| `tempest.offline.online` | Conexão restabelecida. | Connection restored. | `OfflineIndicator` |
+| `tempest.update.message` | Uma nova versão está disponível. | A new version is available. | `UpdatePrompt` |
+| `tempest.update.action` | Atualizar | Update | `UpdatePrompt` |
+| `tempest.update.dismiss` | Dispensar | Dismiss | `UpdatePrompt` |
+| `tempest.sync.idle` | Sincronizado | Synced | `SyncStatusBadge` |
+| `tempest.sync.syncing` | Sincronizando… | Syncing… | `SyncStatusBadge` |
+| `tempest.sync.pending` | Pendente | Pending | `SyncStatusBadge` |
+| `tempest.sync.offline` | Offline | Offline | `SyncStatusBadge` |
+| `tempest.sync.error` | Erro | Error | `SyncStatusBadge` |
+| `tempest.bottomSheet.handle` | Arrastar para fechar | Drag to close | `BottomSheet` |
+| `tempest.scheduler.grid` | Grade de horários | Time grid | `Scheduler` |
+| `tempest.scheduler.agenda` | Agenda | Schedule | `Scheduler` |
+
+### Componentes com prop `locale`
+
+`Chat`, `ChatComposer`, `AIChat`, `AIChatComposer`, `AIChatTurn`, `FilterBar`,
+`FilterPanel`, `Transfer`, `Tour`, `VideoPlayer`, `AudioPlayer`, `AudioRecorder`,
+`BarcodeScanner`, `NotificationCenter`, `CopyButton`, `CodeBlock` e `Markdown`
+trazem as próprias tabelas em pt-BR e en e escolhem pela prop `locale`. Sem a
+prop, quem decide é o `I18nProvider`: `en`/`en-*` lê inglês, qualquer outro
+locale lê pt-BR. Sem provider nenhum, fica o padrão de antes — pt-BR, e inglês no
+`CopyButton`, que sempre nasceu em inglês. O `Scheduler` recebe o locale do
+provider direto no `Intl` (`locale` dele é uma tag BCP 47).
+
+Esses componentes não leem chave `tempest.*` do catálogo: para um terceiro idioma,
+use as props de texto deles (`labels`, `strings` e afins).
+
+```tsx
+import { FilterPanel, I18nProvider } from "tempest-react-sdk";
+
+export function Filtros({ onApply }: { onApply: () => void }) {
+    return (
+        <I18nProvider locale="en" messages={{ en: {} }}>
+            <FilterPanel onApply={onApply}>
+                <span>campos</span>
+            </FilterPanel>
+        </I18nProvider>
+    );
+}
+```
+
+O título sai "Filters" e o botão "Apply filters" sem `locale="en"` no `FilterPanel`;
+`locale="pt-BR"` explícito continua vencendo o provider.
 
 !!! note "Ainda fora do catálogo"
-    `DataTable`, `Table`, `Command`, `Chat`, `FilterBar`, as telas de auth, os
-    componentes de captura e de PWA, entre outros, ainda têm o texto padrão fixo em
-    pt-BR — passe as props de texto deles. A migração continua no #746. As mensagens
-    do [`useDescribeApiError`](./http.md) já passavam pelo catálogo
-    (`tempest.error.offline`, `tempest.error.validation`), mas sem tabela em inglês.
+    As telas de auth (`LoginForm`, `SignUpForm`, `ForgotPasswordForm`,
+    `ResetPasswordForm`, `AuthPage` e as mensagens do schema zod), os componentes de
+    instalação PWA (`InstallButton`, `InstallBanner`, `PostInstallPrompt`),
+    `StorageUsage`, `Kanban`, `TimePicker`, `RatingStars`, `RangeSlider`,
+    `PinInput`, `ScrollArea`, `NavigationRail`, `RefreshIndicator`, `ImageCropper`,
+    `Sparkline`, `PerfHud` e o "Todos"/"— Não definido —" do `Select` ainda têm o
+    texto padrão fixo em pt-BR — passe as props de texto deles. `Calendar`,
+    `DateRangePicker`, `Carousel`, `Lightbox`, `SignaturePad`, `Wizard` e
+    `AvatarGroup` têm o padrão fixo em **inglês**. A migração continua numa issue
+    própria. As mensagens do [`useDescribeApiError`](./http.md) já passavam pelo
+    catálogo (`tempest.error.offline`, `tempest.error.validation`), mas sem tabela
+    em inglês.
 
 ## Plurais
 
@@ -43418,11 +43505,11 @@ my-app/
 ├── index.html
 ├── package.json          # deps: react, react-dom, tempest-react-sdk; devDeps: vite, @vitejs/plugin-react, typescript, @types/*
 ├── tsconfig.json         # alias @ -> ./src em "paths"
-├── vite.config.ts        # createViteConfig({ plugins: [tempestThemeInit(), tempestCsp()] })
+├── vite.config.ts        # createViteConfig({ plugins: [tempestStyles({ reset: "global" }), tempestThemeInit(), tempestCsp()] })
 ├── .env.example          # VITE_API_URL
 ├── .gitignore
 └── src/
-    ├── main.tsx          # createRoot + "tempest-react-sdk/styles.css" + <App/>
+    ├── main.tsx          # createRoot + "tempest-react-sdk/styles/auto.css" + <App/>
     ├── App.tsx           # <AppProviders> envolvendo <AppRouter routes fallback/>
     ├── routes.tsx        # defineRoutes([...]) com index, login e dashboard lazy + protegido
     ├── layouts/RootLayout.tsx   # nav (Link) + <Outlet/>, lê useAuth.use.isAuthenticated()
@@ -45969,6 +46056,22 @@ tempestStyles({
     inteiro — servir mais do que o pedido, nunca menos do que o necessário. É o mesmo
     desenho do fallback de namespace import, abaixo. Token lido de fora de `dir`
     (outro pacote, um `<style>` no `index.html`) é o caso de `tokens: "all"`.
+
+!!! tip "No `vite dev`, a folha de tokens vai inteira"
+    A varredura roda uma vez, quando o servidor sobe, e você continua importando
+    componentes depois disso. Um bloco de tokens recortado na subida deixaria o
+    componente novo lendo propriedade que ninguém declarou até reiniciar o servidor.
+    Por isso, sob `vite dev` o plugin serve o `tokens.css` inteiro; o recorte vale
+    para o `vite build`, que é o que o usuário baixa.
+
+!!! tip "App que é todo SDK: reset global"
+    O default `"scoped"` aplica o reset só dentro dos componentes e deixa `html` e
+    `body` com o app — certo para quem já tem reset próprio. Um app montado sobre o
+    SDK, como o que o `create-tempest-app` gera, perde assim a margem zero, o fundo,
+    a cor do texto e o `box-sizing` do documento. O scaffold usa
+    `tempestStyles({ reset: "global" })`: medido no app gerado (3 rotas, claro e
+    escuro, com `Button`, `Card`, `Badge` e `Input`), estilos computados idênticos aos
+    do `styles.css`, com o CSS da abertura em 4,2 kB brotli contra 33,3 kB.
 
 !!! tip "Sem o plugin, `auto.css` continua correto"
     `tempest-react-sdk/styles/auto.css` é um arquivo **real**, que sem o plugin
@@ -51450,7 +51553,7 @@ npm i onnxruntime-web
 
 !!! warning "Atualizando: `onnxruntime-web` agora precisa ser >= 1.22"
     Abaixo da 1.22 o `onnxruntime-web` não informa os shapes de entrada e saída
-    da sessão. A vision vendorada (`0.12.0`) lê esses shapes do próprio `.onnx`
+    da sessão. A vision vendorada (`0.14.0`) lê esses shapes do próprio `.onnx`
     quando o runtime não informa, então um modelo continua abrindo com o tamanho
     certo — mas é da 1.22 em diante que ela é testada contra o runtime real. O
     `/tabular` usa o mesmo dado para saber quantas features o modelo declara.
@@ -51516,6 +51619,28 @@ descartado", não "confirmado rodando".
     `InferenceSession.create` rejeita com `no available backend found` e a
     página fica **sem inferência nenhuma**, em vez de com o fallback lento que o
     aviso descreve.
+
+!!! info "Falha do WebGPU na primeira execução cai para o WASM"
+    O ORT-Web só confere os kernels do WebGPU contra o grafo no primeiro `run`,
+    não na criação: um modelo que o WebGPU não roda abria normalmente e falhava
+    em todo `predict()` — um detector YOLO float16 (opset 12) falha com
+    `[WebGPU] Kernel "[Resize] ..." failed. Error: Invalid data type` numa GPU
+    Mali de Android. Desde a vision `0.13.0`, um `run` que falha dentro do
+    backend WebGPU (erro começando com `[WebGPU]`) reconstrói a sessão com os
+    providers restantes (`wasm` quando não sobra nenhum), repete a mesma
+    execução, tira `webgpu` de `session.providers` e avisa uma vez no console.
+    Qualquer outro erro sobe como antes. Modelo carregado por URL é baixado de
+    novo para a reconstrução, e `session.raw` passa a ser outro objeto.
+
+!!! warning "Modelo float16 sem `shader-f16` não usa o WebGPU"
+    Num adapter sem o recurso `shader-f16`, o ORT-Web cria a sessão e todo `run`
+    devolve **saída zerada** — nenhuma caixa, nenhum score, nenhum erro. Medido
+    no `onnxruntime-web` 1.25.1 (SwiftShader) com um YOLO11n em meia precisão:
+    0 detecções, contra 1 com confiança 0,9458 no WASM. O `OrtSession.create`
+    agora lê os pesos do modelo e, quando algum é float16 e o adapter não tem
+    `shader-f16`, descarta `webgpu` com um aviso. Só é conferido o modelo cujos
+    bytes o SDK tem em mãos: URL com `readMetadata: false` e sem cache vai ao ORT
+    sem leitura.
 
 ## A imagem de entrada
 
@@ -52313,6 +52438,33 @@ console.log(DEFAULT_MODEL_CACHE); // "ort-vision-sdk-models"
     Publicou um modelo novo na mesma URL? Quem já tinha o antigo continua com
     ele. Versione a URL (`yolo.v2.onnx`, `?v=2`) ou apague o bucket com
     `caches.delete(DEFAULT_MODEL_CACHE)`.
+
+### O ORT fica fora da abertura da página
+
+Desde a vision `0.14.0` o `/vision` não importa o `onnxruntime-web`
+estaticamente: o módulo é baixado na primeira criação de sessão. Antes, importar
+uma tarefa de um módulo que a página carrega na abertura — ou de um barrel que
+re-exporta uma — punha o JavaScript do ORT no chunk inicial, mesmo numa tela sem
+modelo. Medido num PWA em produção: 101,6 kB brotli dos 283,6 kB que o
+`index.html` carregava eram o chunk do runtime, puxado por um barrel de
+services. Num app de uma linha (`import { Classifier }`, esbuild com
+`--splitting`), o chunk inicial foi de 98,2 para **8,8 kB** brotli, com o ORT
+(90,2 kB) num chunk sob demanda.
+
+Você não muda nada. Para adiantar o download — enquanto o usuário ainda está na
+tela anterior à câmera, por exemplo — chame `loadOrtRuntime()`:
+
+```tsx
+import { loadOrtRuntime } from "tempest-react-sdk/vision";
+
+void loadOrtRuntime();
+```
+
+!!! note "Monta tensor sem criar sessão? Carregue o runtime antes"
+    `toFloat32Tensor` é síncrono e precisa do runtime carregado. Nas tarefas
+    isso é sempre verdade, porque toda sessão passa por `OrtSession.create`.
+    Fora delas, `await loadOrtRuntime()` antes da primeira chamada; sem isso ela
+    lança `OrtVisionError`.
 
 ### Modelos preparados no Python
 

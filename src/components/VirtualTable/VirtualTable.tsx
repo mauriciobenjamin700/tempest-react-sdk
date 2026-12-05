@@ -16,6 +16,8 @@ import {
     useState,
 } from "react";
 
+import { TABLE_MESSAGES } from "@/i18n/messages/table";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import { compareValues } from "@/utils/compare-values";
 
@@ -197,12 +199,13 @@ export function VirtualTable<T>({
     rowKey,
     initialSort,
     onRowClick,
-    emptyMessage = "Nenhum registro encontrado.",
+    emptyMessage,
     caption,
     scrollToIndex,
     className,
     ...rest
 }: VirtualTableProps<T>) {
+    const text = useTempestText(TABLE_MESSAGES);
     const scrollRef = useRef<HTMLDivElement>(null);
     const [scrollTop, setScrollTop] = useState<number>(0);
     const [viewport, setViewport] = useState<number>(0);
@@ -312,7 +315,9 @@ export function VirtualTable<T>({
                     {sorted.length === 0 ? (
                         <tr>
                             <td className={styles.emptyRow} colSpan={columns.length}>
-                                {emptyMessage}
+                                {emptyMessage === undefined
+                                    ? text.t("tempest.table.empty")
+                                    : emptyMessage}
                             </td>
                         </tr>
                     ) : (

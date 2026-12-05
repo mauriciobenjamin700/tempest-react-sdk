@@ -3,6 +3,8 @@ import type { HTMLAttributes, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useEscapeLayer } from "@/components/Portal/escape-layer";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
+import { BOTTOM_SHEET_MESSAGES } from "@/i18n/messages/bottom-sheet";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import styles from "./BottomSheet.module.css";
 import { usePortalHost } from "../Portal/portal-host";
@@ -59,6 +61,7 @@ export function BottomSheet({
     }, [open]);
 
     const portalHost = usePortalHost();
+    const text = useTempestText(BOTTOM_SHEET_MESSAGES);
 
     if (!open || !portalHost) return null;
 
@@ -74,7 +77,7 @@ export function BottomSheet({
                     <button
                         type="button"
                         className={styles.handle}
-                        aria-label="Arrastar para fechar"
+                        aria-label={text.t("tempest.bottomSheet.handle")}
                         onClick={onClose}
                     >
                         <span className={styles.handleBar} />

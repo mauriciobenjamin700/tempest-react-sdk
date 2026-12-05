@@ -6,6 +6,8 @@
  */
 import { useRef, useState } from "react";
 import type { DragEvent, InputHTMLAttributes } from "react";
+import { UPLOAD_MESSAGES } from "@/i18n/messages/upload";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import styles from "./FileUpload.module.css";
 
@@ -71,10 +73,12 @@ export function FileUpload({
     maxSize,
     onReject,
     disabled,
-    title = "Arraste arquivos aqui ou clique para selecionar",
+    title: titleProp,
     subtitle,
     className,
 }: FileUploadProps) {
+    const text = useTempestText(UPLOAD_MESSAGES);
+    const title = titleProp === undefined ? text.t("tempest.upload.prompt") : titleProp;
     const [dragging, setDragging] = useState<boolean>(false);
     const inputRef = useRef<HTMLInputElement>(null);
 
@@ -170,7 +174,7 @@ export function FileUpload({
                             </div>
                             <button
                                 type="button"
-                                aria-label={`Remover ${file.name}`}
+                                aria-label={text.t("tempest.upload.remove", { name: file.name })}
                                 className={styles.remove}
                                 onClick={() => remove(index)}
                             >

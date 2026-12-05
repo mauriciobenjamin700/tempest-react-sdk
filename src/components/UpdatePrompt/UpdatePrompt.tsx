@@ -1,5 +1,7 @@
 import type { HTMLAttributes, ReactNode } from "react";
 import { RefreshCw, X } from "lucide-react";
+import { UPDATE_PROMPT_MESSAGES } from "@/i18n/messages/update-prompt";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import styles from "./UpdatePrompt.module.css";
 
@@ -14,7 +16,7 @@ export interface UpdatePromptProps extends Omit<HTMLAttributes<HTMLDivElement>, 
     onDismiss?: () => void;
     /** Body message. */
     message?: ReactNode;
-    /** Confirm button label. Default `"Atualizar"`. */
+    /** Confirm button label. Default `tempest.update.action` ("Atualizar" / "Update"). */
     actionLabel?: string;
     /** Where to pin the fixed toast. Default `"bottom"`. */
     position?: UpdatePromptPosition;
@@ -35,12 +37,13 @@ export function UpdatePrompt({
     open,
     onUpdate,
     onDismiss,
-    message = "Uma nova versão está disponível.",
-    actionLabel = "Atualizar",
+    message,
+    actionLabel,
     position = "bottom",
     className,
     ...props
 }: UpdatePromptProps) {
+    const text = useTempestText(UPDATE_PROMPT_MESSAGES);
     if (!open) return null;
     return (
         <div
@@ -50,15 +53,17 @@ export function UpdatePrompt({
             {...props}
         >
             <RefreshCw className={styles.icon} size={18} aria-hidden="true" />
-            <span className={styles.message}>{message}</span>
+            <span className={styles.message}>
+                {message === undefined ? text.t("tempest.update.message") : message}
+            </span>
             <button type="button" className={styles.action} onClick={onUpdate}>
-                {actionLabel}
+                {actionLabel ?? text.t("tempest.update.action")}
             </button>
             {onDismiss && (
                 <button
                     type="button"
                     className={styles.dismiss}
-                    aria-label="Dispensar"
+                    aria-label={text.t("tempest.update.dismiss")}
                     onClick={onDismiss}
                 >
                     <X size={16} aria-hidden="true" />

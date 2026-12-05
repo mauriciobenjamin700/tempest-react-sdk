@@ -18,6 +18,8 @@ import {
 } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { TOAST_MESSAGES } from "@/i18n/messages/toast";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import styles from "./Toast.module.css";
 import { usePortalHost } from "../Portal/portal-host";
@@ -254,6 +256,7 @@ interface ItemProps {
  * `inert={true}` and drops `inert=""`.
  */
 function ToastItem({ toast, onDismiss }: ItemProps) {
+    const text = useTempestText(TOAST_MESSAGES);
     useEffect(() => {
         if (!toast.duration) return;
         const timer = setTimeout(() => onDismiss(toast.id), toast.duration);
@@ -289,7 +292,7 @@ function ToastItem({ toast, onDismiss }: ItemProps) {
             <button
                 type="button"
                 className={styles.close}
-                aria-label="Fechar notificação"
+                aria-label={text.t("tempest.toast.close")}
                 onClick={() => onDismiss(toast.id)}
             >
                 <CloseIcon />

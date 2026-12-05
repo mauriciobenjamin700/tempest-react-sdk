@@ -6,6 +6,8 @@
  */
 import type { HTMLAttributes, ReactNode } from "react";
 
+import { NOTIFICATION_CENTER_MESSAGES } from "@/i18n/messages/notification-center";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import { relativeTime, type RelativeTimeLocale } from "@/utils/relative-time";
 
@@ -13,6 +15,7 @@ import { Badge } from "../Badge";
 import { EmptyState } from "../EmptyState";
 import type { NotificationItem } from "./use-notification-inbox";
 import styles from "./NotificationCenter.module.css";
+import { useTempestLocale } from "@/i18n/use-tempest-text";
 
 /**
  * DOM attributes this component redefines.
@@ -47,7 +50,7 @@ export interface NotificationCenterProps extends Omit<
     onDismiss?: (id: string) => void;
     /** Icon rendered at the leading edge of each row — an `<Icon name={…} />`, say. */
     renderIcon?: (item: NotificationItem) => ReactNode;
-    /** Locale for the relative timestamps. Default `"pt-BR"`. */
+    /** Locale for the relative timestamps. Default: the active `I18nProvider` (`en`/`en-*` reads `"en"`, any other locale `"pt-BR"`), or `"pt-BR"` with no provider. */
     locale?: RelativeTimeLocale;
     /** Shown when `items` is empty. */
     emptyState?: ReactNode;
@@ -83,18 +86,21 @@ export interface NotificationCenterProps extends Omit<
  */
 export function NotificationCenter({
     items,
-    title = "Notificações",
+    title: titleProp,
     onSelect,
     onMarkRead,
     onMarkAllRead,
     onDismiss,
     renderIcon,
-    locale = "pt-BR",
+    locale: localeProp,
     emptyState,
     now,
     className,
     ...rest
 }: NotificationCenterProps) {
+    const locale = useTempestLocale(localeProp);
+    const text = useTempestText(NOTIFICATION_CENTER_MESSAGES);
+    const title = titleProp === undefined ? text.t("tempest.notifications.title") : titleProp;
     const unreadCount = items.filter((item) => !item.read).length;
     const reference = now ?? new Date().getTime();
 
@@ -120,7 +126,12 @@ export function NotificationCenter({
                         <h2 className={styles.title}>
                             {title}
                             {unreadCount > 0 && (
-                                <Badge variant="primary" aria-label={`${unreadCount} não lidas`}>
+                                <Badge
+                                    variant="primary"
+                                    aria-label={text.t("tempest.notifications.unread", {
+                                        count: unreadCount,
+                                    })}
+                                >
                                     {unreadCount}
                                 </Badge>
                             )}
@@ -134,14 +145,14 @@ export function NotificationCenter({
                             className={styles.headerAction}
                             onClick={onMarkAllRead}
                         >
-                            Marcar todas como lidas
+                            {text.t("tempest.notifications.markAllRead")}
                         </button>
                     )}
                 </header>
             )}
 
             {items.length === 0 ? (
-                (emptyState ?? <EmptyState title="Nenhuma notificação" />)
+                (emptyState ?? <EmptyState title={text.t("tempest.notifications.empty")} />)
             ) : (
                 <ul className={styles.list}>
                     {items.map((item) => (
@@ -185,7 +196,9 @@ export function NotificationCenter({
                                     type="button"
                                     className={styles.dismiss}
                                     onClick={() => onDismiss(item.id)}
-                                    aria-label={`Descartar: ${item.title}`}
+                                    aria-label={text.t("tempest.notifications.dismiss", {
+                                        title: item.title,
+                                    })}
                                 >
                                     ×
                                 </button>

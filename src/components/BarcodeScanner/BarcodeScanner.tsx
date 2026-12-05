@@ -13,6 +13,7 @@ import type { BarcodeDetectorLike, BarcodeFormat, BarcodeScanResult } from "@/ca
 import { cn } from "@/utils/cn";
 
 import styles from "./BarcodeScanner.module.css";
+import { useTempestLocale } from "@/i18n/use-tempest-text";
 
 /** DOM attributes this component redefines. */
 type OverriddenDomProps = "children" | "onError";
@@ -37,7 +38,7 @@ export interface BarcodeScannerProps extends Omit<
     torch?: boolean;
     /** Viewport aspect ratio, `width / height`. Default `4 / 3`. */
     aspectRatio?: number;
-    /** Locale for the labels. Default `"pt-BR"`. */
+    /** Locale for the labels. Default: the active `I18nProvider` (`en`/`en-*` reads `"en"`, any other locale `"pt-BR"`), or `"pt-BR"` with no provider. */
     locale?: "pt-BR" | "en";
     /** Under the viewport — an instruction, the code just read, a manual-entry link. */
     footer?: ReactNode;
@@ -127,13 +128,14 @@ export function BarcodeScanner({
     repeatDelayMs,
     torch = true,
     aspectRatio = 4 / 3,
-    locale = "pt-BR",
+    locale: localeProp,
     footer,
     unsupported,
     onError,
     className,
     ...rest
 }: BarcodeScannerProps) {
+    const locale = useTempestLocale(localeProp);
     const strings = STRINGS[locale];
     const {
         videoRef,

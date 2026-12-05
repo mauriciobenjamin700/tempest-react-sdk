@@ -24,11 +24,12 @@ import {
     type AIChatVote,
 } from "./ai-chat-turns";
 import styles from "./AIChat.module.css";
+import { useTempestLocale } from "@/i18n/use-tempest-text";
 
 export interface AIChatTurnProps {
     /** The turn to render. */
     message: AIChatMessage;
-    /** Locale for the labels. Default `"pt-BR"`. */
+    /** Locale for the labels. Default: the active `I18nProvider` (`en`/`en-*` reads `"en"`, any other locale `"pt-BR"`), or `"pt-BR"` with no provider. */
     locale?: "pt-BR" | "en";
     /**
      * Offer the regenerate control.
@@ -82,7 +83,7 @@ export interface AIChatTurnProps {
  */
 export function AIChatTurn({
     message,
-    locale = "pt-BR",
+    locale: localeProp,
     canRegenerate = false,
     onRegenerate,
     onFeedback,
@@ -95,6 +96,7 @@ export function AIChatTurn({
     defaultReasoningOpen = false,
     showLineNumbers = false,
 }: AIChatTurnProps) {
+    const locale = useTempestLocale(localeProp);
     const strings = aiChatStrings(locale);
     const { role, content, reasoning, streaming, error, model, createdAt, attachments } = message;
     const [localVote, setLocalVote] = useState<AIChatVote | null>(null);

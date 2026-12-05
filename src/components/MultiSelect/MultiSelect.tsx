@@ -8,6 +8,8 @@ import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { Portal } from "@/components/Portal";
 import { useAnchorPosition } from "@/components/Portal/anchor-position";
 import { useListboxDismiss } from "@/components/Combobox/use-listbox-dismiss";
+import { PICKER_MESSAGES } from "@/i18n/messages/pickers";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import styles from "./MultiSelect.module.css";
 
@@ -69,16 +71,20 @@ export function MultiSelect({
     value,
     onChange,
     label,
-    placeholder = "Selecione",
+    placeholder: placeholderProp,
     helperText,
     error,
     disabled,
     maxItems,
     filter = defaultFilter,
-    emptyMessage = "Nenhuma opção encontrada",
+    emptyMessage: emptyMessageProp,
     portal = true,
     className,
 }: MultiSelectProps) {
+    const text = useTempestText(PICKER_MESSAGES);
+    const placeholder = placeholderProp ?? text.t("tempest.picker.placeholder");
+    const emptyMessage =
+        emptyMessageProp === undefined ? text.t("tempest.picker.empty") : emptyMessageProp;
     const id = useId();
     const rootRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
@@ -249,7 +255,7 @@ export function MultiSelect({
                         <button
                             type="button"
                             className={styles.chipRemove}
-                            aria-label={`Remover ${option.label}`}
+                            aria-label={text.t("tempest.picker.remove", { label: option.label })}
                             disabled={disabled}
                             onMouseDown={(event) => {
                                 event.preventDefault();

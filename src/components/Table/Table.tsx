@@ -6,6 +6,8 @@
  */
 import { useRef } from "react";
 import type { ReactNode } from "react";
+import { TABLE_MESSAGES } from "@/i18n/messages/table";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import { useScrollOverflow } from "@/hooks/use-scroll-overflow";
 import styles from "./Table.module.css";
@@ -72,11 +74,12 @@ export function Table<T>({
     data,
     rowKey,
     onRowClick,
-    emptyMessage = "Nenhum registro encontrado.",
+    emptyMessage,
     className,
     stackOnMobile = false,
-    scrollLabel = "Tabela rolável horizontalmente",
+    scrollLabel,
 }: TableProps<T>) {
+    const text = useTempestText(TABLE_MESSAGES);
     const scrollRef = useRef<HTMLDivElement>(null);
     const scrollable = useScrollOverflow(scrollRef, "horizontal");
 
@@ -86,7 +89,7 @@ export function Table<T>({
             className={cn(styles.scroll, stackOnMobile && styles.stackable, className)}
             tabIndex={scrollable ? 0 : undefined}
             role={scrollable ? "group" : undefined}
-            aria-label={scrollable ? scrollLabel : undefined}
+            aria-label={scrollable ? (scrollLabel ?? text.t("tempest.table.scroll")) : undefined}
         >
             <table className={styles.table}>
                 <thead className={cn(stackOnMobile && styles.stackableHead)}>
@@ -111,7 +114,9 @@ export function Table<T>({
                     {data.length === 0 ? (
                         <tr>
                             <td className={styles.emptyRow} colSpan={columns.length}>
-                                {emptyMessage}
+                                {emptyMessage === undefined
+                                    ? text.t("tempest.table.empty")
+                                    : emptyMessage}
                             </td>
                         </tr>
                     ) : (

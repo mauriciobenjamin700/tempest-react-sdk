@@ -7,6 +7,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { COMMAND_MESSAGES } from "@/i18n/messages/command";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import { foldText } from "@/utils/fold-text";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
@@ -35,9 +37,9 @@ export interface CommandProps {
     onOpenChange: (open: boolean) => void;
     /** Candidate items to filter and display. */
     items: CommandItem[];
-    /** Placeholder for the search input. Default `"Digite um comando…"`. */
+    /** Placeholder for the search input. Default `tempest.command.placeholder`. */
     placeholder?: string;
-    /** Rendered when no item matches the current query. Default `"Nenhum resultado"`. */
+    /** Rendered when no item matches the current query. Default `tempest.command.empty`. */
     emptyMessage?: ReactNode;
     /**
      * Accessible name of the dialog and of its search box. Default
@@ -101,11 +103,16 @@ export function Command({
     open,
     onOpenChange,
     items,
-    placeholder = "Digite um comando…",
-    emptyMessage = "Nenhum resultado",
-    label = "Paleta de comandos",
+    placeholder: placeholderProp,
+    emptyMessage: emptyMessageProp,
+    label: labelProp,
     className,
 }: CommandProps) {
+    const text = useTempestText(COMMAND_MESSAGES);
+    const placeholder = placeholderProp ?? text.t("tempest.command.placeholder");
+    const emptyMessage =
+        emptyMessageProp === undefined ? text.t("tempest.command.empty") : emptyMessageProp;
+    const label = labelProp ?? text.t("tempest.command.label");
     const dialogRef = useRef<HTMLDivElement>(null);
     const [query, setQuery] = useState<string>("");
     const [activeIndex, setActiveIndex] = useState<number>(0);

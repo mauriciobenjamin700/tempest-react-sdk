@@ -4,7 +4,7 @@
  */
 
 import type * as ort from "onnxruntime-web";
-import * as ortRuntime from "onnxruntime-web";
+import { loadOrtRuntime, ortRuntime } from "./runtime";
 
 import { DEFAULT_TENSOR_TYPE, hasFloat16Array, tensorTypeFor, toFeedData } from "./dtypes";
 import { InferenceError, ModelLoadError } from "./exceptions";
@@ -72,7 +72,9 @@ function warmRuntime(specs: readonly ProviderSpec[]): Promise<void> {
         pending = (async () => {
             try {
                 const probe = Uint8Array.from(atob(RUNTIME_PROBE_MODEL), (c) => c.charCodeAt(0));
-                const session = await ortRuntime.InferenceSession.create(probe, {
+                const session = await (
+                    await loadOrtRuntime()
+                ).InferenceSession.create(probe, {
                     executionProviders:
                         specs as ort.InferenceSession.SessionOptions["executionProviders"],
                 });
@@ -218,11 +220,13 @@ function prepareWebGpuFallback(
         };
         let session: ort.InferenceSession;
         if (typeof model === "string") {
-            session = await ortRuntime.InferenceSession.create(model, options);
+            session = await (await loadOrtRuntime()).InferenceSession.create(model, options);
         } else if (model instanceof Uint8Array) {
-            session = await ortRuntime.InferenceSession.create(model, options);
+            session = await (await loadOrtRuntime()).InferenceSession.create(model, options);
         } else {
-            session = await ortRuntime.InferenceSession.create(model as ArrayBuffer, options);
+            session = await (
+                await loadOrtRuntime()
+            ).InferenceSession.create(model as ArrayBuffer, options);
         }
         return { session, providers: rest.map(providerName) };
     };
@@ -629,14 +633,17 @@ export class OrtSession {
         let session: ort.InferenceSession;
         try {
             if (typeof source === "string") {
-                session = await ortRuntime.InferenceSession.create(source, sessionOptions);
+                session = await (
+                    await loadOrtRuntime()
+                ).InferenceSession.create(source, sessionOptions);
             } else if (source instanceof Uint8Array) {
-                session = await ortRuntime.InferenceSession.create(source, sessionOptions);
+                session = await (
+                    await loadOrtRuntime()
+                ).InferenceSession.create(source, sessionOptions);
             } else {
-                session = await ortRuntime.InferenceSession.create(
-                    source as ArrayBuffer,
-                    sessionOptions,
-                );
+                session = await (
+                    await loadOrtRuntime()
+                ).InferenceSession.create(source as ArrayBuffer, sessionOptions);
             }
         } catch (err) {
             throw new ModelLoadError(`Failed to load ONNX model: ${(err as Error).message}`, {
@@ -836,7 +843,9 @@ export class OrtSession {
             if (this._fallback !== null && isWebGpuFailure(err)) {
                 return this._runAfterFallback(feeds, err);
             }
-            throw new InferenceError(`Inference failed: ${(err as Error).message}`, { cause: err });
+            throw new InferenceError(`Inference failed: ${(err as Error).message}`, {
+                cause: err,
+            });
         }
     }
 
@@ -882,7 +891,9 @@ export class OrtSession {
             const result = await this._session.run(this._asDeclaredTypes(feeds));
             return result as Record<string, ort.Tensor>;
         } catch (err) {
-            throw new InferenceError(`Inference failed: ${(err as Error).message}`, { cause: err });
+            throw new InferenceError(`Inference failed: ${(err as Error).message}`, {
+                cause: err,
+            });
         }
     }
 
@@ -909,7 +920,7 @@ export class OrtSession {
             const data = toFeedData(tensor.data, declared);
             if (data === tensor.data) continue;
             converted ??= { ...feeds };
-            converted[name] = new ortRuntime.Tensor(
+            converted[name] = new (ortRuntime().Tensor)(
                 declared as "float16",
                 data as unknown as Float32Array,
                 tensor.dims as number[],

@@ -7,7 +7,7 @@
  * depending on the operation.
  */
 
-import * as ortRuntime from "onnxruntime-web";
+import { ortRuntime } from "../core/runtime";
 import type * as ort from "onnxruntime-web";
 
 import { createCanvas, get2DContext, imageDataToRGB, rgbToImageData } from "../core/canvas";
@@ -106,7 +106,7 @@ export function toCHW(
 
 /** Wrap a Float32 buffer into an `ort.Tensor`. */
 export function toFloat32Tensor(data: Float32Array, dims: readonly number[]): ort.Tensor {
-    return new ortRuntime.Tensor("float32", data, dims as number[]);
+    return new (ortRuntime().Tensor)("float32", data, dims as number[]);
 }
 
 /**

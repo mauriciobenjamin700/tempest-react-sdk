@@ -4,6 +4,27 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Alterado
+
+- **`/vision` re-vendorizado de `ort-vision-sdk-web` 0.13.0 → 0.14.0: o `onnxruntime-web` passa a
+  ser carregado sob demanda.** O import estático punha o JavaScript do ORT em todo chunk que
+  alcançasse o `/vision`, então importar uma tarefa de um módulo da abertura (ou de um barrel que
+  re-exporta uma) custava o runtime antes do primeiro paint — no famachapp-pwa, 101,6 kB br dos
+  283,6 kB que o `index.html` carregava. Agora o módulo é baixado na primeira criação de sessão,
+  como `/speech` e `/tabular` já faziam. Medido com
+  `esbuild --bundle --format=esm --splitting --minify` sobre `import { Classifier } from
+"dist/vision.js"`, brotli: chunk inicial **101,4 → 8,8 kB**, com o ORT (93,5 kB) num chunk sob
+  demanda. Quem passa pelas tarefas não muda nada; `toFloat32Tensor` chamado sem sessão criada
+  passa a exigir `await loadOrtRuntime()` antes.
+- A fatia `vision entry (onnxruntime-web external)` foi de 17 074 para 17 182 B br (+108 B, teto
+  de 17,5 kB mantido; `npx size-limit --json`).
+
+### Adicionado
+
+- **`loadOrtRuntime()` e o tipo `OrtRuntime` em `tempest-react-sdk/vision`.** Carrega o
+  `onnxruntime-web` uma vez e devolve o módulo; falha de import não fica em cache. Serve para
+  adiantar o download antes da primeira sessão e para usar `toFloat32Tensor` sem sessão.
+
 ### Corrigido
 
 - **`tempestStyles()` deixava `@media` de fora do recorte de tokens.** O parser do

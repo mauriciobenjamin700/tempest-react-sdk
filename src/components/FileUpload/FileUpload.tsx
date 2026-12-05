@@ -7,6 +7,7 @@
 import { useRef, useState } from "react";
 import type { DragEvent, InputHTMLAttributes } from "react";
 import { cn } from "@/utils/cn";
+import { matchesAccept } from "@/utils/file-accept";
 import styles from "./FileUpload.module.css";
 
 export interface FileUploadProps {
@@ -43,18 +44,6 @@ function formatSize(bytes: number): string {
     if (bytes < 1024) return `${bytes} B`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
     return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
-
-function matchesAccept(file: File, accept?: string): boolean {
-    if (!accept) return true;
-    const tokens = accept.split(",").map((t) => t.trim().toLowerCase());
-    const name = file.name.toLowerCase();
-    const type = file.type.toLowerCase();
-    return tokens.some((token) => {
-        if (token.startsWith(".")) return name.endsWith(token);
-        if (token.endsWith("/*")) return type.startsWith(token.replace("/*", "/"));
-        return type === token;
-    });
 }
 
 /**

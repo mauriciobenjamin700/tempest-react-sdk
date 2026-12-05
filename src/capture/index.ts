@@ -6,8 +6,10 @@
  * Every one of them is a platform API with no dependency behind it. The audio side of
  * capture lives in `audio` and shares this module's recorder engine. `useCameraStream`
  * lives here rather than in `vision` because opening a camera needs no model: the
- * `/vision` subpath re-exports it, but importing it from there makes a bundler resolve
- * `onnxruntime-web` (#721).
+ * `/vision` subpath re-exports it, but importing it from there made a bundler resolve
+ * `onnxruntime-web` (#721). The frame-brightness helpers (`computeImageLuminance`,
+ * `isLuminanceAcceptable`, `LowLuminanceError`, `useLiveLuminance`) moved here for the
+ * same reason (#790): they read pixels off a canvas and need no model either.
  */
 
 export {
@@ -50,6 +52,17 @@ export type {
     UseCameraStreamApi,
     UseCameraStreamOptions,
 } from "./use-camera-stream";
+
+export {
+    LUMINANCE_SAMPLE_MAX_EDGE,
+    LowLuminanceError,
+    computeImageLuminance,
+    isLuminanceAcceptable,
+} from "./luminance";
+export type { LuminanceSource } from "./luminance";
+
+export { useLiveLuminance } from "./use-live-luminance";
+export type { UseLiveLuminanceOptions } from "./use-live-luminance";
 
 export { useBarcodeScanner } from "./use-barcode-scanner";
 export type { UseBarcodeScannerOptions, UseBarcodeScannerResult } from "./use-barcode-scanner";

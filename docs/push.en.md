@@ -263,15 +263,31 @@ registerServiceWorker({
   url: "/sw.js",
   onUpdate: (waiting) => {
     if (confirm("New version available. Reload?")) {
+      navigator.serviceWorker.addEventListener("controllerchange", () => window.location.reload(), {
+        once: true,
+      });
       skipWaiting(waiting);
-      window.location.reload();
     }
   },
 });
 ```
 
+The reload goes in `controllerchange`, not right after `skipWaiting`: `skipWaiting` only **posts a message** to the waiting worker. Reloading before it takes over is a race — if the navigation leaves before the worker handles the message, the page comes back controlled by the old worker and shows the same build. In React, `useServiceWorkerUpdate().applyUpdate` already does this for you (see [PWA](./pwa.md#1-register-the-service-worker-and-update-with-consent)).
+
 !!! tip "Auto-update (no `vite-plugin-pwa`)"
-    If you'd rather have every deploy reach the user on its own — no "reload?" prompt — turn on `autoUpdate`. The helper then calls `registration.update()` on an interval (`updateIntervalMs`, default 1h) and reloads the page as soon as a new worker takes control (`controllerchange`), guarded against reload loops. It's the `vite-plugin-pwa` auto-update behaviour, implemented directly on `navigator.serviceWorker` with no dependency on it:
+    Turn on `autoUpdate` and the helper calls `registration.update()` on an interval (`updateIntervalMs`, default 1h) and reloads the page as soon as a new worker takes control (`controllerchange`), guarded against reload loops. It's the `vite-plugin-pwa` auto-update behaviour, implemented directly on `navigator.serviceWorker`.
+
+    `autoUpdate` **does not activate** the new worker: it reloads when the worker takes over. What decides when the worker takes over is the worker itself (`self.skipWaiting()`) or `activateWaiting`:
+
+    | Worker (`installPrecache`) | `autoUpdate` | `activateWaiting` | What a deploy does |
+    | -- | -- | -- | -- |
+    | `skipWaiting: true` (default) | on | — | activates by itself, the page reloads on `controllerchange` |
+    | `skipWaiting: true` (default) | off | — | activates by itself; the page keeps the old JS until the next navigation |
+    | `skipWaiting: false` | on | omitted | **stays `waiting`** until every window of the app closes — for an installed PWA, maybe never |
+    | `skipWaiting: false` | on | `() => boolean` | activates when the function says `true`, and the page reloads |
+    | `skipWaiting: false` | off | — | `onUpdate` fires; the app asks and calls `skipWaiting` (example above) |
+
+    The middle row was measured in Chromium 159 (05/12/2026, 1 s poll): after 5 polls the new worker was still `installed` and the page on the old worker.
 
     ```ts
     import { registerServiceWorker } from "tempest-react-sdk";
@@ -280,9 +296,11 @@ registerServiceWorker({
       url: "/sw.js",
       autoUpdate: true, // poll + reload on controllerchange
       updateIntervalMs: 60 * 60 * 1000, // 1h (default)
-      reloadOnActivate: true, // default; set `false` to only poll
+      activateWaiting: () => document.visibilityState === "hidden",
     });
     ```
+
+    `activateWaiting` is asked when the worker is found waiting, after every poll and on every page visibility change, until it answers `true`; a throw counts as `false`. With the answer above, the deploy lands when the person switches tabs or minimises the app — never in the middle of a form on screen. The worker must handle the `SKIP_WAITING` message (`installSkipWaitingListener` or `installPushHandler`).
 
     Set `reloadOnActivate: false` when you want to keep polling but control the reload yourself (e.g. show a toast first).
 

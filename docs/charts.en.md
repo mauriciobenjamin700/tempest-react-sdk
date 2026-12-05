@@ -456,12 +456,61 @@ const palette = resolveChartColors();
 
 `useChartColors` observes the `data-tempest-theme` attribute and re-resolves on a
 theme switch; passing an explicit array short-circuits the hook (no observer is
-created). Need the grid/axis color? `resolveChartChrome("grid" | "axis")`.
+created). Need the grid/axis color outside React? `resolveChartChrome("grid" | "axis")`.
 
 !!! tip "Theming one section"
     Both accept an element: `useChartColors(undefined, sectionRef.current)`
     resolves the tokens of **that** subtree, so a section carrying its own theme
     paints its charts with its own palette.
+
+### Axis, grid and tooltip
+
+Axis text, axis lines and the grid come from `--tempest-chart-axis` and
+`--tempest-chart-grid`; the tooltip comes from `--tempest-surface`,
+`--tempest-border` and `--tempest-text`; the legend text, from `--tempest-text-muted`.
+In both themes, with no prop at all. ✅
+
+| Part | Token | Light | Dark |
+| --- | --- | --- | --- |
+| axis text and line | `--tempest-chart-axis` → `--tempest-text-subtle` | 4.97:1 on `bg` | 5.19:1 on `bg` |
+| grid | `--tempest-chart-grid` → `--tempest-border` | hairline | hairline |
+| tooltip box | `--tempest-surface` + `--tempest-border` | | |
+| tooltip text | `--tempest-text` | 16.85:1 | 16.14:1 |
+| legend text | `--tempest-text-muted` (the icon keeps the series color) | 7.69:1 | 9.11:1 |
+
+Contrast measured on 0.101.0 + #766, headless Chromium over the built gallery
+(section `#ex-chart-labels-axis`, `transition` off, 1280 and 390 px), reading
+`getComputedStyle` of the text and of the effective background.
+
+!!! info "Why the tooltip does not paint each row in its series color"
+    Recharts' default writes each tooltip row in the series color. As text, a
+    series color does not pass: the palette is tuned for marks (3:1), not for
+    text (4.5:1). The row still names the series; the color stays on the legend
+    icon and in the chart itself.
+
+Building a recharts chart by hand? Use the same pieces:
+
+```tsx
+import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts";
+import { CHART_TOOLTIP_STYLES, useChartChrome } from "tempest-react-sdk/charts";
+
+export function CustomChart({ data }: { data: Array<{ month: string; total: number }> }) {
+  const chrome = useChartChrome();
+  return (
+    <LineChart width={480} height={240} data={data}>
+      <CartesianGrid strokeDasharray="3 3" stroke={chrome.grid} />
+      <XAxis dataKey="month" stroke={chrome.axis} tick={{ fill: chrome.axis }} />
+      <YAxis stroke={chrome.axis} tick={{ fill: chrome.axis }} />
+      <Tooltip {...CHART_TOOLTIP_STYLES} cursor={{ stroke: chrome.axis }} />
+      <Line dataKey="total" />
+    </LineChart>
+  );
+}
+```
+
+`useChartChrome` re-resolves on a theme switch, like `useChartColors`, and takes
+the same scope element. `CHART_TOOLTIP_STYLES` uses `var()` directly: the tooltip
+is HTML, not SVG, so the token resolves there.
 
 ## Continuous scales: magnitude and polarity
 
@@ -589,6 +638,9 @@ tests, server-side rendering (SSR), exporting an exact-size PNG. Then you pass
   optional `donut`.
 - `RadarChart` reuses `CartesianChartProps` (`index` = angle axis); ignores
   `showGrid`/`stack`.
+- Axis, grid and tooltip follow the theme (`--tempest-chart-axis`, `--tempest-chart-grid`,
+  `--tempest-surface`); in a hand-built recharts chart, use `useChartChrome` and
+  `CHART_TOOLTIP_STYLES`.
 - `DEFAULT_CHART_COLORS` is the default palette (6 colors); override it via the
   `colors` prop, cycled per series/slice.
 - Without `width`, the chart is **responsive** (stretches to the parent via

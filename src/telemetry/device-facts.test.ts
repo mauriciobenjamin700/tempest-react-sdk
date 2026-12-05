@@ -342,6 +342,55 @@ describe("applyDeviceHints — platformVersion shape (#684)", () => {
     );
 });
 
+/**
+ * Security audit run-18 (#782): the versions read from the user agent itself
+ * (Android `Android <v>;`, iOS `OS <v>`, iPadOS desktop-mode `Version/<v>`)
+ * were digits only but unbounded — `[\d.]+` even took `"..."` — so a
+ * WebView's user agent was a channel of arbitrary length into `os_version`.
+ * They now pass the same shape as the Client Hints `platformVersion`; what
+ * does not keeps the bare family, as the reduced user agent does.
+ */
+describe("parseUserAgent — version shape (#782)", () => {
+    const long = "1".repeat(64);
+    const groups = "1.2.3.4.5.6.7.8";
+
+    it.each([long, groups, "...", "14.", "014", "1234"])(
+        "reports bare Android for the version %j",
+        (version) => {
+            const facts = parseUserAgent(`Mozilla/5.0 (Linux; Android ${version}; SM-A105M)`);
+            expect(facts).toEqual({ os_version: "Android", device_model: "SM-A105M" });
+        },
+    );
+
+    it.each([long, "1_2_3_4_5", "0017_2"])("reports bare iOS for the version %j", (version) => {
+        const facts = parseUserAgent(
+            `Mozilla/5.0 (iPhone; CPU iPhone OS ${version} like Mac OS X)`,
+        );
+        expect(facts).toEqual({ os_version: "iOS", device_model: "iPhone" });
+    });
+
+    it.each([long, groups])("reports bare iPadOS for the Version/ token %j", (version) => {
+        const facts = parseUserAgent(
+            `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/${version} Safari/605.1.15`,
+            5,
+        );
+        expect(facts).toEqual({ os_version: "iPadOS", device_model: "iPad" });
+    });
+
+    it("keeps every real version shape", () => {
+        expect(parseUserAgent("Mozilla/5.0 (Linux; Android 4.4.2; SM-A105M)").os_version).toBe(
+            "Android 4.4.2",
+        );
+        expect(parseUserAgent(UA.iphone).os_version).toBe("iOS 17.2.1");
+        expect(
+            parseUserAgent(
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/17.2.1 Safari/605.1.15",
+                5,
+            ).os_version,
+        ).toBe("iPadOS 17.2.1");
+    });
+});
+
 describe("randomDeviceId", () => {
     it("falls back to getRandomValues outside a secure context", () => {
         vi.stubGlobal("crypto", {

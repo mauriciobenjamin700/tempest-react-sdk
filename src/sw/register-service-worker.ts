@@ -8,7 +8,9 @@ export interface RegisterServiceWorkerOptions {
     /**
      * Called when a new worker has finished installing while another worker
      * still controls the page. The host app typically prompts the user to
-     * reload and then calls {@link skipWaiting} on the returned worker.
+     * reload, calls {@link skipWaiting} on the returned worker, and reloads on
+     * `controllerchange` — not right after `skipWaiting`, which only posts a
+     * message: the reload has to wait until the new worker controls the page.
      *
      * Fires for a worker that was already `waiting` when `register()` resolved
      * — the state a user returning after a deploy actually finds — as well as
@@ -38,6 +40,32 @@ export interface RegisterServiceWorkerOptions {
      * keep polling but leave the reload to the host app. Default `true`.
      */
     reloadOnActivate?: boolean;
+    /**
+     * With `autoUpdate` on, decide when a waiting worker is told to activate
+     * ({@link skipWaiting}). Return `true` to activate it now, `false` to be
+     * asked again later. Asked when the worker is found waiting, after every
+     * poll of `updateIntervalMs`, and whenever the page's visibility changes,
+     * until it says yes; a throw or rejection counts as `false`. Ignored without
+     * `autoUpdate`.
+     *
+     * Without it, `autoUpdate` only polls and reloads on `controllerchange`, so a
+     * deploy reaches the page only when the worker activates itself
+     * (`self.skipWaiting()`, the `installPrecache` default). A worker built with
+     * `installPrecache({ skipWaiting: false })` stays `waiting` until every
+     * window of the app closes, which for an installed PWA can be never.
+     * Measured in Chromium 159 (05/12/2026, 1 s poll): after 5 polls the new
+     * worker was still `waiting` and the page still on the old one.
+     *
+     * The worker must handle the `SKIP_WAITING` message
+     * (`installSkipWaitingListener` or `installPushHandler`).
+     *
+     * @example
+     * activateWaiting: () => document.visibilityState === "hidden"
+     */
+    activateWaiting?: (
+        waiting: ServiceWorker,
+        registration: ServiceWorkerRegistration,
+    ) => boolean | Promise<boolean>;
 }
 
 const DEFAULT_UPDATE_INTERVAL_MS = 60 * 60 * 1000;
@@ -72,6 +100,81 @@ function announceUpdate(
     if (announcedWorkers.has(worker)) return;
     announcedWorkers.add(worker);
     options.onUpdate?.(worker, registration);
+}
+
+/** Workers already told to activate, so `SKIP_WAITING` is sent once per worker. */
+const activatedWorkers = new WeakSet<ServiceWorker>();
+
+/**
+ * Ask `activateWaiting` whether a waiting worker may activate now, and send it
+ * `SKIP_WAITING` when the answer is yes. Only with `autoUpdate`, a controller
+ * (an update, not a first install), a worker still waiting and not told yet.
+ *
+ * @param worker - The worker that finished installing.
+ * @param registration - The registration it belongs to.
+ * @param options - The caller's options, whose `activateWaiting` decides.
+ */
+async function offerActivation(
+    worker: ServiceWorker,
+    registration: ServiceWorkerRegistration,
+    options: RegisterServiceWorkerOptions,
+): Promise<void> {
+    const decide = options.activateWaiting;
+    if (!options.autoUpdate || !decide || activatedWorkers.has(worker)) return;
+    let allowed: boolean;
+    try {
+        allowed = await decide(worker, registration);
+    } catch {
+        allowed = false;
+    }
+    if (!allowed || activatedWorkers.has(worker) || worker.state !== "installed") return;
+    activatedWorkers.add(worker);
+    skipWaiting(worker);
+}
+
+/**
+ * Announce a worker that reached `installed` while the page has a controller,
+ * then offer it activation.
+ *
+ * Every route that can leave a worker waiting ends here: the `waiting` read
+ * right after `register()` resolves, the `installed` transition of a worker
+ * seen installing (at registration or through `updatefound`), and the `waiting`
+ * read after each `autoUpdate` poll. The installing-at-registration and the
+ * post-poll reads cover a worker whose `updatefound` fired before this page
+ * held a registration object. In Chromium 159 that window did not open —
+ * `register()` queues behind the update job already installing and resolves
+ * with the worker in `waiting` — but the spec does not promise it either, and
+ * the reads cost nothing.
+ *
+ * @param worker - The worker that is (or just became) `installed`.
+ * @param registration - The registration it belongs to.
+ * @param options - The caller's options.
+ */
+function handleWaiting(
+    worker: ServiceWorker,
+    registration: ServiceWorkerRegistration,
+    options: RegisterServiceWorkerOptions,
+): void {
+    if (!navigator.serviceWorker.controller) return;
+    announceUpdate(worker, registration, options);
+    void offerActivation(worker, registration, options);
+}
+
+/**
+ * Hand a worker seen installing to {@link handleWaiting} once it is `installed`.
+ *
+ * @param installing - The installing worker.
+ * @param registration - The registration it belongs to.
+ * @param options - The caller's options.
+ */
+function watchInstalling(
+    installing: ServiceWorker,
+    registration: ServiceWorkerRegistration,
+    options: RegisterServiceWorkerOptions,
+): void {
+    installing.addEventListener("statechange", () => {
+        if (installing.state === "installed") handleWaiting(installing, registration, options);
+    });
 }
 
 let controllerReloadWired = false;
@@ -109,7 +212,10 @@ function wireControllerReload(): void {
  * With `autoUpdate` enabled it additionally polls `registration.update()` on
  * an interval and (by default) reloads the page when a freshly activated worker
  * takes control — a framework-agnostic equivalent of `vite-plugin-pwa`'s
- * auto-update client, implemented directly on `navigator.serviceWorker`.
+ * auto-update client, implemented directly on `navigator.serviceWorker`. The
+ * reload only follows an activation: a worker that does not call
+ * `self.skipWaiting()` itself needs `activateWaiting`, or the deploy waits for
+ * every window to close.
  *
  * @returns The registration when it succeeds, or `null` when unsupported.
  */
@@ -127,26 +233,29 @@ export async function registerServiceWorker(
 
         if (registration.active) options.onReady?.(registration);
 
-        if (registration.waiting && navigator.serviceWorker.controller) {
-            announceUpdate(registration.waiting, registration, options);
-        }
+        const readWaiting = (): void => {
+            if (registration.waiting) handleWaiting(registration.waiting, registration, options);
+        };
+
+        readWaiting();
+        if (registration.installing)
+            watchInstalling(registration.installing, registration, options);
 
         registration.addEventListener("updatefound", () => {
-            const installing = registration.installing;
-            if (!installing) return;
-            installing.addEventListener("statechange", () => {
-                if (installing.state === "installed" && navigator.serviceWorker.controller) {
-                    announceUpdate(installing, registration, options);
-                }
-            });
+            if (registration.installing) {
+                watchInstalling(registration.installing, registration, options);
+            }
         });
 
         if (options.autoUpdate) {
             if (options.reloadOnActivate !== false) wireControllerReload();
             const intervalMs = options.updateIntervalMs ?? DEFAULT_UPDATE_INTERVAL_MS;
             window.setInterval(() => {
-                void registration.update();
+                void registration.update().then(readWaiting, readWaiting);
             }, intervalMs);
+            if (options.activateWaiting) {
+                document.addEventListener("visibilitychange", readWaiting);
+            }
         }
 
         return registration;

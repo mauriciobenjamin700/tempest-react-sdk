@@ -159,7 +159,7 @@
     "import": {
       "./dist/tempest-react-sdk.js": "{ createDeviceFacts }"
     },
-    "limit": "1.26 KB",
+    "limit": "1.28 KB",
     "ignore": [
       "react",
       "react-dom",
@@ -381,7 +381,7 @@
     "import": {
       "./dist/tempest-react-sdk.js": "{ createOfflineStore, createOfflineSync, useOfflineSync, useSyncStatus, useServiceWorkerUpdate, useStorageEstimate, OfflineIndicator, SyncStatusBadge, UpdatePrompt }"
     },
-    "limit": "6.3 kB",
+    "limit": "6.7 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -535,7 +535,7 @@
     "import": {
       "./dist/tempest-react-sdk.js": "{ createResumableUpload, createLocalUploadStorage, uploadFingerprint }"
     },
-    "limit": "5.42 kB",
+    "limit": "5.43 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -1049,7 +1049,7 @@
     "import": {
       "./dist/tempest-react-sdk.js": "{ AIChat }"
     },
-    "limit": "11.4 KB",
+    "limit": "11.5 KB",
     "ignore": [
       "react",
       "react-dom",
@@ -1112,7 +1112,7 @@
   {
     "name": "styles.css",
     "path": "dist/styles.css",
-    "limit": "34.1 kB"
+    "limit": "34.2 kB"
   },
   {
     "name": "styles/core.css (foundation alone — no component)",

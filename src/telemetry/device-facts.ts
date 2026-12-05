@@ -89,8 +89,29 @@ function deviceModel(model: string): string | undefined {
  * five digits, a 23-character channel of arbitrary digits that no real
  * version needs; the bound is now the widest real one (#684). ChromeOS
  * reports five-digit groups (`15183.69.0`), but its hint is never read.
+ *
+ * The versions read from the user agent itself pass the same shape (see
+ * {@link shapedVersion}).
  */
 const PLATFORM_VERSION = /^(?:0|[1-9]\d{0,2})(?:\.(?:0|[1-9]\d{0,2})){0,2}$/;
+
+/**
+ * The version as read, when it has the shape of a real one, or `""`.
+ *
+ * Applied to the versions the user agent carries — Android `Android <v>;`,
+ * iOS `OS <v>`, the iPadOS desktop-mode `Version/<v>`. Their patterns took
+ * digits only but no bound (`[\d.]+` even took `"..."`), so a WebView's user
+ * agent was a channel of any length into `os_version` (security audit run-18,
+ * #782). Every real one — `4.4.2`, `14`, `17.2.1` — fits
+ * {@link PLATFORM_VERSION}; what does not is dropped and the bare family is
+ * reported, as for the reduced user agent.
+ *
+ * @param version - The dotted version read from the user agent.
+ * @returns The version, or `""` when it does not have the shape.
+ */
+function shapedVersion(version: string | undefined): string {
+    return version !== undefined && PLATFORM_VERSION.test(version) ? version : "";
+}
 
 /** The OS facts read from a user agent: the coarse version and, on Android, the model. */
 export interface UserAgentFacts {
@@ -181,7 +202,7 @@ function trimZeros(version: string): string {
 function parseAndroid(ua: string): UserAgentFacts | null {
     const match = /Android(?:\s+([\d.]+))?;\s*((?:[^;()]|\([^;()]*\))*)/.exec(ua);
     if (!match) return null;
-    const version = match[1];
+    const version = shapedVersion(match[1]);
     const model = (match[2] ?? "").replace(/\s+Build\/.*$/, "").trim();
     if (model === "K") return { os_version: "Android" };
     const facts: UserAgentFacts = { os_version: version ? `Android ${version}` : "Android" };
@@ -215,13 +236,14 @@ export function parseUserAgent(ua: string, maxTouchPoints: number = 0): UserAgen
     if (ios) {
         const device = ios[1] === "iPad" ? "iPad" : "iPhone";
         const family = device === "iPad" ? "iPadOS" : "iOS";
-        return { os_version: `${family} ${dotted(ios[2] ?? "")}`, device_model: device };
+        const version = shapedVersion(dotted(ios[2] ?? ""));
+        return { os_version: version ? `${family} ${version}` : family, device_model: device };
     }
     if (/\bMacintosh\b/.test(ua)) {
         if (maxTouchPoints > 1) {
-            const safari = /\bVersion\/(\d+(?:\.\d+)*)/.exec(ua);
+            const version = shapedVersion(/\bVersion\/(\d+(?:\.\d+)*)/.exec(ua)?.[1]);
             return {
-                os_version: safari ? `iPadOS ${safari[1]}` : "iPadOS",
+                os_version: version ? `iPadOS ${version}` : "iPadOS",
                 device_model: "iPad",
             };
         }

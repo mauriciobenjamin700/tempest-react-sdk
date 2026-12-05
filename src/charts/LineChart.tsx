@@ -9,6 +9,7 @@ import {
     YAxis,
 } from "recharts";
 import { cn } from "@/utils/cn";
+import { CHART_TOOLTIP_STYLES, renderChartLegendText, useChartChrome } from "./chrome";
 import { useChartColors } from "./use-chart-colors";
 import { seriesName, toTooltipFormatter } from "./types";
 import type { CartesianAxisChartProps } from "./types";
@@ -39,13 +40,25 @@ export function LineChart({
     className,
 }: CartesianAxisChartProps) {
     const palette = useChartColors(colors);
+    const chrome = useChartChrome();
     const chart = (
         <RLineChart data={data} width={width} height={height}>
-            {showGrid ? <CartesianGrid strokeDasharray="3 3" /> : null}
-            <XAxis dataKey={index} />
-            <YAxis width={yAxisWidth} tickFormatter={yAxisFormatter ?? valueFormatter} />
-            {showTooltip ? <Tooltip formatter={toTooltipFormatter(valueFormatter)} /> : null}
-            {showLegend ? <Legend /> : null}
+            {showGrid ? <CartesianGrid strokeDasharray="3 3" stroke={chrome.grid} /> : null}
+            <XAxis dataKey={index} stroke={chrome.axis} tick={{ fill: chrome.axis }} />
+            <YAxis
+                width={yAxisWidth}
+                tickFormatter={yAxisFormatter ?? valueFormatter}
+                stroke={chrome.axis}
+                tick={{ fill: chrome.axis }}
+            />
+            {showTooltip ? (
+                <Tooltip
+                    {...CHART_TOOLTIP_STYLES}
+                    cursor={{ stroke: chrome.axis }}
+                    formatter={toTooltipFormatter(valueFormatter)}
+                />
+            ) : null}
+            {showLegend ? <Legend formatter={renderChartLegendText} /> : null}
             {categories.map((category, i) => (
                 <Line
                     key={category}

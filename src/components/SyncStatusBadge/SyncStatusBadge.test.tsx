@@ -13,6 +13,7 @@ function fakeSync(state: Partial<SyncState>): OfflineSync<unknown> {
     const full: SyncState = {
         phase: "idle",
         pending: 0,
+        held: 0,
         lastSummary: null,
         lastError: null,
         lastSyncedAt: null,

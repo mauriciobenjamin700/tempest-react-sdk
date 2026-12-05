@@ -165,6 +165,7 @@ sync.clearOutbox();
     await sync.enqueue("update", "v1", { text: "Carlos's inspection" });
     technicianId = "ana";
     console.log((await sync.flush()).held); // 1 — stays queued, never goes out under Ana's session
+    console.log(sync.getState().pending, sync.getState().held); // 0 1 — Ana's badge stays accurate
     technicianId = "carlos";
     console.log((await sync.flush()).succeeded); // 1 — goes out when Carlos is back
     ```
@@ -172,7 +173,7 @@ sync.clearOutbox();
     Under neither policy does an entry go out under somebody else's session. What changes:
 
     - **Per-record order still holds.** A held entry also holds back the later entries **of the same record** (`summary.deferred`), like a failure: if Ana's newer edit went out first, Carlos's older one would overwrite it when he returns. This applies to the default too: an edit made while signed out no longer jumps ahead of the owner's held edit.
-    - **`pendingCount()` and `useOfflineSync`'s `pending` count held entries** — Ana's badge shows that Carlos's work is on the device. `clearOutbox()` is still what empties the queue.
+    - **`pending` belongs to whoever is signed in; a held entry counts in `held`.** `SyncState.pending`, `pendingCount()` and `listPending()` describe what the current session will deliver; another person's entries (or ones queued signed out, while somebody is signed in) count in `SyncState.held` and are left out of `listPending()` — the payload is Carlos's work, not Ana's. Until 0.101.0 `pending` counted the whole queue, and Ana's `<SyncStatusBadge>` showed "3 pending" that no sync of hers could lower (#770). `pending + held` is the queue length; `clearOutbox()` is still what empties the queue, every owner's.
     - With `"hold"`, an entry queued **while signed out** is held as well (the default deletes it), and goes out only while nobody is signed in again.
 
 !!! danger "Per-record order survives a failure — it did not before"
@@ -553,7 +554,7 @@ export function startSync(): void {
 
 ## Reactive UI and auto-flush
 
-Don't wire sync state by hand: `useOfflineSync(sync, opts)` subscribes the component to the engine (via `subscribe`/`getState`) and exposes `{ phase, pending, syncing, lastSummary, lastError, uploadedBytes, totalBytes, pendingBytes, persisted, flush, enqueue }`, with optional flush on mount, on the `online` event and on an interval. `useSyncStatus(sync)` returns a ready `{ tone, pending, syncing }` for `<SyncStatusBadge>`. For the offline bar and the SW update prompt, see **[PWA & Offline-First](./pwa.md)**.
+Don't wire sync state by hand: `useOfflineSync(sync, opts)` subscribes the component to the engine (via `subscribe`/`getState`) and exposes `{ phase, pending, held, syncing, lastSummary, lastError, uploadedBytes, totalBytes, pendingBytes, persisted, flush, enqueue }`, with optional flush on mount, on the `online` event and on an interval. `useSyncStatus(sync)` returns a ready `{ tone, pending, held, syncing }` for `<SyncStatusBadge>`. For the offline bar and the SW update prompt, see **[PWA & Offline-First](./pwa.md)**.
 
 ```tsx
 import { useOfflineSync, SyncStatusBadge, useSyncStatus } from "tempest-react-sdk";

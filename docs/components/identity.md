@@ -97,10 +97,10 @@ export function Cards({ navigate }: { navigate: (to: string) => void }) {
 | Prop          | Tipo                                                  | Default     |
 | ------------- | ----------------------------------------------------- | ----------- |
 | `title`       | `ReactNode`                                           | —           |
-| `actions`     | `ReactNode` (slot direito do header)                  | —           |
+| `actions`     | `ReactNode` (slot direito do header, na linha do título) | —        |
 | `footer`      | `ReactNode`                                           | —           |
 | `elevation`   | `"flat" \| "default" \| "raised" \| "elevated"`       | `"default"` |
-| `interactive` | `boolean` (cursor pointer + hover ring)               | `false`     |
+| `interactive` | `boolean` (o card vira botão: `role`, Tab, Enter/Espaço) | `false`  |
 | `flush`       | `boolean` (zero padding interno — pra hospedar Table) | `false`     |
 
 !!! tip "Use `flush` para hospedar tabelas e listas"
@@ -114,7 +114,55 @@ export function Cards({ navigate }: { navigate: (to: string) => void }) {
     própria margem, os blocos encostavam (#710).
 
 !!! note "`interactive` torna o card inteiro um botão"
-    Com `interactive`, o card recebe `role="button"`, `tabIndex={0}` e handler de teclado (Enter/Space). Evite colocar outros elementos clicáveis dentro de um card interativo — clicks aninhados disputam o mesmo gesto e confundem a navegação por teclado.
+    Com `interactive`, o card recebe `role="button"`, `tabIndex={0}` e responde ao
+    teclado como um `<button>` nativo: `Enter` aciona no keydown e `Espaço` no keyup
+    (sem rolar a página). O acionamento chama `element.click()`, então o seu
+    `onClick` recebe o mesmo evento de um clique. `role` ou `tabIndex` passados por
+    você prevalecem; tecla vinda de um controle dentro do card não aciona o card; e
+    um `onKeyDown`/`onKeyUp` seu que chama `preventDefault()` cancela o
+    acionamento. Até a 0.101.0 a doc prometia isso e o componente só aplicava o
+    `tabIndex`: o card era focável por Tab, mas não era anunciado como botão nem
+    respondia a Enter/Espaço (#772). Não coloque outros clicáveis dentro de um card
+    interativo — um botão não pode conter botões.
+
+### Header com ação
+
+O título ocupa a largura livre e quebra o próprio texto; as `actions` ficam na
+primeira linha, alinhadas à direita, com o tamanho delas. Só um conjunto de ações
+largo demais para deixar ao título o piso de `8rem` desce para baixo dele — ainda
+alinhado à direita, quebrando entre si —, em vez de empurrar a página para o lado.
+
+```tsx
+import { Button, Card } from "tempest-react-sdk";
+
+export function SecoesDoAnimal() {
+    return (
+        <>
+            <Card title="Ocorrências clínicas (1)" actions={<Button size="sm">Adicionar</Button>}>
+                Nenhuma ocorrência aberta.
+            </Card>
+            <Card
+                title="Pesagens e escore de condição corporal (12)"
+                actions={<Button size="sm">Adicionar</Button>}
+            >
+                Última pesagem: 42 kg.
+            </Card>
+        </>
+    );
+}
+```
+
+Medido na gallery (`examples/gallery`, seção `data-display`) com Playwright no
+Chromium, card de 308 px em viewport de 390 px: antes, o título de uma linha
+"Ocorrências clínicas (1)" (203 px) já mandava o botão "Adicionar" (86 px) para a
+linha de baixo, encostado à **esquerda**. O header também perdia 40 px: o padding do
+`.card` somava ao do header, e o divisor parava antes das bordas. Agora o padding
+fica só no header, no corpo e no rodapé.
+
+!!! tip "Ajuste o piso do título com `--tempest-card-title-min`"
+    O piso de `8rem` é o que decide quando as ações descem. Um app com ações mais
+    largas e títulos curtos pode baixá-lo; um com títulos que não podem ficar
+    estreitos, subi-lo: `<Card style={{ "--tempest-card-title-min": "12rem" }} …>`.
 
 ## `Kbd`
 
@@ -215,7 +263,7 @@ export function Participantes() {
 Pontos-chave de acessibilidade:
 
 - `Avatar.alt` descreve o usuário (nome), não a mídia; as iniciais vêm de `name`.
-- `Card` com `interactive` aplica `role="button"` + teclado (Enter/Space) — não aninhe outros clicáveis.
+- `Card` com `interactive` aplica `role="button"`, tab stop e teclado (Enter/Espaço) — não aninhe outros clicáveis.
 - `Kbd`: repita um por tecla em combinações.
 
 Relacionados: [actions](./actions.md) (`Button` dentro de `Card.actions`) · [data](./data.md) (`Card flush` hospedando `Table`) · [layout](./layout.md) (organizar cards em grid/stack).

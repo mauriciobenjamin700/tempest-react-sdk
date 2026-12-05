@@ -91,3 +91,63 @@ describe("ConfirmDialog confirmIcon", () => {
         );
     });
 });
+
+describe("ConfirmDialog — informative variant with hideCancel (#828)", () => {
+    it("renders the confirm button only, and it closes the notice", async () => {
+        const onConfirm = vi.fn();
+        render(
+            <ConfirmDialog
+                open
+                hideCancel
+                title="Não é possível excluir"
+                description="O medicamento está em uso por uma vacinação."
+                confirmLabel="Entendi"
+                onConfirm={onConfirm}
+                onCancel={vi.fn()}
+            />,
+        );
+        const footer = screen.getByRole("dialog").querySelector("footer");
+        expect(footer?.querySelectorAll("button")).toHaveLength(1);
+        expect(screen.queryByRole("button", { name: "Cancelar" })).toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: "Entendi" }));
+        expect(onConfirm).toHaveBeenCalledTimes(1);
+    });
+
+    it("gives the single button the initial focus", () => {
+        render(
+            <ConfirmDialog
+                open
+                hideCancel
+                title="Aviso"
+                confirmLabel="Entendi"
+                onConfirm={vi.fn()}
+                onCancel={vi.fn()}
+            />,
+        );
+        expect(screen.getByRole("button", { name: "Entendi" })).toHaveFocus();
+    });
+
+    it("still closes on Escape, backdrop and the close button", async () => {
+        const onCancel = vi.fn();
+        render(
+            <ConfirmDialog
+                open
+                hideCancel
+                title="Aviso"
+                confirmLabel="Entendi"
+                onConfirm={vi.fn()}
+                onCancel={onCancel}
+            />,
+        );
+        await userEvent.keyboard("{Escape}");
+        fireEvent.click(screen.getByRole("presentation"));
+        await userEvent.click(screen.getByRole("button", { name: "Fechar" }));
+        expect(onCancel).toHaveBeenCalledTimes(3);
+    });
+
+    it("keeps the two-button dialog's initial focus on the first tab stop", () => {
+        render(<ConfirmDialog open title="Excluir?" onConfirm={vi.fn()} onCancel={vi.fn()} />);
+        expect(screen.getByRole("button", { name: "Fechar" })).toHaveFocus();
+        expect(screen.getByRole("button", { name: "Cancelar" })).toBeInTheDocument();
+    });
+});

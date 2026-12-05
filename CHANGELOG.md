@@ -65,6 +65,7 @@ doctor` pula arquivo com esse banner, então os dois saíam da análise. O scrip
 
 ### Budgets
 
+- **Budgets remedidos sobre a soma com a `main` ao mergear #871** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM, minified bytes` 635 933 B (teto 631.8 kB → 636 kB); `ceiling: full barrel CJS, minified bytes` 767 916 B (teto 762.8 kB → 768 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
 - **Budgets remedidos sobre a soma com a `main` ao mergear #877** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM` 188 235 B (teto 188.2 kB → 188.3 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
 - **Budgets remedidos sobre a soma com a `main` ao mergear #875** (`npm run build && npx size-limit --json`): `slice: offline + PWA surface` 6 600 B (teto 6.55 kB → 6.7 kB); `ceiling: full barrel ESM` 188 141 B (teto 188.1 kB → 188.2 kB); `ceiling: full barrel CJS` 222 783 B (teto 222.7 kB → 222.9 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
 - **Budgets remedidos sobre a soma com a `main` ao mergear #873** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM` 188 027 B (teto 188 kB → 188.1 kB); `ceiling: full barrel CJS` 222 627 B (teto 222.5 kB → 222.7 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
@@ -321,6 +322,34 @@ doctor` pula arquivo com esse banner, então os dois saíam da análise. O scrip
   `slice: resumable upload` 5 416 → 5 427 (teto 5,42 → 5,43 kB); `ceiling: full barrel ESM`
   186 697 → 186 889 (teto 186,8 → 186,9 kB). `ceiling: full barrel CJS` 221 170 → 221 192, dentro
   do teto.
+- **`OffsetParams` e `CursorParams` não cabiam em `RequestOptions["params"]`.** O padrão que a
+  doc ensina, `usePaginatedQuery({ queryFn: (params) => api.get(path, { params }) })` (e o
+  mesmo com `useCursorQuery`), reprovava com TS2322 no app do consumidor: as duas eram
+  interfaces, que não ganham index signature implícita. Viraram `type`, e o exemplo compila
+  sem spread nem cast. Só apareceu quando o guard de exemplos passou a enxergar o `api` da
+  seção anterior (#769); fixado por `expectTypeOf` em `src/query/pagination.test.ts`.
+
+### Interno
+
+- **O guard de exemplos da doc checa nomes vindos de outra seção da página (#769).** Cada bloco
+  era compilado sozinho, e o `store` criado uma seção antes virava nome não declarado
+  (TS2304) ou import de `./store` sem resolução (TS2307), os dois no filtro de fragmento — então
+  `store.save(...)`, método que o `OfflineStore` não tem, passava. Agora cada bloco é ligado
+  ao bloco anterior mais próximo da mesma página que declara o nome. Medido logando o filtro
+  em vez de descartá-lo (`npx vitest run test/docs-guard.test.ts -t "every example compiles"`,
+  05/12/2026): dos 935 blocos compilados, 214 ganharam ligação; diagnósticos filtrados
+  753 → 501 (nome não declarado em 169 → 150 blocos, import local em 194 → 126). Defeito real
+  achado: o de `OffsetParams`/`CursorParams` acima.
+- **Os tetos do barrel medem bytes minificados, não brotli (#778).** Uma letra trocada numa
+  string movia o brotli do barrel ESM de 0 a +376 B, e renomear uma propriedade de −18 a
+  +361 B (CJS: −39 a +385 B), com 0 B minificado e no máximo 17 B gzip
+  (`node scripts/size-noise.mjs dist/tempest-react-sdk.js`, 20 edições por tipo). Um rebuild
+  real trocando "menor" por "minor" numa mensagem estourou o teto CJS (+211 B brotli). O teto
+  subia em quase todo PR por ruído. Novos tetos: `ceiling: full barrel ESM` 631 654 B
+  (teto 631,8 kB) e `ceiling: full barrel CJS` 762 750 B (teto 762,8 kB), `npx size-limit
+--json`. As fatias continuam em brotli: na fatia `typical app` o ruído medido é de −40 a
+  +59 B, abaixo da folga que o `merge-queue.mjs` deixa. `scripts/size-noise.mjs` é o
+  medidor; a política está em `docs/internal/architecture.md`.
 
 ## [0.101.0] — 2026-12-05
 

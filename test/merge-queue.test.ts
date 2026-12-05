@@ -213,6 +213,44 @@ describe("merge-queue remeasure", () => {
     });
 });
 
+/**
+ * #778: the two full-barrel ceilings measure minified bytes, not brotli.
+ *
+ * Brotli at quality 11 answers a one-character edit with a swing of hundreds of
+ * bytes over the ~630 kB barrel, in both directions. Measured on 05/12/2026 with
+ * `node scripts/size-noise.mjs` (esbuild with size-limit's own options, 20 random
+ * edits per kind): renaming a property moved brotli −18..+361 B on the ESM barrel
+ * and −39..+385 B on the CJS one, against 0 B minified and 0..17 B gzip. A real
+ * rebuild after turning "menor" into "minor" in `presigned-post.ts` moved both
+ * barrels +211 B brotli and failed the CJS ceiling, with 0 B minified and 0 B
+ * gzip. The merge queue then raised the ceiling for bytes no code bought, until
+ * every PR raised it. Minified bytes move exactly as much as the code does, so a
+ * raise is the PR's real growth.
+ *
+ * The names keep the `ceiling: full barrel` prefix, which is what `remeasure`
+ * recognizes as a ceiling it may raise.
+ */
+describe("barrel ceilings in the repo's config", () => {
+    const config = JSON.parse(
+        readFileSync(resolve(import.meta.dirname, "..", ".size-limit.checks.json"), "utf8"),
+    ) as { name: string; brotli?: boolean; gzip?: boolean }[];
+    const ceilings = config.filter((entry) => entry.name.startsWith("ceiling: full barrel"));
+
+    it("are the two barrels, ESM and CJS", () => {
+        expect(ceilings.map((entry) => entry.name.split(",")[0])).toEqual([
+            "ceiling: full barrel ESM",
+            "ceiling: full barrel CJS",
+        ]);
+    });
+
+    it("measure minified bytes, which brotli noise cannot move", () => {
+        expect(ceilings.map((entry) => [entry.brotli, entry.gzip])).toEqual([
+            [false, undefined],
+            [false, undefined],
+        ]);
+    });
+});
+
 describe("merge-queue commits", () => {
     /**
      * The re-measure commit the queue writes on each PR carried a hardcoded

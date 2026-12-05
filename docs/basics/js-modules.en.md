@@ -141,6 +141,12 @@ Measuring the barrel would only say "the package grew", which it does with every
 feature and which tells you nothing about what **you** pay. The barrel still has a
 ceiling, but as an explicit whole-entry ceiling — not as a consumer budget.
 
+That ceiling is measured in **minified bytes**, not brotli. Over the barrel's
+~630 kB, brotli answers one changed letter in a message with hundreds of bytes up
+or down, and a ceiling that swings like that rises with every PR without any code
+coming in. In minified bytes the ceiling only moves when the code changes, and by
+exactly as much. The slices stay in brotli, which is what your app transfers.
+
 !!! tip "Dynamic import is the other side of the coin"
 
     A route nobody opened does not need to be in the initial bundle. The SDK's

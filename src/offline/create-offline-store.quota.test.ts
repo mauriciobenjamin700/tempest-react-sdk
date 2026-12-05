@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createOfflineDatabase } from "./create-offline-database";
-import { createOfflineStore, type OfflineStore } from "./create-offline-store";
+import { ALL_OWNERS, createOfflineStore, type OfflineStore } from "./create-offline-store";
 import { createOfflineSync } from "./create-offline-sync";
 import { StorageFullError } from "./storage-full-error";
 
@@ -111,10 +111,11 @@ describe("OfflineStore — storage full", () => {
         ],
         ["update", (store) => store.update("seed", { text: "b" })],
         ["updateMany scoped", (store) => store.updateMany("u", { text: "b" })],
-        ["updateMany unscoped", (store) => store.updateMany(undefined, { text: "b" })],
+        ["updateMany for every owner", (store) => store.updateMany(ALL_OWNERS, { text: "b" })],
         ["delete", (store) => store.delete("seed")],
         ["clear scoped", (store) => store.clear("u")],
-        ["clear unscoped", (store) => store.clear()],
+        ["clear for every owner", (store) => store.clear(ALL_OWNERS)],
+        ["clearBy", (store) => store.clearBy("owner_id", "u", "u")],
     ];
 
     it.each(writes)(

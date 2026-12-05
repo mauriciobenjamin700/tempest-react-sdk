@@ -1,2 +1,2 @@
 export { Dropzone } from "./Dropzone";
-export type { DropzoneProps } from "./Dropzone";
+export type { DropzoneProps, DropzoneRejection } from "./Dropzone";

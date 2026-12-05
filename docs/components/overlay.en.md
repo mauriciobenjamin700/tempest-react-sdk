@@ -230,6 +230,11 @@ function DeleteButton({ id }: { id: string }) {
     `async`: the dialog shows `loading` until the promise resolves and closes
     itself when it's done.
 
+!!! tip "Single-button notice with `confirm`"
+    `confirm({ message, confirmLabel: "Got it", hideCancel: true })` pushes the
+    informative `ConfirmDialog`: one button, with the initial focus, that closes the
+    notice. `Esc` and the backdrop still call `onCancel`.
+
 !!! warning "Needs `<ModalsProvider>` above"
     `useModals()` throws if called outside a `<ModalsProvider>`. Mount the provider
     once near the app root.

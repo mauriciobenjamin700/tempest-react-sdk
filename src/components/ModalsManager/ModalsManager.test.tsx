@@ -89,6 +89,34 @@ describe("ModalsManager", () => {
         await waitFor(() => expect(screen.queryByText("Remove?")).toBeNull());
     });
 
+    it("confirm() with hideCancel shows one focused button that closes the notice", async () => {
+        const user = userEvent.setup();
+        const onConfirm = vi.fn();
+        render(
+            <ModalsProvider>
+                <Harness
+                    onReady={(api) =>
+                        api.confirm({
+                            title: "Não é possível excluir",
+                            message: "Em uso por uma vacinação.",
+                            confirmLabel: "Entendi",
+                            hideCancel: true,
+                            onConfirm,
+                        })
+                    }
+                />
+            </ModalsProvider>,
+        );
+        await user.click(screen.getByText("trigger"));
+        const footer = screen.getByRole("dialog").querySelector("footer");
+        expect(footer?.querySelectorAll("button")).toHaveLength(1);
+        expect(screen.queryByText("Cancelar")).toBeNull();
+        expect(screen.getByRole("button", { name: "Entendi" })).toHaveFocus();
+        await user.keyboard("{Enter}");
+        expect(onConfirm).toHaveBeenCalledTimes(1);
+        await waitFor(() => expect(screen.queryByText("Em uso por uma vacinação.")).toBeNull());
+    });
+
     it("closeAll() clears the stack", async () => {
         const user = userEvent.setup();
         render(

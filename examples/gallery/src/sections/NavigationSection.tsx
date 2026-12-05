@@ -3,8 +3,17 @@ import { Bell, Settings } from "lucide-react";
 import { AppBar, Avatar, Breadcrumbs, Button, Drawer, Tabs, Tooltip } from "tempest-react-sdk";
 import { Example } from "../Example";
 
+const MANAGEMENT_TABS = [
+    { id: "animals", label: "Animais", content: <p>Animais do rebanho.</p> },
+    { id: "lots", label: "Lotes", content: <p>Lotes de manejo.</p> },
+    { id: "herds", label: "Rebanhos", content: <p>Rebanhos cadastrados.</p> },
+    { id: "farms", label: "Propriedades", content: <p>Propriedades.</p> },
+    { id: "medicines", label: "Medicamentos", content: <p>Medicamentos em estoque.</p> },
+];
+
 export function NavigationSection() {
     const [drawer, setDrawer] = useState(false);
+    const [managementTab, setManagementTab] = useState("medicines");
 
     return (
         <section className="gallery-section" id="navigation">
@@ -132,6 +141,52 @@ export function NavigationSection() {
                         },
                     ]}
                 />
+            </Example>
+
+            <Example
+                title="Tabs com transbordo"
+                note="Cinco abas não cabem num celular: a lista rola por dentro, a aba ativa entra na área visível na montagem e quando activeId muda, e o fade só aparece do lado que tem mais abas."
+                code={`const [tab, setTab] = useState("medicines");
+
+<Tabs
+    activeId={tab}
+    onChange={setTab}
+    items={[
+        { id: "animals", label: "Animais", content: <p>Animais</p> },
+        { id: "lots", label: "Lotes", content: <p>Lotes</p> },
+        { id: "herds", label: "Rebanhos", content: <p>Rebanhos</p> },
+        { id: "farms", label: "Propriedades", content: <p>Propriedades</p> },
+        { id: "medicines", label: "Medicamentos", content: <p>Medicamentos</p> },
+    ]}
+/>
+<Button onClick={() => setTab("animals")}>Ir para Animais</Button>`}
+            >
+                <div
+                    data-testid="tabs-overflow"
+                    style={{ display: "grid", gap: 12, width: "100%" }}
+                >
+                    <Tabs
+                        activeId={managementTab}
+                        onChange={setManagementTab}
+                        items={MANAGEMENT_TABS}
+                    />
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                        <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => setManagementTab("animals")}
+                        >
+                            Ir para Animais
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => setManagementTab("medicines")}
+                        >
+                            Ir para Medicamentos
+                        </Button>
+                    </div>
+                </div>
             </Example>
 
             <Example

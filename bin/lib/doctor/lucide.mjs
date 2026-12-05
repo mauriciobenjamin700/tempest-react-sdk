@@ -47,8 +47,8 @@ export function checkLucide({ appSpec, sdkSpec, installedVersion, nestedCopy }) 
             sameRange ? "info" : "warn",
             "lucide-react declared by the app",
             sameRange
-                ? `matches the SDK's ${sdkSpec} so a single copy installs — the declaration is ` +
-                  "redundant, but harmless (npm/yarn resolve it from the SDK without it)"
+                ? `matches the SDK's ${sdkSpec} so a single copy installs — the scaffold ` +
+                  "declares it this way so pnpm resolves the app's own lucide-react imports"
                 : `you declare ${appSpec}, the SDK declares ${sdkSpec} — two copies install. ` +
                   "Run `npm uninstall lucide-react`; only declare it under pnpm, and then " +
                   `use ${sdkSpec}`,

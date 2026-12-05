@@ -125,7 +125,7 @@ export { DropdownMenu } from "./DropdownMenu";
 export type { DropdownMenuEntry, DropdownMenuPlacement, DropdownMenuProps } from "./DropdownMenu";
 
 export { Dropzone } from "./Dropzone";
-export type { DropzoneProps } from "./Dropzone";
+export type { DropzoneProps, DropzoneRejection } from "./Dropzone";
 
 export { EmptyState } from "./EmptyState";
 export type { EmptyStateProps } from "./EmptyState";

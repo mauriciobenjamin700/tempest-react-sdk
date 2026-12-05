@@ -162,6 +162,15 @@ const PAIRS: ReadonlyArray<{ label: string; fg: string; bg: string }> = [
      * is only safe while something checks that both answers are the same.
      */
     { label: "on-primary twin", fg: "--tempest-text-on-primary", bg: "--tempest-primary" },
+
+    /*
+     * Chart axis text (#766). The dark block pointed it at gray-600, which the
+     * ramp does not flip: 2.53:1 on the dark bg, worse than the recharts #666
+     * the charts were drawing instead (3.38:1 in the browser). It now follows
+     * the subtle text token, so these two pairs are the subtle pairs again.
+     */
+    { label: "chart axis on bg", fg: "--tempest-chart-axis", bg: "--tempest-bg" },
+    { label: "chart axis on surface", fg: "--tempest-chart-axis", bg: "--tempest-surface" },
 ];
 
 const value = (map: Record<string, string>, token: string): string =>

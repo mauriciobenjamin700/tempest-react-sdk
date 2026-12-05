@@ -30,7 +30,7 @@ export interface UseOfflineSyncOptions {
 
 /**
  * Reactive view of an {@link OfflineSync} engine, plus its imperative actions.
- * Extends {@link SyncState} so `phase`, `pending`, `lastSummary`, `lastError`
+ * Extends {@link SyncState} so `phase`, `pending`, `held`, `lastSummary`, `lastError`
  * and `lastSyncedAt` are read directly off the result.
  *
  * @typeParam TPayload - Record snapshot carried by outbox entries.
@@ -125,8 +125,14 @@ export type SyncTone = "idle" | "syncing" | "pending" | "offline" | "error";
 export interface SyncStatus {
     /** The dominant tone to render. */
     tone: SyncTone;
-    /** Number of mutations still queued. */
+    /**
+     * Queued mutations the signed-in session will deliver — {@link SyncState.pending}.
+     * Drives the `"pending"` tone, so another principal's held entries never
+     * keep the badge of whoever holds the device in `"pending"` (#770).
+     */
     pending: number;
+    /** Queued mutations of other principals — {@link SyncState.held}. */
+    held: number;
     /** `true` while a flush run is in progress. */
     syncing: boolean;
     /** `true` when the last run was skipped for being offline. */
@@ -180,6 +186,7 @@ export function useSyncStatus(sync: SyncStatusSource): SyncStatus {
     return {
         tone: toneFromState(state),
         pending: state.pending,
+        held: state.held,
         syncing: state.phase === "syncing",
         offline: state.phase === "offline",
         lastError: state.lastError,

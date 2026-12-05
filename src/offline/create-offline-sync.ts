@@ -184,8 +184,30 @@ export type SyncPhase = "idle" | "syncing" | "offline" | "error";
 export interface SyncState {
     /** Current lifecycle phase. */
     phase: SyncPhase;
-    /** Number of mutations still queued in the outbox. */
+    /**
+     * Number of queued mutations the session signed in **now** will deliver:
+     * its own entries, plus the unstamped ones (no
+     * {@link OfflineSyncConfig.getPrincipal}, or queued before it was set).
+     *
+     * Without `getPrincipal` it is the whole outbox. With it, another
+     * principal's entries — and entries queued while signed out, when somebody
+     * is signed in — are counted in {@link SyncState.held} instead: on a shared
+     * tablet under `foreignEntries: "hold"`, counting them here showed the next
+     * technician "3 pending" that no sync of theirs could ever lower (#770).
+     * `pending + held` is the outbox length.
+     */
     pending: number;
+    /**
+     * Queued mutations this session will **not** deliver: stamped by another
+     * principal (or by nobody, while somebody is signed in). Always `0`
+     * without {@link OfflineSyncConfig.getPrincipal}.
+     *
+     * Under `foreignEntries: "hold"` they wait for their owner; under `"drop"`
+     * (the default) the next flush deletes them unsent. Recomputed, like
+     * `pending`, on enqueue, after each run and on clear — so after a sign-in,
+     * the split reflects the new principal from the next `flush` on.
+     */
+    held: number;
     /** Summary of the most recent `flush` run, or `null` before the first. */
     lastSummary: SyncRunSummary | null;
     /** Message of the most recent delivery failure, or `null`. */
@@ -206,7 +228,9 @@ export interface SyncState {
      * lowered as each upload finishes.
      *
      * Next to `useStorageEstimate()`, it tells the user how much of the
-     * device's storage is work that exists nowhere else yet.
+     * device's storage is work that exists nowhere else yet. Counts every
+     * owner's entries, held ones included: it measures the device, not the
+     * session.
      */
     pendingBytes: number;
     /**
@@ -339,8 +363,10 @@ export interface OfflineSyncConfig<TPayload, TRemote> {
      * for nobody or for another principal — also holds back the later entries of
      * the **same record**, counted in `summary.deferred`: delivering the next
      * person's edit first would let the held, older snapshot overwrite it on the
-     * server when its owner returns. `pendingCount()` and `SyncState.pending`
-     * count held entries too; `clearOutbox()` is still what empties the queue.
+     * server when its owner returns. Held entries are counted in
+     * `SyncState.held`, not in `SyncState.pending`, `pendingCount()` or
+     * `listPending()`, which describe what the signed-in session will deliver;
+     * `clearOutbox()` is still what empties the queue, every owner's.
      */
     foreignEntries?: "drop" | "hold";
     /**
@@ -429,9 +455,18 @@ export interface OfflineSync<TPayload> {
      * @param trigger - Label for why the run happened. Default `"manual"`.
      */
     flush: (trigger?: SyncTrigger) => Promise<SyncRunSummary>;
-    /** Number of mutations still queued. */
+    /**
+     * Number of queued mutations the session signed in now will deliver — the
+     * same number as {@link SyncState.pending}, read from storage right now.
+     * Another principal's entries are not counted (see {@link SyncState.held}).
+     */
     pendingCount: () => Promise<number>;
-    /** The queued mutations in FIFO order. */
+    /**
+     * The queued mutations the session signed in now will deliver, in FIFO
+     * order. Another principal's entries are left out: their payloads are that
+     * person's unsynced work, and a "pending changes" screen built on this list
+     * would show them to whoever holds the tablet.
+     */
     listPending: () => Promise<OutboxEntry<TPayload>[]>;
     /**
      * Drop every queued mutation (e.g. on logout).
@@ -576,6 +611,19 @@ export function createOfflineSync<TPayload = unknown, TRemote = unknown>(
         return owner === null || foreignEntries === "hold" ? "hold" : "drop";
     }
 
+    /**
+     * The entries the session signed in now will deliver — what `ownership`
+     * calls `"deliver"`, with the principal read once for the whole list.
+     *
+     * @param entries - Queued entries.
+     * @returns The deliverable ones, in the given order.
+     */
+    function ownEntries(entries: OutboxEntry<TPayload>[]): OutboxEntry<TPayload>[] {
+        if (!getPrincipal) return entries;
+        const owner = currentOwner(getPrincipal);
+        return entries.filter((entry) => entry.owner === undefined || entry.owner === owner);
+    }
+
     let inflight: Promise<SyncRunSummary> | null = null;
     let generation = 0;
 
@@ -583,6 +631,7 @@ export function createOfflineSync<TPayload = unknown, TRemote = unknown>(
     let state: SyncState = {
         phase: "idle",
         pending: 0,
+        held: 0,
         lastSummary: null,
         lastError: null,
         lastSyncedAt: null,
@@ -619,18 +668,30 @@ export function createOfflineSync<TPayload = unknown, TRemote = unknown>(
     }
 
     /**
-     * Re-read the queue length, the bytes its attachments still need and the
+     * Re-read the queue split into the session's own entries (`pending`) and
+     * everybody else's (`held`), the bytes its attachments still need and the
      * storage persistence flag, and publish them in one state change.
+     *
+     * Without `getPrincipal` or `attachments` it only counts, as before #770:
+     * every entry is the session's, and nothing needs the records themselves.
      */
     async function refreshPending(): Promise<void> {
-        const pending = await outbox.count();
+        if (!getPrincipal && !config.attachments) {
+            const pending = await outbox.count();
+            setState({ pending, held: 0, persisted: await readStoragePersisted() });
+            return;
+        }
+        const queue = await outbox.list(undefined, { orderBy: "enqueuedAt" });
+        const pending = ownEntries(queue).length;
         const pendingBytes = config.attachments
-            ? await pendingAttachmentBytes(
-                  config.attachments,
-                  await outbox.list(undefined, { orderBy: "enqueuedAt" }),
-              )
+            ? await pendingAttachmentBytes(config.attachments, queue)
             : 0;
-        setState({ pending, pendingBytes, persisted: await readStoragePersisted() });
+        setState({
+            pending,
+            held: queue.length - pending,
+            pendingBytes,
+            persisted: await readStoragePersisted(),
+        });
     }
 
     /**
@@ -1039,11 +1100,12 @@ export function createOfflineSync<TPayload = unknown, TRemote = unknown>(
             }
             return inflight;
         },
-        pendingCount() {
-            return outbox.count();
+        async pendingCount() {
+            if (!getPrincipal) return outbox.count();
+            return ownEntries(await outbox.list()).length;
         },
-        listPending() {
-            return outbox.list(undefined, { orderBy: "enqueuedAt" });
+        async listPending() {
+            return ownEntries(await outbox.list(undefined, { orderBy: "enqueuedAt" }));
         },
         async clearOutbox() {
             endSession();

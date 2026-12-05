@@ -29,6 +29,7 @@ function fakeSync(overrides: Partial<OfflineSync<Note>> = {}): OfflineSync<Note>
         getState: vi.fn(() => ({
             phase: "idle" as const,
             pending: 0,
+            held: 0,
             lastSummary: null,
             lastError: null,
             lastSyncedAt: null,

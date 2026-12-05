@@ -34,8 +34,17 @@ export interface CursorPage<T> {
     limit: number;
 }
 
-/** Offset filter query params (fastapi-pagination / `BasePaginationFilterSchema`). */
-export interface OffsetParams {
+/**
+ * Offset filter query params (fastapi-pagination / `BasePaginationFilterSchema`).
+ *
+ * A type alias rather than an interface on purpose: an alias gets an implicit
+ * index signature, so `usePaginatedQuery`'s
+ * `queryFn: (params) => api.get(path, { params })` compiles. As an interface it was
+ * not assignable to `RequestOptions["params"]` (TS2322, missing index signature),
+ * and the documented example only compiled while the docs guard saw `api` as
+ * `any` (#769).
+ */
+export type OffsetParams = {
     page?: number;
     /** Page size — fastapi-pagination convention. */
     size?: number;
@@ -43,15 +52,20 @@ export interface OffsetParams {
     page_size?: number;
     order_by?: string;
     ascending?: boolean;
-}
+};
 
-/** Cursor filter query params (`CursorPaginationFilterSchema`). */
-export interface CursorParams {
+/**
+ * Cursor filter query params (`CursorPaginationFilterSchema`).
+ *
+ * A type alias for the same reason as {@link OffsetParams}: it has to fit
+ * `RequestOptions["params"]` as is.
+ */
+export type CursorParams = {
     cursor?: string | null;
     limit?: number;
     order_by?: string;
     ascending?: boolean;
-}
+};
 
 /**
  * Type guard for an {@link OffsetPage} envelope.

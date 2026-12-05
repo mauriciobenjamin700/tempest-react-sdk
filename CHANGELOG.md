@@ -4,6 +4,37 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Corrigido
+
+- **`OffsetParams` e `CursorParams` não cabiam em `RequestOptions["params"]`.** O padrão que a
+  doc ensina, `usePaginatedQuery({ queryFn: (params) => api.get(path, { params }) })` (e o
+  mesmo com `useCursorQuery`), reprovava com TS2322 no app do consumidor: as duas eram
+  interfaces, que não ganham index signature implícita. Viraram `type`, e o exemplo compila
+  sem spread nem cast. Só apareceu quando o guard de exemplos passou a enxergar o `api` da
+  seção anterior (#769); fixado por `expectTypeOf` em `src/query/pagination.test.ts`.
+
+### Interno
+
+- **O guard de exemplos da doc checa nomes vindos de outra seção da página (#769).** Cada bloco
+  era compilado sozinho, e o `store` criado uma seção antes virava nome não declarado
+  (TS2304) ou import de `./store` sem resolução (TS2307), os dois no filtro de fragmento — então
+  `store.save(...)`, método que o `OfflineStore` não tem, passava. Agora cada bloco é ligado
+  ao bloco anterior mais próximo da mesma página que declara o nome. Medido logando o filtro
+  em vez de descartá-lo (`npx vitest run test/docs-guard.test.ts -t "every example compiles"`,
+  05/12/2026): dos 935 blocos compilados, 214 ganharam ligação; diagnósticos filtrados
+  753 → 501 (nome não declarado em 169 → 150 blocos, import local em 194 → 126). Defeito real
+  achado: o de `OffsetParams`/`CursorParams` acima.
+- **Os tetos do barrel medem bytes minificados, não brotli (#778).** Uma letra trocada numa
+  string movia o brotli do barrel ESM de 0 a +376 B, e renomear uma propriedade de −18 a
+  +361 B (CJS: −39 a +385 B), com 0 B minificado e no máximo 17 B gzip
+  (`node scripts/size-noise.mjs dist/tempest-react-sdk.js`, 20 edições por tipo). Um rebuild
+  real trocando "menor" por "minor" numa mensagem estourou o teto CJS (+211 B brotli). O teto
+  subia em quase todo PR por ruído. Novos tetos: `ceiling: full barrel ESM` 631 654 B
+  (teto 631,8 kB) e `ceiling: full barrel CJS` 762 750 B (teto 762,8 kB), `npx size-limit
+--json`. As fatias continuam em brotli: na fatia `typical app` o ruído medido é de −40 a
+  +59 B, abaixo da folga que o `merge-queue.mjs` deixa. `scripts/size-noise.mjs` é o
+  medidor; a política está em `docs/internal/architecture.md`.
+
 ## [0.101.0] — 2026-12-05
 
 ### Alterado

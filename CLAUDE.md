@@ -141,7 +141,7 @@ mais voltam:
   antes disso não passa pelo lint-staged. Parou a v0.80.0 (`RELEASES.md` sem
   formatar); o `release.sh` hoje roda `npm ci` e formata sozinho.
 
-## Estado atual (snapshot da v0.100.0 — `[Unreleased]` abre o ciclo 0.101.0)
+## Estado atual (snapshot da v0.101.0 — `[Unreleased]` abre o ciclo 0.102.0)
 
 - **npm**: <https://www.npmjs.com/package/tempest-react-sdk> — 121 tags publicadas
   (0.1.0 → 0.100.0); até a 0.82.0 com provenance via OIDC, depois publicadas da
@@ -150,10 +150,10 @@ mais voltam:
 - **Superfície**: 43 módulos em `src/` (`ls -d src/*/`), 140 componentes
   (`ls -d src/components/*/`), 55 hooks `useX` no barrel de `hooks/`, 21 subpaths
   — os quatro aferidos por `test/docs-counts.test.ts`. Exports de runtime na
-  raiz: **734 em 29/11/2026** (72 em `/br`, 21 em `/icons`); o método de
+  raiz: **734 em 05/12/2026** (72 em `/br`, 21 em `/icons`); o método de
   contagem, e por que o `--import` não é opcional, está em
   [`architecture.md`](./docs/internal/architecture.md).
-- **Testes**: 10304 em 796 arquivos, medido em 29/11/2026 (`npm run test:run`, com
+- **Testes**: 10319 em 797 arquivos, medido em 05/12/2026 (`npm run test:run`, com
   `dist/` buildado: o guard de exemplos da doc importa dele).
   Cobertura em 23/09/2026: 99,14% linhas / 98,26% statements / 99,39% funções /
   95,32% branches (`npx vitest run --coverage`); pisos do `test:coverage` em 99/98/99/95 — o

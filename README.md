@@ -1487,7 +1487,7 @@ function DeleteUser({ user }: { user: User }) {
 }
 ```
 
-`Modal` is the lower-level primitive (focus trap + scroll lock + ESC to close + backdrop click). `ConfirmDialog` is the opinionated yes/no wrapper.
+`Modal` is the lower-level primitive (focus trap + scroll lock + ESC to close + backdrop click). `ConfirmDialog` is the opinionated yes/no wrapper; with `hideCancel` it becomes a single-button notice ("Got it") whose button takes the initial focus.
 
 ### Tables & pagination recipe
 

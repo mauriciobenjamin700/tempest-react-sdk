@@ -4,6 +4,52 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Adicionado
+
+- **`ConfirmDialog` ganha `hideCancel`: o aviso informativo, com um botão só (#828).** Quando
+  não há escolha — "este medicamento está em uso e não pode ser excluído" —, o rodapé mostra só
+  o botão de confirmar (`confirmLabel="Entendi"`), e é ele que recebe o foco ao abrir. `Esc`,
+  backdrop e × continuam chamando `onCancel`. O foco é a parte que a issue não via: o focus trap
+  do `Modal` põe o foco no primeiro tab stop, que é o × do header, então tirar o Cancelar não
+  bastava — o `Entendi` ganha `autoFocus`, que o trap respeita. O diálogo de dois botões não
+  muda: continua abrindo no ×, para um `Enter` distraído não confirmar uma exclusão. Validado no
+  Chromium (Playwright, gallery seção `modal`, 390 px e 1280 px, claro e escuro): 1 botão no
+  rodapé, foco em "Entendi", e `Esc`, backdrop e `Enter` fecham.
+
+### Corrigido
+
+- **`Card` com `interactive` agora é o botão que a doc prometia (#772).** A doc dizia
+  `role="button"` e Enter/Espaço; o componente só aplicava o `tabIndex`. Agora: `role="button"`,
+  `Enter` aciona no keydown e `Espaço` no keyup (com o keydown prevenido, a página não rola),
+  pelo `element.click()` — o `onClick` recebe o mesmo evento de um clique. `role`/`tabIndex`
+  explícitos prevalecem, tecla de um controle aninhado não aciona o card, e `preventDefault()`
+  num `onKeyDown`/`onKeyUp` do consumidor cancela. Validado no Chromium: Enter + Espaço = 2
+  acionamentos, `scrollY` igual antes e depois do Espaço.
+- **`Card`: a ação do header fica na linha do título (#829) — e o header tinha 40 px a menos.**
+  Medido na gallery (seção `data-display`, Playwright/Chromium, viewport de 390 px, card de
+  308 px): antes, o título **de uma linha** "Ocorrências clínicas (1)" (203 px de largura
+  intrínseca) já mandava "Adicionar" (86 px) para baixo, e encostado à **esquerda** (o
+  `space-between` com um item só na linha); a 1280 px também. A issue falava de título "um pouco
+  mais longo"; o defeito era maior: (1) o `.card` tinha padding próprio além do `.header`/`.body`
+  — desde a 0.1.0 —, então o header de um card de 308 px media 266 px e o divisor parava antes
+  das bordas; (2) o título entrava na quebra com a largura de uma linha inteira. Agora o padding
+  mora só em `.padded`, `.header`, `.body` e `.footer` (header de 306 px no mesmo card), o título
+  tem `flex-basis: 0` com piso de `8rem` (`--tempest-card-title-min`) e quebra o próprio texto,
+  e as ações vão num `<div>` próprio, alinhadas à direita e ao topo. Em 360, 390 e 1280 px, nos
+  dois temas: ação na primeira linha (topo da ação = topo do título) nos cards de uma ação, 20 px
+  da borda direita, sem overflow horizontal; três ações (342 px) continuam descendo para baixo do
+  título, agora alinhadas à direita e juntas. **Mudança visível:** todo `Card` com `title` ou
+  `actions` perde o recuo duplo de 20 px por lado, e o divisor do header encosta nas bordas.
+
+### Budgets
+
+- **#829/#772/#828, medido com `npm run build && npx size-limit --json` sobre a `main` em
+  `e5662d4` e sobre este branch**, bytes brotli: `ceiling: full barrel ESM` 186 697 → 186 968
+  (+271 B, teto 186,8 → 187,1 kB); `ceiling: full barrel CJS` 221 170 → 221 360 (+190 B, teto
+  221,3 → 221,5 kB). Os bytes são o teclado do `Card` e o `hideCancel`; `styles: a typical app`
+  9 668 → 9 759 (+91 B, o `.heading`/`.actions` do `Card`), dentro do teto. Nenhuma outra fatia
+  variou mais que 20 B.
+
 ## [0.101.0] — 2026-12-05
 
 ### Alterado

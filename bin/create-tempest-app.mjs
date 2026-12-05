@@ -193,19 +193,39 @@ async function writeFreshPackageJson(destDir, name, sdkVersion) {
  * template declared only the React peers; once it also declared `zod` (#747), a
  * merge rewrote a project's `zod ^3` to `^4` without a word. `tempest-react-sdk`
  * is the exception: it is always pinned to the SDK running the scaffold.
+ *
+ * `devDependencies` go the other way: the template's range wins. The generated
+ * `eslint.config.js`, `.prettierrc.json` and `tsconfig.json` are written for the
+ * toolchain the template declares (ESLint 10 flat config, the
+ * `typescript-eslint` floor that clears GHSA-g3hv-75wg-m249, TypeScript `~6.0`),
+ * and keeping an older range from the project leaves `npm run lint` and
+ * `npm audit` failing on a scaffold that passes both fresh. Every range that was
+ * replaced is returned so the CLI can say so (#786): a silent rewrite of the
+ * project's TypeScript is what `docs/scaffold.md` promised not to do with
+ * dependencies.
+ *
+ * @param {string} destDir - Project folder holding the existing `package.json`.
+ * @param {string} sdkVersion - Version of the SDK running the scaffold.
+ * @returns {Promise<Array<{ name: string, from: string, to: string }>>} The
+ *   project's `devDependencies` whose range the template replaced.
  */
 async function mergePackageJson(destDir, sdkVersion) {
     const tpl = JSON.parse(await readFile(join(TEMPLATE_DIR, "package.json"), "utf8"));
     const target = JSON.parse(await readFile(join(destDir, "package.json"), "utf8"));
+    const ownDev = target.devDependencies ?? {};
+    const replaced = Object.entries(tpl.devDependencies ?? {})
+        .filter(([name, range]) => ownDev[name] !== undefined && ownDev[name] !== range)
+        .map(([name, range]) => ({ name, from: ownDev[name], to: range }));
 
     target.type ??= "module";
     target.scripts = { ...tpl.scripts, ...(target.scripts ?? {}) };
     target.dependencies = { ...tpl.dependencies, ...(target.dependencies ?? {}) };
     target.dependencies["tempest-react-sdk"] = `^${sdkVersion}`;
-    target.devDependencies = { ...(target.devDependencies ?? {}), ...tpl.devDependencies };
+    target.devDependencies = { ...ownDev, ...tpl.devDependencies };
     if (tpl.overrides) target.overrides = { ...tpl.overrides, ...(target.overrides ?? {}) };
 
     await writeFile(join(destDir, "package.json"), JSON.stringify(target, null, 2) + "\n");
+    return replaced;
 }
 
 /**
@@ -301,8 +321,16 @@ async function main() {
     if (pkgIsLink) {
         skipped.add("package.json");
     } else if (hadPkg) {
-        await mergePackageJson(destDir, sdkVersion);
+        const replaced = await mergePackageJson(destDir, sdkVersion);
         console.log(`${c.dim}Merged scripts + deps into existing package.json.${c.reset}`);
+        if (replaced.length) {
+            console.log(
+                `\n${c.yellow}Replaced ${replaced.length} devDependency range(s) with the template's:${c.reset}`,
+            );
+            for (const { name, from, to } of replaced) {
+                console.log(`  ${c.dim}· ${name}: ${from} → ${to}${c.reset}`);
+            }
+        }
     } else {
         const name = mergeMode ? (destDir.split("/").pop() || "tempest-app").toLowerCase() : arg;
         await writeFreshPackageJson(destDir, name, sdkVersion);

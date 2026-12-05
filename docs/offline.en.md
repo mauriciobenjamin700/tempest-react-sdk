@@ -70,6 +70,39 @@ await notificationsStore.clear(userId); // does not affect other users
 !!! tip "Without `ownerField`, the store is global"
     If you don't configure `ownerField`, the methods ignore the `owner` argument and operate over the whole table. Use the global store for data not tied to a user (a cities catalog, for example).
 
+### A missing owner rejects: `ALL_OWNERS`
+
+With `ownerField`, the owner-scoped methods — `list`, `listBy`, `count`, `countBy`, `clear`, `clearBy` and `updateMany` — **reject with `TypeError`** when the `owner` is missing (`undefined`, `null` or `""`). Until 0.101.0 a missing owner meant "every owner": on a shared tablet, `list(session?.userId)` read while nobody was signed in returned every technician's records, and `clear(session?.userId)` on logout erased everyone's unsynced work (#780). Acting on every owner is now written on purpose, with `ALL_OWNERS`:
+
+```ts
+import { ALL_OWNERS, createOfflineStore } from "tempest-react-sdk";
+
+interface Draft {
+  id: string;
+  owner_id: string;
+  text: string;
+}
+
+const drafts = createOfflineStore<Draft, string>({
+  databaseName: "Drafts",
+  version: 1,
+  tableName: "drafts",
+  indexes: "&id, owner_id",
+  ownerField: "owner_id",
+});
+
+export async function draftsOf(userId: string | null): Promise<Draft[]> {
+  if (!userId) return [];
+  return drafts.list(userId);
+}
+
+export async function wipeDevice(): Promise<void> {
+  await drafts.clear(ALL_OWNERS);
+}
+```
+
+`get`, `update` and `delete` address one record by primary key and are not owner-scoped. `put`/`bulkPut` without an `owner` write the record with the owner it already carries.
+
 ## Full CRUD
 
 ```ts
@@ -134,7 +167,37 @@ The two shortcuts it replaces each get one thing wrong:
 | `raw.where("visit_id").equals(id)` | yes | **no** — returns another technician's photos |
 | `listBy("visit_id", id, owner)` | yes | yes |
 
-Measured in the `create-offline-store.list-by.test.ts` test (`npx vitest run src/offline/create-offline-store.list-by.test.ts`): two owners, 20 photos each, 4 per visit — the `list` `filter` runs 20 times to find 4; the `listBy` one only sees the 4 the index and the owner already selected. The index must be declared in `indexes`; an unindexed field rejects with Dexie's `SchemaError` instead of scanning the table. Without `owner` (or without `ownerField`), every owner's matches come back, as with `list`.
+Measured in the `create-offline-store.list-by.test.ts` test (`npx vitest run src/offline/create-offline-store.list-by.test.ts`): two owners, 20 photos each, 4 per visit — the `list` `filter` runs 20 times to find 4; the `listBy` one only sees the 4 the index and the owner already selected. The index must be declared in `indexes`; an unindexed field rejects with Dexie's `SchemaError` instead of scanning the table. As with `list`, a missing owner rejects with `TypeError`; every owner's matches come back with `ALL_OWNERS` (or on a store without `ownerField`).
+
+### Count and delete by another index: `countBy` and `clearBy`
+
+Same owner rule as `listBy`, through the same index. `countBy(index, value, owner)` returns how many records match; `clearBy(index, value, owner)` deletes the matches and returns how many went — for instance, a visit's photos that already uploaded, without touching another technician's photos of the same visit:
+
+```ts
+import { createOfflineStore } from "tempest-react-sdk";
+
+interface VisitPhoto {
+  id: string;
+  technician_id: string;
+  visit_id: string;
+}
+
+const photos = createOfflineStore<VisitPhoto, string>({
+  databaseName: "FieldPhotos",
+  version: 1,
+  tableName: "photos",
+  indexes: "&id, technician_id, visit_id",
+  ownerField: "technician_id",
+});
+
+export async function afterSync(visitId: string, technicianId: string): Promise<number> {
+  const before = await photos.countBy("visit_id", visitId, technicianId);
+  const deleted = await photos.clearBy("visit_id", visitId, technicianId);
+  return before - deleted;
+}
+```
+
+`raw.where("visit_id").equals(id).count()` and `.delete()` use the index too, but **drop the owner** — they count and delete the other technician's photos. `clearBy` rejects with `StorageFullError` like the other writes.
 
 `raw` (Dexie's `Table`) and `db` (the Dexie instance) are exposed for advanced queries — multi-table transactions, complex `where().and()`:
 
@@ -307,8 +370,9 @@ notificationsStore.db.version(2).upgrade(async (tx) => {
 
 - `createOfflineStore({ databaseName, version, tableName, indexes, keyPath, ownerField })` returns a typed CRUD over IndexedDB via Dexie (a direct SDK dependency).
 - `ownerField` enables multi-tenant scoping: `put`/`list`/`count`/`clear`/`updateMany` respect `owner` and isolate data per user.
+- With `ownerField`, a missing owner (`undefined`/`null`/`""`) rejects with `TypeError`; every owner is `ALL_OWNERS`, written on purpose.
 - CRUD: `put`/`bulkPut`, `get`/`list` (with `orderBy`/`reverse`/`limit`/`offset`/`filter`), `update`/`updateMany`, `delete`/`clear`, `count`.
-- `listBy(index, value, owner)` lists by another indexed field through the index, keeping the owner scope.
+- `listBy`, `countBy` and `clearBy(index, value, owner)` list, count and delete by another indexed field through the index, keeping the owner scope.
 - A write refused for lack of space rejects with `StorageFullError` (original in `cause`); on `raw`/`db`, use `isQuotaExceededError`.
 - `raw` and `db` open the door to advanced Dexie queries.
 - Bump `version` when changing `indexes`; use `db.version(N).upgrade(...)` for data migrations.

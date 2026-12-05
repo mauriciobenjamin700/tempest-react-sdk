@@ -17,6 +17,7 @@ export function ModalSection() {
     const [loading, setLoading] = useState(false);
     const [layered, setLayered] = useState(false);
     const [nested, setNested] = useState(false);
+    const [notice, setNotice] = useState(false);
     const toast = useToast();
 
     async function handleConfirm(): Promise<void> {
@@ -104,6 +105,35 @@ export function ModalSection() {
                     loading={loading}
                     onConfirm={handleConfirm}
                     onCancel={() => setConfirm(false)}
+                />
+            </Example>
+
+            <Example
+                title="ConfirmDialog informativo"
+                note="hideCancel deixa um botão só, que recebe o foco ao abrir. Esc, backdrop e × continuam fechando pelo onCancel."
+                code={`<ConfirmDialog
+    open={notice}
+    hideCancel
+    title="Não é possível excluir"
+    description="Este medicamento está em uso por uma vacinação. Remova a vacinação antes."
+    confirmLabel="Entendi"
+    onConfirm={() => setNotice(false)}
+    onCancel={() => setNotice(false)}
+/>`}
+            >
+                <div className="gallery-row">
+                    <Button variant="secondary" onClick={() => setNotice(true)}>
+                        Excluir medicamento em uso
+                    </Button>
+                </div>
+                <ConfirmDialog
+                    open={notice}
+                    hideCancel
+                    title="Não é possível excluir"
+                    description="Este medicamento está em uso por uma vacinação. Remova a vacinação antes."
+                    confirmLabel="Entendi"
+                    onConfirm={() => setNotice(false)}
+                    onCancel={() => setNotice(false)}
                 />
             </Example>
 

@@ -30,6 +30,11 @@ When a new worker finishes installing, `updateAvailable` flips to `true`; `apply
 !!! tip "Keep `autoUpdate` off here"
     `useServiceWorkerUpdate` exists to hand the reload decision to the user. If you want a silent reload instead, call `registerServiceWorker({ url, autoUpdate: true })` directly, without the hook.
 
+    `autoUpdate` reloads when the new worker **takes over**; it does not activate it. With `installPrecache({ skipWaiting: false })` the worker stays `waiting` until every window closes — pass `activateWaiting` to say when it may take over. The full matrix is in [Web Push → Register the SW](./push.md#register-the-sw).
+
+!!! note "The worker that installed before the page registered"
+    Besides the `waiting` read at registration and `updatefound`, `registerServiceWorker` follows a worker still `installing` when `register()` resolves, and re-reads `registration.waiting` after every `autoUpdate` poll. In Chromium 159 that window did not open: `register()` queues behind the update in progress and only resolves with the worker already `waiting` (measured with a 3 s install and `register()` delayed 0 to 3.5 s, 05/12/2026). The two reads do not depend on that, and the hook inherits both.
+
 ## 2. Precache + runtime cache + navigation preload
 
 Inside your `sw.ts`, register specific routes **before** the precache (so they win over the catch-all):
@@ -117,6 +122,8 @@ The revalidation that keeps going after the response — the `stale-while-revali
 ## 3. Background sync + periodic sync
 
 `installBackgroundSync` queues mutating requests (`POST`/`PUT`/`PATCH`/`DELETE`) that fail offline and replays them when the network returns — via the Background Sync API, with an opportunistic fallback for browsers without it (Safari).
+
+A tus upload (every request carrying `Tus-Resumable`, as `createResumableUpload` sends) is **never** queued, with or without `match`: the upload client resumes by itself, re-reading the offset with `HEAD`. Up to 0.101.0, one 5 MiB chunk failing its 5 attempts offline left 6 entries and 26 214 400 bytes in IndexedDB, and the replay got a `409` on every `PATCH` and opened a second upload with the `POST`.
 
 ```ts
 import { installBackgroundSync } from "tempest-react-sdk/sw";

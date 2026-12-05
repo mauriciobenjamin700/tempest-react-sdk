@@ -214,7 +214,11 @@ describe("createOfflineSync attachments — the owner is re-checked through the 
             held: 1,
             dropped: 0,
         });
-        expect(await sync.pendingCount()).toBe(2);
+        /**
+         * Was `pendingCount()` toBe 2 until 0.101.0; since #770 both of carlos's
+         * entries are `held` while ana is signed in.
+         */
+        expect(sync.getState()).toMatchObject({ pending: 0, held: 2 });
     });
 
     it("drop: a switch after attachment 1 deletes the entry unsent", async () => {
@@ -263,6 +267,12 @@ describe("createOfflineSync attachments — the owner is re-checked through the 
             held: 1,
             dropped: 0,
         });
+        /**
+         * Since #770 `listPending()` leaves out another principal's entries, so
+         * the held entry's `attempts` is read back as its owner, carlos.
+         */
+        expect(sync.getState()).toMatchObject({ pending: 0, held: 1 });
+        world.who = "carlos";
         expect((await sync.listPending())[0].attempts).toBe(0);
     });
 

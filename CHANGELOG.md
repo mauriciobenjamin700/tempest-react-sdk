@@ -6,6 +6,251 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Corrigido
 
+- **O app gerado pelo `create-tempest-app` reprovava nas próprias ferramentas (#771).** Medido
+  sobre a 0.101.0 com `npm install` real em cada scaffold: com `--pwa`, `npm run lint` dava 4
+  erros de `simple-import-sort` (`src/main.tsx`, `src/pages/Dashboard.tsx`, `src/pwa.tsx`,
+  `vite.sw.config.ts` — o ESLint do repo ignora `template-pwa/`, então nada os ordenava); e
+  `npx prettier --check .` reprovava 12 arquivos no app base e 18 no PWA, porque o
+  `.prettierrc.json` gerado dizia `tabWidth: 2` sobre arquivos escritos com 4 espaços. O
+  `.prettierrc.json` passa a 4 espaços (2 em `*.md`/`*.json`, como o do repo), os imports do
+  overlay PWA foram ordenados e dois arquivos que estouravam `printWidth` reformatados. Depois:
+  0 erro de lint e `All matched files use Prettier code style!` nos dois modos, e `npm run build`
+  verde. O template ganha o script `format:check`, e `test/scaffold-lint.test.ts` roda ESLint
+  (`--max-warnings 0`) e `prettier --check .` sobre um scaffold novo, com e sem `--pwa`.
+- **O merge do scaffold trocava as `devDependencies` do projeto sem avisar (#786).** Em
+  `create-tempest-app .` a faixa do template vence a do projeto em `devDependencies` (a config
+  gerada é escrita para ESLint 10, o piso do `typescript-eslint` e TypeScript `~6.0`), e o
+  `docs/scaffold.md` dizia que "os scripts/deps que já estavam lá são mantidos". A CLI agora
+  lista cada faixa substituída (`· typescript: ^5.4.0 → ~6.0.3`), e a regra está documentada.
+- **`lucide-react` não declarado no template quebrava as receitas no pnpm (#787).** As receitas
+  `admin-crud`, `live-trip`, `field-app-offline` e `example-management-app` importam
+  `lucide-react` do código do app; num scaffold da 0.101.0 instalado com `npx pnpm@9 install`, o
+  `tsc` reprova com `TS2307: Cannot find module 'lucide-react'`. O template passa a declarar
+  `"lucide-react": "^1.77.0"`, a faixa do SDK (mantida em dia pelo teste de faixas): no pnpm o
+  `tsc` passa e `pnpm why lucide-react` mostra uma cópia (1.88.0); no npm, `npm ls lucide-react`
+  mostra a cópia do SDK como `deduped`. A decisão de `docs/icons.md` ("não instale
+  `lucide-react`") foi revista: a regra que importa é **uma cópia, na faixa do SDK**, e o
+  `tempest doctor` já tratava a faixa igual como `info`.
+- **Receitas escreviam o guard como arrow anônima chamando hook (#788).** `auth-flow` e
+  `app-from-scratch` usavam `guard: () => useAuth.use.isAuthenticated()`. A causa da issue
+  estava errada: o `rules-of-hooks` **vê** hook dentro da arrow (`() => useSession()` reprova
+  com `called in function "guard"`); o que ele não reconhece é o seletor da store, cujo callee
+  é `isAuthenticated`. A receita passava no lint por acaso e reprovaria no primeiro `useCan()`.
+  As receitas usam agora `guard: function useSignedIn() { … }`, como o template, e um guard em
+  `test/scaffold-template.test.ts` reprova qualquer exemplo da doc com arrow chamando hook.
+- **`computeImageLuminance`, `isLuminanceAcceptable`, `LowLuminanceError`,
+  `LUMINANCE_SAMPLE_MAX_EDGE` e `useLiveLuminance` saem na raiz (#790).** Eles só existiam no
+  `/vision`. A issue dizia que importá-los de lá exige o `onnxruntime-web`; medido, isso valia até a
+  0.100.0 e **já não vale na 0.101.0**, porque o re-vendor lazy do ORT (#864) tirou o import
+  estático. Num consumidor limpo sem o peer (npm 11, `import { computeImageLuminance, …,
+useLiveLuminance } from "tempest-react-sdk/vision"`): com o tarball publicado da 0.100.0, o
+  esbuild (`--bundle --splitting --minify --loader:.css=empty`) sai 1 com 6 linhas citando
+  `onnxruntime-web`, o `vite build` 8 passa com 4 avisos e o Node cru com
+  `--import tempest-react-sdk/node-css-loader` falha; com o tarball da `main` em `e5662d4e`, os três
+  passam, e o webpack 5 também. O que continuava faltando era a garantia: o `/vision` só não alcança
+  o ORT enquanto o runtime vendorizado mantiver o `import()` dinâmico, e nenhum guard afirma isso
+  para ele. Os módulos mudaram de `src/vision/` para `src/capture/` (código do SDK, que nunca existiu
+  no upstream) e saem na raiz, que o `scripts/check-dist-guards.mjs` já reprova se alcançar qualquer
+  importador de `onnxruntime-web`. O `/vision` reexporta **os mesmos bindings**, então quem importa
+  dele não muda nada. Com o tarball deste branch, o import pela raiz passa no esbuild, no `vite
+build` e no Node cru sem o peer; o `smoke-imports.mjs` do tarball passa a exigir
+  `computeImageLuminance` e `useLiveLuminance` na raiz.
+- **`src/vision/public.ts` e `luminance.ts` não dizem mais "Do not hand-edit" (#791).** O banner
+  `@generated` não foi escrito à mão: o `scripts/vendor-vision.mjs` carimbava todo arquivo de
+  `src/vision` que não fosse teste nem `use-*`, inclusive os que o upstream não tem — e o `tempest
+doctor` pula arquivo com esse banner, então os dois saíam da análise. O script agora carimba só
+  os arquivos que ele mesmo copiou do upstream; o `public.ts` perdeu o banner e diz na docstring
+  que é do SDK. Novo `test/vision-ownership.test.ts` reprova o banner de volta nos arquivos do SDK
+  e em qualquer arquivo fora de `src/vision`.
+
+### Budgets
+
+- **Budgets remedidos sobre a soma com a `main` ao mergear #875** (`npm run build && npx size-limit --json`): `slice: offline + PWA surface` 6 600 B (teto 6.55 kB → 6.7 kB); `ceiling: full barrel ESM` 188 141 B (teto 188.1 kB → 188.2 kB); `ceiling: full barrel CJS` 222 783 B (teto 222.7 kB → 222.9 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
+- **Budgets remedidos sobre a soma com a `main` ao mergear #873** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM` 188 027 B (teto 188 kB → 188.1 kB); `ceiling: full barrel CJS` 222 627 B (teto 222.5 kB → 222.7 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
+- **Budgets remedidos sobre a soma com a `main` ao mergear #872** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM` 187 862 B (teto 187.4 kB → 188 kB); `ceiling: full barrel CJS` 222 358 B (teto 222 kB → 222.5 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram. `styles.css` 34 167 B (teto 34.1 kB → 34.2 kB): o #870 (`Card`, +118 B) e o #872 (`Tabs`/`Dropzone`, +54 B) cresceram o mesmo arquivo, e cada um cabia sozinho no teto.
+- **Budgets remedidos sobre a soma com a `main` ao mergear #870** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM` 187 318 B (teto 187.3 kB → 187.4 kB); `ceiling: full barrel CJS` 221 912 B (teto 221.9 kB → 222 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
+- **#790, medido com `npm run build && npx size-limit --json` sobre a `main` em `e5662d4e` e
+  sobre este branch**, em bytes brotli: `ceiling: full barrel ESM` 186 697 → 187 243 (teto 186,8 →
+  187,3 kB) e `ceiling: full barrel CJS` 221 170 → 221 853 (teto 221,3 → 221,9 kB), pelos cinco
+  exports novos na raiz e seus tipos; `slice: AIChat` 11 384 → 11 410 (teto 11,4 → 11,45 KB) sem
+  código novo na fatia — a ordem dos módulos no barrel mudou e o minificador renomeou diferente,
+  como no #721. `slice: device capture` 5 741 → 5 740 (dentro).
+
+### Adicionado
+
+- **`ConfirmDialog` ganha `hideCancel`: o aviso informativo, com um botão só (#828).** Quando
+  não há escolha — "este medicamento está em uso e não pode ser excluído" —, o rodapé mostra só
+  o botão de confirmar (`confirmLabel="Entendi"`), e é ele que recebe o foco ao abrir. `Esc`,
+  backdrop e × continuam chamando `onCancel`. O foco é a parte que a issue não via: o focus trap
+  do `Modal` põe o foco no primeiro tab stop, que é o × do header, então tirar o Cancelar não
+  bastava — o `Entendi` ganha `autoFocus`, que o trap respeita. O diálogo de dois botões não
+  muda: continua abrindo no ×, para um `Enter` distraído não confirmar uma exclusão. Validado no
+  Chromium (Playwright, gallery seção `modal`, 390 px e 1280 px, claro e escuro): 1 botão no
+  rodapé, foco em "Entendi", e `Esc`, backdrop e `Enter` fecham. O `confirm()` do `useModals()`
+  aceita o mesmo `hideCancel` em `ConfirmModalOptions` e o repassa ao `ConfirmDialog`.
+
+### Corrigido
+
+- **`Card` com `interactive` agora é o botão que a doc prometia (#772).** A doc dizia
+  `role="button"` e Enter/Espaço; o componente só aplicava o `tabIndex`. Agora: `role="button"`,
+  `Enter` aciona no keydown e `Espaço` no keyup (com o keydown prevenido, a página não rola),
+  pelo `element.click()` — o `onClick` recebe o mesmo evento de um clique. `role`/`tabIndex`
+  explícitos prevalecem, tecla de um controle aninhado não aciona o card, e `preventDefault()`
+  num `onKeyDown`/`onKeyUp` do consumidor cancela. Validado no Chromium: Enter + Espaço = 2
+  acionamentos, `scrollY` igual antes e depois do Espaço.
+- **`Card`: a ação do header fica na linha do título (#829) — e o header tinha 40 px a menos.**
+  Medido na gallery (seção `data-display`, Playwright/Chromium, viewport de 390 px, card de
+  308 px): antes, o título **de uma linha** "Ocorrências clínicas (1)" (203 px de largura
+  intrínseca) já mandava "Adicionar" (86 px) para baixo, e encostado à **esquerda** (o
+  `space-between` com um item só na linha); a 1280 px também. A issue falava de título "um pouco
+  mais longo"; o defeito era maior: (1) o `.card` tinha padding próprio além do `.header`/`.body`
+  — desde a 0.1.0 —, então o header de um card de 308 px media 266 px e o divisor parava antes
+  das bordas; (2) o título entrava na quebra com a largura de uma linha inteira. Agora o padding
+  mora só em `.padded`, `.header`, `.body` e `.footer` (header de 306 px no mesmo card), o título
+  tem `flex-basis: 0` com piso de `8rem` (`--tempest-card-title-min`) e quebra o próprio texto,
+  e as ações vão num `<div>` próprio, alinhadas à direita e ao topo. Em 360, 390 e 1280 px, nos
+  dois temas: ação na primeira linha (topo da ação = topo do título) nos cards de uma ação, 20 px
+  da borda direita, sem overflow horizontal; três ações (342 px) continuam descendo para baixo do
+  título, agora alinhadas à direita e juntas. **Mudança visível:** todo `Card` com `title` ou
+  `actions` perde o recuo duplo de 20 px por lado, e o divisor do header encosta nas bordas.
+
+### Budgets
+
+- **#829/#772/#828, medido com `npm run build && npx size-limit --json` sobre a `main` em
+  `e5662d4` e sobre este branch**, bytes brotli: `ceiling: full barrel ESM` 186 697 → 186 968
+  (+271 B, teto 186,8 → 187,1 kB); `ceiling: full barrel CJS` 221 170 → 221 360 (+190 B, teto
+  221,3 → 221,5 kB). Os bytes são o teclado do `Card` e o `hideCancel`; `styles: a typical app`
+  9 668 → 9 759 (+91 B, o `.heading`/`.actions` do `Card`), dentro do teto. Nenhuma outra fatia
+  variou mais que 20 B.
+- **`Tabs` mantém a aba ativa visível quando a lista transborda (#819).** A aba ativa entra na
+  área visível da lista na montagem e sempre que o id ativo muda (inclusive por `activeId`
+  externo), ajustando só o `scrollLeft` da lista — a página não rola. A issue supunha que a
+  lista já rolava por dentro; medido na gallery em Chrome a 390 px, com as cinco abas da issue
+  num pai `display: grid`, a raiz do `Tabs` esticava para 522 px numa célula de 308 px, a lista
+  tinha `scrollWidth − clientWidth = 0` e "Medicamentos" ficava inteira fora da tela (borda
+  direita em x = 563), cortada por um ancestral. A raiz ganhou `min-width: 0`: agora a lista
+  tem 308 px, rola 214 px e monta com `scrollLeft = 214` e a aba ativa inteira. O primeiro
+  exemplo de `Tabs` da gallery, de três abas, também era cortado a 390 px e passa a rolar.
+  O fade das bordas, que antes ficava sempre ligado (inclusive em lista que cabe, apagando 4 px
+  do sublinhado da primeira aba), agora aparece só do lado que esconde abas
+  (`data-overflow-start` / `data-overflow-end`). Medição: script Playwright contra a gallery
+  (`npx vite --port <porta>` em `examples/gallery`), lendo `scrollWidth`, `clientWidth`,
+  `scrollLeft` e o retângulo da aba ativa; o script está no corpo do PR.
+- **`Dropzone` aplica `accept` em todo arquivo (#789).** Antes só `maxSize` era conferido: um PDF
+  solto numa área `accept="image/*"` chegava em `onDrop` — e escolhido pela opção "Todos os
+  arquivos" do seletor também, caminho que a issue não citava. Agora o arquivo fora do tipo vai
+  para `onReject` e nunca para `onDrop`. `onReject` ganhou um segundo argumento,
+  `rejections: DropzoneRejection[]` (`{ file, reason: "type" | "size" }`), para o app distinguir
+  tipo errado de tamanho; o primeiro argumento não mudou. Tipo novo exportado:
+  `DropzoneRejection`.
+- **A regra de `accept` do `FileUpload` não aceita mais todo arquivo sem MIME quando a lista
+  termina em vírgula.** `accept="image/*,"` gerava um token vazio que casava com
+  `file.type === ""` — um `.bin` passava num seletor só de imagens. A regra saiu para
+  `src/utils/file-accept.ts`, interna, e é a mesma no `Dropzone` e no `FileUpload`.
+- **`Combobox` e `MultiSelect` buscam sem diferenciar acentos (#773).** A busca padrão passa pelo
+  `foldText` interno do #764, como `Command`, `DataTable` e `useClientFilter`: "sao" acha
+  "São Paulo", "joao" acha "João", "Pará" acha "Para de Minas". Medido antes, com Testing Library:
+  "sao", "joao" e "acao" devolviam zero opções nos dois componentes. O exemplo do `Combobox` na
+  doc passava um `filter` com `toLowerCase` — o mesmo defeito —, e saiu.
+- **Doc do `Tabs`**: a tabela listava um prop `defaultValue` que não existe, e a seção de A11y
+  dizia que as setas ←→ trocam de aba, o que o componente não faz.
+
+### Budgets
+
+- **#819/#789/#773, medido com `npm run build && npx size-limit --json` sobre a `main` em
+  `e5662d4` e sobre este branch**, bytes brotli: `ceiling: full barrel ESM` 186 697 → 187 128
+  (+431 B, teto 186,8 → 187,3 kB); `ceiling: full barrel CJS` 221 170 → 221 641 (+471 B, teto
+  221,3 → 221,8 kB). Os bytes são a rolagem e as bordas do `Tabs` e a regra de `accept` no
+  `Dropzone`. `styles.css` 33 995 → 34 049 (+54 B, teto 34,1 kB mantido); nenhuma fatia
+  variou mais que 78 B.
+
+### Alterado
+
+- **`OfflineStore` com `ownerField` falha fechado com owner ausente (#780) — quebra de
+  comportamento.** `list`, `listBy`, `count`, `clear` e `updateMany` com `owner`
+  `undefined`/`null`/`""` operavam sobre **todos** os donos: num tablet compartilhado,
+  `list(session?.userId)` com ninguém logado lia os registros de todos os técnicos e
+  `clear(session?.userId)` no logout apagava o trabalho não sincronizado de todos.
+  Reproduzido na `main` (0.101.0) com dois donos, um registro cada: `list(undefined)` → 2,
+  `count(undefined)` → 2, `list("")` → 2, e `clear(undefined)` zerou os dois. Agora esses
+  métodos (e os novos `countBy`/`clearBy`) rejeitam com `TypeError` nomeando o método e o
+  `ownerField`; nada é lido nem escrito. Store sem `ownerField` não muda. `get`, `update`,
+  `delete` (por chave) e `put`/`bulkPut` sem `owner` (gravam o dono que o registro traz)
+  também não mudam.
+  **Migração:** onde o app queria de fato todos os donos, troque `undefined` por
+  `ALL_OWNERS` — `store.clear()` → `store.clear(ALL_OWNERS)`, `store.list(undefined, opts)` →
+  `store.list(ALL_OWNERS, opts)`, `store.updateMany(undefined, x)` →
+  `store.updateMany(ALL_OWNERS, x)`. Onde o owner vinha de uma sessão que pode estar vazia,
+  trate o deslogado antes da chamada (`if (!userId) return []`).
+- **`SyncState.pending`, `pendingCount()` e `listPending()` passam a ser de quem está logado
+  (#770).** Com `getPrincipal`, contavam e listavam a outbox inteira: com
+  `foreignEntries: "hold"`, o `<SyncStatusBadge>` da Ana mostrava para sempre as 3 entradas
+  seguradas do Carlos (reproduzido na 0.101.0: Carlos enfileira 3, Ana entra e sincroniza
+  duas vezes → `getState().pending` 3, `pendingCount()` 3; agora 0 e 0, com `held` 3). As
+  entradas que a sessão atual não entrega — de outro principal, ou feitas deslogado quando
+  alguém está logado — contam no novo **`SyncState.held`** (também em `useOfflineSync` e
+  `useSyncStatus`); `pending + held` é o tamanho da fila. `listPending()` deixa de fora o
+  payload de outra pessoa. Sem `getPrincipal` nada muda (`held` sempre 0). `pendingBytes`
+  continua somando a fila inteira: mede o aparelho, não a sessão.
+  **Migração:** quem lia `pending` como tamanho total da fila soma `pending + held`. Quem
+  monta `SyncState` à mão (mock de teste) precisa do campo `held`.
+
+### Adicionado
+
+- **`ALL_OWNERS` e o tipo `OwnerScope`** em `tempest-react-sdk` (e `/offline`): o owner que
+  alcança todos os donos de um store com `ownerField`, escrito de propósito.
+- **`OfflineStore.countBy(índice, valor, owner)` e `clearBy(índice, valor, owner)` (#781).**
+  Contam e apagam pelo índice com a mesma regra de dono do `listBy` — o
+  `raw.where(índice).equals(valor)` usava o índice mas perdia o dono. `clearBy` devolve
+  quantos apagou e rejeita com `StorageFullError` como as outras escritas.
+
+### Budgets
+
+- **#780/#781/#770, medido com `npm run build && npx size-limit --json` sobre a `main` em
+  `e5662d4` e sobre este branch**, bytes brotli: `slice: offline + PWA surface` 6 235 → 6 509
+  (+274 B, teto 6,3 → 6,55 kB) — o `scopeOf` fail-closed, `countBy`/`clearBy` e a divisão
+  `pending`/`held`; `ceiling: full barrel ESM` 186 697 → 187 026 (+329 B, teto 186,8 →
+  187,1 kB); `ceiling: full barrel CJS` 221 170 → 221 539 (+369 B, teto 221,3 → 221,6 kB).
+  `slice: AIChat` 11 384 → 11 465 (+81 B, teto 11,4 → 11,5 kB) sem importar nada do offline:
+  o bundle do esbuild das duas árvores (`esbuild --bundle --minify` sobre `{ AIChat }`) só
+  difere nos nomes minificados (`Me` → `Oe`), ruído de mangling que a fatia, a 16 B do teto,
+  não absorvia. As outras fatias variaram de −3 a +32 B.
+
+### Adicionado
+
+- **`activateWaiting` em `registerServiceWorker` (e `useServiceWorkerUpdate`), #861.** Com
+  `autoUpdate`, decide quando o worker em espera recebe `SKIP_WAITING`: consultado quando o worker
+  é encontrado em espera, depois de cada poll e a cada `visibilitychange`, até responder `true`. O
+  `autoUpdate` só recarrega no `controllerchange`, então um worker com
+  `installPrecache({ skipWaiting: false })` ficava em `waiting` até toda janela fechar. Medido no
+  Chromium 159 com poll de 1 s: depois de 5 polls a página seguia no worker antigo; com
+  `activateWaiting: () => true`, o worker novo assumiu e a página recarregou nele.
+
+### Corrigido
+
+- **`installBackgroundSync` enfileirava upload tus (#783).** Toda requisição com `Tus-Resumable`
+  passa direto para a rede, com ou sem `match`. Antes, um chunk de 5 MiB que falhava as 5
+  tentativas offline gravava 6 entradas e 26 214 400 bytes no IndexedDB; no replay, os 5 `PATCH`
+  davam `409` (o cliente já tinha retomado pelo `HEAD`) e o `POST` abria um segundo upload (medido
+  com fake-indexeddb sobre o handler real).
+- **`registerServiceWorker` relê `registration.waiting` depois de cada poll do `autoUpdate` e
+  acompanha o worker que ainda está `installing` quando o `register()` resolve (#861).** A issue
+  atribuía o deploy preso a essa janela; no Chromium 159 ela não abriu — o `register()` entra na
+  fila atrás da atualização em curso e resolve com o worker já em `waiting`, com instalação de 3 s
+  e `register()` atrasado de 0 a 3,5 s. A causa medida foi o `autoUpdate` sem ativação (acima). As
+  duas leituras ficam porque a especificação não garante a fila em todo motor.
+- **Exemplo de `onUpdate` em Web Push recarregava logo depois do `skipWaiting`.** O
+  `skipWaiting` só envia uma mensagem; o exemplo agora recarrega no `controllerchange`. No
+  Chromium 159 o reload imediato caiu no worker novo em 10 de 10 tentativas, mas é uma corrida
+  com a entrega da mensagem, não uma garantia.
+
+### Budgets
+
+- **#861/#783, medido com `npm run build && npx size-limit --json` sobre a `main` em `e5662d4`
+  e sobre este branch**, bytes brotli: `slice: offline + PWA surface` 6 235 → 6 345 (+110 B,
+  teto 6,3 → 6,4 kB); `ceiling: full barrel ESM` 186 697 → 186 997 (+300 B, teto 186,8 →
+  187,1 kB). Os bytes são o `activateWaiting` e as releituras do worker em espera; o
+  `full barrel CJS` variou +35 B, dentro do teto.
 - **`/charts`: eixo, grid, tooltip e legenda seguem o tema (#766).** Os gráficos deixavam o
   recharts desenhar com os cinzas dele (`#666` no texto do eixo, `#ccc` no grid, tooltip branco) e
   com o texto da legenda e do tooltip na cor da série. Medido no Chromium headless, gallery

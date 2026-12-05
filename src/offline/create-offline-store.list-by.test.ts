@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createOfflineDatabase } from "./create-offline-database";
-import { createOfflineStore, type OfflineStore } from "./create-offline-store";
+import { ALL_OWNERS, createOfflineStore, type OfflineStore } from "./create-offline-store";
 
 interface Photo {
     id: string;
@@ -82,10 +82,18 @@ describe("OfflineStore.listBy — listing by an index other than the owner", () 
         expect(read).toBe(4);
     });
 
-    it("lists every owner's matches when no owner is passed", async () => {
+    it("refuses a missing owner and lists every owner's matches only for ALL_OWNERS", async () => {
         const store = await photoStore();
 
-        expect(await store.listBy("visit_id", "visit-2")).toHaveLength(8);
+        /**
+         * Until 0.101.0 this test asserted that `listBy("visit_id", "visit-2")`
+         * returned both technicians' 8 photos. Reversed on purpose in #780: a
+         * missing owner is how a signed-out screen (`session?.userId`) read every
+         * technician's photos on a shared tablet, so it now rejects, and reaching
+         * every owner takes `ALL_OWNERS` written out.
+         */
+        await expect(store.listBy("visit_id", "visit-2")).rejects.toThrow(TypeError);
+        expect(await store.listBy("visit_id", "visit-2", ALL_OWNERS)).toHaveLength(8);
     });
 
     it("applies ordering and paging like list", async () => {

@@ -56,10 +56,14 @@ describe("checkLucide — the app declares it too", () => {
         expect(details(checkLucide({ ...CLEAN, appSpec: "^0.575.0" }))).toContain("pnpm");
     });
 
-    it("downgrades to info when the range matches — redundant, not broken", () => {
+    it("downgrades to info when the range matches — the scaffold's own shape, not broken", () => {
         const rows = checkLucide({ ...CLEAN, appSpec: "^1.26.0" });
         expect(statuses(rows)).toEqual(["info"]);
-        expect(details(rows)).toContain("redundant");
+        expect(
+            details(rows),
+            "this used to call the declaration redundant; since #787 the scaffold declares " +
+                "lucide-react on the SDK's range so pnpm resolves the recipes' imports",
+        ).toContain("pnpm");
     });
 });
 

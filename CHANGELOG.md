@@ -4,6 +4,65 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Corrigido
+
+- **O app gerado pelo `create-tempest-app` reprovava nas próprias ferramentas (#771).** Medido
+  sobre a 0.101.0 com `npm install` real em cada scaffold: com `--pwa`, `npm run lint` dava 4
+  erros de `simple-import-sort` (`src/main.tsx`, `src/pages/Dashboard.tsx`, `src/pwa.tsx`,
+  `vite.sw.config.ts` — o ESLint do repo ignora `template-pwa/`, então nada os ordenava); e
+  `npx prettier --check .` reprovava 12 arquivos no app base e 18 no PWA, porque o
+  `.prettierrc.json` gerado dizia `tabWidth: 2` sobre arquivos escritos com 4 espaços. O
+  `.prettierrc.json` passa a 4 espaços (2 em `*.md`/`*.json`, como o do repo), os imports do
+  overlay PWA foram ordenados e dois arquivos que estouravam `printWidth` reformatados. Depois:
+  0 erro de lint e `All matched files use Prettier code style!` nos dois modos, e `npm run build`
+  verde. O template ganha o script `format:check`, e `test/scaffold-lint.test.ts` roda ESLint
+  (`--max-warnings 0`) e `prettier --check .` sobre um scaffold novo, com e sem `--pwa`.
+- **O merge do scaffold trocava as `devDependencies` do projeto sem avisar (#786).** Em
+  `create-tempest-app .` a faixa do template vence a do projeto em `devDependencies` (a config
+  gerada é escrita para ESLint 10, o piso do `typescript-eslint` e TypeScript `~6.0`), e o
+  `docs/scaffold.md` dizia que "os scripts/deps que já estavam lá são mantidos". A CLI agora
+  lista cada faixa substituída (`· typescript: ^5.4.0 → ~6.0.3`), e a regra está documentada.
+- **`lucide-react` não declarado no template quebrava as receitas no pnpm (#787).** As receitas
+  `admin-crud`, `live-trip`, `field-app-offline` e `example-management-app` importam
+  `lucide-react` do código do app; num scaffold da 0.101.0 instalado com `npx pnpm@9 install`, o
+  `tsc` reprova com `TS2307: Cannot find module 'lucide-react'`. O template passa a declarar
+  `"lucide-react": "^1.77.0"`, a faixa do SDK (mantida em dia pelo teste de faixas): no pnpm o
+  `tsc` passa e `pnpm why lucide-react` mostra uma cópia (1.88.0); no npm, `npm ls lucide-react`
+  mostra a cópia do SDK como `deduped`. A decisão de `docs/icons.md` ("não instale
+  `lucide-react`") foi revista: a regra que importa é **uma cópia, na faixa do SDK**, e o
+  `tempest doctor` já tratava a faixa igual como `info`.
+- **Receitas escreviam o guard como arrow anônima chamando hook (#788).** `auth-flow` e
+  `app-from-scratch` usavam `guard: () => useAuth.use.isAuthenticated()`. A causa da issue
+  estava errada: o `rules-of-hooks` **vê** hook dentro da arrow (`() => useSession()` reprova
+  com `called in function "guard"`); o que ele não reconhece é o seletor da store, cujo callee
+  é `isAuthenticated`. A receita passava no lint por acaso e reprovaria no primeiro `useCan()`.
+  As receitas usam agora `guard: function useSignedIn() { … }`, como o template, e um guard em
+  `test/scaffold-template.test.ts` reprova qualquer exemplo da doc com arrow chamando hook.
+- **`computeImageLuminance`, `isLuminanceAcceptable`, `LowLuminanceError`,
+  `LUMINANCE_SAMPLE_MAX_EDGE` e `useLiveLuminance` saem na raiz (#790).** Eles só existiam no
+  `/vision`. A issue dizia que importá-los de lá exige o `onnxruntime-web`; medido, isso valia até a
+  0.100.0 e **já não vale na 0.101.0**, porque o re-vendor lazy do ORT (#864) tirou o import
+  estático. Num consumidor limpo sem o peer (npm 11, `import { computeImageLuminance, …,
+useLiveLuminance } from "tempest-react-sdk/vision"`): com o tarball publicado da 0.100.0, o
+  esbuild (`--bundle --splitting --minify --loader:.css=empty`) sai 1 com 6 linhas citando
+  `onnxruntime-web`, o `vite build` 8 passa com 4 avisos e o Node cru com
+  `--import tempest-react-sdk/node-css-loader` falha; com o tarball da `main` em `e5662d4e`, os três
+  passam, e o webpack 5 também. O que continuava faltando era a garantia: o `/vision` só não alcança
+  o ORT enquanto o runtime vendorizado mantiver o `import()` dinâmico, e nenhum guard afirma isso
+  para ele. Os módulos mudaram de `src/vision/` para `src/capture/` (código do SDK, que nunca existiu
+  no upstream) e saem na raiz, que o `scripts/check-dist-guards.mjs` já reprova se alcançar qualquer
+  importador de `onnxruntime-web`. O `/vision` reexporta **os mesmos bindings**, então quem importa
+  dele não muda nada. Com o tarball deste branch, o import pela raiz passa no esbuild, no `vite
+build` e no Node cru sem o peer; o `smoke-imports.mjs` do tarball passa a exigir
+  `computeImageLuminance` e `useLiveLuminance` na raiz.
+- **`src/vision/public.ts` e `luminance.ts` não dizem mais "Do not hand-edit" (#791).** O banner
+  `@generated` não foi escrito à mão: o `scripts/vendor-vision.mjs` carimbava todo arquivo de
+  `src/vision` que não fosse teste nem `use-*`, inclusive os que o upstream não tem — e o `tempest
+doctor` pula arquivo com esse banner, então os dois saíam da análise. O script agora carimba só
+  os arquivos que ele mesmo copiou do upstream; o `public.ts` perdeu o banner e diz na docstring
+  que é do SDK. Novo `test/vision-ownership.test.ts` reprova o banner de volta nos arquivos do SDK
+  e em qualquer arquivo fora de `src/vision`.
+
 ### Alterado
 
 - **Mais textos padrão dos componentes passam pelo i18n, com tabela embutida em pt-BR e en**
@@ -22,7 +81,7 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
   todo app já via. Restam 87 literais em 18 pastas (auth, instalação PWA, `StorageUsage`,
   `Kanban`, `TimePicker`, `RangeSlider` e outros) e ~62 padrões fixos em **inglês** em 7
   componentes (`Calendar`, `DateRangePicker`, `Carousel`, `Lightbox`, `SignaturePad`, `Wizard`,
-  `AvatarGroup`), listados na issue de continuação.
+  `AvatarGroup`), listados no #878.
 - **A prop `locale` dos componentes com tabela própria passa a seguir o `I18nProvider` quando é
   omitida** (#746). `Chat`, `ChatComposer`, `AIChat`, `AIChatComposer`, `AIChatTurn`,
   `FilterBar`, `FilterPanel`, `Transfer`, `Tour`, `VideoPlayer`, `AudioPlayer`, `AudioRecorder`,
@@ -37,6 +96,13 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
   exportados da raiz como antes.
 
 ### Budgets
+
+- **#790, medido com `npm run build && npx size-limit --json` sobre a `main` em `e5662d4e` e
+  sobre este branch**, em bytes brotli: `ceiling: full barrel ESM` 186 697 → 187 243 (teto 186,8 →
+  187,3 kB) e `ceiling: full barrel CJS` 221 170 → 221 853 (teto 221,3 → 221,9 kB), pelos cinco
+  exports novos na raiz e seus tipos; `slice: AIChat` 11 384 → 11 410 (teto 11,4 → 11,45 KB) sem
+  código novo na fatia — a ordem dos módulos no barrel mudou e o minificador renomeou diferente,
+  como no #721. `slice: device capture` 5 741 → 5 740 (dentro).
 
 - **#746, medido com `npm run build && npx size-limit --json` sobre a `main` em `e5662d4` e sobre
   este branch**, bytes brotli: `slice: typical app` 13 378 → 13 519 (teto 13,5 → 13,6 kB);
@@ -53,6 +119,11 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
   componente da fatia (o `offline + PWA` ganha três tabelas: `OfflineIndicator`, `UpdatePrompt`,
   `SyncStatusBadge`). Separar o contexto do `I18nProvider` baixou o `typical app` de +159 para
   +141 B e o `Pix checkout` de +92 para +42 B.
+- **Tetos remedidos sobre a soma com a `main` em `77a0afb`** (`npm run build && npx size-limit --json`):
+  `ceiling: full barrel ESM` 188 653 B (teto 188,4 → 188,7 kB); `ceiling: full barrel CJS`
+  223 861 B (teto 223,5 → 223,9 kB); `slice: Chat` 11 509 B (teto 11,5 → 11,55 kB) e
+  `slice: AIChat` 11 549 B (teto 11,6 kB, dentro) — a ordem dos módulos mudou com os exports
+  novos da `main`, como no #721.
 
 ## [0.101.0] — 2026-12-05
 

@@ -20214,6 +20214,8 @@ export function ChatComDitado({ messages, onSend }: ChatProps) {
   sobrepõe, `formats` resolvidos pela interseção com o motor.
 - `useCameraStream` — a câmera crua, na raiz: abre, classifica o erro e libera no unmount,
   sem exigir o `onnxruntime-web`.
+- `computeImageLuminance`, `isLuminanceAcceptable`, `LowLuminanceError` e `useLiveLuminance`
+  — o brilho do frame, também na raiz e também sem o `onnxruntime-web`.
 - `useTorch` — a lanterna é constraint de track viva, não dispositivo; `supported` só vale
   depois do stream.
 - `useVideoRecorder` — mesmo motor do áudio: relógio que desconta pausa, `stop()` com todos
@@ -20228,8 +20230,8 @@ export function ChatComDitado({ messages, onSend }: ChatProps) {
 
 - [Áudio](./audio.md) — microfone, gravação de voz, WAV, saída de som
 - [Componentes utilitários](./components/utility.md) — o `QRCode`, que codifica
-- [Vision (ONNX)](./vision.md#usecamerastream-abrir-a-camera) — o `useCameraStream`, exportado
-  na raiz por este módulo e documentado junto da luminância
+- [Vision (ONNX)](./vision.md#usecamerastream-abrir-a-camera) — o `useCameraStream` e a luminância,
+  exportados na raiz por este módulo e documentados lá
 
 ---
 
@@ -25382,8 +25384,8 @@ O título sai "Filters" e o botão "Apply filters" sem `locale="en"` no `FilterP
     `Sparkline`, `PerfHud` e o "Todos"/"— Não definido —" do `Select` ainda têm o
     texto padrão fixo em pt-BR — passe as props de texto deles. `Calendar`,
     `DateRangePicker`, `Carousel`, `Lightbox`, `SignaturePad`, `Wizard` e
-    `AvatarGroup` têm o padrão fixo em **inglês**. A migração continua numa issue
-    própria. As mensagens do [`useDescribeApiError`](./http.md) já passavam pelo
+    `AvatarGroup` têm o padrão fixo em **inglês**. A migração continua no #878.
+    As mensagens do [`useDescribeApiError`](./http.md) já passavam pelo
     catálogo (`tempest.error.offline`, `tempest.error.validation`), mas sem tabela
     em inglês.
 
@@ -25500,14 +25502,10 @@ assim, incluindo nome que só existe em runtime:
     `"trash-2"`, não `"Trash2"`. Em dev, um nome errado sai no console com essa
     dica.
 
-## Não instale `lucide-react` você mesmo
+## `lucide-react`: uma cópia só, na faixa do SDK
 
-O `lucide-react` é **dependência direta do SDK** — instalar ele no seu app é o que
-cria problema, não o que resolve.
-
-```bash
-npm uninstall lucide-react
-```
+O `lucide-react` é **dependência direta do SDK**. O que importa não é se o seu app
+declara ou não — é que exista **uma cópia só**, na faixa que o SDK declara.
 
 !!! danger "Duas cópias de lucide = bytes duplicados e tabela de slug quebrada"
     Se o seu `package.json` declara `lucide-react` numa faixa diferente da do SDK,
@@ -25522,20 +25520,23 @@ npm uninstall lucide-react
        como `X is not exported by lucide-react` — apontando pra dentro do SDK, o
        que torna a causa difícil de achar.
 
-    A regra: **uma cópia só**, a que o SDK trouxe.
+    A regra: **uma cópia só**, na faixa do SDK.
 
-!!! info "Se você importa componentes do lucide direto"
+!!! info "O scaffold declara, na mesma faixa"
     Usando só `<Icon name="…" />`, não precisa declarar lucide em lugar nenhum.
 
-    Se você também escreve `import { Save } from "lucide-react"` no seu código, o
-    que acontece depende do gerenciador:
+    Mas as receitas escrevem `import { Save } from "lucide-react"` no código do app,
+    e importar o que não se declara só funciona por acaso:
 
     - **npm / yarn** — hoisting deixa a cópia do SDK visível na raiz do seu
-      `node_modules`, então o import resolve sem você declarar nada. É o caminho
-      recomendado.
-    - **pnpm** (isolamento estrito) — o app não vê dependência que não declarou,
-      então você **precisa** declarar. Nesse caso use **a mesma faixa do SDK**
-      (`"lucide-react": "^1.77.0"`) pra continuar existindo uma cópia só.
+      `node_modules`, então o import resolve mesmo sem declaração.
+    - **pnpm** (isolamento estrito) — o app não vê dependência que não declarou, e o
+      `tsc` reprova com `Cannot find module 'lucide-react'`.
+
+    Por isso o `package.json` que o `create-tempest-app` gera declara
+    `"lucide-react": "^1.77.0"` — **a mesma faixa do SDK**, que um teste do repo
+    mantém em dia. Faixa igual nos dois lados resolve para uma cópia só em qualquer
+    gerenciador; o `tempest doctor` mostra isso como `info`, não como aviso.
 
 !!! tip "Confirme que sobrou uma"
     ```bash
@@ -25543,7 +25544,7 @@ npm uninstall lucide-react
     ```
     Mais de uma linha na saída (ou uma cópia aninhada em
     `node_modules/tempest-react-sdk/node_modules/`) significa duas instâncias —
-    rode `npm dedupe`, e se persistir, remova a declaração do seu `package.json`.
+    rode `npm dedupe`, e se persistir, alinhe a faixa do seu `package.json` com a do SDK.
 
 ## Por que não `DynamicIcon` do lucide
 
@@ -32977,13 +32978,17 @@ export const routes = defineRoutes([
       {
         path: "dashboard",
         lazy: () => import("@/pages/Dashboard"),
-        guard: () => useAuth.use.isAuthenticated(),
+        guard: function useSignedIn() {
+          return useAuth.use.isAuthenticated();
+        },
         redirectTo: "/login",
       },
       {
         path: "produtos",
         lazy: () => import("@/pages/Products"),
-        guard: () => useAuth.use.isAuthenticated(),
+        guard: function useSignedIn() {
+          return useAuth.use.isAuthenticated();
+        },
         redirectTo: "/login",
         preserveFrom: true,
       },
@@ -33287,7 +33292,9 @@ export const routes = defineRoutes([
   { path: "login", element: <Login /> },
   {
     element: <PrivateLayout />,
-    guard: () => useAuth.use.isAuthenticated(),
+    guard: function useSignedIn() {
+      return useAuth.use.isAuthenticated();
+    },
     redirectTo: "/login",
     preserveFrom: true,
     children: [
@@ -33362,7 +33369,7 @@ chamada** e só grava a sessão quando tem as duas coisas. Assim o store nunca f
 
 ### O guard é reativo
 
-`guard: () => useAuth.use.isAuthenticated()` roda **dentro do render** da rota, então
+`guard: function useSignedIn() { … }` roda **dentro do render** da rota, então
 pode chamar hook. Isso faz o guard reagir: quando um 401 chama `logout()`, o
 `isAuthenticated` vira `false`, a rota re-renderiza e o redirect para `/login`
 acontece sozinho, de qualquer tela privada.
@@ -33373,6 +33380,16 @@ de uma vez: `/`, `/pedidos` e qualquer tela que você acrescentar ali.
 `preserveFrom: true` faz o redirect levar `state: { from: "/pedidos?status=pago" }`.
 Do outro lado, `useReturnTo("/pedidos")` lê esse valor e **só aceita caminho da mesma
 origem**. Sem ele, um `from` forjado viraria um open redirect.
+
+!!! note "Por que a função se chama `useSignedIn`"
+    Ela chama hook, então leva nome de hook. O ESLint **não** cobra isso aqui:
+    o `react-hooks/rules-of-hooks` só reconhece como hook um nome que começa com
+    `use`, e em `useAuth.use.isAuthenticated()` quem é chamado é `isAuthenticated`.
+    A arrow `() => useAuth.use.isAuthenticated()` passa no lint, mas no dia em que o
+    guard ganhar um hook que o ESLint reconhece (`useCan`, um `useSession` seu) a
+    mesma arrow reprova com `React Hook "useCan" is called in function "guard"`.
+    Com o nome `use…`, ela continua passando — é a forma do template e de
+    [Rotas](../routing.md).
 
 !!! warning "Leia o store por hook no guard, não por `getState()`"
     `guard: () => useAuth.getState().isAuthenticated` também compila, mas lê o valor
@@ -43472,7 +43489,16 @@ Nesse modo "diretório atual":
 
 - **Arquivos existentes são preservados** — a CLI pula cada um que já existe e **reporta** o que foi pulado, sem sobrescrever nada seu.
 - **Symlink no destino nunca é atravessado** — um `src -> ../outro-lugar` (comum em monorepo ou repositório clonado) é pulado e reportado inteiro, assim como um `package.json` que seja link: a CLI não escreve fora da pasta do projeto.
-- Um `package.json` existente tem os scripts e deps da Tempest **mesclados**: seu `name`/`version` e os scripts/deps que já estavam lá são mantidos, e o `tempest-react-sdk` é fixado na **própria versão do SDK** que está rodando o scaffold. Os `overrides` do template entram junto (um override que você já declara para o mesmo pacote vence): são eles que mantêm o `npm audit` limpo enquanto uma dependência de ferramenta ainda não publicou a correção.
+- Um `package.json` existente tem os scripts e deps da Tempest **mesclados**: seu `name`/`version` e os `scripts`/`dependencies` que já estavam lá são mantidos, e o `tempest-react-sdk` é fixado na **própria versão do SDK** que está rodando o scaffold. Os `overrides` do template entram junto (um override que você já declara para o mesmo pacote vence): são eles que mantêm o `npm audit` limpo enquanto uma dependência de ferramenta ainda não publicou a correção.
+- As **`devDependencies` vão no sentido contrário: a faixa do template vence** a sua. O `eslint.config.js`, o `.prettierrc.json` e o `tsconfig.json` gerados são escritos para a toolchain que o template declara (ESLint 10 flat config, o piso do `typescript-eslint` que limpa o `npm audit`, TypeScript `~6.0`); manter uma faixa mais velha deixaria o `npm run lint` e o `npm audit` reprovando num app que passa nos dois quando nasce do zero. A CLI **lista cada faixa substituída**, com o antes e o depois:
+
+    ```text
+    Replaced 2 devDependency range(s) with the template's:
+      · eslint: ^9.0.0 → ^10.15.0
+      · typescript: ^5.4.0 → ~6.0.3
+    ```
+
+    Se você precisa da sua versão, devolva a faixa no `package.json` depois do scaffold — e ajuste a config gerada para ela.
 
 !!! info "O `.env`"
     O `.env.example` declara `VITE_API_URL`, a base usada pelo cliente HTTP em `src/lib/api.ts`. Copie pra `.env` e ajuste pra apontar pro seu backend.
@@ -43487,14 +43513,18 @@ O `package.json` gerado vem com estes scripts:
 | `npm run build`     | `tsc --noEmit && vite build` — checa tipos e empacota     |
 | `npm run preview`   | `vite preview` — serve o build de produção                |
 | `npm run typecheck` | `tsc --noEmit` — só checagem de tipos                     |
-| `npm run lint`      | `eslint .` — ESLint 9 flat config (react-hooks + refresh) |
+| `npm run lint`      | `eslint .` — ESLint 10 flat config (react-hooks + refresh, imports ordenados) |
 | `npm run lint:fix`  | `eslint . --fix` — autocorrige o que dá                   |
+| `npm run format`    | `prettier --write .` — formata com o `.prettierrc.json` gerado (4 espaços; 2 em `.md`/`.json`) |
+| `npm run format:check` | `prettier --check .` — só confere a formatação         |
+
+O app nasce **verde** nas próprias ferramentas: `npm run lint` e `npm run format:check` passam sem nenhum ajuste, com e sem `--pwa`. O `test/scaffold-lint.test.ts` do SDK roda os dois sobre um scaffold novo a cada `make check`.
 
 ### Dependências que o app importa direto
 
-Além dos peers (`react`, `react-dom`, `react-router`), o `package.json` gerado declara `@tanstack/react-query`, `react-hook-form` e `zod`. Os três já vêm com o SDK, mas a documentação importa deles no código do app (`useQuery`, `useForm`, `z.object`), e importar o que não se declara só funciona por acaso: no npm e no yarn resolve pela cópia que o SDK deixa na raiz do `node_modules`; no **pnpm**, que só expõe o que o app declara, o `tsc` reprova com `Cannot find module`. A faixa declarada é **a mesma do SDK**, então qualquer gerenciador instala uma cópia só — o que importa para `@tanstack/react-query` e `react-hook-form`, que carregam contexto React. Ao atualizar o SDK, rode `npx tempest doctor`: ele avisa quando uma faixa do app ficou para trás e o npm aninhou uma segunda cópia.
+Além dos peers (`react`, `react-dom`, `react-router`), o `package.json` gerado declara `@tanstack/react-query`, `lucide-react`, `react-hook-form` e `zod`. Todos já vêm com o SDK, mas a documentação importa deles no código do app (`useQuery`, `import { Save } from "lucide-react"`, `useForm`, `z.object`), e importar o que não se declara só funciona por acaso: no npm e no yarn resolve pela cópia que o SDK deixa na raiz do `node_modules`; no **pnpm**, que só expõe o que o app declara, o `tsc` reprova com `Cannot find module`. A faixa declarada é **a mesma do SDK**, então qualquer gerenciador instala uma cópia só — o que importa para `@tanstack/react-query` e `react-hook-form`, que carregam contexto React. Ao atualizar o SDK, rode `npx tempest doctor`: ele avisa quando uma faixa do app ficou para trás e o npm aninhou uma segunda cópia.
 
-O `lucide-react` fica de fora de propósito — veja [Ícones](icons.md#nao-instale-lucide-react-voce-mesmo).
+Para o `lucide-react`, a faixa igual à do SDK é também o que mantém uma cópia só das tabelas de ícone — veja [Ícones](icons.md#lucide-react-uma-copia-so-na-faixa-do-sdk).
 
 ## Tour pelo que foi gerado
 
@@ -50276,6 +50306,9 @@ foque em **como** o guard lê o estado.
     `useAuth.getState().isAuthenticated` lê o valor uma vez e não assina — depois de
     um logout, a tela continuaria aberta até a próxima navegação. O nome
     `useSignedIn` não é enfeite: o ESLint só aceita hook dentro de função `use…`.
+    Ele não reconhece `useAuth.use.isAuthenticated()` como hook (quem é chamado é
+    `isAuthenticated`), então uma arrow anônima passaria hoje — e reprovaria no dia
+    em que o guard ganhasse um `useCan()`.
 
 ## Navegação programática
 
@@ -52183,10 +52216,12 @@ preste. O subpath `/vision` traz três primitivas de navegador pra isso: abrir a
 câmera, medir o brilho ao vivo e rejeitar capturas escuras demais. Elas são
 genéricas (não dependem de nenhum modelo).
 
-!!! tip "Só quer a câmera? Importe o `useCameraStream` da raiz"
-    O `useCameraStream` mora no módulo de [captura](./device-capture.md) e sai na raiz
-    (`import { useCameraStream } from "tempest-react-sdk"`). O `/vision` reexporta a
-    mesma função, mas importa o `onnxruntime-web` estaticamente: sem o peer instalado,
+!!! tip "Só quer a câmera ou o brilho? Importe da raiz"
+    As três primitivas moram no módulo de [captura](./device-capture.md) e saem na raiz:
+    `useCameraStream`, `computeImageLuminance`, `isLuminanceAcceptable`,
+    `LowLuminanceError`, `LUMINANCE_SAMPLE_MAX_EDGE` e `useLiveLuminance`
+    (`import { useCameraStream, useLiveLuminance } from "tempest-react-sdk"`). O `/vision`
+    reexporta as mesmas funções, mas importa o `onnxruntime-web` estaticamente: sem o peer instalado,
     o esbuild falha com `Could not resolve "onnxruntime-web"`, e o Node cru e o Vitest do
     app com `ERR_MODULE_NOT_FOUND`. Pela raiz nada disso acontece — um guard do build
     reprova se a raiz alcançar um módulo que importa o ONNX Runtime.
@@ -52303,7 +52338,7 @@ import {
   computeImageLuminance,
   isLuminanceAcceptable,
   LowLuminanceError,
-} from "tempest-react-sdk/vision";
+} from "tempest-react-sdk";
 
 const luminance = computeImageLuminance(videoOrImageOrCanvas); // 0..255
 if (!isLuminanceAcceptable(luminance, 70)) {
@@ -52343,7 +52378,7 @@ câmera está aberta), `useLiveLuminance` amostra o `<video>` num laço de
 `requestAnimationFrame`, reaproveitando um único canvas offscreen:
 
 ```tsx
-import { useCameraStream, useLiveLuminance, isLuminanceAcceptable } from "tempest-react-sdk/vision";
+import { useCameraStream, useLiveLuminance, isLuminanceAcceptable } from "tempest-react-sdk";
 
 function BrightnessGuardedCamera() {
   const { status, videoRef } = useCameraStream();

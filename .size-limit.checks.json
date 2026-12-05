@@ -737,7 +737,7 @@
   {
     "name": "ceiling: full barrel ESM (nobody imports this — tree-shaking is the real cost)",
     "path": "dist/tempest-react-sdk.js",
-    "limit": "188.4 kB",
+    "limit": "188.7 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -756,7 +756,7 @@
   {
     "name": "ceiling: full barrel CJS (no tree-shaking — worst case for require() consumers)",
     "path": "dist/tempest-react-sdk.cjs",
-    "limit": "223.5 kB",
+    "limit": "223.9 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -1025,7 +1025,7 @@
     "import": {
       "./dist/tempest-react-sdk.js": "{ Chat }"
     },
-    "limit": "11.5 KB",
+    "limit": "11.55 kB",
     "ignore": [
       "react",
       "react-dom",

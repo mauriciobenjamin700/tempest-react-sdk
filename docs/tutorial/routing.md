@@ -227,6 +227,9 @@ foque em **como** o guard lê o estado.
     `useAuth.getState().isAuthenticated` lê o valor uma vez e não assina — depois de
     um logout, a tela continuaria aberta até a próxima navegação. O nome
     `useSignedIn` não é enfeite: o ESLint só aceita hook dentro de função `use…`.
+    Ele não reconhece `useAuth.use.isAuthenticated()` como hook (quem é chamado é
+    `isAuthenticated`), então uma arrow anônima passaria hoje — e reprovaria no dia
+    em que o guard ganhasse um `useCan()`.
 
 ## Navegação programática
 

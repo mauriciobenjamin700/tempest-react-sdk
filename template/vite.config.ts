@@ -1,4 +1,9 @@
-import { createViteConfig, tempestCsp, tempestStyles, tempestThemeInit } from "tempest-react-sdk/vite";
+import {
+    createViteConfig,
+    tempestCsp,
+    tempestStyles,
+    tempestThemeInit,
+} from "tempest-react-sdk/vite";
 
 // One call wires `@vitejs/plugin-react`, the `@` → `src` alias and dev-server
 // defaults. Override anything (proxy, port, build target) inline.

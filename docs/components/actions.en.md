@@ -469,7 +469,7 @@ export function Filtros() {
 
 > **When to use**: the last barrier before an irreversible or costly action (delete, overwrite, cancel). Always with `variant="danger"` when destructive.
 
-A pre-built destructive prompt on top of [`Modal`](./overlay.md) (text + 2 buttons).
+A pre-built destructive prompt on top of [`Modal`](./overlay.md) (text + 2 buttons, or 1 with `hideCancel`).
 
 ```tsx
 import { useState } from "react";
@@ -516,6 +516,7 @@ export function ExcluirUsuario({
 | `variant`      | `"primary" \| "danger"`                                    | `"primary"`   |
 | `confirmIcon`  | `ReactNode` (becomes the confirm button's `leftIcon`)      | —             |
 | `loading`      | `boolean` (spinner on confirm + locks the dialog, see below) | `false`     |
+| `hideCancel`   | `boolean` (a single button, with initial focus — see below) | `false`     |
 | `onConfirm`    | `() => void \| Promise<void>`                              | —             |
 | `onCancel`     | `() => void`                                               | —             |
 
@@ -564,6 +565,47 @@ export function SignOut({ signOut }: { signOut: () => Promise<void> }) {
 
 !!! info "Default labels are Portuguese"
     `confirmLabel`/`cancelLabel` default to `"Confirmar"`/`"Cancelar"`. Pass explicit English strings in EN-locale apps.
+
+### Informative notice: a single button
+
+When there is no choice to make — "this medicine is in use and cannot be
+deleted" —, two buttons that both just close read as a question that is not
+there ("Close" next to "Got it"). With `hideCancel`, the footer shows the confirm
+button only, and it receives the focus on open: `Enter` already closes the
+notice. `Esc`, a backdrop click and the × still call `onCancel`, so pass the same
+close handler to both.
+
+```tsx
+import { useState } from "react";
+import { Button, ConfirmDialog } from "tempest-react-sdk";
+
+export function DeleteMedicine() {
+    const [notice, setNotice] = useState(false);
+
+    return (
+        <>
+            <Button variant="secondary" onClick={() => setNotice(true)}>
+                Delete medicine
+            </Button>
+            <ConfirmDialog
+                open={notice}
+                hideCancel
+                title="Cannot delete"
+                description="This medicine is used by a vaccination. Remove the vaccination first."
+                confirmLabel="Got it"
+                onConfirm={() => setNotice(false)}
+                onCancel={() => setNotice(false)}
+            />
+        </>
+    );
+}
+```
+
+!!! note "Initial focus changes only with `hideCancel`"
+    The two-button dialog still opens with focus on the first tab stop, the
+    header ×: focusing the confirm button of a destructive question would let a
+    distracted `Enter` delete. In the notice, the only button is the only answer,
+    and focus goes to it.
 
 ## `InstallButton`
 

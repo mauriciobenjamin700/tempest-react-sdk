@@ -188,7 +188,11 @@ describe("createOfflineSync coalesce", () => {
 
         expect(deliver).not.toHaveBeenCalled();
         expect(summary.held).toBe(2);
-        expect(await sync.pendingCount()).toBe(2);
+        /**
+         * Was `pendingCount()` toBe 2 until 0.101.0; since #770 a held entry is
+         * counted in `held`, not in what the current session has pending.
+         */
+        expect(sync.getState()).toMatchObject({ pending: 0, held: 2 });
     });
 
     it("skips a folded group another tab cleared while the run was delivering", async () => {

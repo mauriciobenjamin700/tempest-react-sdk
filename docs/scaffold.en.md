@@ -74,7 +74,16 @@ In this "current directory" mode:
 
 - **Existing files are left untouched** — the CLI skips each one that already exists and **reports** what it skipped, never overwriting anything of yours.
 - **A symlink in the destination is never followed** — a `src -> ../elsewhere` (common in a monorepo or a cloned repository) is skipped and reported whole, and so is a `package.json` that is a link: the CLI never writes outside the project folder.
-- An existing `package.json` has the Tempest scripts and deps **merged** in: your `name`/`version` and the scripts/deps already there are preserved, and `tempest-react-sdk` is pinned to the **SDK's own version** running the scaffold. The template's `overrides` come along too (an override you already declare for the same package wins): they are what keeps `npm audit` clean while a tooling dependency has not shipped its fix yet.
+- An existing `package.json` has the Tempest scripts and deps **merged** in: your `name`/`version` and the `scripts`/`dependencies` already there are preserved, and `tempest-react-sdk` is pinned to the **SDK's own version** running the scaffold. The template's `overrides` come along too (an override you already declare for the same package wins): they are what keeps `npm audit` clean while a tooling dependency has not shipped its fix yet.
+- **`devDependencies` go the other way: the template's range wins** over yours. The generated `eslint.config.js`, `.prettierrc.json` and `tsconfig.json` are written for the toolchain the template declares (ESLint 10 flat config, the `typescript-eslint` floor that keeps `npm audit` clean, TypeScript `~6.0`); keeping an older range would leave `npm run lint` and `npm audit` failing on an app that passes both when created from scratch. The CLI **lists every replaced range**, before and after:
+
+    ```text
+    Replaced 2 devDependency range(s) with the template's:
+      · eslint: ^9.0.0 → ^10.15.0
+      · typescript: ^5.4.0 → ~6.0.3
+    ```
+
+    If you need your version, put the range back in `package.json` after the scaffold — and adjust the generated config to it.
 
 !!! info "The `.env`"
     `.env.example` declares `VITE_API_URL`, the base used by the HTTP client in `src/lib/api.ts`. Copy it to `.env` and point it at your backend.
@@ -89,14 +98,18 @@ The generated `package.json` ships these scripts:
 | `npm run build`     | `tsc --noEmit && vite build` — type-check and bundle      |
 | `npm run preview`   | `vite preview` — serve the production build               |
 | `npm run typecheck` | `tsc --noEmit` — type-check only                          |
-| `npm run lint`      | `eslint .` — ESLint 9 flat config (react-hooks + refresh) |
+| `npm run lint`      | `eslint .` — ESLint 10 flat config (react-hooks + refresh, sorted imports) |
 | `npm run lint:fix`  | `eslint . --fix` — auto-fix what it can                   |
+| `npm run format`    | `prettier --write .` — format with the generated `.prettierrc.json` (4 spaces; 2 in `.md`/`.json`) |
+| `npm run format:check` | `prettier --check .` — only check the formatting       |
+
+The app starts **green** on its own tools: `npm run lint` and `npm run format:check` pass with no change, with and without `--pwa`. The SDK's `test/scaffold-lint.test.ts` runs both on a fresh scaffold on every `make check`.
 
 ### Dependencies the app imports directly
 
-Besides the peers (`react`, `react-dom`, `react-router`), the generated `package.json` declares `@tanstack/react-query`, `react-hook-form` and `zod`. All three already come with the SDK, but the docs import them from app code (`useQuery`, `useForm`, `z.object`), and importing what you do not declare only works by accident: npm and yarn resolve it through the copy the SDK leaves at the root of `node_modules`; **pnpm**, which only exposes what the app declares, fails `tsc` with `Cannot find module`. The declared range is **the SDK's own**, so every manager installs a single copy — which matters for `@tanstack/react-query` and `react-hook-form`, which carry React context. When you upgrade the SDK, run `npx tempest doctor`: it warns when one of the app's ranges fell behind and npm nested a second copy.
+Besides the peers (`react`, `react-dom`, `react-router`), the generated `package.json` declares `@tanstack/react-query`, `lucide-react`, `react-hook-form` and `zod`. All of them already come with the SDK, but the docs import them from app code (`useQuery`, `import { Save } from "lucide-react"`, `useForm`, `z.object`), and importing what you do not declare only works by accident: npm and yarn resolve it through the copy the SDK leaves at the root of `node_modules`; **pnpm**, which only exposes what the app declares, fails `tsc` with `Cannot find module`. The declared range is **the SDK's own**, so every manager installs a single copy — which matters for `@tanstack/react-query` and `react-hook-form`, which carry React context. When you upgrade the SDK, run `npx tempest doctor`: it warns when one of the app's ranges fell behind and npm nested a second copy.
 
-`lucide-react` is left out on purpose — see [Icons](icons.md#do-not-install-lucide-react-yourself).
+For `lucide-react`, matching the SDK's range is also what keeps a single copy of the icon tables — see [Icons](icons.md#lucide-react-one-copy-on-the-sdks-range).
 
 ## Tour of what gets generated
 

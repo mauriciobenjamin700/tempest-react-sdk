@@ -40,6 +40,12 @@ export interface ConfirmModalOptions {
     cancelLabel?: string;
     /** Render the confirm button in the danger variant. */
     danger?: boolean;
+    /**
+     * Informative notice: one button only (`confirmLabel`, e.g. "Entendi"), which
+     * takes the initial focus. Forwarded to {@link ConfirmDialog}'s `hideCancel`;
+     * `Escape`, the backdrop and the close button still call `onCancel`.
+     */
+    hideCancel?: boolean;
     /** Called when the user confirms. */
     onConfirm?: () => void | Promise<void>;
     /** Called when the user cancels or dismisses. */
@@ -202,6 +208,7 @@ function ConfirmModal({ entry, close }: ConfirmModalProps) {
             confirmLabel={options.confirmLabel}
             cancelLabel={options.cancelLabel}
             variant={options.danger ? "danger" : "primary"}
+            hideCancel={options.hideCancel}
             loading={loading}
             onConfirm={handleConfirm}
             onCancel={handleCancel}

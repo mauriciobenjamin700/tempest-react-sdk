@@ -1,6 +1,34 @@
 import Dexie, { type Collection, type IndexableType, type Table, type UpdateSpec } from "dexie";
 import { isQuotaExceededError, StorageFullError } from "./storage-full-error";
 
+/**
+ * Owner argument that reaches the records of **every** owner of a store with
+ * `ownerField`.
+ *
+ * A store with `ownerField` refuses a missing owner (`undefined`, `null` or
+ * `""`) on every scoped method — `list`, `listBy`, `count`, `countBy`,
+ * `clear`, `clearBy` and `updateMany` reject with a `TypeError`. Before
+ * 0.102.0 a missing owner silently meant "all owners": on a tablet shared by
+ * several technicians, `list(session?.userId)` read while nobody was signed in
+ * returned everybody's records, and `clear(session?.userId)` on logout wiped
+ * everybody's unsynced work (#780). Acting on every owner is now something the
+ * caller writes on purpose, with this constant.
+ *
+ * Ignored, like any owner, by a store without `ownerField`.
+ *
+ * @example
+ * await photos.clear(ALL_OWNERS); // wipe the device, every technician
+ */
+export const ALL_OWNERS: unique symbol = /* @__PURE__ */ Symbol.for(
+    "tempest-react-sdk.offline.all-owners",
+);
+
+/**
+ * Owner argument of the scoped {@link OfflineStore} methods: one owner's id, or
+ * {@link ALL_OWNERS} for every owner.
+ */
+export type OwnerScope = string | typeof ALL_OWNERS;
+
 export interface OfflineStoreConfig<TItem> {
     /** IndexedDB database name. */
     databaseName: string;
@@ -20,6 +48,11 @@ export interface OfflineStoreConfig<TItem> {
      * Optional owner scoping. When set, every read/write method honors the
      * `owner` argument and persists it on each record (e.g. multi-tenant
      * notifications keyed by `user_id`).
+     *
+     * Fail-closed: with `ownerField`, the scoped methods (`list`, `listBy`,
+     * `count`, `countBy`, `clear`, `clearBy`, `updateMany`) reject a missing
+     * owner with a `TypeError` instead of reaching every owner's records; pass
+     * {@link ALL_OWNERS} to mean every owner.
      */
     ownerField?: keyof TItem & string;
 }
@@ -40,10 +73,16 @@ export interface ListOptions<TItem> {
 /**
  * Typed surface over one IndexedDB table.
  *
- * Every write (`put`, `bulkPut`, `update`, `updateMany`, `delete`, `clear`)
- * rejects with {@link StorageFullError} when the browser refuses it for lack of
- * space; any other error passes through unchanged. `raw` and `db` are Dexie
- * itself and are not converted.
+ * Every write (`put`, `bulkPut`, `update`, `updateMany`, `delete`, `clear`,
+ * `clearBy`) rejects with {@link StorageFullError} when the browser refuses it
+ * for lack of space; any other error passes through unchanged. `raw` and `db`
+ * are Dexie itself and are not converted.
+ *
+ * With `ownerField`, every method taking an {@link OwnerScope} rejects with a
+ * `TypeError` when the owner is missing (`undefined`, `null`, `""`): pass the
+ * signed-in user's id, or {@link ALL_OWNERS} to act on every owner on purpose.
+ * `get`, `update` and `delete` address one record by primary key and are not
+ * owner-scoped.
  */
 export interface OfflineStore<TItem, TKey extends string | number> {
     /** Insert or replace a record. */
@@ -52,8 +91,15 @@ export interface OfflineStore<TItem, TKey extends string | number> {
     bulkPut: (items: TItem[], owner?: string) => Promise<TKey>;
     /** Fetch one record by its primary key. */
     get: (key: TKey) => Promise<TItem | undefined>;
-    /** List records, optionally scoped to `owner` when `ownerField` is configured. */
-    list: (owner?: string, options?: ListOptions<TItem>) => Promise<TItem[]>;
+    /**
+     * List records, scoped to `owner` when `ownerField` is configured.
+     *
+     * @param owner - Owner to scope to, or {@link ALL_OWNERS}; required with
+     *   `ownerField` (a missing one rejects with `TypeError`), ignored without.
+     * @param options - Ordering, paging and an extra predicate.
+     * @returns The records; `[]` when none match.
+     */
+    list: (owner?: OwnerScope, options?: ListOptions<TItem>) => Promise<TItem[]>;
     /**
      * List the records whose `index` equals `value`, through the IndexedDB index
      * rather than a scan, and still scoped to `owner` when `ownerField` is set.
@@ -68,26 +114,84 @@ export interface OfflineStore<TItem, TKey extends string | number> {
      * @param index - A property declared as an index in the store's `indexes`;
      *   an undeclared one rejects with Dexie's `SchemaError`.
      * @param value - The value the index must equal.
-     * @param owner - Owner to scope to; ignored when `ownerField` is not set.
+     * @param owner - Owner to scope to, or {@link ALL_OWNERS}; required with
+     *   `ownerField` (a missing one rejects with `TypeError`), ignored without.
      * @param options - Ordering, paging and an extra predicate, as in `list`.
      * @returns The matching records; `[]` when none match.
      */
     listBy: <TIndex extends keyof TItem & string>(
         index: TIndex,
         value: TItem[TIndex],
-        owner?: string,
+        owner?: OwnerScope,
         options?: ListOptions<TItem>,
     ) => Promise<TItem[]>;
+    /**
+     * Count the records whose `index` equals `value`, through the index and
+     * scoped to `owner` like {@link OfflineStore.listBy}.
+     *
+     * The other ways to get this number either read every record of the owner
+     * (`(await list(owner, { filter })).length`) or drop the owner scope
+     * (`raw.where(index).equals(value).count()`), which counts another user's
+     * records on a shared device.
+     *
+     * @param index - A property declared as an index in the store's `indexes`;
+     *   an undeclared one rejects with Dexie's `SchemaError`.
+     * @param value - The value the index must equal.
+     * @param owner - Owner to scope to, or {@link ALL_OWNERS}; required with
+     *   `ownerField` (a missing one rejects with `TypeError`), ignored without.
+     * @returns How many records match; `0` when none do.
+     */
+    countBy: <TIndex extends keyof TItem & string>(
+        index: TIndex,
+        value: TItem[TIndex],
+        owner?: OwnerScope,
+    ) => Promise<number>;
+    /**
+     * Delete the records whose `index` equals `value`, through the index and
+     * scoped to `owner` like {@link OfflineStore.listBy} — e.g. one technician's
+     * photos of a visit once they synced, leaving the other technicians' photos
+     * of the same visit alone.
+     *
+     * @param index - A property declared as an index in the store's `indexes`;
+     *   an undeclared one rejects with Dexie's `SchemaError`.
+     * @param value - The value the index must equal.
+     * @param owner - Owner to scope to, or {@link ALL_OWNERS}; required with
+     *   `ownerField` (a missing one rejects with `TypeError`), ignored without.
+     * @returns How many records were deleted.
+     */
+    clearBy: <TIndex extends keyof TItem & string>(
+        index: TIndex,
+        value: TItem[TIndex],
+        owner?: OwnerScope,
+    ) => Promise<number>;
     /** Partial update by primary key. Returns the number of records changed. */
     update: (key: TKey, changes: Partial<TItem>) => Promise<number>;
-    /** Apply a modification to every record matching `owner`. */
-    updateMany: (owner: string | undefined, changes: Partial<TItem>) => Promise<number>;
+    /**
+     * Apply a modification to every record of `owner`.
+     *
+     * @param owner - Owner to scope to, or {@link ALL_OWNERS}; required with
+     *   `ownerField` (a missing one rejects with `TypeError`), ignored without.
+     * @param changes - The properties to set.
+     * @returns How many records changed.
+     */
+    updateMany: (owner: OwnerScope | undefined, changes: Partial<TItem>) => Promise<number>;
     /** Delete one record by primary key. */
     delete: (key: TKey) => Promise<void>;
-    /** Delete every record matching `owner` (or the entire table when no scope is set). */
-    clear: (owner?: string) => Promise<void>;
-    /** Count records, optionally scoped to `owner`. */
-    count: (owner?: string) => Promise<number>;
+    /**
+     * Delete every record of `owner`, or the entire table without `ownerField`.
+     *
+     * @param owner - Owner to scope to, or {@link ALL_OWNERS}; required with
+     *   `ownerField` (a missing one rejects with `TypeError`), ignored without.
+     */
+    clear: (owner?: OwnerScope) => Promise<void>;
+    /**
+     * Count the records of `owner`, or of the entire table without `ownerField`.
+     *
+     * @param owner - Owner to scope to, or {@link ALL_OWNERS}; required with
+     *   `ownerField` (a missing one rejects with `TypeError`), ignored without.
+     * @returns How many records there are.
+     */
+    count: (owner?: OwnerScope) => Promise<number>;
     /** Raw Dexie table for advanced queries. */
     raw: Table<TItem, TKey>;
     /** Underlying Dexie instance. */
@@ -180,24 +284,50 @@ export function buildStore<TItem, TKey extends string | number = string>(
         return items;
     }
 
-    function list(owner?: string, options: ListOptions<TItem> = {}): Promise<TItem[]> {
-        const base =
-            ownerField && owner ? table.where(ownerField).equals(owner) : table.toCollection();
-        return read(base, options);
+    /**
+     * Resolve the owner argument of a scoped method, failing closed.
+     *
+     * @param method - The method name, for the error message.
+     * @param owner - What the caller passed.
+     * @returns The owner to filter by, or `null` for every record (no
+     *   `ownerField`, or {@link ALL_OWNERS}).
+     * @throws TypeError when the store has `ownerField` and `owner` is missing
+     *   (`undefined`, `null`, `""` or any non-string), since reaching every
+     *   owner by omission is the shared-device leak of #780.
+     */
+    function scopeOf(method: string, owner: OwnerScope | null | undefined): string | null {
+        if (!ownerField || owner === ALL_OWNERS) return null;
+        if (typeof owner === "string" && owner !== "") return owner;
+        throw new TypeError(
+            `OfflineStore.${method}: owner ${JSON.stringify(owner)} for "${ownerField}"; pass a user id, or ALL_OWNERS for every owner`,
+        );
     }
 
-    function listBy<TIndex extends keyof TItem & string>(
-        index: TIndex,
-        value: TItem[TIndex],
-        owner?: string,
-        options: ListOptions<TItem> = {},
-    ): Promise<TItem[]> {
+    /**
+     * The records of one owner, through the owner index.
+     *
+     * @param owner - The scope resolved by `scopeOf`.
+     * @returns The collection; the whole table for `null`.
+     */
+    function ofOwner(owner: string | null): Collection<TItem, TKey> {
+        return owner === null || !ownerField
+            ? table.toCollection()
+            : table.where(ownerField).equals(owner);
+    }
+
+    /**
+     * The records whose `index` equals `value`, through that index, with the
+     * owner check applied to the hits.
+     *
+     * @param index - The indexed property.
+     * @param value - The value it must equal.
+     * @param owner - The scope resolved by `scopeOf`.
+     * @returns The collection.
+     */
+    function byIndex(index: string, value: unknown, owner: string | null): Collection<TItem, TKey> {
         const hits = table.where(index).equals(value as IndexableType);
-        const base =
-            ownerField && owner
-                ? hits.filter((item) => (item as Record<string, unknown>)[ownerField] === owner)
-                : hits;
-        return read(base, options);
+        if (owner === null || !ownerField) return hits;
+        return hits.filter((item) => (item as Record<string, unknown>)[ownerField] === owner);
     }
 
     /**
@@ -228,32 +358,28 @@ export function buildStore<TItem, TKey extends string | number = string>(
                 () => table.bulkPut(items.map((item) => withOwner(item, owner))) as Promise<TKey>,
             ),
         get: (key) => table.get(key),
-        list,
-        listBy,
-        update: (key, changes) => guarded(() => table.update(key, changes as UpdateSpec<TItem>)),
-        updateMany: (owner, changes) =>
-            guarded(() => {
-                const spec = changes as UpdateSpec<TItem>;
-                if (ownerField && owner) {
-                    return table.where(ownerField).equals(owner).modify(spec);
-                }
-                return table.toCollection().modify(spec);
-            }),
-        delete: (key) => guarded(() => table.delete(key)),
-        clear: (owner) =>
-            guarded(async () => {
-                if (ownerField && owner) {
-                    await table.where(ownerField).equals(owner).delete();
-                    return;
-                }
-                await table.clear();
-            }),
-        count: (owner) => {
-            if (ownerField && owner) {
-                return table.where(ownerField).equals(owner).count();
-            }
-            return table.count();
+        list: async (owner, options = {}) => read(ofOwner(scopeOf("list", owner)), options),
+        listBy: async (index, value, owner, options = {}) =>
+            read(byIndex(index, value, scopeOf("listBy", owner)), options),
+        countBy: async (index, value, owner) =>
+            byIndex(index, value, scopeOf("countBy", owner)).count(),
+        clearBy: async (index, value, owner) => {
+            const collection = byIndex(index, value, scopeOf("clearBy", owner));
+            return guarded(() => collection.delete());
         },
+        update: (key, changes) => guarded(() => table.update(key, changes as UpdateSpec<TItem>)),
+        updateMany: async (owner, changes) => {
+            const collection = ofOwner(scopeOf("updateMany", owner));
+            return guarded(() => collection.modify(changes as UpdateSpec<TItem>));
+        },
+        delete: (key) => guarded(() => table.delete(key)),
+        clear: async (owner) => {
+            const scope = scopeOf("clear", owner);
+            await guarded<unknown>(() =>
+                scope === null ? table.clear() : ofOwner(scope).delete(),
+            );
+        },
+        count: async (owner) => ofOwner(scopeOf("count", owner)).count(),
         raw: table,
         db,
     };

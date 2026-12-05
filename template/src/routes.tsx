@@ -14,8 +14,12 @@ import { useAuth } from "@/stores/auth";
  * hook: that subscribes the route, and a logout (the button, or a `401` from
  * `@/lib/api`) redirects to `/login` from whatever protected screen is open.
  * `useAuth.getState()` would read the value once and leave the screen up until
- * the next navigation. The function is named `use…` because
- * `react-hooks/rules-of-hooks` only accepts a hook inside one.
+ * the next navigation. The function is named `use…` because it calls a hook.
+ * `react-hooks/rules-of-hooks` does not flag an anonymous arrow here, since it
+ * only recognizes `use`-prefixed callees and the one called is
+ * `isAuthenticated`; but the day the guard gains a hook it does recognize
+ * (`useCan`, a `useSession` of your own), an arrow fails the lint and this
+ * named form keeps passing.
  */
 export const routes = defineRoutes([
     {

@@ -74,7 +74,16 @@ Nesse modo "diretório atual":
 
 - **Arquivos existentes são preservados** — a CLI pula cada um que já existe e **reporta** o que foi pulado, sem sobrescrever nada seu.
 - **Symlink no destino nunca é atravessado** — um `src -> ../outro-lugar` (comum em monorepo ou repositório clonado) é pulado e reportado inteiro, assim como um `package.json` que seja link: a CLI não escreve fora da pasta do projeto.
-- Um `package.json` existente tem os scripts e deps da Tempest **mesclados**: seu `name`/`version` e os scripts/deps que já estavam lá são mantidos, e o `tempest-react-sdk` é fixado na **própria versão do SDK** que está rodando o scaffold. Os `overrides` do template entram junto (um override que você já declara para o mesmo pacote vence): são eles que mantêm o `npm audit` limpo enquanto uma dependência de ferramenta ainda não publicou a correção.
+- Um `package.json` existente tem os scripts e deps da Tempest **mesclados**: seu `name`/`version` e os `scripts`/`dependencies` que já estavam lá são mantidos, e o `tempest-react-sdk` é fixado na **própria versão do SDK** que está rodando o scaffold. Os `overrides` do template entram junto (um override que você já declara para o mesmo pacote vence): são eles que mantêm o `npm audit` limpo enquanto uma dependência de ferramenta ainda não publicou a correção.
+- As **`devDependencies` vão no sentido contrário: a faixa do template vence** a sua. O `eslint.config.js`, o `.prettierrc.json` e o `tsconfig.json` gerados são escritos para a toolchain que o template declara (ESLint 10 flat config, o piso do `typescript-eslint` que limpa o `npm audit`, TypeScript `~6.0`); manter uma faixa mais velha deixaria o `npm run lint` e o `npm audit` reprovando num app que passa nos dois quando nasce do zero. A CLI **lista cada faixa substituída**, com o antes e o depois:
+
+    ```text
+    Replaced 2 devDependency range(s) with the template's:
+      · eslint: ^9.0.0 → ^10.15.0
+      · typescript: ^5.4.0 → ~6.0.3
+    ```
+
+    Se você precisa da sua versão, devolva a faixa no `package.json` depois do scaffold — e ajuste a config gerada para ela.
 
 !!! info "O `.env`"
     O `.env.example` declara `VITE_API_URL`, a base usada pelo cliente HTTP em `src/lib/api.ts`. Copie pra `.env` e ajuste pra apontar pro seu backend.
@@ -89,14 +98,18 @@ O `package.json` gerado vem com estes scripts:
 | `npm run build`     | `tsc --noEmit && vite build` — checa tipos e empacota     |
 | `npm run preview`   | `vite preview` — serve o build de produção                |
 | `npm run typecheck` | `tsc --noEmit` — só checagem de tipos                     |
-| `npm run lint`      | `eslint .` — ESLint 9 flat config (react-hooks + refresh) |
+| `npm run lint`      | `eslint .` — ESLint 10 flat config (react-hooks + refresh, imports ordenados) |
 | `npm run lint:fix`  | `eslint . --fix` — autocorrige o que dá                   |
+| `npm run format`    | `prettier --write .` — formata com o `.prettierrc.json` gerado (4 espaços; 2 em `.md`/`.json`) |
+| `npm run format:check` | `prettier --check .` — só confere a formatação         |
+
+O app nasce **verde** nas próprias ferramentas: `npm run lint` e `npm run format:check` passam sem nenhum ajuste, com e sem `--pwa`. O `test/scaffold-lint.test.ts` do SDK roda os dois sobre um scaffold novo a cada `make check`.
 
 ### Dependências que o app importa direto
 
-Além dos peers (`react`, `react-dom`, `react-router`), o `package.json` gerado declara `@tanstack/react-query`, `react-hook-form` e `zod`. Os três já vêm com o SDK, mas a documentação importa deles no código do app (`useQuery`, `useForm`, `z.object`), e importar o que não se declara só funciona por acaso: no npm e no yarn resolve pela cópia que o SDK deixa na raiz do `node_modules`; no **pnpm**, que só expõe o que o app declara, o `tsc` reprova com `Cannot find module`. A faixa declarada é **a mesma do SDK**, então qualquer gerenciador instala uma cópia só — o que importa para `@tanstack/react-query` e `react-hook-form`, que carregam contexto React. Ao atualizar o SDK, rode `npx tempest doctor`: ele avisa quando uma faixa do app ficou para trás e o npm aninhou uma segunda cópia.
+Além dos peers (`react`, `react-dom`, `react-router`), o `package.json` gerado declara `@tanstack/react-query`, `lucide-react`, `react-hook-form` e `zod`. Todos já vêm com o SDK, mas a documentação importa deles no código do app (`useQuery`, `import { Save } from "lucide-react"`, `useForm`, `z.object`), e importar o que não se declara só funciona por acaso: no npm e no yarn resolve pela cópia que o SDK deixa na raiz do `node_modules`; no **pnpm**, que só expõe o que o app declara, o `tsc` reprova com `Cannot find module`. A faixa declarada é **a mesma do SDK**, então qualquer gerenciador instala uma cópia só — o que importa para `@tanstack/react-query` e `react-hook-form`, que carregam contexto React. Ao atualizar o SDK, rode `npx tempest doctor`: ele avisa quando uma faixa do app ficou para trás e o npm aninhou uma segunda cópia.
 
-O `lucide-react` fica de fora de propósito — veja [Ícones](icons.md#nao-instale-lucide-react-voce-mesmo).
+Para o `lucide-react`, a faixa igual à do SDK é também o que mantém uma cópia só das tabelas de ícone — veja [Ícones](icons.md#lucide-react-uma-copia-so-na-faixa-do-sdk).
 
 ## Tour pelo que foi gerado
 

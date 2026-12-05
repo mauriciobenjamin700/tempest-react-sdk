@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+    Button,
     Card,
     Stat,
     Tag,
@@ -45,6 +46,7 @@ const longText =
 export function DataDisplaySection() {
     const [showTag, setShowTag] = useState(true);
     const [showBanner, setShowBanner] = useState(true);
+    const [opened, setOpened] = useState(0);
 
     return (
         <section className="gallery-section" id="data-display">
@@ -130,6 +132,60 @@ export function DataDisplaySection() {
                                 { id: "b", title: "Praça Central", marker: "primary" },
                             ]}
                         />
+                    </Card>
+                </div>
+            </Example>
+
+            <Example
+                title="Card — header com ação"
+                id="ex-card-header-action"
+                note="A ação fica na primeira linha, alinhada à direita, e o título longo quebra o próprio texto. Só ações largas demais para deixar ao título o piso de 8rem descem para baixo dele. Com interactive, o card inteiro é um botão: Tab foca, Enter e Espaço acionam."
+                code={`<Card title="Ocorrências clínicas (1)" actions={<Button size="sm">Adicionar</Button>}>
+  Nenhuma ocorrência aberta.
+</Card>
+
+<Card
+  title="Pesagens e escore de condição corporal (12)"
+  actions={<Button size="sm">Adicionar</Button>}
+>
+  Última pesagem: 42 kg.
+</Card>
+
+<Card interactive onClick={() => navigate("/animais/123")}>
+  Abrir ficha do animal
+</Card>`}
+            >
+                <div className="gallery-stack" data-testid="card-header-action">
+                    <Card
+                        title="Ocorrências clínicas (1)"
+                        actions={<Button size="sm">Adicionar</Button>}
+                    >
+                        Nenhuma ocorrência aberta.
+                    </Card>
+                    <Card
+                        title="Pesagens e escore de condição corporal (12)"
+                        actions={<Button size="sm">Adicionar</Button>}
+                    >
+                        Última pesagem: 42 kg.
+                    </Card>
+                    <Card
+                        title="Relatório consolidado"
+                        actions={
+                            <>
+                                <Button size="sm" variant="secondary">
+                                    Exportar CSV
+                                </Button>
+                                <Button size="sm" variant="secondary">
+                                    Exportar PDF
+                                </Button>
+                                <Button size="sm">Compartilhar</Button>
+                            </>
+                        }
+                    >
+                        Três ações não cabem ao lado do título em 390 px e descem para baixo dele.
+                    </Card>
+                    <Card interactive onClick={() => setOpened((count) => count + 1)}>
+                        Abrir ficha do animal (acionado {opened}×)
                     </Card>
                 </div>
             </Example>

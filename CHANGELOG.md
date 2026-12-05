@@ -39,6 +39,15 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 - **Doc do `Tabs`**: a tabela listava um prop `defaultValue` que não existe, e a seção de A11y
   dizia que as setas ←→ trocam de aba, o que o componente não faz.
 
+### Budgets
+
+- **#819/#789/#773, medido com `npm run build && npx size-limit --json` sobre a `main` em
+  `e5662d4` e sobre este branch**, bytes brotli: `ceiling: full barrel ESM` 186 697 → 187 128
+  (+431 B, teto 186,8 → 187,3 kB); `ceiling: full barrel CJS` 221 170 → 221 641 (+471 B, teto
+  221,3 → 221,8 kB). Os bytes são a rolagem e as bordas do `Tabs` e a regra de `accept` no
+  `Dropzone`. `styles.css` 33 995 → 34 049 (+54 B, teto 34,1 kB mantido); nenhuma fatia
+  variou mais que 78 B.
+
 ## [0.101.0] — 2026-12-05
 
 ### Alterado

@@ -1146,9 +1146,26 @@ export function createResumableUpload(options: ResumableUploadOptions): Resumabl
      * mid-upload does not orphan the record: the next reload, with the new
      * token, still resumes it. With `getPrincipal` the stamp cannot drift —
      * {@link assertCurrentOwner} stops the run first.
+     *
+     * Written only over this run's own record — the one carrying its
+     * `Idempotency-Key`, which the run stored itself before creating or
+     * adopted when it attached. A handle bound to a bare token getter cannot
+     * tell a refresh from another account's sign-in, and up to 0.101.0 it
+     * wrote over whatever sat under the key: once B's run of the same file had
+     * replaced the record, A's next chunk put A's upload URL back, stamped
+     * with **B's** token, and B's next handle adopted A's upload; a record a
+     * completed run or a discard had forgotten came back the same way
+     * (security audit run-18, #782). A record that is not this run's — or no
+     * record — means someone else decided what lives under the key, so the
+     * run keeps uploading and stops writing. The read and the write are two
+     * storage calls; a write landing between them is not caught.
      */
     async function persist(): Promise<void> {
         if (!storage || !url || !idempotencyKey) return;
+        assertCurrentOwner();
+        const runKey = idempotencyKey;
+        const stored = await storage.get(key);
+        if (stored?.idempotencyKey !== runKey) return;
         assertCurrentOwner();
         owner = currentOwner();
         await storage.set(key, {
@@ -1363,6 +1380,12 @@ export function createResumableUpload(options: ResumableUploadOptions): Resumabl
      * earn a retry the shared policy would refuse and `404`/`410` lose one it
      * would have granted.
      *
+     * A completed run forgets only its own record (same `Idempotency-Key`,
+     * through `storage.deleteIf` when the storage has it). Up to 0.101.0 it
+     * deleted whatever sat under the key, which after an account switch a
+     * token-bound handle cannot see is the next account's resume record of the
+     * same file (security audit run-18, #782).
+     *
      * @returns The result, or `null` when `pause`/`abort` stopped the run.
      */
     async function run(): Promise<ResumableUploadResult | null> {
@@ -1401,7 +1424,8 @@ export function createResumableUpload(options: ResumableUploadOptions): Resumabl
         }
 
         setState("done");
-        if (storage) await storage.delete(key);
+        const runKey = idempotencyKey;
+        await forgetRecordIf((record) => record.idempotencyKey === runKey);
         return { url: target, size: file.size };
     }
 

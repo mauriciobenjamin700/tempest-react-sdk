@@ -159,7 +159,7 @@
     "import": {
       "./dist/tempest-react-sdk.js": "{ createDeviceFacts }"
     },
-    "limit": "1.26 KB",
+    "limit": "1.28 KB",
     "ignore": [
       "react",
       "react-dom",
@@ -535,7 +535,7 @@
     "import": {
       "./dist/tempest-react-sdk.js": "{ createResumableUpload, createLocalUploadStorage, uploadFingerprint }"
     },
-    "limit": "5.42 kB",
+    "limit": "5.43 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -737,7 +737,7 @@
   {
     "name": "ceiling: full barrel ESM (nobody imports this — tree-shaking is the real cost)",
     "path": "dist/tempest-react-sdk.js",
-    "limit": "188.2 kB",
+    "limit": "188.3 kB",
     "ignore": [
       "react",
       "react-dom",

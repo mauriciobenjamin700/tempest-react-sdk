@@ -6,6 +6,38 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Corrigido
 
+- **O app gerado pelo `create-tempest-app` reprovava nas próprias ferramentas (#771).** Medido
+  sobre a 0.101.0 com `npm install` real em cada scaffold: com `--pwa`, `npm run lint` dava 4
+  erros de `simple-import-sort` (`src/main.tsx`, `src/pages/Dashboard.tsx`, `src/pwa.tsx`,
+  `vite.sw.config.ts` — o ESLint do repo ignora `template-pwa/`, então nada os ordenava); e
+  `npx prettier --check .` reprovava 12 arquivos no app base e 18 no PWA, porque o
+  `.prettierrc.json` gerado dizia `tabWidth: 2` sobre arquivos escritos com 4 espaços. O
+  `.prettierrc.json` passa a 4 espaços (2 em `*.md`/`*.json`, como o do repo), os imports do
+  overlay PWA foram ordenados e dois arquivos que estouravam `printWidth` reformatados. Depois:
+  0 erro de lint e `All matched files use Prettier code style!` nos dois modos, e `npm run build`
+  verde. O template ganha o script `format:check`, e `test/scaffold-lint.test.ts` roda ESLint
+  (`--max-warnings 0`) e `prettier --check .` sobre um scaffold novo, com e sem `--pwa`.
+- **O merge do scaffold trocava as `devDependencies` do projeto sem avisar (#786).** Em
+  `create-tempest-app .` a faixa do template vence a do projeto em `devDependencies` (a config
+  gerada é escrita para ESLint 10, o piso do `typescript-eslint` e TypeScript `~6.0`), e o
+  `docs/scaffold.md` dizia que "os scripts/deps que já estavam lá são mantidos". A CLI agora
+  lista cada faixa substituída (`· typescript: ^5.4.0 → ~6.0.3`), e a regra está documentada.
+- **`lucide-react` não declarado no template quebrava as receitas no pnpm (#787).** As receitas
+  `admin-crud`, `live-trip`, `field-app-offline` e `example-management-app` importam
+  `lucide-react` do código do app; num scaffold da 0.101.0 instalado com `npx pnpm@9 install`, o
+  `tsc` reprova com `TS2307: Cannot find module 'lucide-react'`. O template passa a declarar
+  `"lucide-react": "^1.77.0"`, a faixa do SDK (mantida em dia pelo teste de faixas): no pnpm o
+  `tsc` passa e `pnpm why lucide-react` mostra uma cópia (1.88.0); no npm, `npm ls lucide-react`
+  mostra a cópia do SDK como `deduped`. A decisão de `docs/icons.md` ("não instale
+  `lucide-react`") foi revista: a regra que importa é **uma cópia, na faixa do SDK**, e o
+  `tempest doctor` já tratava a faixa igual como `info`.
+- **Receitas escreviam o guard como arrow anônima chamando hook (#788).** `auth-flow` e
+  `app-from-scratch` usavam `guard: () => useAuth.use.isAuthenticated()`. A causa da issue
+  estava errada: o `rules-of-hooks` **vê** hook dentro da arrow (`() => useSession()` reprova
+  com `called in function "guard"`); o que ele não reconhece é o seletor da store, cujo callee
+  é `isAuthenticated`. A receita passava no lint por acaso e reprovaria no primeiro `useCan()`.
+  As receitas usam agora `guard: function useSignedIn() { … }`, como o template, e um guard em
+  `test/scaffold-template.test.ts` reprova qualquer exemplo da doc com arrow chamando hook.
 - **`computeImageLuminance`, `isLuminanceAcceptable`, `LowLuminanceError`,
   `LUMINANCE_SAMPLE_MAX_EDGE` e `useLiveLuminance` saem na raiz (#790).** Eles só existiam no
   `/vision`. A issue dizia que importá-los de lá exige o `onnxruntime-web`; medido, isso valia até a

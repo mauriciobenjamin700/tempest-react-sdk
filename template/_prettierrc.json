@@ -1,9 +1,15 @@
 {
   "semi": true,
   "singleQuote": false,
-  "tabWidth": 2,
+  "tabWidth": 4,
   "printWidth": 100,
   "trailingComma": "all",
   "arrowParens": "always",
-  "endOfLine": "lf"
+  "endOfLine": "lf",
+  "overrides": [
+    {
+      "files": ["*.md", "*.json"],
+      "options": { "tabWidth": 2 }
+    }
+  ]
 }

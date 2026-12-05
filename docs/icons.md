@@ -53,14 +53,10 @@ assim, incluindo nome que só existe em runtime:
     `"trash-2"`, não `"Trash2"`. Em dev, um nome errado sai no console com essa
     dica.
 
-## Não instale `lucide-react` você mesmo
+## `lucide-react`: uma cópia só, na faixa do SDK
 
-O `lucide-react` é **dependência direta do SDK** — instalar ele no seu app é o que
-cria problema, não o que resolve.
-
-```bash
-npm uninstall lucide-react
-```
+O `lucide-react` é **dependência direta do SDK**. O que importa não é se o seu app
+declara ou não — é que exista **uma cópia só**, na faixa que o SDK declara.
 
 !!! danger "Duas cópias de lucide = bytes duplicados e tabela de slug quebrada"
     Se o seu `package.json` declara `lucide-react` numa faixa diferente da do SDK,
@@ -75,20 +71,23 @@ npm uninstall lucide-react
        como `X is not exported by lucide-react` — apontando pra dentro do SDK, o
        que torna a causa difícil de achar.
 
-    A regra: **uma cópia só**, a que o SDK trouxe.
+    A regra: **uma cópia só**, na faixa do SDK.
 
-!!! info "Se você importa componentes do lucide direto"
+!!! info "O scaffold declara, na mesma faixa"
     Usando só `<Icon name="…" />`, não precisa declarar lucide em lugar nenhum.
 
-    Se você também escreve `import { Save } from "lucide-react"` no seu código, o
-    que acontece depende do gerenciador:
+    Mas as receitas escrevem `import { Save } from "lucide-react"` no código do app,
+    e importar o que não se declara só funciona por acaso:
 
     - **npm / yarn** — hoisting deixa a cópia do SDK visível na raiz do seu
-      `node_modules`, então o import resolve sem você declarar nada. É o caminho
-      recomendado.
-    - **pnpm** (isolamento estrito) — o app não vê dependência que não declarou,
-      então você **precisa** declarar. Nesse caso use **a mesma faixa do SDK**
-      (`"lucide-react": "^1.77.0"`) pra continuar existindo uma cópia só.
+      `node_modules`, então o import resolve mesmo sem declaração.
+    - **pnpm** (isolamento estrito) — o app não vê dependência que não declarou, e o
+      `tsc` reprova com `Cannot find module 'lucide-react'`.
+
+    Por isso o `package.json` que o `create-tempest-app` gera declara
+    `"lucide-react": "^1.77.0"` — **a mesma faixa do SDK**, que um teste do repo
+    mantém em dia. Faixa igual nos dois lados resolve para uma cópia só em qualquer
+    gerenciador; o `tempest doctor` mostra isso como `info`, não como aviso.
 
 !!! tip "Confirme que sobrou uma"
     ```bash
@@ -96,7 +95,7 @@ npm uninstall lucide-react
     ```
     Mais de uma linha na saída (ou uma cópia aninhada em
     `node_modules/tempest-react-sdk/node_modules/`) significa duas instâncias —
-    rode `npm dedupe`, e se persistir, remova a declaração do seu `package.json`.
+    rode `npm dedupe`, e se persistir, alinhe a faixa do seu `package.json` com a do SDK.
 
 ## Por que não `DynamicIcon` do lucide
 

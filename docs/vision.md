@@ -681,10 +681,12 @@ preste. O subpath `/vision` traz três primitivas de navegador pra isso: abrir a
 câmera, medir o brilho ao vivo e rejeitar capturas escuras demais. Elas são
 genéricas (não dependem de nenhum modelo).
 
-!!! tip "Só quer a câmera? Importe o `useCameraStream` da raiz"
-    O `useCameraStream` mora no módulo de [captura](./device-capture.md) e sai na raiz
-    (`import { useCameraStream } from "tempest-react-sdk"`). O `/vision` reexporta a
-    mesma função, mas importa o `onnxruntime-web` estaticamente: sem o peer instalado,
+!!! tip "Só quer a câmera ou o brilho? Importe da raiz"
+    As três primitivas moram no módulo de [captura](./device-capture.md) e saem na raiz:
+    `useCameraStream`, `computeImageLuminance`, `isLuminanceAcceptable`,
+    `LowLuminanceError`, `LUMINANCE_SAMPLE_MAX_EDGE` e `useLiveLuminance`
+    (`import { useCameraStream, useLiveLuminance } from "tempest-react-sdk"`). O `/vision`
+    reexporta as mesmas funções, mas importa o `onnxruntime-web` estaticamente: sem o peer instalado,
     o esbuild falha com `Could not resolve "onnxruntime-web"`, e o Node cru e o Vitest do
     app com `ERR_MODULE_NOT_FOUND`. Pela raiz nada disso acontece — um guard do build
     reprova se a raiz alcançar um módulo que importa o ONNX Runtime.
@@ -801,7 +803,7 @@ import {
   computeImageLuminance,
   isLuminanceAcceptable,
   LowLuminanceError,
-} from "tempest-react-sdk/vision";
+} from "tempest-react-sdk";
 
 const luminance = computeImageLuminance(videoOrImageOrCanvas); // 0..255
 if (!isLuminanceAcceptable(luminance, 70)) {
@@ -841,7 +843,7 @@ câmera está aberta), `useLiveLuminance` amostra o `<video>` num laço de
 `requestAnimationFrame`, reaproveitando um único canvas offscreen:
 
 ```tsx
-import { useCameraStream, useLiveLuminance, isLuminanceAcceptable } from "tempest-react-sdk/vision";
+import { useCameraStream, useLiveLuminance, isLuminanceAcceptable } from "tempest-react-sdk";
 
 function BrightnessGuardedCamera() {
   const { status, videoRef } = useCameraStream();

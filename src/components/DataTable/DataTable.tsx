@@ -20,6 +20,8 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { HTMLAttributes, ReactNode } from "react";
+import { DATA_TABLE_MESSAGES } from "@/i18n/messages/data-table";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import { compareValues } from "@/utils/compare-values";
 import { foldText } from "@/utils/fold-text";
@@ -33,7 +35,7 @@ import { LoadingRows } from "./LoadingRows";
 import { useDevWarnings } from "./use-dev-warnings";
 import { useSearchBox } from "./use-search-box";
 import { actionsColumn, selectionColumn, type DataTableRowKey } from "./row-columns";
-import { DEFAULT_EDIT_LABELS, type CellCommitMove, type DataTableEditLabels } from "./edit-labels";
+import type { CellCommitMove, DataTableEditLabels } from "./edit-labels";
 import styles from "./DataTable.module.css";
 
 export type { DataTableRowKey } from "./row-columns";
@@ -134,7 +136,7 @@ export interface DataTableBaseProps<T> extends HTMLAttributes<HTMLDivElement> {
     /** Placeholder of the search box. Default `"Buscar..."`. */
     searchPlaceholder?: string;
     /**
-     * Accessible name of the search box. Default `"Buscar na tabela"`.
+     * Accessible name of the search box. Default `tempest.dataTable.search`.
      *
      * A placeholder is not a label: it disappears on the first keystroke, and
      * several screen readers do not announce it at all.
@@ -161,7 +163,7 @@ export interface DataTableBaseProps<T> extends HTMLAttributes<HTMLDivElement> {
      * no borrowed `key`; clicks inside it never reach `onRowClick`.
      */
     rowActions?: (row: T) => ReactNode;
-    /** Accessible heading of the `rowActions` column (visually hidden). Default `"Ações"`. */
+    /** Accessible heading of the `rowActions` column (visually hidden). Default `tempest.dataTable.actions`. */
     rowActionsLabel?: string;
     /**
      * Below 768 px, render each row as a label/value card instead of a table that
@@ -180,7 +182,7 @@ export interface DataTableBaseProps<T> extends HTMLAttributes<HTMLDivElement> {
      * error in the cell. Without this prop no column is editable.
      */
     onCellChange?: (change: DataTableCellChange<T>) => void | Promise<void>;
-    /** Override the PT-BR copy of the editing affordances. */
+    /** Override the default copy of the editing affordances (`tempest.dataTable.*`). */
     editLabels?: Partial<DataTableEditLabels>;
     /**
      * A fetch is in flight.
@@ -398,9 +400,9 @@ export type DataTableSelectionProps<T> =
            * the rows **on screen** and keeps the keys selected on other pages.
            */
           onSelectionChange: (keys: DataTableRowKey[]) => void;
-          /** Accessible name of a row's checkbox. Default `"Selecionar linha N"`. */
+          /** Accessible name of a row's checkbox. Default `tempest.dataTable.selectRow`. */
           selectionLabel?: (row: T) => string;
-          /** Accessible name of the header checkbox. Default `"Selecionar todas as linhas desta página"`. */
+          /** Accessible name of the header checkbox. Default `tempest.dataTable.selectAll`. */
           selectAllLabel?: string;
       };
 
@@ -463,12 +465,12 @@ export function DataTable<T>({
     searchable = false,
     searchKeys,
     searchPlaceholder,
-    searchLabel = "Buscar na tabela",
+    searchLabel,
     searchDebounceMs = 0,
     initialSort,
     rowKey = (_row, index) => index,
     rowActions,
-    rowActionsLabel = "Ações",
+    rowActionsLabel,
     stackOnMobile,
     onRowClick,
     scrollLabel,
@@ -490,11 +492,12 @@ export function DataTable<T>({
     selectedKeys,
     onSelectionChange,
     selectionLabel,
-    selectAllLabel = "Selecionar todas as linhas desta página",
+    selectAllLabel,
     loading = false,
     className,
     ...rest
 }: DataTableProps<T>) {
+    const copy = useTempestText(DATA_TABLE_MESSAGES);
     const pageSize = pageSizeProp ?? 10;
     const [internalSearch, setInternalSearch] = useState<string>("");
     const [internalSort, setInternalSort] = useState<DataTableSort<T> | null>(initialSort ?? null);
@@ -550,8 +553,15 @@ export function DataTable<T>({
     const [saving, setSaving] = useState<Record<string, boolean>>({});
 
     const labels = useMemo<DataTableEditLabels>(
-        () => ({ ...DEFAULT_EDIT_LABELS, ...editLabels }),
-        [editLabels],
+        () => ({
+            editCell: (column) => copy.t("tempest.dataTable.editCell", { column }),
+            editor: (column, rowNumber) =>
+                copy.t("tempest.dataTable.editor", { column, row: rowNumber }),
+            saved: (column) => copy.t("tempest.dataTable.saved", { column }),
+            saveFailed: (column) => copy.t("tempest.dataTable.saveFailed", { column }),
+            ...editLabels,
+        }),
+        [copy, editLabels],
     );
     const editingEnabled = onCellChange !== undefined && columns.some((column) => column.editable);
 
@@ -786,7 +796,9 @@ export function DataTable<T>({
                         type="button"
                         className={styles.sortButton}
                         onClick={() => toggleSort(column.key)}
-                        aria-label={`Ordenar por ${headerText(column)}`}
+                        aria-label={copy.t("tempest.dataTable.sortBy", {
+                            column: headerText(column),
+                        })}
                     >
                         {column.header}
                         <span className={styles.sortIndicator} aria-hidden>
@@ -882,6 +894,7 @@ export function DataTable<T>({
             overrides,
             absoluteIndex,
             commit,
+            copy,
         ],
     );
 
@@ -893,14 +906,18 @@ export function DataTable<T>({
                       keyOf: (row, index) => rowKey(row, absoluteIndex(index)),
                       selectedKeys,
                       onSelectionChange,
-                      selectAllLabel,
+                      selectAllLabel: selectAllLabel ?? copy.t("tempest.dataTable.selectAll"),
                       rowLabel: (row, index) =>
-                          selectionLabel ? selectionLabel(row) : `Selecionar linha ${index + 1}`,
+                          selectionLabel
+                              ? selectionLabel(row)
+                              : copy.t("tempest.dataTable.selectRow", { row: index + 1 }),
                   }),
               ]
             : []),
         ...tableColumns,
-        ...(rowActions ? [actionsColumn<T>(rowActions, rowActionsLabel)] : []),
+        ...(rowActions
+            ? [actionsColumn<T>(rowActions, rowActionsLabel ?? copy.t("tempest.dataTable.actions"))]
+            : []),
     ];
 
     const showSkeleton = loading && pageRows.length === 0;
@@ -912,7 +929,7 @@ export function DataTable<T>({
                     value={searchBox.draft}
                     onChange={searchBox.change}
                     placeholder={searchPlaceholder}
-                    aria-label={searchLabel}
+                    aria-label={searchLabel ?? copy.t("tempest.dataTable.search")}
                     wrapperClassName={styles.search}
                 />
             )}

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { HTMLAttributes, ReactNode } from "react";
 import { CloudOff, Wifi } from "lucide-react";
+import { OFFLINE_INDICATOR_MESSAGES } from "@/i18n/messages/offline-indicator";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import { useOnline } from "@/hooks";
 import styles from "./OfflineIndicator.module.css";
@@ -36,13 +38,18 @@ export interface OfflineIndicatorProps extends HTMLAttributes<HTMLDivElement> {
  */
 export function OfflineIndicator({
     position = "bottom",
-    offlineLabel = "Você está offline. As alterações serão sincronizadas ao reconectar.",
-    onlineLabel = "Conexão restabelecida.",
+    offlineLabel: offlineLabelProp,
+    onlineLabel: onlineLabelProp,
     onlineFlashMs = 3000,
     className,
     children,
     ...props
 }: OfflineIndicatorProps) {
+    const text = useTempestText(OFFLINE_INDICATOR_MESSAGES);
+    const offlineLabel =
+        offlineLabelProp === undefined ? text.t("tempest.offline.offline") : offlineLabelProp;
+    const onlineLabel =
+        onlineLabelProp === undefined ? text.t("tempest.offline.online") : onlineLabelProp;
     const online = useOnline();
     const [flashOnline, setFlashOnline] = useState<boolean>(false);
     const wasOfflineRef = useRef<boolean>(false);

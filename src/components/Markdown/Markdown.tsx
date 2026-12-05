@@ -6,6 +6,7 @@
 import { Fragment, useMemo, useRef, type HTMLAttributes, type ReactNode } from "react";
 
 import { useScrollOverflow } from "@/hooks/use-scroll-overflow";
+import { useTempestLocale } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 
 import { CodeBlock } from "../CodeBlock";
@@ -38,9 +39,11 @@ export interface MarkdownProps extends Omit<HTMLAttributes<HTMLDivElement>, Over
     linkProps?: HTMLAttributes<HTMLAnchorElement> & { target?: string; rel?: string };
     /**
      * Language of the words the rendered document adds: each code block's copy
-     * button and accessible name, and the scrollable table's name. Omitted, the
-     * behaviour from before this prop existed is kept (Portuguese names, "Copy"
-     * button); pass `"pt-BR"` or `"en"` to have them all in one language.
+     * button and accessible name, and the scrollable table's name. Omitted, the names
+     * follow the active `I18nProvider` (`en`/`en-*` English, otherwise Portuguese)
+     * and so does the copy button; with no provider the behaviour from before this
+     * prop existed is kept (Portuguese names, "Copy" button). Pass `"pt-BR"` or
+     * `"en"` to pin them all to one language.
      */
     locale?: "pt-BR" | "en";
 }
@@ -261,6 +264,7 @@ function Table({
 }) {
     const scroll = useRef<HTMLDivElement | null>(null);
     const overflowing = useScrollOverflow(scroll, "horizontal");
+    const resolvedLocale = useTempestLocale(locale);
 
     return (
         <div
@@ -268,7 +272,7 @@ function Table({
             className={styles.tableScroll}
             tabIndex={overflowing ? 0 : undefined}
             role={overflowing ? "region" : undefined}
-            aria-label={overflowing ? TABLE_STRINGS[locale ?? "pt-BR"] : undefined}
+            aria-label={overflowing ? TABLE_STRINGS[resolvedLocale] : undefined}
         >
             <table className={styles.table}>
                 <thead>

@@ -12,6 +12,7 @@ import { Button } from "../Button";
 import { Card } from "../Card";
 import { Grid, type ResponsiveValue } from "../Layout";
 import styles from "./FilterPanel.module.css";
+import { useTempestLocale } from "@/i18n/use-tempest-text";
 
 /** Labels the panel writes itself. */
 export interface FilterPanelLabels {
@@ -52,7 +53,7 @@ export interface FilterPanelProps extends Omit<HTMLAttributes<HTMLDivElement>, O
      * too, and nothing is re-applied when nothing changed.
      */
     applyDisabled?: boolean;
-    /** Locale for the default title and button labels. Default `"pt-BR"`. */
+    /** Locale for the default title and button labels. Default: the active `I18nProvider` (`en`/`en-*` reads `"en"`, any other locale `"pt-BR"`), or `"pt-BR"` with no provider. */
     locale?: "pt-BR" | "en";
     /** Override any of the labels. */
     labels?: Partial<FilterPanelLabels>;
@@ -116,7 +117,7 @@ export function FilterPanel({
     onClear,
     onApply,
     applyDisabled = false,
-    locale = "pt-BR",
+    locale: localeProp,
     labels,
     minFieldWidth = "12rem",
     columns,
@@ -124,6 +125,7 @@ export function FilterPanel({
     style,
     ...props
 }: FilterPanelProps) {
+    const locale = useTempestLocale(localeProp);
     const formId = useId();
     const text: FilterPanelLabels = { ...LABELS[locale], ...labels };
     const heading = title ?? text.title;

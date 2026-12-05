@@ -6,6 +6,8 @@
  */
 import { useRef, useState } from "react";
 import type { DragEvent, InputHTMLAttributes, KeyboardEvent, ReactNode } from "react";
+import { UPLOAD_MESSAGES } from "@/i18n/messages/upload";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import { matchesAccept } from "@/utils/file-accept";
 import styles from "./Dropzone.module.css";
@@ -77,6 +79,7 @@ export function Dropzone({
     children,
     className,
 }: DropzoneProps) {
+    const text = useTempestText(UPLOAD_MESSAGES);
     const inputRef = useRef<HTMLInputElement>(null);
     const [isDragging, setIsDragging] = useState(false);
 
@@ -167,11 +170,7 @@ export function Dropzone({
                     event.target.value = "";
                 }}
             />
-            {children ?? (
-                <span className={styles.prompt}>
-                    Arraste arquivos aqui ou clique para selecionar
-                </span>
-            )}
+            {children ?? <span className={styles.prompt}>{text.t("tempest.upload.prompt")}</span>}
         </div>
     );
 }

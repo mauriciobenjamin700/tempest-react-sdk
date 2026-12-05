@@ -7,6 +7,9 @@
  */
 import { type HTMLAttributes, type ReactNode, useEffect, useMemo, useState } from "react";
 
+import { SCHEDULER_MESSAGES } from "@/i18n/messages/scheduler";
+import { useOptionalI18n } from "@/i18n/i18n-context";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 
 import {
@@ -41,7 +44,10 @@ export interface SchedulerProps extends Omit<HTMLAttributes<HTMLDivElement>, "ch
     onSlotClick?: (start: Date) => void;
     /** Render an event's contents. Defaults to its title and start time. */
     renderEvent?: (event: SchedulerEvent) => ReactNode;
-    /** Locale for the day and hour labels. Default `"pt-BR"`. */
+    /**
+     * Locale for the day and hour labels. Default: the active `I18nProvider`'s
+     * locale, or `"pt-BR"` with no provider.
+     */
     locale?: string;
     /** Draw the current-time line. Default `true`. */
     showCurrentTime?: boolean;
@@ -89,12 +95,15 @@ export function Scheduler({
     onEventClick,
     onSlotClick,
     renderEvent,
-    locale = "pt-BR",
+    locale: localeProp,
     showCurrentTime = true,
     now,
     className,
     ...rest
 }: SchedulerProps) {
+    const i18n = useOptionalI18n();
+    const locale = localeProp ?? i18n?.locale ?? "pt-BR";
+    const text = useTempestText(SCHEDULER_MESSAGES);
     const [clock, setClock] = useState<Date>(() => now ?? new Date());
 
     /**
@@ -204,7 +213,7 @@ export function Scheduler({
                 style={{ ["--tempest-scheduler-days" as string]: dayCount }}
                 tabIndex={0}
                 role="group"
-                aria-label="Grade de horários"
+                aria-label={text.t("tempest.scheduler.grid")}
             >
                 <div className={styles.gutter}>
                     {marks.map((minute) => (
@@ -229,7 +238,7 @@ export function Scheduler({
                  * A labelled group per day is the honest structure anyway: a screen
                  * reader tabs the event buttons and the group name supplies the day.
                  */}
-                <div className={styles.grid} aria-label="Agenda">
+                <div className={styles.grid} aria-label={text.t("tempest.scheduler.agenda")}>
                     {dayList.map((day, index) => (
                         <div
                             key={day.toISOString()}

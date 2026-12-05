@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 
 import type { I18n } from "../i18n/create-i18n";
-import { useOptionalI18n } from "../i18n/I18nProvider";
+import { useOptionalI18n } from "../i18n/i18n-context";
 import type { DescribeApiErrorOptions } from "./describe-api-error";
 import {
     API_ERROR_OFFLINE_KEY,

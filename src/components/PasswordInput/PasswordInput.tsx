@@ -6,6 +6,8 @@
  */
 import { forwardRef, useId, useState } from "react";
 import type { InputHTMLAttributes, ReactNode } from "react";
+import { PASSWORD_INPUT_MESSAGES } from "@/i18n/messages/password-input";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import styles from "./PasswordInput.module.css";
 
@@ -33,8 +35,6 @@ export interface PasswordInputProps extends Omit<
     toggleLabels?: { show: string; hide: string };
 }
 
-const DEFAULT_STRENGTH_LABELS = ["Muito fraca", "Fraca", "Razoável", "Forte", "Excelente"] as const;
-
 export function estimatePasswordStrength(value: string): PasswordStrength {
     if (!value) return 0;
     let score = 0;
@@ -61,8 +61,8 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
             size = "md",
             showStrength = false,
             strength,
-            strengthLabels = DEFAULT_STRENGTH_LABELS,
-            toggleLabels = { show: "Mostrar senha", hide: "Esconder senha" },
+            strengthLabels: strengthLabelsProp,
+            toggleLabels: toggleLabelsProp,
             className,
             value,
             defaultValue,
@@ -71,6 +71,18 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
         },
         ref,
     ) {
+        const text = useTempestText(PASSWORD_INPUT_MESSAGES);
+        const strengthLabels = strengthLabelsProp ?? [
+            text.t("tempest.password.strength0"),
+            text.t("tempest.password.strength1"),
+            text.t("tempest.password.strength2"),
+            text.t("tempest.password.strength3"),
+            text.t("tempest.password.strength4"),
+        ];
+        const toggleLabels = toggleLabelsProp ?? {
+            show: text.t("tempest.password.show"),
+            hide: text.t("tempest.password.hide"),
+        };
         const generatedId = useId();
         const inputId = id ?? generatedId;
         const describedById = error

@@ -10,6 +10,8 @@ import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { Portal } from "@/components/Portal";
 import { useAnchorPosition } from "@/components/Portal/anchor-position";
 import { CaretIcon } from "@/components/Select/CaretIcon";
+import { PICKER_MESSAGES } from "@/i18n/messages/pickers";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import { foldText } from "@/utils/fold-text";
 import styles from "./Combobox.module.css";
@@ -68,15 +70,19 @@ export function Combobox({
     value,
     onChange,
     label,
-    placeholder = "Selecione",
+    placeholder: placeholderProp,
     helperText,
     error,
     disabled,
     filter = defaultFilter,
-    emptyMessage = "Nenhuma opção encontrada",
+    emptyMessage: emptyMessageProp,
     portal = true,
     className,
 }: ComboboxProps) {
+    const text = useTempestText(PICKER_MESSAGES);
+    const placeholder = placeholderProp ?? text.t("tempest.picker.placeholder");
+    const emptyMessage =
+        emptyMessageProp === undefined ? text.t("tempest.picker.empty") : emptyMessageProp;
     const id = useId();
     const rootRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);

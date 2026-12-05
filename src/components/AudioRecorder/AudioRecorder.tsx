@@ -20,6 +20,7 @@ import { cn } from "@/utils/cn";
 
 import { AudioPlayer } from "../AudioPlayer";
 import styles from "./AudioRecorder.module.css";
+import { useTempestLocale } from "@/i18n/use-tempest-text";
 
 /** DOM attributes this component redefines. */
 type OverriddenDomProps = "children" | "onError";
@@ -54,7 +55,9 @@ export interface AudioRecorderProps extends Omit<
     /** Offer playback of the recording before handing it over. Default `true`. */
     review?: boolean;
     /**
-     * Locale for the labels and for the microphone's error message. Default `"pt-BR"`.
+     * Locale for the labels and for the microphone's error message. Default: the
+     * active `I18nProvider` (`en`/`en-*` reads `"en"`, any other locale `"pt-BR"`),
+     * or `"pt-BR"` with no provider.
      *
      * `"en"` keeps the English sentences `useMicrophone` already produces.
      */
@@ -140,13 +143,14 @@ export function AudioRecorder({
     wavOptions,
     audioBitsPerSecond,
     review = true,
-    locale = "pt-BR",
+    locale: localeProp,
     footer,
     onError,
     disabled = false,
     className,
     ...rest
 }: AudioRecorderProps) {
+    const locale = useTempestLocale(localeProp);
     const strings = STRINGS[locale];
     const permission = useMediaPermission("microphone");
     const mic = useMicrophone({ deviceId, messages: strings.microphone });

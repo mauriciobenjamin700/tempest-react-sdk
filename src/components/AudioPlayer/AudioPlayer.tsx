@@ -15,6 +15,7 @@ import { useObjectUrl } from "@/hooks/use-object-url";
 import { cn } from "@/utils/cn";
 
 import styles from "./AudioPlayer.module.css";
+import { useTempestLocale } from "@/i18n/use-tempest-text";
 
 /** DOM attributes this component redefines. */
 type OverriddenDomProps = "children";
@@ -42,7 +43,7 @@ export interface AudioPlayerProps extends Omit<HTMLAttributes<HTMLDivElement>, O
     autoPlay?: boolean;
     /** Loop. Default `false`. */
     loop?: boolean;
-    /** Locale for the labels. Default `"pt-BR"`. */
+    /** Locale for the labels. Default: the active `I18nProvider` (`en`/`en-*` reads `"en"`, any other locale `"pt-BR"`), or `"pt-BR"` with no provider. */
     locale?: "pt-BR" | "en";
     /** Rendered to the right of the times — a download button, a delete button. */
     actions?: React.ReactNode;
@@ -84,7 +85,7 @@ export function AudioPlayer({
     sinkId,
     autoPlay = false,
     loop = false,
-    locale = "pt-BR",
+    locale: localeProp,
     actions,
     onEnded,
     onError,
@@ -92,6 +93,7 @@ export function AudioPlayer({
     className,
     ...rest
 }: AudioPlayerProps) {
+    const locale = useTempestLocale(localeProp);
     const strings = STRINGS[locale];
     const audio = useRef<HTMLAudioElement | null>(null);
     const [playing, setPlaying] = useState(false);

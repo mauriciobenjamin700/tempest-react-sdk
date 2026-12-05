@@ -16,6 +16,7 @@ import { cn } from "@/utils/cn";
 
 import { DEFAULT_PLAYBACK_RATES } from "./playback-rates";
 import styles from "./VideoPlayer.module.css";
+import { useTempestLocale } from "@/i18n/use-tempest-text";
 
 /**
  * DOM attributes this component redefines.
@@ -88,7 +89,7 @@ export interface VideoPlayerProps extends Omit<HTMLAttributes<HTMLDivElement>, O
     loop?: boolean;
     /** Start muted. Autoplay without a gesture needs this. Default `false`. */
     muted?: boolean;
-    /** Locale for the labels. Default `"pt-BR"`. */
+    /** Locale for the labels. Default: the active `I18nProvider` (`en`/`en-*` reads `"en"`, any other locale `"pt-BR"`), or `"pt-BR"` with no provider. */
     locale?: "pt-BR" | "en";
     /** Rendered at the end of the control row — a download button, a delete button. */
     actions?: ReactNode;
@@ -173,7 +174,7 @@ export function VideoPlayer({
     autoPlay = false,
     loop = false,
     muted = false,
-    locale = "pt-BR",
+    locale: localeProp,
     actions,
     onEnded,
     onError,
@@ -181,6 +182,7 @@ export function VideoPlayer({
     className,
     ...rest
 }: VideoPlayerProps) {
+    const locale = useTempestLocale(localeProp);
     const strings = STRINGS[locale];
     const shell = useRef<HTMLDivElement | null>(null);
     const video = useRef<HTMLVideoElement | null>(null);

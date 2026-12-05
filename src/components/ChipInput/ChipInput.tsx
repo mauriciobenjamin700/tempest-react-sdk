@@ -8,6 +8,8 @@
  */
 import { useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
+import { CHIP_INPUT_MESSAGES } from "@/i18n/messages/chip-input";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import styles from "./ChipInput.module.css";
 
@@ -44,7 +46,7 @@ export function ChipInput({
     value,
     onChange,
     label,
-    placeholder = "Adicionar e pressionar Enter…",
+    placeholder: placeholderProp,
     helperText,
     error,
     commitKeys = ["Enter", ",", "Tab"],
@@ -53,6 +55,8 @@ export function ChipInput({
     id,
     "aria-label": ariaLabel,
 }: ChipInputProps) {
+    const text = useTempestText(CHIP_INPUT_MESSAGES);
+    const placeholder = placeholderProp ?? text.t("tempest.chipInput.placeholder");
     const [draft, setDraft] = useState<string>("");
     const inputRef = useRef<HTMLInputElement>(null);
     const generatedId = useId();
@@ -101,7 +105,7 @@ export function ChipInput({
                         <button
                             type="button"
                             className={styles.remove}
-                            aria-label={`Remover ${chip}`}
+                            aria-label={text.t("tempest.chipInput.remove", { chip })}
                             onClick={() => remove(index)}
                         >
                             ×

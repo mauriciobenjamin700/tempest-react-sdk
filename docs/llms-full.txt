@@ -25441,13 +25441,100 @@ As chaves, com o padrão em pt-BR / en:
 | `tempest.share.copied`               | Link copiado                                   | Link copied                          | `ShareActions`                                 |
 | `tempest.share.manual`               | Toque e segure o link para copiar.             | Press and hold the link to copy it.  | `ShareActions`                                 |
 | `tempest.share.field`                | Link para compartilhar                         | Link to share                        | `ShareActions`                                 |
+| `tempest.table.empty` | Nenhum registro encontrado. | No records found. | `Table`, `VirtualTable`, `DataTable` |
+| `tempest.table.scroll` | Tabela rolável horizontalmente | Horizontally scrollable table | `Table`, `DataTable` |
+| `tempest.dataTable.search` | Buscar na tabela | Search the table | `DataTable` |
+| `tempest.dataTable.actions` | Ações | Actions | `DataTable` |
+| `tempest.dataTable.selectAll` | Selecionar todas as linhas desta página | Select every row on this page | `DataTable` |
+| `tempest.dataTable.selectRow` | Selecionar linha {row} | Select row {row} | `DataTable` |
+| `tempest.dataTable.sortBy` | Ordenar por {column} | Sort by {column} | `DataTable` |
+| `tempest.dataTable.editCell` | Editar {column}: | Edit {column}: | `DataTable` |
+| `tempest.dataTable.editor` | {column}, linha {row} | {column}, row {row} | `DataTable` |
+| `tempest.dataTable.saved` | {column} salvo | {column} saved | `DataTable` |
+| `tempest.dataTable.saveFailed` | Não foi possível salvar {column}. | Couldn't save {column}. | `DataTable` |
+| `tempest.picker.placeholder` | Selecione | Select | `Combobox`, `MultiSelect` |
+| `tempest.picker.empty` | Nenhuma opção encontrada | No options found | `Combobox`, `MultiSelect` |
+| `tempest.picker.remove` | Remover {label} | Remove {label} | `Combobox`, `MultiSelect` |
+| `tempest.command.placeholder` | Digite um comando… | Type a command… | `Command` |
+| `tempest.command.empty` | Nenhum resultado | No results | `Command` |
+| `tempest.command.label` | Paleta de comandos | Command palette | `Command` |
+| `tempest.upload.prompt` | Arraste arquivos aqui ou clique para selecionar | Drag files here or click to select | `Dropzone`, `FileUpload` |
+| `tempest.upload.remove` | Remover {name} | Remove {name} | `Dropzone`, `FileUpload` |
+| `tempest.chipInput.placeholder` | Adicionar e pressionar Enter… | Add and press Enter… | `ChipInput` |
+| `tempest.chipInput.remove` | Remover {chip} | Remove {chip} | `ChipInput` |
+| `tempest.password.show` | Mostrar senha | Show password | `PasswordInput` |
+| `tempest.password.hide` | Esconder senha | Hide password | `PasswordInput` |
+| `tempest.password.strength0` | Muito fraca | Very weak | `PasswordInput` |
+| `tempest.password.strength1` | Fraca | Weak | `PasswordInput` |
+| `tempest.password.strength2` | Razoável | Fair | `PasswordInput` |
+| `tempest.password.strength3` | Forte | Strong | `PasswordInput` |
+| `tempest.password.strength4` | Excelente | Excellent | `PasswordInput` |
+| `tempest.stepper.decrement` | Diminuir | Decrease | `StepperInput` |
+| `tempest.stepper.increment` | Aumentar | Increase | `StepperInput` |
+| `tempest.toast.close` | Fechar notificação | Close notification | `ToastProvider` |
+| `tempest.notifications.title` | Notificações | Notifications | `NotificationCenter` |
+| `tempest.notifications.unread` | {count} não lidas | {count} unread | `NotificationCenter` |
+| `tempest.notifications.markAllRead` | Marcar todas como lidas | Mark all as read | `NotificationCenter` |
+| `tempest.notifications.empty` | Nenhuma notificação | No notifications | `NotificationCenter` |
+| `tempest.notifications.dismiss` | Descartar: {title} | Dismiss: {title} | `NotificationCenter` |
+| `tempest.offline.offline` | Você está offline. As alterações serão sincronizadas ao reconectar. | You're offline. Changes will sync when you reconnect. | `OfflineIndicator` |
+| `tempest.offline.online` | Conexão restabelecida. | Connection restored. | `OfflineIndicator` |
+| `tempest.update.message` | Uma nova versão está disponível. | A new version is available. | `UpdatePrompt` |
+| `tempest.update.action` | Atualizar | Update | `UpdatePrompt` |
+| `tempest.update.dismiss` | Dispensar | Dismiss | `UpdatePrompt` |
+| `tempest.sync.idle` | Sincronizado | Synced | `SyncStatusBadge` |
+| `tempest.sync.syncing` | Sincronizando… | Syncing… | `SyncStatusBadge` |
+| `tempest.sync.pending` | Pendente | Pending | `SyncStatusBadge` |
+| `tempest.sync.offline` | Offline | Offline | `SyncStatusBadge` |
+| `tempest.sync.error` | Erro | Error | `SyncStatusBadge` |
+| `tempest.bottomSheet.handle` | Arrastar para fechar | Drag to close | `BottomSheet` |
+| `tempest.scheduler.grid` | Grade de horários | Time grid | `Scheduler` |
+| `tempest.scheduler.agenda` | Agenda | Schedule | `Scheduler` |
+
+### Componentes com prop `locale`
+
+`Chat`, `ChatComposer`, `AIChat`, `AIChatComposer`, `AIChatTurn`, `FilterBar`,
+`FilterPanel`, `Transfer`, `Tour`, `VideoPlayer`, `AudioPlayer`, `AudioRecorder`,
+`BarcodeScanner`, `NotificationCenter`, `CopyButton`, `CodeBlock` e `Markdown`
+trazem as próprias tabelas em pt-BR e en e escolhem pela prop `locale`. Sem a
+prop, quem decide é o `I18nProvider`: `en`/`en-*` lê inglês, qualquer outro
+locale lê pt-BR. Sem provider nenhum, fica o padrão de antes — pt-BR, e inglês no
+`CopyButton`, que sempre nasceu em inglês. O `Scheduler` recebe o locale do
+provider direto no `Intl` (`locale` dele é uma tag BCP 47).
+
+Esses componentes não leem chave `tempest.*` do catálogo: para um terceiro idioma,
+use as props de texto deles (`labels`, `strings` e afins).
+
+```tsx
+import { FilterPanel, I18nProvider } from "tempest-react-sdk";
+
+export function Filtros({ onApply }: { onApply: () => void }) {
+    return (
+        <I18nProvider locale="en" messages={{ en: {} }}>
+            <FilterPanel onApply={onApply}>
+                <span>campos</span>
+            </FilterPanel>
+        </I18nProvider>
+    );
+}
+```
+
+O título sai "Filters" e o botão "Apply filters" sem `locale="en"` no `FilterPanel`;
+`locale="pt-BR"` explícito continua vencendo o provider.
 
 !!! note "Ainda fora do catálogo"
-    `DataTable`, `Table`, `Command`, `Chat`, `FilterBar`, as telas de auth, os
-    componentes de captura e de PWA, entre outros, ainda têm o texto padrão fixo em
-    pt-BR — passe as props de texto deles. A migração continua no #746. As mensagens
-    do [`useDescribeApiError`](./http.md) já passavam pelo catálogo
-    (`tempest.error.offline`, `tempest.error.validation`), mas sem tabela em inglês.
+    As telas de auth (`LoginForm`, `SignUpForm`, `ForgotPasswordForm`,
+    `ResetPasswordForm`, `AuthPage` e as mensagens do schema zod), os componentes de
+    instalação PWA (`InstallButton`, `InstallBanner`, `PostInstallPrompt`),
+    `StorageUsage`, `Kanban`, `TimePicker`, `RatingStars`, `RangeSlider`,
+    `PinInput`, `ScrollArea`, `NavigationRail`, `RefreshIndicator`, `ImageCropper`,
+    `Sparkline`, `PerfHud` e o "Todos"/"— Não definido —" do `Select` ainda têm o
+    texto padrão fixo em pt-BR — passe as props de texto deles. `Calendar`,
+    `DateRangePicker`, `Carousel`, `Lightbox`, `SignaturePad`, `Wizard` e
+    `AvatarGroup` têm o padrão fixo em **inglês**. A migração continua no #878.
+    As mensagens do [`useDescribeApiError`](./http.md) já passavam pelo
+    catálogo (`tempest.error.offline`, `tempest.error.validation`), mas sem tabela
+    em inglês.
 
 ## Plurais
 

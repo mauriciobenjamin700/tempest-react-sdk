@@ -1,18 +1,12 @@
 import type { HTMLAttributes } from "react";
 import { AlertTriangle, Check, CloudOff, RefreshCw, UploadCloud } from "lucide-react";
+import { SYNC_STATUS_MESSAGES } from "@/i18n/messages/sync-status";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import type { SyncStatusSource, SyncTone } from "@/offline";
 import { useSyncStatus } from "@/offline/use-offline-sync";
 import { VisuallyHidden } from "../VisuallyHidden";
 import styles from "./SyncStatusBadge.module.css";
-
-const DEFAULT_LABELS: Record<SyncTone, string> = {
-    idle: "Sincronizado",
-    syncing: "Sincronizando…",
-    pending: "Pendente",
-    offline: "Offline",
-    error: "Erro",
-};
 
 const ICONS: Record<SyncTone, typeof Check> = {
     idle: Check,
@@ -74,7 +68,8 @@ function PresentationalBadge({
     ...props
 }: PresentationalProps) {
     const Icon = ICONS[tone];
-    const label = labels?.[tone] ?? DEFAULT_LABELS[tone];
+    const text = useTempestText(SYNC_STATUS_MESSAGES);
+    const label = labels?.[tone] ?? text.t(`tempest.sync.${tone}`);
     const showCount = showPending && pending > 0 && (tone === "pending" || tone === "error");
     return (
         <span

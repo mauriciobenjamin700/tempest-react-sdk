@@ -37,6 +37,7 @@ import {
 import { AIChatComposer, type AIChatComposerHandle } from "./AIChatComposer";
 import { AIChatTurn } from "./AIChatTurn";
 import styles from "./AIChat.module.css";
+import { useTempestLocale } from "@/i18n/use-tempest-text";
 
 /** DOM attributes this component redefines. */
 type OverriddenDomProps = "children" | "onSubmit";
@@ -82,7 +83,7 @@ export interface AIChatProps extends Omit<HTMLAttributes<HTMLDivElement>, Overri
     defaultReasoningOpen?: boolean;
     /** Show line numbers in fenced code. Default `false`. */
     showLineNumbers?: boolean;
-    /** Locale for labels. Default `"pt-BR"`. */
+    /** Locale for labels. Default: the active `I18nProvider` (`en`/`en-*` reads `"en"`, any other locale `"pt-BR"`), or `"pt-BR"` with no provider. */
     locale?: "pt-BR" | "en";
     /** Placeholder for the composer. */
     placeholder?: string;
@@ -161,7 +162,7 @@ export function AIChat({
     showSystem = false,
     defaultReasoningOpen = false,
     showLineNumbers = false,
-    locale = "pt-BR",
+    locale: localeProp,
     placeholder,
     composerActions,
     composerRef,
@@ -172,6 +173,7 @@ export function AIChat({
     className,
     ...rest
 }: AIChatProps) {
+    const locale = useTempestLocale(localeProp);
     const strings = aiChatStrings(locale);
     const turns = visibleTurns({ messages, showSystem });
     const generating = pending || isGenerating(messages);

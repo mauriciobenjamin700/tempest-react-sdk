@@ -21,6 +21,7 @@ import { cn } from "@/utils/cn";
 
 import { backdropRects, placeCard, type TourPlacement, type TourRect } from "./tour-position";
 import styles from "./Tour.module.css";
+import { useTempestLocale } from "@/i18n/use-tempest-text";
 
 /** One stop of the tour. */
 export interface TourStep {
@@ -81,7 +82,7 @@ export interface TourProps {
     index?: number;
     /** Step changed — required only when `index` is given. */
     onIndexChange?: (index: number) => void;
-    /** Locale for the labels. Default `"pt-BR"`. */
+    /** Locale for the labels. Default: the active `I18nProvider` (`en`/`en-*` reads `"en"`, any other locale `"pt-BR"`), or `"pt-BR"` with no provider. */
     locale?: "pt-BR" | "en";
     /** Space kept clear around the highlighted element, in px. Default 4. */
     spotlightPadding?: number;
@@ -122,10 +123,11 @@ export function Tour({
     onFinish,
     index,
     onIndexChange,
-    locale = "pt-BR",
+    locale: localeProp,
     spotlightPadding = 4,
     className,
 }: TourProps) {
+    const locale = useTempestLocale(localeProp);
     const strings = locale === "en" ? EN : PT_BR;
     const [internal, setInternal] = useState(0);
     const current = Math.min(index ?? internal, Math.max(0, steps.length - 1));

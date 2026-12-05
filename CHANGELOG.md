@@ -63,8 +63,41 @@ doctor` pula arquivo com esse banner, então os dois saíam da análise. O scrip
   que é do SDK. Novo `test/vision-ownership.test.ts` reprova o banner de volta nos arquivos do SDK
   e em qualquer arquivo fora de `src/vision`.
 
+### Alterado
+
+- **Mais textos padrão dos componentes passam pelo i18n, com tabela embutida em pt-BR e en**
+  (#746). Inventário medido sobre a `main` em `e5662d4` com dois varredores de AST
+  (`TS_PATH=node_modules/typescript node inventory.cjs <repo> src/components` e `single.cjs`, no
+  corpo do PR): **131 literais de texto padrão fixos em pt-BR em 36 pastas de componente**, fora
+  as 91 frases que 13 pastas de componente já tinham em pt-BR **e** en atrás de uma prop `locale` que
+  ignorava o `I18nProvider`. Este PR leva 44 desses literais para chaves `tempest.*` (49 chaves
+  novas, `TEMPEST_MESSAGES` vai de 25 para 74) em `Table`, `VirtualTable`, `DataTable` (busca,
+  ordenação, seleção, coluna de ações e a edição inline — `editLabels` continua vencendo por
+  entrada), `Command`, `Combobox`, `MultiSelect`, `Dropzone`, `FileUpload`, `ChipInput`,
+  `PasswordInput`, `StepperInput`, o botão fechar do toast, `NotificationCenter`,
+  `OfflineIndicator`, `UpdatePrompt`, `SyncStatusBadge`, a alça do `BottomSheet` e os landmarks
+  do `Scheduler`. Mesma regra de antes: prop explícita vence; depois o catálogo do app; depois a
+  tabela embutida em inglês para `en`/`en-*`; e pt-BR nos outros casos e sem provider — o que
+  todo app já via. Restam 87 literais em 18 pastas (auth, instalação PWA, `StorageUsage`,
+  `Kanban`, `TimePicker`, `RangeSlider` e outros) e ~62 padrões fixos em **inglês** em 7
+  componentes (`Calendar`, `DateRangePicker`, `Carousel`, `Lightbox`, `SignaturePad`, `Wizard`,
+  `AvatarGroup`), listados no #878.
+- **A prop `locale` dos componentes com tabela própria passa a seguir o `I18nProvider` quando é
+  omitida** (#746). `Chat`, `ChatComposer`, `AIChat`, `AIChatComposer`, `AIChatTurn`,
+  `FilterBar`, `FilterPanel`, `Transfer`, `Tour`, `VideoPlayer`, `AudioPlayer`, `AudioRecorder`,
+  `BarcodeScanner`, `NotificationCenter`, `CopyButton`, `CodeBlock` e `Markdown`: com provider em
+  `en`/`en-*` falam inglês sem `locale="en"`; com qualquer outro locale, pt-BR. Sem provider, nada
+  muda (pt-BR; `CopyButton` continua em inglês, o padrão que sempre teve). Um app que monta
+  `I18nProvider` em pt-BR passa a ver "Copiar" no `CopyButton` e no `CodeBlock` em vez de
+  "Copy". O `Scheduler` usa o locale do provider no `Intl` quando `locale` é omitido.
+- **O contexto do i18n mora num módulo próprio (`src/i18n/i18n-context.ts`)**, separado do
+  `I18nProvider`: o componente que lê o texto padrão não arrasta o `createI18n` para a própria
+  fatia — só quem monta o provider paga por ele. `useOptionalI18n` e `I18nContextValue` continuam
+  exportados da raiz como antes.
+
 ### Budgets
 
+- **Budgets remedidos sobre a soma com a `main` ao mergear #879** (`npm run build && npx size-limit --json`): `slice: offline + PWA surface` 7 097 B (teto 6.75 kB → 7.2 kB); `ceiling: full barrel ESM, minified bytes` 642 233 B (teto 636 kB → 642.3 kB); `ceiling: full barrel CJS, minified bytes` 776 798 B (teto 768 kB → 776.9 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
 - **Budgets remedidos sobre a soma com a `main` ao mergear #871** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM, minified bytes` 635 933 B (teto 631.8 kB → 636 kB); `ceiling: full barrel CJS, minified bytes` 767 916 B (teto 762.8 kB → 768 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
 - **Budgets remedidos sobre a soma com a `main` ao mergear #877** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM` 188 235 B (teto 188.2 kB → 188.3 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
 - **Budgets remedidos sobre a soma com a `main` ao mergear #875** (`npm run build && npx size-limit --json`): `slice: offline + PWA surface` 6 600 B (teto 6.55 kB → 6.7 kB); `ceiling: full barrel ESM` 188 141 B (teto 188.1 kB → 188.2 kB); `ceiling: full barrel CJS` 222 783 B (teto 222.7 kB → 222.9 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
@@ -350,6 +383,26 @@ doctor` pula arquivo com esse banner, então os dois saíam da análise. O scrip
 --json`. As fatias continuam em brotli: na fatia `typical app` o ruído medido é de −40 a
   +59 B, abaixo da folga que o `merge-queue.mjs` deixa. `scripts/size-noise.mjs` é o
   medidor; a política está em `docs/internal/architecture.md`.
+- **#746, medido com `npm run build && npx size-limit --json` sobre a `main` em `e5662d4` e sobre
+  este branch**, bytes brotli: `slice: typical app` 13 378 → 13 519 (teto 13,5 → 13,6 kB);
+  `slice: auth screens` 9 261 → 9 446 (teto 9,35 → 9,5 kB); `slice: offline + PWA surface` 6 235
+  → 6 703 (teto 6,3 → 6,75 kB); `slice: Pix checkout screen` 6 589 → 6 631 (teto 6,6 → 6,7 kB);
+  `slice: DataTable with inline editing + server mode` 7 630 → 7 895 (teto 7,7 → 7,95 kB);
+  `slice: VideoPlayer` 4 770 → 4 888 (teto 4,8 → 4,95 kB); `slice: Pix (BR Code …)` 6 817 →
+  6 907 (teto 6,85 → 6,95 kB); `slice: BR payment rails` 9 975 → 10 077 (teto 10 → 10,15 kB);
+  `slice: AIChat` 11 384 → 11 514 (teto 11,4 → 11,6 kB); `slice: device capture` 5 741 → 5 856
+  (teto 5,8 → 5,9 kB); `ceiling: full barrel ESM` 186 697 → 188 274 (teto 186,8 → 188,4 kB);
+  `ceiling: full barrel CJS` 221 170 → 223 415 (teto 221,3 → 223,5 kB). Dentro dos tetos:
+  `slice: Chat` 11 389 → 11 478, `slice: CodeBlock` 2 971 → 3 095, `slice: audio capture`
+  6 081 → 6 200. O custo é o hook de texto, o contexto e as frases em dois idiomas de cada
+  componente da fatia (o `offline + PWA` ganha três tabelas: `OfflineIndicator`, `UpdatePrompt`,
+  `SyncStatusBadge`). Separar o contexto do `I18nProvider` baixou o `typical app` de +159 para
+  +141 B e o `Pix checkout` de +92 para +42 B.
+- **Tetos remedidos sobre a soma com a `main` em `77a0afb`** (`npm run build && npx size-limit --json`):
+  `ceiling: full barrel ESM` 188 653 B (teto 188,4 → 188,7 kB); `ceiling: full barrel CJS`
+  223 861 B (teto 223,5 → 223,9 kB); `slice: Chat` 11 509 B (teto 11,5 → 11,55 kB) e
+  `slice: AIChat` 11 549 B (teto 11,6 kB, dentro) — a ordem dos módulos mudou com os exports
+  novos da `main`, como no #721.
 
 ## [0.101.0] — 2026-12-05
 

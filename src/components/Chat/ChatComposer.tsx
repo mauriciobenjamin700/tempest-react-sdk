@@ -14,6 +14,7 @@ import { cn } from "@/utils/cn";
 
 import { chatStrings } from "./chat-groups";
 import styles from "./Chat.module.css";
+import { useTempestLocale } from "@/i18n/use-tempest-text";
 
 /** DOM attributes the composer redefines. */
 type OverriddenDomProps = "onSubmit" | "value" | "defaultValue" | "rows";
@@ -24,7 +25,7 @@ export interface ChatComposerProps extends Omit<
 > {
     /** Called with the trimmed text. The field clears only when this does not throw. */
     onSend: (text: string) => void | Promise<void>;
-    /** Locale for the placeholder and the send label. Default `"pt-BR"`. */
+    /** Locale for the placeholder and the send label. Default: the active `I18nProvider` (`en`/`en-*` reads `"en"`, any other locale `"pt-BR"`), or `"pt-BR"` with no provider. */
     locale?: "pt-BR" | "en";
     /** Rendered to the left of the send button — an attach button, an emoji picker. */
     actions?: ReactNode;
@@ -68,7 +69,7 @@ export interface ChatComposerHandle {
 export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(function ChatComposer(
     {
         onSend,
-        locale = "pt-BR",
+        locale: localeProp,
         actions,
         maxRows = 6,
         sendLabel,
@@ -82,6 +83,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
     },
     ref,
 ) {
+    const locale = useTempestLocale(localeProp);
     const strings = chatStrings(locale);
     const textarea = useRef<HTMLTextAreaElement | null>(null);
     const [value, setValue] = useState("");

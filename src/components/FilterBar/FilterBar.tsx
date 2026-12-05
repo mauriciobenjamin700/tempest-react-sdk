@@ -21,6 +21,7 @@ import {
     type FilterField,
 } from "./filter-model";
 import styles from "./FilterBar.module.css";
+import { useTempestLocale } from "@/i18n/use-tempest-text";
 
 /** DOM attributes this component redefines. */
 type OverriddenDomProps = "children" | "onChange";
@@ -32,7 +33,7 @@ export interface FilterBarProps extends Omit<HTMLAttributes<HTMLDivElement>, Ove
     value: readonly Filter[];
     /** Next filter set. Combined with AND. */
     onChange: (filters: Filter[]) => void;
-    /** Locale for the labels. Default `"pt-BR"`. */
+    /** Locale for the labels. Default: the active `I18nProvider` (`en`/`en-*` reads `"en"`, any other locale `"pt-BR"`), or `"pt-BR"` with no provider. */
     locale?: "pt-BR" | "en";
     /** Rendered at the end of the bar — a "save this view" button, a counter. */
     actions?: ReactNode;
@@ -94,11 +95,12 @@ export function FilterBar({
     fields,
     value,
     onChange,
-    locale = "pt-BR",
+    locale: localeProp,
     actions,
     className,
     ...rest
 }: FilterBarProps) {
+    const locale = useTempestLocale(localeProp);
     const strings = filterStrings(locale);
     const baseId = useId();
     const [draft, setDraft] = useState<Draft | null>(null);

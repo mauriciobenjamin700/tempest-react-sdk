@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 
 import type { InterpolationValues } from "./create-i18n";
-import { useOptionalI18n } from "./I18nProvider";
+import { useOptionalI18n } from "./i18n-context";
 
 /**
  * A component's built-in sentences, keyed the same in both languages the SDK
@@ -46,6 +46,33 @@ function fill(template: string, params?: InterpolationValues): string {
  */
 export function isEnglishLocale(locale: string | undefined): boolean {
     return locale !== undefined && /^en(-|$)/i.test(locale);
+}
+
+/** The two languages the SDK ships built-in sentences for. */
+export type TempestLocale = "pt-BR" | "en";
+
+/**
+ * The language of a component that takes a `locale` prop with its own pt-BR/en
+ * tables (`Chat`, `Tour`, `FilterBar`, …).
+ *
+ * Internal. The explicit prop wins; otherwise the active `I18nProvider` decides —
+ * `en`/`en-*` reads English, anything else pt-BR, the same rule as
+ * {@link useTempestText}. With no provider it returns `standalone`, which is the
+ * default each component printed before (#746): pt-BR for all of them except
+ * `CopyButton`, which has always defaulted to English.
+ *
+ * @param locale - The component's `locale` prop.
+ * @param standalone - The language used when there is no provider at all.
+ * @returns The language to render.
+ */
+export function useTempestLocale(
+    locale: TempestLocale | undefined,
+    standalone: TempestLocale = "pt-BR",
+): TempestLocale {
+    const i18n = useOptionalI18n();
+    if (locale) return locale;
+    if (!i18n) return standalone;
+    return isEnglishLocale(i18n.locale) ? "en" : "pt-BR";
 }
 
 /**

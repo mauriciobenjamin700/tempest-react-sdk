@@ -21,6 +21,7 @@ import {
     type TransferSide,
 } from "./transfer-state";
 import styles from "./Transfer.module.css";
+import { useTempestLocale } from "@/i18n/use-tempest-text";
 
 /** DOM attributes this component redefines. */
 type OverriddenDomProps = "children" | "onChange" | "defaultValue";
@@ -40,7 +41,7 @@ export interface TransferProps extends Omit<HTMLAttributes<HTMLDivElement>, Over
     searchable?: boolean;
     /** Custom row body. Gets the item and which side it is on. */
     renderItem?: (item: TransferItem, side: TransferSide) => ReactNode;
-    /** Locale for labels. Default `"pt-BR"`. */
+    /** Locale for labels. Default: the active `I18nProvider` (`en`/`en-*` reads `"en"`, any other locale `"pt-BR"`), or `"pt-BR"` with no provider. */
     locale?: "pt-BR" | "en";
     /** Height of each pane's scroll area, any CSS length. Default `"16rem"`. */
     height?: string;
@@ -75,12 +76,13 @@ export function Transfer({
     targetTitle,
     searchable,
     renderItem,
-    locale = "pt-BR",
+    locale: localeProp,
     height = "16rem",
     disabled = false,
     className,
     ...rest
 }: TransferProps) {
+    const locale = useTempestLocale(localeProp);
     const strings = transferStrings(locale);
     const baseId = useId();
     const [checked, setChecked] = useState<Set<string>>(new Set());

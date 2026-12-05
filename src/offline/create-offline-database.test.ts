@@ -2,6 +2,7 @@ import "fake-indexeddb/auto";
 
 import { afterEach, describe, expect, it } from "vitest";
 
+import { ALL_OWNERS } from "./create-offline-store";
 import { createOfflineDatabase, type OfflineDatabase } from "./create-offline-database";
 
 interface Chat {
@@ -76,10 +77,10 @@ describe("createOfflineDatabase", () => {
         ]);
 
         expect(await chats.count()).toBe(1);
-        expect(await messages.count()).toBe(2);
+        expect(await messages.count(ALL_OWNERS)).toBe(2);
 
-        await messages.clear();
-        expect(await messages.count()).toBe(0);
+        await messages.clear(ALL_OWNERS);
+        expect(await messages.count(ALL_OWNERS)).toBe(0);
         expect(await chats.count()).toBe(1);
     });
 
@@ -98,7 +99,7 @@ describe("createOfflineDatabase", () => {
 
         // Both writes roll back together. Across two databases neither would.
         expect(await chats.count()).toBe(0);
-        expect(await messages.count()).toBe(0);
+        expect(await messages.count(ALL_OWNERS)).toBe(0);
     });
 
     it("honours per-table owner scoping", async () => {
@@ -147,7 +148,7 @@ describe("createOfflineDatabase", () => {
             { id: "m3", service_chat_id: "c1", created_at: "2026-01-02" },
         ]);
 
-        const recent = await messages.list(undefined, {
+        const recent = await messages.list(ALL_OWNERS, {
             orderBy: "created_at",
             reverse: true,
             limit: 2,

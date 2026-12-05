@@ -37,6 +37,14 @@ function makeSync(
     return { sync: createOfflineSync(config), deliver, databaseName: config.databaseName };
 }
 
+/**
+ * Until 0.101.0 the tests below proved a held entry was still queued with
+ * `expect(await sync.pendingCount()).toBe(n)`, because `pendingCount()` and
+ * `SyncState.pending` counted every owner's entries. #770 split that count: a
+ * held entry now shows up in `SyncState.held`, and `pending` only counts what the
+ * signed-in session will deliver, so each assertion was rewritten to read both
+ * halves — the same guarantee (the entry is still queued), stated per side.
+ */
 describe("createOfflineSync — outbox bound to its owner", () => {
     it("never delivers the previous user's mutation under the next user's session", async () => {
         const principal = { current: "user-a" as unknown };
@@ -61,7 +69,7 @@ describe("createOfflineSync — outbox bound to its owner", () => {
         const signedOut = await sync.flush();
         expect(deliver).not.toHaveBeenCalled();
         expect(signedOut.held).toBe(1);
-        expect(await sync.pendingCount()).toBe(1);
+        expect(sync.getState()).toMatchObject({ pending: 0, held: 1 });
 
         principal.current = "user-a";
         const back = await sync.flush();
@@ -141,7 +149,7 @@ describe("createOfflineSync — outbox bound to its owner", () => {
         expect(deliver).not.toHaveBeenCalled();
         expect(summary.held).toBe(1);
         expect(summary.deferred).toBe(1);
-        expect(await sync.pendingCount()).toBe(2);
+        expect(sync.getState()).toMatchObject({ pending: 1, held: 1 });
         sync.dispose();
     });
 });
@@ -157,13 +165,13 @@ describe('createOfflineSync — foreignEntries: "hold" on a shared device (#724)
         expect(deliver).not.toHaveBeenCalled();
         expect(ana.held).toBe(3);
         expect(ana).not.toHaveProperty("dropped");
-        expect(await sync.pendingCount()).toBe(3);
+        expect(sync.getState()).toMatchObject({ pending: 0, held: 3 });
 
         principal.current = "carlos";
         const back = await sync.flush();
         expect(back.succeeded).toBe(3);
         expect(deliver.mock.calls.map(([entry]) => entry.recordId)).toEqual(["v1", "v2", "v3"]);
-        expect(await sync.pendingCount()).toBe(0);
+        expect(sync.getState()).toMatchObject({ pending: 0, held: 0 });
         sync.dispose();
     });
 
@@ -217,7 +225,7 @@ describe('createOfflineSync — foreignEntries: "hold" on a shared device (#724)
         }
 
         expect(deliver).not.toHaveBeenCalled();
-        expect(await sync.pendingCount()).toBe(1);
+        expect(sync.getState()).toMatchObject({ pending: 0, held: 1 });
         sync.dispose();
     });
 
@@ -231,7 +239,7 @@ describe('createOfflineSync — foreignEntries: "hold" on a shared device (#724)
 
         expect(deliver).not.toHaveBeenCalled();
         expect(summary.held).toBe(1);
-        expect(await sync.pendingCount()).toBe(1);
+        expect(sync.getState()).toMatchObject({ pending: 0, held: 1 });
         sync.dispose();
     });
 });
@@ -270,7 +278,7 @@ describe('createOfflineSync — foreignEntries: "hold" with coalesce', () => {
         expect(deliver).not.toHaveBeenCalled();
         expect(summary.held).toBe(2);
         expect(summary.deferred).toBe(1);
-        expect(await sync.pendingCount()).toBe(3);
+        expect(sync.getState()).toMatchObject({ pending: 1, held: 2 });
         sync.dispose();
     });
 });

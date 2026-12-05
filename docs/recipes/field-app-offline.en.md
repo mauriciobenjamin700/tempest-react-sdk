@@ -621,8 +621,9 @@ export function listPhotos(visitId: string): Promise<VisitPhoto[]> {
 [`listBy`](../offline.md#listing-by-another-index-listby) goes through the `visit_id` index
 and stays bound to the owner: calling `photos.raw.where("visit_id")` on Dexie directly also
 used the index, but returned another technician's photo for the same visit. With nobody
-signed in, the function throws instead of calling `listBy` without an owner — which would
-list everyone's photos.
+signed in, the function throws a message the technician can read; `listBy` without an owner
+would reject too (since 0.102.0 a missing owner is a `TypeError`, no longer "everyone's
+photos"), but with an error meant for the developer.
 
 The photo enters the database with `upload_url: null`. Whoever sends it to the server is
 the sync engine, before `deliver`, the next time the visit syncs.

@@ -9,6 +9,7 @@ import { Portal } from "@/components/Portal";
 import { useAnchorPosition } from "@/components/Portal/anchor-position";
 import { useListboxDismiss } from "@/components/Combobox/use-listbox-dismiss";
 import { cn } from "@/utils/cn";
+import { foldText } from "@/utils/fold-text";
 import styles from "./MultiSelect.module.css";
 
 export interface MultiSelectOption {
@@ -29,7 +30,7 @@ export interface MultiSelectProps {
     disabled?: boolean;
     /** Cap the number of selectable items. */
     maxItems?: number;
-    /** Custom filter — return true to keep the option. Default: case-insensitive substring on label. */
+    /** Custom filter — return true to keep the option. Default: case- and accent-insensitive substring on label ("sao" finds "São Paulo"). */
     filter?: (option: MultiSelectOption, query: string) => boolean;
     /** Message shown when no option matches. */
     emptyMessage?: string;
@@ -48,7 +49,7 @@ export interface MultiSelectProps {
 
 function defaultFilter(option: MultiSelectOption, query: string): boolean {
     if (!query) return true;
-    return option.label.toLowerCase().includes(query.toLowerCase());
+    return foldText(option.label).includes(foldText(query));
 }
 
 /** Gap between field and list, in px — the in-flow CSS uses the same 4 px. */

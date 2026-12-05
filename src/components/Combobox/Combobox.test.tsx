@@ -170,3 +170,39 @@ describe("Combobox — keyboard, outside click and chrome", () => {
         expect(onChange).not.toHaveBeenCalled();
     });
 });
+
+describe("Combobox — accent-insensitive search (#773)", () => {
+    const cities = [
+        { value: "sp", label: "São Paulo" },
+        { value: "jp", label: "João Pessoa" },
+        { value: "bh", label: "Belo Horizonte" },
+    ];
+
+    it.each([
+        ["sao", "São Paulo"],
+        ["joao", "João Pessoa"],
+        ["SAO PAULO", "São Paulo"],
+    ])("finds the accented label when typing %s without accents", async (query, label) => {
+        render(<Combobox options={cities} value="" onChange={vi.fn()} />);
+        const input = screen.getByRole("combobox");
+        await userEvent.click(input);
+        await userEvent.type(input, query);
+        const found = screen.getAllByRole("option");
+        expect(found).toHaveLength(1);
+        expect(found[0]).toHaveTextContent(label);
+    });
+
+    it("finds an unaccented label when the query carries the accent", async () => {
+        render(
+            <Combobox
+                options={[{ value: "pa", label: "Para de Minas" }]}
+                value=""
+                onChange={vi.fn()}
+            />,
+        );
+        const input = screen.getByRole("combobox");
+        await userEvent.click(input);
+        await userEvent.type(input, "Pará");
+        expect(screen.getAllByRole("option")).toHaveLength(1);
+    });
+});

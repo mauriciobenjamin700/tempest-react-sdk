@@ -65,6 +65,7 @@ doctor` pula arquivo com esse banner, então os dois saíam da análise. O scrip
 
 ### Budgets
 
+- **Budgets remedidos sobre a soma com a `main` ao mergear #872** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM` 187 862 B (teto 187.4 kB → 188 kB); `ceiling: full barrel CJS` 222 358 B (teto 222 kB → 222.5 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram. `styles.css` 34 167 B (teto 34.1 kB → 34.2 kB): o #870 (`Card`, +118 B) e o #872 (`Tabs`/`Dropzone`, +54 B) cresceram o mesmo arquivo, e cada um cabia sozinho no teto.
 - **Budgets remedidos sobre a soma com a `main` ao mergear #870** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM` 187 318 B (teto 187.3 kB → 187.4 kB); `ceiling: full barrel CJS` 221 912 B (teto 221.9 kB → 222 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
 - **#790, medido com `npm run build && npx size-limit --json` sobre a `main` em `e5662d4e` e
   sobre este branch**, em bytes brotli: `ceiling: full barrel ESM` 186 697 → 187 243 (teto 186,8 →
@@ -119,6 +120,47 @@ doctor` pula arquivo com esse banner, então os dois saíam da análise. O scrip
   221,3 → 221,5 kB). Os bytes são o teclado do `Card` e o `hideCancel`; `styles: a typical app`
   9 668 → 9 759 (+91 B, o `.heading`/`.actions` do `Card`), dentro do teto. Nenhuma outra fatia
   variou mais que 20 B.
+- **`Tabs` mantém a aba ativa visível quando a lista transborda (#819).** A aba ativa entra na
+  área visível da lista na montagem e sempre que o id ativo muda (inclusive por `activeId`
+  externo), ajustando só o `scrollLeft` da lista — a página não rola. A issue supunha que a
+  lista já rolava por dentro; medido na gallery em Chrome a 390 px, com as cinco abas da issue
+  num pai `display: grid`, a raiz do `Tabs` esticava para 522 px numa célula de 308 px, a lista
+  tinha `scrollWidth − clientWidth = 0` e "Medicamentos" ficava inteira fora da tela (borda
+  direita em x = 563), cortada por um ancestral. A raiz ganhou `min-width: 0`: agora a lista
+  tem 308 px, rola 214 px e monta com `scrollLeft = 214` e a aba ativa inteira. O primeiro
+  exemplo de `Tabs` da gallery, de três abas, também era cortado a 390 px e passa a rolar.
+  O fade das bordas, que antes ficava sempre ligado (inclusive em lista que cabe, apagando 4 px
+  do sublinhado da primeira aba), agora aparece só do lado que esconde abas
+  (`data-overflow-start` / `data-overflow-end`). Medição: script Playwright contra a gallery
+  (`npx vite --port <porta>` em `examples/gallery`), lendo `scrollWidth`, `clientWidth`,
+  `scrollLeft` e o retângulo da aba ativa; o script está no corpo do PR.
+- **`Dropzone` aplica `accept` em todo arquivo (#789).** Antes só `maxSize` era conferido: um PDF
+  solto numa área `accept="image/*"` chegava em `onDrop` — e escolhido pela opção "Todos os
+  arquivos" do seletor também, caminho que a issue não citava. Agora o arquivo fora do tipo vai
+  para `onReject` e nunca para `onDrop`. `onReject` ganhou um segundo argumento,
+  `rejections: DropzoneRejection[]` (`{ file, reason: "type" | "size" }`), para o app distinguir
+  tipo errado de tamanho; o primeiro argumento não mudou. Tipo novo exportado:
+  `DropzoneRejection`.
+- **A regra de `accept` do `FileUpload` não aceita mais todo arquivo sem MIME quando a lista
+  termina em vírgula.** `accept="image/*,"` gerava um token vazio que casava com
+  `file.type === ""` — um `.bin` passava num seletor só de imagens. A regra saiu para
+  `src/utils/file-accept.ts`, interna, e é a mesma no `Dropzone` e no `FileUpload`.
+- **`Combobox` e `MultiSelect` buscam sem diferenciar acentos (#773).** A busca padrão passa pelo
+  `foldText` interno do #764, como `Command`, `DataTable` e `useClientFilter`: "sao" acha
+  "São Paulo", "joao" acha "João", "Pará" acha "Para de Minas". Medido antes, com Testing Library:
+  "sao", "joao" e "acao" devolviam zero opções nos dois componentes. O exemplo do `Combobox` na
+  doc passava um `filter` com `toLowerCase` — o mesmo defeito —, e saiu.
+- **Doc do `Tabs`**: a tabela listava um prop `defaultValue` que não existe, e a seção de A11y
+  dizia que as setas ←→ trocam de aba, o que o componente não faz.
+
+### Budgets
+
+- **#819/#789/#773, medido com `npm run build && npx size-limit --json` sobre a `main` em
+  `e5662d4` e sobre este branch**, bytes brotli: `ceiling: full barrel ESM` 186 697 → 187 128
+  (+431 B, teto 186,8 → 187,3 kB); `ceiling: full barrel CJS` 221 170 → 221 641 (+471 B, teto
+  221,3 → 221,8 kB). Os bytes são a rolagem e as bordas do `Tabs` e a regra de `accept` no
+  `Dropzone`. `styles.css` 33 995 → 34 049 (+54 B, teto 34,1 kB mantido); nenhuma fatia
+  variou mais que 78 B.
 
 ## [0.101.0] — 2026-12-05
 

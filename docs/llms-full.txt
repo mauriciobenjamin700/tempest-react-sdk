@@ -6262,7 +6262,7 @@ TypeScript
 
 Integration
   [✓] vite.config.ts uses createViteConfig
-  [✓] src/main.tsx imports styles.css
+  [✓] src/main.tsx imports styles/auto.css, cut by tempestStyles()
 
 Stylesheets
   [i] 34 stylesheet(s) · 210 rules · 806 declarations
@@ -6322,7 +6322,7 @@ Tooling
     …
     Adopting the SDK (optional)
       [i] install — npm i tempest-react-sdk
-      [i] import the stylesheet once, in your entry — import "tempest-react-sdk/styles.css"
+      [i] import the stylesheet once, in your entry — import "tempest-react-sdk/styles/auto.css" — with tempestStyles() in vite.config it ships only the CSS of the components you import
       [i] not all-or-nothing — one component at a time works
     ```
 
@@ -6354,7 +6354,7 @@ Tooling
 
 **TypeScript** — alias `@/*`; **`moduleResolution`** ∈ `bundler`/`node16`/`nodenext` (senão os _subpath exports_ como `tempest-react-sdk/br` não resolvem tipos — silencioso!); **`jsx: "react-jsx"`**; **`strict: true`**; **`skipLibCheck`** ligado; com testes + `vitest`, avisa se o `types` do tsconfig omite `vitest/globals`.
 
-**Integration** — `vite.config.*` usando `createViteConfig`; num projeto com o SDK e o `vitest` instalado, a config que o Vitest carrega (`vitest.config.*`, senão `vite.config.*`) incluindo o `tempestVitest()` — sem ele, todo teste que importa o SDK cai com `Unknown file extension ".css"` ([Testes com Vitest](./vite-config.md#testes-com-vitest)); **`@vitejs/plugin-react`** instalado (JSX/Fast Refresh); import do `styles.css` no entry (e aviso se importado **mais de uma vez**).
+**Integration** — `vite.config.*` usando `createViteConfig`; num projeto com o SDK e o `vitest` instalado, a config que o Vitest carrega (`vitest.config.*`, senão `vite.config.*`) incluindo o `tempestVitest()` — sem ele, todo teste que importa o SDK cai com `Unknown file extension ".css"` ([Testes com Vitest](./vite-config.md#testes-com-vitest)); **`@vitejs/plugin-react`** instalado (JSX/Fast Refresh); import da folha de fundação no entry: `styles/auto.css` com o `tempestStyles()` no `vite.config` passa direto; `styles/auto.css` sem o plugin, ou o `styles.css` inteiro, passam com uma dica de recorte (num PWA em produção, o CSS da abertura foi de 32,1 para 11,0 kB brotli na troca); `styles/tokens.css` ou `styles/core.css` escolhidos à mão também passam; sem nenhum, aviso. Aviso também se uma folha for importada **mais de uma vez**, ou se `styles.css` e `styles/auto.css` aparecerem juntos.
 
 **Stylesheets** — análise de **sintaxe e semântica** de todo `.css` do projeto (CSS Modules incluídos): CSS que o browser derruba, declaração morta, nome que não existe, e bloco repetido que pede uma classe global. É a seção detalhada na próxima seção deste guia — [Análise de CSS](#analise-de-css). Aqui o `doctor` mostra no máximo **6 achados por severidade** e diz quantos ficaram de fora; a lista completa sai no `tempest fix --dry-run`.
 
@@ -25413,14 +25413,10 @@ assim, incluindo nome que só existe em runtime:
     `"trash-2"`, não `"Trash2"`. Em dev, um nome errado sai no console com essa
     dica.
 
-## Não instale `lucide-react` você mesmo
+## `lucide-react`: uma cópia só, na faixa do SDK
 
-O `lucide-react` é **dependência direta do SDK** — instalar ele no seu app é o que
-cria problema, não o que resolve.
-
-```bash
-npm uninstall lucide-react
-```
+O `lucide-react` é **dependência direta do SDK**. O que importa não é se o seu app
+declara ou não — é que exista **uma cópia só**, na faixa que o SDK declara.
 
 !!! danger "Duas cópias de lucide = bytes duplicados e tabela de slug quebrada"
     Se o seu `package.json` declara `lucide-react` numa faixa diferente da do SDK,
@@ -25435,20 +25431,23 @@ npm uninstall lucide-react
        como `X is not exported by lucide-react` — apontando pra dentro do SDK, o
        que torna a causa difícil de achar.
 
-    A regra: **uma cópia só**, a que o SDK trouxe.
+    A regra: **uma cópia só**, na faixa do SDK.
 
-!!! info "Se você importa componentes do lucide direto"
+!!! info "O scaffold declara, na mesma faixa"
     Usando só `<Icon name="…" />`, não precisa declarar lucide em lugar nenhum.
 
-    Se você também escreve `import { Save } from "lucide-react"` no seu código, o
-    que acontece depende do gerenciador:
+    Mas as receitas escrevem `import { Save } from "lucide-react"` no código do app,
+    e importar o que não se declara só funciona por acaso:
 
     - **npm / yarn** — hoisting deixa a cópia do SDK visível na raiz do seu
-      `node_modules`, então o import resolve sem você declarar nada. É o caminho
-      recomendado.
-    - **pnpm** (isolamento estrito) — o app não vê dependência que não declarou,
-      então você **precisa** declarar. Nesse caso use **a mesma faixa do SDK**
-      (`"lucide-react": "^1.77.0"`) pra continuar existindo uma cópia só.
+      `node_modules`, então o import resolve mesmo sem declaração.
+    - **pnpm** (isolamento estrito) — o app não vê dependência que não declarou, e o
+      `tsc` reprova com `Cannot find module 'lucide-react'`.
+
+    Por isso o `package.json` que o `create-tempest-app` gera declara
+    `"lucide-react": "^1.77.0"` — **a mesma faixa do SDK**, que um teste do repo
+    mantém em dia. Faixa igual nos dois lados resolve para uma cópia só em qualquer
+    gerenciador; o `tempest doctor` mostra isso como `info`, não como aviso.
 
 !!! tip "Confirme que sobrou uma"
     ```bash
@@ -25456,7 +25455,7 @@ npm uninstall lucide-react
     ```
     Mais de uma linha na saída (ou uma cópia aninhada em
     `node_modules/tempest-react-sdk/node_modules/`) significa duas instâncias —
-    rode `npm dedupe`, e se persistir, remova a declaração do seu `package.json`.
+    rode `npm dedupe`, e se persistir, alinhe a faixa do seu `package.json` com a do SDK.
 
 ## Por que não `DynamicIcon` do lucide
 
@@ -32890,13 +32889,17 @@ export const routes = defineRoutes([
       {
         path: "dashboard",
         lazy: () => import("@/pages/Dashboard"),
-        guard: () => useAuth.use.isAuthenticated(),
+        guard: function useSignedIn() {
+          return useAuth.use.isAuthenticated();
+        },
         redirectTo: "/login",
       },
       {
         path: "produtos",
         lazy: () => import("@/pages/Products"),
-        guard: () => useAuth.use.isAuthenticated(),
+        guard: function useSignedIn() {
+          return useAuth.use.isAuthenticated();
+        },
         redirectTo: "/login",
         preserveFrom: true,
       },
@@ -33200,7 +33203,9 @@ export const routes = defineRoutes([
   { path: "login", element: <Login /> },
   {
     element: <PrivateLayout />,
-    guard: () => useAuth.use.isAuthenticated(),
+    guard: function useSignedIn() {
+      return useAuth.use.isAuthenticated();
+    },
     redirectTo: "/login",
     preserveFrom: true,
     children: [
@@ -33275,7 +33280,7 @@ chamada** e só grava a sessão quando tem as duas coisas. Assim o store nunca f
 
 ### O guard é reativo
 
-`guard: () => useAuth.use.isAuthenticated()` roda **dentro do render** da rota, então
+`guard: function useSignedIn() { … }` roda **dentro do render** da rota, então
 pode chamar hook. Isso faz o guard reagir: quando um 401 chama `logout()`, o
 `isAuthenticated` vira `false`, a rota re-renderiza e o redirect para `/login`
 acontece sozinho, de qualquer tela privada.
@@ -33286,6 +33291,16 @@ de uma vez: `/`, `/pedidos` e qualquer tela que você acrescentar ali.
 `preserveFrom: true` faz o redirect levar `state: { from: "/pedidos?status=pago" }`.
 Do outro lado, `useReturnTo("/pedidos")` lê esse valor e **só aceita caminho da mesma
 origem**. Sem ele, um `from` forjado viraria um open redirect.
+
+!!! note "Por que a função se chama `useSignedIn`"
+    Ela chama hook, então leva nome de hook. O ESLint **não** cobra isso aqui:
+    o `react-hooks/rules-of-hooks` só reconhece como hook um nome que começa com
+    `use`, e em `useAuth.use.isAuthenticated()` quem é chamado é `isAuthenticated`.
+    A arrow `() => useAuth.use.isAuthenticated()` passa no lint, mas no dia em que o
+    guard ganhar um hook que o ESLint reconhece (`useCan`, um `useSession` seu) a
+    mesma arrow reprova com `React Hook "useCan" is called in function "guard"`.
+    Com o nome `use…`, ela continua passando — é a forma do template e de
+    [Rotas](../routing.md).
 
 !!! warning "Leia o store por hook no guard, não por `getState()`"
     `guard: () => useAuth.getState().isAuthenticated` também compila, mas lê o valor
@@ -43385,7 +43400,16 @@ Nesse modo "diretório atual":
 
 - **Arquivos existentes são preservados** — a CLI pula cada um que já existe e **reporta** o que foi pulado, sem sobrescrever nada seu.
 - **Symlink no destino nunca é atravessado** — um `src -> ../outro-lugar` (comum em monorepo ou repositório clonado) é pulado e reportado inteiro, assim como um `package.json` que seja link: a CLI não escreve fora da pasta do projeto.
-- Um `package.json` existente tem os scripts e deps da Tempest **mesclados**: seu `name`/`version` e os scripts/deps que já estavam lá são mantidos, e o `tempest-react-sdk` é fixado na **própria versão do SDK** que está rodando o scaffold. Os `overrides` do template entram junto (um override que você já declara para o mesmo pacote vence): são eles que mantêm o `npm audit` limpo enquanto uma dependência de ferramenta ainda não publicou a correção.
+- Um `package.json` existente tem os scripts e deps da Tempest **mesclados**: seu `name`/`version` e os `scripts`/`dependencies` que já estavam lá são mantidos, e o `tempest-react-sdk` é fixado na **própria versão do SDK** que está rodando o scaffold. Os `overrides` do template entram junto (um override que você já declara para o mesmo pacote vence): são eles que mantêm o `npm audit` limpo enquanto uma dependência de ferramenta ainda não publicou a correção.
+- As **`devDependencies` vão no sentido contrário: a faixa do template vence** a sua. O `eslint.config.js`, o `.prettierrc.json` e o `tsconfig.json` gerados são escritos para a toolchain que o template declara (ESLint 10 flat config, o piso do `typescript-eslint` que limpa o `npm audit`, TypeScript `~6.0`); manter uma faixa mais velha deixaria o `npm run lint` e o `npm audit` reprovando num app que passa nos dois quando nasce do zero. A CLI **lista cada faixa substituída**, com o antes e o depois:
+
+    ```text
+    Replaced 2 devDependency range(s) with the template's:
+      · eslint: ^9.0.0 → ^10.15.0
+      · typescript: ^5.4.0 → ~6.0.3
+    ```
+
+    Se você precisa da sua versão, devolva a faixa no `package.json` depois do scaffold — e ajuste a config gerada para ela.
 
 !!! info "O `.env`"
     O `.env.example` declara `VITE_API_URL`, a base usada pelo cliente HTTP em `src/lib/api.ts`. Copie pra `.env` e ajuste pra apontar pro seu backend.
@@ -43400,14 +43424,18 @@ O `package.json` gerado vem com estes scripts:
 | `npm run build`     | `tsc --noEmit && vite build` — checa tipos e empacota     |
 | `npm run preview`   | `vite preview` — serve o build de produção                |
 | `npm run typecheck` | `tsc --noEmit` — só checagem de tipos                     |
-| `npm run lint`      | `eslint .` — ESLint 9 flat config (react-hooks + refresh) |
+| `npm run lint`      | `eslint .` — ESLint 10 flat config (react-hooks + refresh, imports ordenados) |
 | `npm run lint:fix`  | `eslint . --fix` — autocorrige o que dá                   |
+| `npm run format`    | `prettier --write .` — formata com o `.prettierrc.json` gerado (4 espaços; 2 em `.md`/`.json`) |
+| `npm run format:check` | `prettier --check .` — só confere a formatação         |
+
+O app nasce **verde** nas próprias ferramentas: `npm run lint` e `npm run format:check` passam sem nenhum ajuste, com e sem `--pwa`. O `test/scaffold-lint.test.ts` do SDK roda os dois sobre um scaffold novo a cada `make check`.
 
 ### Dependências que o app importa direto
 
-Além dos peers (`react`, `react-dom`, `react-router`), o `package.json` gerado declara `@tanstack/react-query`, `react-hook-form` e `zod`. Os três já vêm com o SDK, mas a documentação importa deles no código do app (`useQuery`, `useForm`, `z.object`), e importar o que não se declara só funciona por acaso: no npm e no yarn resolve pela cópia que o SDK deixa na raiz do `node_modules`; no **pnpm**, que só expõe o que o app declara, o `tsc` reprova com `Cannot find module`. A faixa declarada é **a mesma do SDK**, então qualquer gerenciador instala uma cópia só — o que importa para `@tanstack/react-query` e `react-hook-form`, que carregam contexto React. Ao atualizar o SDK, rode `npx tempest doctor`: ele avisa quando uma faixa do app ficou para trás e o npm aninhou uma segunda cópia.
+Além dos peers (`react`, `react-dom`, `react-router`), o `package.json` gerado declara `@tanstack/react-query`, `lucide-react`, `react-hook-form` e `zod`. Todos já vêm com o SDK, mas a documentação importa deles no código do app (`useQuery`, `import { Save } from "lucide-react"`, `useForm`, `z.object`), e importar o que não se declara só funciona por acaso: no npm e no yarn resolve pela cópia que o SDK deixa na raiz do `node_modules`; no **pnpm**, que só expõe o que o app declara, o `tsc` reprova com `Cannot find module`. A faixa declarada é **a mesma do SDK**, então qualquer gerenciador instala uma cópia só — o que importa para `@tanstack/react-query` e `react-hook-form`, que carregam contexto React. Ao atualizar o SDK, rode `npx tempest doctor`: ele avisa quando uma faixa do app ficou para trás e o npm aninhou uma segunda cópia.
 
-O `lucide-react` fica de fora de propósito — veja [Ícones](icons.md#nao-instale-lucide-react-voce-mesmo).
+Para o `lucide-react`, a faixa igual à do SDK é também o que mantém uma cópia só das tabelas de ícone — veja [Ícones](icons.md#lucide-react-uma-copia-so-na-faixa-do-sdk).
 
 ## Tour pelo que foi gerado
 
@@ -43418,11 +43446,11 @@ my-app/
 ├── index.html
 ├── package.json          # deps: react, react-dom, tempest-react-sdk; devDeps: vite, @vitejs/plugin-react, typescript, @types/*
 ├── tsconfig.json         # alias @ -> ./src em "paths"
-├── vite.config.ts        # createViteConfig({ plugins: [tempestThemeInit(), tempestCsp()] })
+├── vite.config.ts        # createViteConfig({ plugins: [tempestStyles({ reset: "global" }), tempestThemeInit(), tempestCsp()] })
 ├── .env.example          # VITE_API_URL
 ├── .gitignore
 └── src/
-    ├── main.tsx          # createRoot + "tempest-react-sdk/styles.css" + <App/>
+    ├── main.tsx          # createRoot + "tempest-react-sdk/styles/auto.css" + <App/>
     ├── App.tsx           # <AppProviders> envolvendo <AppRouter routes fallback/>
     ├── routes.tsx        # defineRoutes([...]) com index, login e dashboard lazy + protegido
     ├── layouts/RootLayout.tsx   # nav (Link) + <Outlet/>, lê useAuth.use.isAuthenticated()
@@ -45969,6 +45997,22 @@ tempestStyles({
     inteiro — servir mais do que o pedido, nunca menos do que o necessário. É o mesmo
     desenho do fallback de namespace import, abaixo. Token lido de fora de `dir`
     (outro pacote, um `<style>` no `index.html`) é o caso de `tokens: "all"`.
+
+!!! tip "No `vite dev`, a folha de tokens vai inteira"
+    A varredura roda uma vez, quando o servidor sobe, e você continua importando
+    componentes depois disso. Um bloco de tokens recortado na subida deixaria o
+    componente novo lendo propriedade que ninguém declarou até reiniciar o servidor.
+    Por isso, sob `vite dev` o plugin serve o `tokens.css` inteiro; o recorte vale
+    para o `vite build`, que é o que o usuário baixa.
+
+!!! tip "App que é todo SDK: reset global"
+    O default `"scoped"` aplica o reset só dentro dos componentes e deixa `html` e
+    `body` com o app — certo para quem já tem reset próprio. Um app montado sobre o
+    SDK, como o que o `create-tempest-app` gera, perde assim a margem zero, o fundo,
+    a cor do texto e o `box-sizing` do documento. O scaffold usa
+    `tempestStyles({ reset: "global" })`: medido no app gerado (3 rotas, claro e
+    escuro, com `Button`, `Card`, `Badge` e `Input`), estilos computados idênticos aos
+    do `styles.css`, com o CSS da abertura em 4,2 kB brotli contra 33,3 kB.
 
 !!! tip "Sem o plugin, `auto.css` continua correto"
     `tempest-react-sdk/styles/auto.css` é um arquivo **real**, que sem o plugin
@@ -50173,6 +50217,9 @@ foque em **como** o guard lê o estado.
     `useAuth.getState().isAuthenticated` lê o valor uma vez e não assina — depois de
     um logout, a tela continuaria aberta até a próxima navegação. O nome
     `useSignedIn` não é enfeite: o ESLint só aceita hook dentro de função `use…`.
+    Ele não reconhece `useAuth.use.isAuthenticated()` como hook (quem é chamado é
+    `isAuthenticated`), então uma arrow anônima passaria hoje — e reprovaria no dia
+    em que o guard ganhasse um `useCan()`.
 
 ## Navegação programática
 
@@ -51450,7 +51497,7 @@ npm i onnxruntime-web
 
 !!! warning "Atualizando: `onnxruntime-web` agora precisa ser >= 1.22"
     Abaixo da 1.22 o `onnxruntime-web` não informa os shapes de entrada e saída
-    da sessão. A vision vendorada (`0.12.0`) lê esses shapes do próprio `.onnx`
+    da sessão. A vision vendorada (`0.14.0`) lê esses shapes do próprio `.onnx`
     quando o runtime não informa, então um modelo continua abrindo com o tamanho
     certo — mas é da 1.22 em diante que ela é testada contra o runtime real. O
     `/tabular` usa o mesmo dado para saber quantas features o modelo declara.
@@ -51516,6 +51563,28 @@ descartado", não "confirmado rodando".
     `InferenceSession.create` rejeita com `no available backend found` e a
     página fica **sem inferência nenhuma**, em vez de com o fallback lento que o
     aviso descreve.
+
+!!! info "Falha do WebGPU na primeira execução cai para o WASM"
+    O ORT-Web só confere os kernels do WebGPU contra o grafo no primeiro `run`,
+    não na criação: um modelo que o WebGPU não roda abria normalmente e falhava
+    em todo `predict()` — um detector YOLO float16 (opset 12) falha com
+    `[WebGPU] Kernel "[Resize] ..." failed. Error: Invalid data type` numa GPU
+    Mali de Android. Desde a vision `0.13.0`, um `run` que falha dentro do
+    backend WebGPU (erro começando com `[WebGPU]`) reconstrói a sessão com os
+    providers restantes (`wasm` quando não sobra nenhum), repete a mesma
+    execução, tira `webgpu` de `session.providers` e avisa uma vez no console.
+    Qualquer outro erro sobe como antes. Modelo carregado por URL é baixado de
+    novo para a reconstrução, e `session.raw` passa a ser outro objeto.
+
+!!! warning "Modelo float16 sem `shader-f16` não usa o WebGPU"
+    Num adapter sem o recurso `shader-f16`, o ORT-Web cria a sessão e todo `run`
+    devolve **saída zerada** — nenhuma caixa, nenhum score, nenhum erro. Medido
+    no `onnxruntime-web` 1.25.1 (SwiftShader) com um YOLO11n em meia precisão:
+    0 detecções, contra 1 com confiança 0,9458 no WASM. O `OrtSession.create`
+    agora lê os pesos do modelo e, quando algum é float16 e o adapter não tem
+    `shader-f16`, descarta `webgpu` com um aviso. Só é conferido o modelo cujos
+    bytes o SDK tem em mãos: URL com `readMetadata: false` e sem cache vai ao ORT
+    sem leitura.
 
 ## A imagem de entrada
 
@@ -52313,6 +52382,33 @@ console.log(DEFAULT_MODEL_CACHE); // "ort-vision-sdk-models"
     Publicou um modelo novo na mesma URL? Quem já tinha o antigo continua com
     ele. Versione a URL (`yolo.v2.onnx`, `?v=2`) ou apague o bucket com
     `caches.delete(DEFAULT_MODEL_CACHE)`.
+
+### O ORT fica fora da abertura da página
+
+Desde a vision `0.14.0` o `/vision` não importa o `onnxruntime-web`
+estaticamente: o módulo é baixado na primeira criação de sessão. Antes, importar
+uma tarefa de um módulo que a página carrega na abertura — ou de um barrel que
+re-exporta uma — punha o JavaScript do ORT no chunk inicial, mesmo numa tela sem
+modelo. Medido num PWA em produção: 101,6 kB brotli dos 283,6 kB que o
+`index.html` carregava eram o chunk do runtime, puxado por um barrel de
+services. Num app de uma linha (`import { Classifier }`, esbuild com
+`--splitting`), o chunk inicial foi de 98,2 para **8,8 kB** brotli, com o ORT
+(90,2 kB) num chunk sob demanda.
+
+Você não muda nada. Para adiantar o download — enquanto o usuário ainda está na
+tela anterior à câmera, por exemplo — chame `loadOrtRuntime()`:
+
+```tsx
+import { loadOrtRuntime } from "tempest-react-sdk/vision";
+
+void loadOrtRuntime();
+```
+
+!!! note "Monta tensor sem criar sessão? Carregue o runtime antes"
+    `toFloat32Tensor` é síncrono e precisa do runtime carregado. Nas tarefas
+    isso é sempre verdade, porque toda sessão passa por `OrtSession.create`.
+    Fora delas, `await loadOrtRuntime()` antes da primeira chamada; sem isso ela
+    lança `OrtVisionError`.
 
 ### Modelos preparados no Python
 

@@ -195,13 +195,17 @@ export const routes = defineRoutes([
       {
         path: "dashboard",
         lazy: () => import("@/pages/Dashboard"),
-        guard: () => useAuth.use.isAuthenticated(),
+        guard: function useSignedIn() {
+          return useAuth.use.isAuthenticated();
+        },
         redirectTo: "/login",
       },
       {
         path: "produtos",
         lazy: () => import("@/pages/Products"),
-        guard: () => useAuth.use.isAuthenticated(),
+        guard: function useSignedIn() {
+          return useAuth.use.isAuthenticated();
+        },
         redirectTo: "/login",
         preserveFrom: true,
       },

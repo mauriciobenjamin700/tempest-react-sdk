@@ -93,6 +93,14 @@ Propor o oposto sem isso é refazer uma conversa que já aconteceu.
   (`CircleExclamationPoint`, canônico desde o rename da 1.7x) quebra num app que
   resolveu um lucide mais velho dentro do range antigo `^1.31.0`. O bump do
   lucide sobe o piso no mesmo commit em que regenera o registro.
+- **O scaffold declara `lucide-react` na faixa do SDK** (#787, revendo a regra
+  antiga "não instale `lucide-react`" de `docs/icons.md`). As receitas importam
+  lucide do código do app, e no pnpm um import não declarado reprova o `tsc`
+  (`TS2307`, medido num scaffold da 0.101.0). O que a regra antiga protegia —
+  uma cópia só, na versão contra a qual o registro foi gerado — continua
+  garantido pela faixa idêntica, que `test/scaffold-template.test.ts` afere.
+  **Reabre se** o SDK passar a re-exportar os ícones que as receitas usam e elas
+  deixarem de importar `lucide-react` direto.
 
 ## Empacotamento
 

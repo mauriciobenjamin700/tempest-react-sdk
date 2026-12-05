@@ -237,7 +237,9 @@ export const routes = defineRoutes([
   { path: "login", element: <Login /> },
   {
     element: <PrivateLayout />,
-    guard: () => useAuth.use.isAuthenticated(),
+    guard: function useSignedIn() {
+      return useAuth.use.isAuthenticated();
+    },
     redirectTo: "/login",
     preserveFrom: true,
     children: [
@@ -312,7 +314,7 @@ chamada** e só grava a sessão quando tem as duas coisas. Assim o store nunca f
 
 ### O guard é reativo
 
-`guard: () => useAuth.use.isAuthenticated()` roda **dentro do render** da rota, então
+`guard: function useSignedIn() { … }` roda **dentro do render** da rota, então
 pode chamar hook. Isso faz o guard reagir: quando um 401 chama `logout()`, o
 `isAuthenticated` vira `false`, a rota re-renderiza e o redirect para `/login`
 acontece sozinho, de qualquer tela privada.
@@ -323,6 +325,16 @@ de uma vez: `/`, `/pedidos` e qualquer tela que você acrescentar ali.
 `preserveFrom: true` faz o redirect levar `state: { from: "/pedidos?status=pago" }`.
 Do outro lado, `useReturnTo("/pedidos")` lê esse valor e **só aceita caminho da mesma
 origem**. Sem ele, um `from` forjado viraria um open redirect.
+
+!!! note "Por que a função se chama `useSignedIn`"
+    Ela chama hook, então leva nome de hook. O ESLint **não** cobra isso aqui:
+    o `react-hooks/rules-of-hooks` só reconhece como hook um nome que começa com
+    `use`, e em `useAuth.use.isAuthenticated()` quem é chamado é `isAuthenticated`.
+    A arrow `() => useAuth.use.isAuthenticated()` passa no lint, mas no dia em que o
+    guard ganhar um hook que o ESLint reconhece (`useCan`, um `useSession` seu) a
+    mesma arrow reprova com `React Hook "useCan" is called in function "guard"`.
+    Com o nome `use…`, ela continua passando — é a forma do template e de
+    [Rotas](../routing.md).
 
 !!! warning "Leia o store por hook no guard, não por `getState()`"
     `guard: () => useAuth.getState().isAuthenticated` também compila, mas lê o valor

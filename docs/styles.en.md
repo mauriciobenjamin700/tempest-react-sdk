@@ -370,6 +370,23 @@ tempestStyles({
     namespace-import fallback below. A token read from outside `dir` (another package,
     a `<style>` block in `index.html`) is what `tokens: "all"` is for.
 
+!!! tip "Under `vite dev`, the token sheet ships whole"
+    The scan runs once, when the server starts, and you keep importing components
+    after that. A token block cut at startup would leave a new component reading
+    properties nobody declared until the server restarts. So under `vite dev` the
+    plugin serves `tokens.css` whole; the cut applies to `vite build`, which is what
+    the user downloads.
+
+!!! tip "An app that is all SDK: global reset"
+    The default `"scoped"` applies the reset only inside the components and leaves
+    `html` and `body` to the app — right for an app with a reset of its own. An app
+    built on the SDK, like the one `create-tempest-app` generates, would lose the
+    document's zero margin, background, text color and `box-sizing`. The scaffold
+    uses `tempestStyles({ reset: "global" })`: measured on the generated app (3
+    routes, light and dark, with `Button`, `Card`, `Badge` and `Input`), computed
+    styles identical to `styles.css`, with first-load CSS at 4.2 kB brotli against
+    33.3 kB.
+
 !!! tip "Without the plugin, `auto.css` is still correct"
     `tempest-react-sdk/styles/auto.css` is a **real** file, which without the plugin
     resolves to the complete sheet. Dropping the plugin costs bytes, never

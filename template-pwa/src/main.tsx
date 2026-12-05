@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import "tempest-react-sdk/styles.css";
+import "tempest-react-sdk/styles/auto.css";
 import { App } from "@/App";
 import { PwaShell } from "@/pwa";
 

@@ -365,6 +365,22 @@ tempestStyles({
     desenho do fallback de namespace import, abaixo. Token lido de fora de `dir`
     (outro pacote, um `<style>` no `index.html`) é o caso de `tokens: "all"`.
 
+!!! tip "No `vite dev`, a folha de tokens vai inteira"
+    A varredura roda uma vez, quando o servidor sobe, e você continua importando
+    componentes depois disso. Um bloco de tokens recortado na subida deixaria o
+    componente novo lendo propriedade que ninguém declarou até reiniciar o servidor.
+    Por isso, sob `vite dev` o plugin serve o `tokens.css` inteiro; o recorte vale
+    para o `vite build`, que é o que o usuário baixa.
+
+!!! tip "App que é todo SDK: reset global"
+    O default `"scoped"` aplica o reset só dentro dos componentes e deixa `html` e
+    `body` com o app — certo para quem já tem reset próprio. Um app montado sobre o
+    SDK, como o que o `create-tempest-app` gera, perde assim a margem zero, o fundo,
+    a cor do texto e o `box-sizing` do documento. O scaffold usa
+    `tempestStyles({ reset: "global" })`: medido no app gerado (3 rotas, claro e
+    escuro, com `Button`, `Card`, `Badge` e `Input`), estilos computados idênticos aos
+    do `styles.css`, com o CSS da abertura em 4,2 kB brotli contra 33,3 kB.
+
 !!! tip "Sem o plugin, `auto.css` continua correto"
     `tempest-react-sdk/styles/auto.css` é um arquivo **real**, que sem o plugin
     resolve para a folha completa. Tirar o plugin custa bytes, nunca correção —

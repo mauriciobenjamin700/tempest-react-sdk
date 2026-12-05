@@ -1,4 +1,4 @@
-import "tempest-react-sdk/styles.css";
+import "tempest-react-sdk/styles/auto.css";
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

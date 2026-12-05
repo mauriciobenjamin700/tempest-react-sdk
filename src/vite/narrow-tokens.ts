@@ -20,6 +20,11 @@ interface TokenBlock {
     selector: string;
     /** Declaration name → value, in source order. */
     declarations: Map<string, string>;
+    /**
+     * Preludes of the at-rules around the block, outermost first, e.g.
+     * `["@media (pointer:coarse)"]`. Empty for a top-level block.
+     */
+    wrappers: string[];
 }
 
 /**
@@ -51,25 +56,53 @@ const DYNAMIC_TOKEN = /--tempest-[A-Za-z0-9-]*(?:\$\{|["'`]\s*\+|\s*\+\s*["'`])/
  * Parse a token stylesheet into its blocks.
  *
  * Written against the compiler's own output, which is already valid and flat — every
- * block in `tokens.css` is either a bare selector or one nested inside a single
- * at-rule — so a brace-depth reader is enough and a full parser would not be more
- * correct here.
+ * block in `tokens.css` is either a bare selector or one nested inside an at-rule —
+ * so a brace-depth reader is enough and a full parser would not be more correct here.
+ * The at-rules around a block travel with it (`wrappers`): the first version matched
+ * innermost `selector{…}` pairs and lost them, so `@media (pointer:coarse)` and
+ * `@media (prefers-reduced-motion:reduce)` came out unconditional.
  *
  * @param css - Contents of `tokens.css`.
  * @returns One entry per block that declares anything.
  */
 export function parseTokenBlocks(css: string): TokenBlock[] {
     const blocks: TokenBlock[] = [];
-    for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const source = css.replace(/\/\*[\s\S]*?\*\//g, "");
+    const wrappers: string[] = [];
+    let prelude = "";
+    let index = 0;
+    while (index < source.length) {
+        const char = source[index] ?? "";
+        if (char === "}") {
+            wrappers.pop();
+            prelude = "";
+            index += 1;
+            continue;
+        }
+        if (char !== "{") {
+            prelude += char;
+            index += 1;
+            continue;
+        }
+        const head = prelude.trim();
+        prelude = "";
+        if (head.startsWith("@")) {
+            wrappers.push(head);
+            index += 1;
+            continue;
+        }
+        const close = source.indexOf("}", index + 1);
+        const body = source.slice(index + 1, close < 0 ? source.length : close);
+        index = close < 0 ? source.length : close + 1;
         const declarations = new Map<string, string>();
-        for (const declaration of (match[2] ?? "").split(";")) {
+        for (const declaration of body.split(";")) {
             const colon = declaration.indexOf(":");
             if (colon < 0) continue;
             const name = declaration.slice(0, colon).trim();
             if (name) declarations.set(name, declaration.slice(colon + 1).trim());
         }
         if (declarations.size === 0) continue;
-        blocks.push({ selector: (match[1] ?? "").trim(), declarations });
+        blocks.push({ selector: head, declarations, wrappers: [...wrappers] });
     }
     return blocks;
 }
@@ -126,7 +159,8 @@ export function narrowTokens(tokensCss: string, usage: string): string | null {
             ([name]) => name.startsWith("--") === false || reached.has(name),
         );
         if (kept.every(([name]) => name.startsWith("--") === false)) continue;
-        out.push(`${block.selector}{${kept.map(([name, value]) => `${name}:${value}`).join(";")}}`);
+        const rule = `${block.selector}{${kept.map(([name, value]) => `${name}:${value}`).join(";")}}`;
+        out.push(block.wrappers.reduceRight((inner, wrapper) => `${wrapper}{${inner}}`, rule));
     }
     return out.join("\n");
 }

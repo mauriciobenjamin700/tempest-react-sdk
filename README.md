@@ -383,7 +383,7 @@ my-app/
 ├── vite.config.ts        # export default createViteConfig()
 ├── .env.example          # VITE_API_URL
 └── src/
-    ├── main.tsx          # createRoot + "tempest-react-sdk/styles.css" + <App/>
+    ├── main.tsx          # createRoot + "tempest-react-sdk/styles/auto.css" + <App/>
     ├── App.tsx           # <AppProviders> → <AppRouter routes fallback/>
     ├── routes.tsx        # defineRoutes([...]) — index, login, lazy + guarded dashboard
     ├── layouts/RootLayout.tsx   # nav (Link) + <Outlet/>

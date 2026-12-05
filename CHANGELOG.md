@@ -4,6 +4,35 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Corrigido
+
+- **`tempestStyles()` deixava `@media` de fora do recorte de tokens.** O parser do
+  `narrowTokens` casava pares `seletor{…}` internos e perdia o at-rule em volta: o
+  `@media (pointer:coarse){:root:not([data-tempest-density=compact]){…}}` saía incondicional,
+  e todo controle `md` media **44 px no desktop** em vez de 40 (Chromium, app gerado pelo
+  scaffold com `Button`/`Input`, estilos computados comparados com `styles.css`); o bloco de
+  `prefers-reduced-motion` zerava as durações de animação para todo mundo. Os blocos agora
+  carregam os at-rules que os envolvem (`wrappers`) e são reemitidos dentro deles.
+- **`tempestStyles()` no `vite dev` recortava os tokens na subida do servidor.** A varredura
+  roda uma vez, no `buildStart`; componente importado depois lia token que o bloco recortado não
+  declarava, até reiniciar o servidor. Sob `vite dev` o plugin passa a servir o `tokens.css`
+  inteiro; o recorte continua no `vite build`.
+
+### Alterado
+
+- **O scaffold importa `styles/auto.css` recortado pelo `tempestStyles({ reset: "global" })`**
+  em vez do `styles.css` inteiro (`template/` e `template-pwa/`). Medido no app gerado com
+  `Button`, `Card`, `Badge` e `Input` (`vite build`, brotli dos arquivos que o `index.html`
+  carrega): CSS da abertura **33,3 → 4,2 kB**, estilos computados idênticos em 3 rotas, claro e
+  escuro (Playwright, `getComputedStyle` de cada elemento com `transition` desligada). O
+  `reset: "global"` é o que mantém o resultado idêntico: o default `"scoped"` deixa `html`/`body`
+  sem reset, e as páginas do scaffold são elementos simples.
+- **`tempest doctor` reconhece `styles/auto.css`.** Passa direto com o `tempestStyles()` no
+  `vite.config`; sem o plugin, ou com o `styles.css` inteiro, passa com uma dica de recorte; uma
+  fundação escolhida à mão (`styles/tokens.css`, `styles/core.css`) também passa. Avisa quando
+  `styles.css` e `styles/auto.css` são importados juntos. A dica de adoção num projeto sem o SDK
+  passa a sugerir o `auto.css`.
+
 ### Alterado
 
 - **`/vision` re-vendorizado de `ort-vision-sdk-web` 0.12.0 → 0.13.0.** Três mudanças de

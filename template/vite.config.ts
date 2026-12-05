@@ -1,4 +1,4 @@
-import { createViteConfig, tempestCsp, tempestThemeInit } from "tempest-react-sdk/vite";
+import { createViteConfig, tempestCsp, tempestStyles, tempestThemeInit } from "tempest-react-sdk/vite";
 
 // One call wires `@vitejs/plugin-react`, the `@` → `src` alias and dev-server
 // defaults. Override anything (proxy, port, build target) inline.
@@ -13,7 +13,13 @@ import { createViteConfig, tempestCsp, tempestThemeInit } from "tempest-react-sd
 // <head>, so a user who picked dark never sees a light first frame. It reads
 // the same `storageKey`/`defaultTheme` as the ThemeProvider in `AppProviders`:
 // change one, change the other. `tempestCsp()` allows it by hash.
+//
+// `tempestStyles()` cuts `tempest-react-sdk/styles/auto.css` (imported in
+// src/main.tsx) to the tokens and sheets of the components the app imports. Under
+// `npm run dev` it serves the whole token sheet, so a component added while the
+// server runs is styled without a restart. `reset: "global"` because the SDK owns
+// this page: the default ("scoped") leaves html/body to an app with its own reset.
 export default createViteConfig({
     // proxy: { "/api": "http://127.0.0.1:8000" },
-    plugins: [tempestThemeInit(), tempestCsp()],
+    plugins: [tempestStyles({ reset: "global" }), tempestThemeInit(), tempestCsp()],
 });

@@ -50,7 +50,7 @@ TypeScript
 
 Integration
   [✓] vite.config.ts uses createViteConfig
-  [✓] src/main.tsx imports styles.css
+  [✓] src/main.tsx imports styles/auto.css, cut by tempestStyles()
 
 Stylesheets
   [i] 34 stylesheet(s) · 210 rules · 806 declarations
@@ -110,7 +110,7 @@ Tooling
     …
     Adopting the SDK (optional)
       [i] install — npm i tempest-react-sdk
-      [i] import the stylesheet once, in your entry — import "tempest-react-sdk/styles.css"
+      [i] import the stylesheet once, in your entry — import "tempest-react-sdk/styles/auto.css" — with tempestStyles() in vite.config it ships only the CSS of the components you import
       [i] not all-or-nothing — one component at a time works
     ```
 
@@ -142,7 +142,7 @@ Tooling
 
 **TypeScript** — `@/*` alias; **`moduleResolution`** ∈ `bundler`/`node16`/`nodenext` (otherwise _subpath exports_ like `tempest-react-sdk/br` won't resolve types — silent!); **`jsx: "react-jsx"`**; **`strict: true`**; **`skipLibCheck`** on; with tests + `vitest`, warns if tsconfig `types` omits `vitest/globals`.
 
-**Integration** — `vite.config.*` using `createViteConfig`; in a project with the SDK and `vitest` installed, the config Vitest loads (`vitest.config.*`, else `vite.config.*`) including `tempestVitest()` — without it every test importing the SDK fails with `Unknown file extension ".css"` ([Testing with Vitest](./vite-config.md#testing-with-vitest)); **`@vitejs/plugin-react`** installed (JSX/Fast Refresh); `styles.css` import in the entry (and a warning if imported **more than once**).
+**Integration** — `vite.config.*` using `createViteConfig`; in a project with the SDK and `vitest` installed, the config Vitest loads (`vitest.config.*`, else `vite.config.*`) including `tempestVitest()` — without it every test importing the SDK fails with `Unknown file extension ".css"` ([Testing with Vitest](./vite-config.md#testing-with-vitest)); **`@vitejs/plugin-react`** installed (JSX/Fast Refresh); the foundation stylesheet import in the entry: `styles/auto.css` with `tempestStyles()` in `vite.config` passes clean; `styles/auto.css` without the plugin, or the whole `styles.css`, pass with a hint to cut it (on a production PWA the first-load CSS went from 32.1 to 11.0 kB brotli on the switch); a hand-picked `styles/tokens.css` or `styles/core.css` also passes; none at all warns. It also warns when a sheet is imported **more than once**, or when `styles.css` and `styles/auto.css` are both imported.
 
 **Stylesheets** — **syntax and semantic** analysis of every `.css` in the project (CSS Modules included): CSS the browser drops, dead declarations, names that do not exist, and a repeated block that wants to be one global class. Detailed in the next section — [CSS analysis](#css-analysis). Here `doctor` shows at most **6 findings per severity** and says how many it left out; the full list comes from `tempest fix --dry-run`.
 

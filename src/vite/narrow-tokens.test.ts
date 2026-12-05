@@ -105,3 +105,48 @@ describe("narrowTokens", () => {
         expect(out).not.toContain("--tempest-bg");
     });
 });
+
+/**
+ * A token block inside an at-rule only applies under that condition. The first
+ * parser matched innermost `selector{…}` pairs, so `@media (pointer:coarse){…}`
+ * came out as an unconditional rule: on a desktop browser with `tempestStyles()`
+ * every `md` control measured 44px instead of 40 (Chromium, 05/12/2026), and the
+ * reduced-motion block zeroed every duration for everybody.
+ */
+describe("narrowTokens inside at-rules", () => {
+    const CONDITIONAL = [
+        ":root{--tempest-control-height-md:40px;--tempest-duration-base:200ms}",
+        "@media (pointer:coarse){:root:not([data-tempest-density=compact]){--tempest-control-height-md:44px}}",
+        "@media (prefers-reduced-motion:reduce){:root{--tempest-duration-base:0ms}}",
+    ].join("\n");
+
+    it("keeps the at-rule around a block it narrows", () => {
+        const css = narrowTokens(CONDITIONAL, ".b{height:var(--tempest-control-height-md)}") ?? "";
+        expect(css).toContain(
+            "@media (pointer:coarse){:root:not([data-tempest-density=compact]){--tempest-control-height-md:44px}}",
+        );
+        expect(css).not.toMatch(/(^|\n):root:not/);
+    });
+
+    it("keeps the reduced-motion override conditional", () => {
+        const css =
+            narrowTokens(CONDITIONAL, ".b{transition:all var(--tempest-duration-base)}") ?? "";
+        expect(css).toContain(
+            "@media (prefers-reduced-motion:reduce){:root{--tempest-duration-base:0ms}}",
+        );
+    });
+
+    it("drops the whole at-rule when nothing inside it survives", () => {
+        const css = narrowTokens(CONDITIONAL, ".b{height:var(--tempest-control-height-md)}") ?? "";
+        expect(css).not.toContain("prefers-reduced-motion");
+    });
+
+    it("records the wrapping at-rules on each parsed block", () => {
+        const blocks = parseTokenBlocks(CONDITIONAL);
+        expect(blocks.map((block) => block.wrappers)).toEqual([
+            [],
+            ["@media (pointer:coarse)"],
+            ["@media (prefers-reduced-motion:reduce)"],
+        ]);
+    });
+});

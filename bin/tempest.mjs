@@ -96,6 +96,80 @@ function fileIncludes(path, needle) {
     }
 }
 
+/**
+ * Count real import statements of `specifier` in comment-stripped source.
+ *
+ * @param {string} source - Source text, comments already blanked.
+ * @param {string} specifier - The bare import path.
+ * @returns {number} How many `import "<specifier>"` statements it holds.
+ */
+function countImports(source, specifier) {
+    const escaped = specifier.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+    return (source.match(new RegExp(`(?:^|[\\s;])import\\s+["']${escaped}["']`, "g")) ?? []).length;
+}
+
+/**
+ * What the app entry does about the SDK's foundation stylesheet.
+ *
+ * Components bring their own sheets (0.63.0), so the entry's import is what puts the
+ * tokens and the reset on the page: without one, every component renders with unset
+ * custom properties. `styles/auto.css` is the recommended import — a real file that
+ * resolves to the whole sheet, cut by `tempestStyles()` to the components the app
+ * imports. `styles.css` stays correct and ships every component's CSS: measured on a
+ * production PWA, the first-load CSS went from 32.1 to 11.0 kB brotli on the switch.
+ * A hand-picked foundation (`styles/tokens.css`, `styles/core.css`) is a deliberate
+ * choice and passes as is.
+ *
+ * @param {string} entry - Entry path relative to the project root.
+ * @param {string | undefined} viteCfg - The Vite config file name, when one exists.
+ * @returns {Array<[string, string, string?]>} Doctor checks.
+ */
+function entryStylesheetChecks(entry, viteCfg) {
+    let source = "";
+    try {
+        source = stripComments(readFileSync(join(ROOT, entry), "utf8"));
+    } catch {
+        source = "";
+    }
+    const imports = (specifier) => countImports(source, specifier) > 0;
+    if (imports("tempest-react-sdk/styles/auto.css")) {
+        const plugged = viteCfg ? fileIncludes(join(ROOT, viteCfg), "tempestStyles") : false;
+        return plugged
+            ? [["ok", `${entry} imports styles/auto.css, cut by tempestStyles()`]]
+            : [
+                  ["ok", `${entry} imports styles/auto.css`],
+                  [
+                      "info",
+                      "tempestStyles() not in the Vite config",
+                      "without it styles/auto.css resolves to the whole sheet — add tempestStyles() from tempest-react-sdk/vite to ship only what you import",
+                  ],
+              ];
+    }
+    if (imports("tempest-react-sdk/styles.css")) {
+        return [
+            ["ok", `${entry} imports styles.css`],
+            [
+                "info",
+                "styles.css ships every component's CSS",
+                'import "tempest-react-sdk/styles/auto.css" instead and add tempestStyles() to vite.config — only the CSS of the components you import',
+            ],
+        ];
+    }
+    if (
+        imports("tempest-react-sdk/styles/tokens.css") ||
+        imports("tempest-react-sdk/styles/core.css")
+    ) {
+        return [["ok", `${entry} imports the SDK foundation by hand`]];
+    }
+    return [
+        [
+            "warn",
+            `${entry}`,
+            'add import "tempest-react-sdk/styles/auto.css" (and tempestStyles() in vite.config)',
+        ],
+    ];
+}
+
 function firstExisting(paths) {
     return paths.find((p) => existsSync(join(ROOT, p))) ?? null;
 }
@@ -803,31 +877,43 @@ function doctor(args = []) {
         // project this is a real defect. For anyone else the entry's filename is
         // their business, not ours.
         if (entry) {
-            checks.push(
-                fileIncludes(join(ROOT, entry), "tempest-react-sdk/styles.css")
-                    ? ["ok", `${entry} imports styles.css`]
-                    : ["warn", `${entry}`, 'add import "tempest-react-sdk/styles.css"'],
-            );
+            checks.push(...entryStylesheetChecks(entry, viteCfg));
         } else {
             checks.push([
                 "warn",
                 "app entry",
-                "none of src/main.tsx, src/main.ts, src/index.tsx, src/index.ts found — cannot verify the styles.css import",
+                "none of src/main.tsx, src/main.ts, src/index.tsx, src/index.ts found — cannot verify the stylesheet import",
             ]);
         }
     }
-    // styles.css should be imported once — duplicates re-inject the whole sheet.
-    // Only an actual import statement counts: the path also shows up in prose (a
-    // JSDoc telling you to import it, a comment explaining what the sheet covers),
-    // and counting those reports a duplicate that does not exist.
-    const stylesImports = (
-        src.match(/(?:^|[\s;])import\s+["']tempest-react-sdk\/styles\.css["']/g) ?? []
-    ).length;
-    if (stylesImports > 1) {
+    /*
+     * Each foundation sheet should be imported once, and only one of `styles.css` and
+     * `styles/auto.css`: both carry the tokens and the reset, so a second import ships
+     * them again. Only an actual import statement counts — the path also shows up in
+     * prose (a JSDoc telling you to import it), and counting that reports a
+     * duplicate that does not exist.
+     */
+    const fullImports = countImports(src, "tempest-react-sdk/styles.css");
+    const autoImports = countImports(src, "tempest-react-sdk/styles/auto.css");
+    if (fullImports > 1) {
         checks.push([
             "warn",
-            `styles.css imported ${stylesImports}×`,
+            `styles.css imported ${fullImports}×`,
             "import it once at the app entry — duplicate imports ship the stylesheet repeatedly",
+        ]);
+    }
+    if (autoImports > 1) {
+        checks.push([
+            "warn",
+            `styles/auto.css imported ${autoImports}×`,
+            "import it once at the app entry — duplicate imports ship the stylesheet repeatedly",
+        ]);
+    }
+    if (fullImports > 0 && autoImports > 0) {
+        checks.push([
+            "warn",
+            "styles.css and styles/auto.css both imported",
+            "keep only styles/auto.css — styles.css re-ships every component's CSS on top of it",
         ]);
     }
 
@@ -921,7 +1007,7 @@ function doctor(args = []) {
         checks.push([
             "info",
             "import the stylesheet once, in your entry",
-            'import "tempest-react-sdk/styles.css"',
+            'import "tempest-react-sdk/styles/auto.css" — with tempestStyles() in vite.config it ships only the CSS of the components you import',
         ]);
         checks.push([
             "info",

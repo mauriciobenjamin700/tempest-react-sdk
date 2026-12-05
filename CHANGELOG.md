@@ -65,6 +65,7 @@ doctor` pula arquivo com esse banner, então os dois saíam da análise. O scrip
 
 ### Budgets
 
+- **Budgets remedidos sobre a soma com a `main` ao mergear #875** (`npm run build && npx size-limit --json`): `slice: offline + PWA surface` 6 600 B (teto 6.55 kB → 6.7 kB); `ceiling: full barrel ESM` 188 141 B (teto 188.1 kB → 188.2 kB); `ceiling: full barrel CJS` 222 783 B (teto 222.7 kB → 222.9 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
 - **Budgets remedidos sobre a soma com a `main` ao mergear #873** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM` 188 027 B (teto 188 kB → 188.1 kB); `ceiling: full barrel CJS` 222 627 B (teto 222.5 kB → 222.7 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
 - **Budgets remedidos sobre a soma com a `main` ao mergear #872** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM` 187 862 B (teto 187.4 kB → 188 kB); `ceiling: full barrel CJS` 222 358 B (teto 222 kB → 222.5 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram. `styles.css` 34 167 B (teto 34.1 kB → 34.2 kB): o #870 (`Card`, +118 B) e o #872 (`Tabs`/`Dropzone`, +54 B) cresceram o mesmo arquivo, e cada um cabia sozinho no teto.
 - **Budgets remedidos sobre a soma com a `main` ao mergear #870** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM` 187 318 B (teto 187.3 kB → 187.4 kB); `ceiling: full barrel CJS` 221 912 B (teto 221.9 kB → 222 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
@@ -214,6 +215,42 @@ doctor` pula arquivo com esse banner, então os dois saíam da análise. O scrip
   o bundle do esbuild das duas árvores (`esbuild --bundle --minify` sobre `{ AIChat }`) só
   difere nos nomes minificados (`Me` → `Oe`), ruído de mangling que a fatia, a 16 B do teto,
   não absorvia. As outras fatias variaram de −3 a +32 B.
+
+### Adicionado
+
+- **`activateWaiting` em `registerServiceWorker` (e `useServiceWorkerUpdate`), #861.** Com
+  `autoUpdate`, decide quando o worker em espera recebe `SKIP_WAITING`: consultado quando o worker
+  é encontrado em espera, depois de cada poll e a cada `visibilitychange`, até responder `true`. O
+  `autoUpdate` só recarrega no `controllerchange`, então um worker com
+  `installPrecache({ skipWaiting: false })` ficava em `waiting` até toda janela fechar. Medido no
+  Chromium 159 com poll de 1 s: depois de 5 polls a página seguia no worker antigo; com
+  `activateWaiting: () => true`, o worker novo assumiu e a página recarregou nele.
+
+### Corrigido
+
+- **`installBackgroundSync` enfileirava upload tus (#783).** Toda requisição com `Tus-Resumable`
+  passa direto para a rede, com ou sem `match`. Antes, um chunk de 5 MiB que falhava as 5
+  tentativas offline gravava 6 entradas e 26 214 400 bytes no IndexedDB; no replay, os 5 `PATCH`
+  davam `409` (o cliente já tinha retomado pelo `HEAD`) e o `POST` abria um segundo upload (medido
+  com fake-indexeddb sobre o handler real).
+- **`registerServiceWorker` relê `registration.waiting` depois de cada poll do `autoUpdate` e
+  acompanha o worker que ainda está `installing` quando o `register()` resolve (#861).** A issue
+  atribuía o deploy preso a essa janela; no Chromium 159 ela não abriu — o `register()` entra na
+  fila atrás da atualização em curso e resolve com o worker já em `waiting`, com instalação de 3 s
+  e `register()` atrasado de 0 a 3,5 s. A causa medida foi o `autoUpdate` sem ativação (acima). As
+  duas leituras ficam porque a especificação não garante a fila em todo motor.
+- **Exemplo de `onUpdate` em Web Push recarregava logo depois do `skipWaiting`.** O
+  `skipWaiting` só envia uma mensagem; o exemplo agora recarrega no `controllerchange`. No
+  Chromium 159 o reload imediato caiu no worker novo em 10 de 10 tentativas, mas é uma corrida
+  com a entrega da mensagem, não uma garantia.
+
+### Budgets
+
+- **#861/#783, medido com `npm run build && npx size-limit --json` sobre a `main` em `e5662d4`
+  e sobre este branch**, bytes brotli: `slice: offline + PWA surface` 6 235 → 6 345 (+110 B,
+  teto 6,3 → 6,4 kB); `ceiling: full barrel ESM` 186 697 → 186 997 (+300 B, teto 186,8 →
+  187,1 kB). Os bytes são o `activateWaiting` e as releituras do worker em espera; o
+  `full barrel CJS` variou +35 B, dentro do teto.
 
 ## [0.101.0] — 2026-12-05
 

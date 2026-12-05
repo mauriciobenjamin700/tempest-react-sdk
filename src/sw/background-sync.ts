@@ -188,8 +188,11 @@ export interface ProvideBackgroundSyncCredentialsOptions {
 export interface InstallBackgroundSyncOptions {
     /**
      * Which requests to queue on failure. A `RegExp` against the URL or a
-     * predicate. Only non-`GET` requests are ever considered. Default: all
-     * non-`GET` requests.
+     * predicate. Only non-`GET` requests are ever considered, and never a tus
+     * request (one carrying `Tus-Resumable`), whatever `match` says: the upload
+     * client resumes by itself, and a replayed `PATCH` duplicates bytes or gets a
+     * `409`. Default: all
+     * other non-`GET` requests.
      */
     match?: RegExp | ((url: URL, request: Request) => boolean);
     /** IndexedDB database name, also used as the sync tag. Default `tempest-bg-sync`. */
@@ -796,6 +799,30 @@ function drainQueue(config: ReplayConfig): Promise<void> {
     return pass;
 }
 
+/**
+ * Whether a request belongs to a tus upload: tus requires the `Tus-Resumable`
+ * header on every request but `OPTIONS`, and `createResumableUpload` sends it on
+ * each of them.
+ *
+ * The background-sync queue never takes one, because a replay is always wrong
+ * for tus. The upload client resumes by itself — it re-reads the server's
+ * offset with `HEAD` and continues from there — so a `PATCH` kept by the worker
+ * goes out later with the `Upload-Offset` it had when it failed: a duplicate of
+ * bytes the client already sent, or a `409`. A creation `POST` replayed opens an
+ * upload nobody finishes. Measured on 0.101.0 (fake-indexeddb, one 5 MiB chunk
+ * failing its 5 default attempts offline): 6 entries and 26 214 400 body bytes
+ * written to IndexedDB, and once the page had resumed, the 5 `PATCH` replays
+ * all answered `409` while the `POST` created a second upload. Under the
+ * default `ownerPolicy` with no page answering, those bytes sat in the queue
+ * for `maxRetentionMinutes`.
+ *
+ * @param request - The intercepted request.
+ * @returns `true` when the request carries `Tus-Resumable`.
+ */
+function isTusRequest(request: Request): boolean {
+    return request.headers.has("Tus-Resumable");
+}
+
 function matches(
     match: InstallBackgroundSyncOptions["match"],
     url: URL,
@@ -878,6 +905,7 @@ export function installBackgroundSync(options: InstallBackgroundSyncOptions = {}
     sw.addEventListener("fetch", (event) => {
         const request = event.request;
         if (request.method === "GET" || request.method === "HEAD") return;
+        if (isTusRequest(request)) return;
 
         const url = new URL(request.url);
         if (!matches(match, url, request)) return;

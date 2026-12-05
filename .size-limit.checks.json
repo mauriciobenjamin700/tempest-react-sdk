@@ -381,7 +381,7 @@
     "import": {
       "./dist/tempest-react-sdk.js": "{ createOfflineStore, createOfflineSync, useOfflineSync, useSyncStatus, useServiceWorkerUpdate, useStorageEstimate, OfflineIndicator, SyncStatusBadge, UpdatePrompt }"
     },
-    "limit": "6.55 kB",
+    "limit": "6.7 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -737,7 +737,7 @@
   {
     "name": "ceiling: full barrel ESM (nobody imports this — tree-shaking is the real cost)",
     "path": "dist/tempest-react-sdk.js",
-    "limit": "188.1 kB",
+    "limit": "188.2 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -756,7 +756,7 @@
   {
     "name": "ceiling: full barrel CJS (no tree-shaking — worst case for require() consumers)",
     "path": "dist/tempest-react-sdk.cjs",
-    "limit": "222.7 kB",
+    "limit": "222.9 kB",
     "ignore": [
       "react",
       "react-dom",

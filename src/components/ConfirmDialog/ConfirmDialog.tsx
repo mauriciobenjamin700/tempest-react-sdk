@@ -1,6 +1,7 @@
 /**
  * @tempest-limits props-count — a confirmation is a question (title, description),
- * two buttons whose copy the app must own (confirmLabel, cancelLabel), a
+ * two buttons whose copy the app must own (confirmLabel, cancelLabel) or one when
+ * it only informs (hideCancel), a
  * destructive-or-not tone (variant), the confirm button's icon (confirmIcon), and
  * the async state of the answer (loading, onConfirm, onCancel, open). Fewer props
  * means the app writes the dialog again around a Modal.
@@ -30,6 +31,14 @@ export interface ConfirmDialogProps {
      * neither `Escape` nor a backdrop click calls `onCancel`.
      */
     loading?: boolean;
+    /**
+     * Informative variant: the footer shows the confirm button only, and it takes
+     * the initial focus. For a notice whose only answer is "OK" — two buttons that
+     * both just close read as a choice that is not there. `Escape`, the backdrop
+     * and the close button still call `onCancel`, so pass the same close handler
+     * to `onConfirm` and `onCancel`.
+     */
+    hideCancel?: boolean;
     onConfirm: () => void | Promise<void>;
     onCancel: () => void;
 }
@@ -47,6 +56,11 @@ export interface ConfirmDialogProps {
  * through and close a modal underneath either. The lock is derived from
  * `loading`, so there is no separate prop to keep in sync with it.
  *
+ * With `hideCancel` the dialog informs instead of asking (#828): one button, which
+ * receives the initial focus through `autoFocus` — the focus trap leaves focus
+ * where content already put it, and otherwise lands on the header close button,
+ * the first tab stop. The two-button dialog keeps that default.
+ *
  * @param props - See {@link ConfirmDialogProps}.
  * @returns The dialog, rendered in a portal while `open`.
  */
@@ -59,6 +73,7 @@ export function ConfirmDialog({
     variant = "primary",
     confirmIcon,
     loading = false,
+    hideCancel = false,
     onConfirm,
     onCancel,
 }: ConfirmDialogProps) {
@@ -74,12 +89,15 @@ export function ConfirmDialog({
             hideCloseButton={loading}
             footer={
                 <>
-                    <Button variant="secondary" onClick={onCancel} disabled={loading}>
-                        {cancelLabel ?? text.t("tempest.confirmDialog.cancel")}
-                    </Button>
+                    {!hideCancel && (
+                        <Button variant="secondary" onClick={onCancel} disabled={loading}>
+                            {cancelLabel ?? text.t("tempest.confirmDialog.cancel")}
+                        </Button>
+                    )}
                     <Button
                         variant={variant}
                         loading={loading}
+                        autoFocus={hideCancel}
                         leftIcon={confirmIcon}
                         onClick={() => void onConfirm()}
                     >

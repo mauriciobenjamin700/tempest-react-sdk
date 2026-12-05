@@ -120,6 +120,59 @@ describe("scaffold route guard (#738)", () => {
     });
 });
 
+/**
+ * #788: `auth-flow` and `app-from-scratch` wrote the guard as
+ * `guard: () => useAuth.use.isAuthenticated()`. The issue said it passed the lint
+ * because `rules-of-hooks` does not see a hook inside an anonymous arrow; the
+ * measurement says otherwise. On a 0.101.0 scaffold, `npx eslint` over five
+ * shapes of the same guard:
+ *
+ * - `() => useAuth.use.isAuthenticated()` — passes;
+ * - `() => useSession()` — **error**, "called in function \"guard\"";
+ * - plain `function readStore()` reading the store — passes;
+ * - plain `function readHook()` calling `useSession()` — **error**;
+ * - `function useSignedIn() { … }` reading the store — passes.
+ *
+ * The arrow is seen fine; what the rule does not see is the store selector, whose
+ * callee is `isAuthenticated`, not a `use…` name. So the recipes were lint-clean
+ * by accident, and the first recognizable hook added to such a guard fails. Every
+ * guard in the docs that calls a `use…` function is now a named `use…` function
+ * expression, as in the template.
+ */
+describe("docs route guards that call a hook are named use… functions (#788)", () => {
+    it("no documentation example writes the guard as an arrow calling a hook", () => {
+        const offenders: string[] = [];
+        const walk = (dir: string): void => {
+            for (const entry of readdirSync(dir, { withFileTypes: true })) {
+                const path = join(dir, entry.name);
+                if (entry.isDirectory()) {
+                    if (entry.name !== "internal") walk(path);
+                } else if (entry.name.endsWith(".md")) {
+                    readFileSync(path, "utf8")
+                        .split("\n")
+                        .forEach((line, index) => {
+                            if (line.includes("❌")) return;
+                            if (
+                                /guard:\s*(async\s*)?\([^)]*\)\s*=>.*\buse[A-Z]\w*(\.use\.\w+)?\(/.test(
+                                    line,
+                                )
+                            ) {
+                                offenders.push(`${path.slice(ROOT.length + 1)}:${index + 1}`);
+                            }
+                        });
+                }
+            }
+        };
+        walk(join(ROOT, "docs"));
+
+        expect(
+            offenders,
+            "write the guard as `guard: function useSignedIn() { … }`: an arrow calling a " +
+                "hook fails rules-of-hooks as soon as the hook is one ESLint recognizes",
+        ).toEqual([]);
+    });
+});
+
 describe("scaffold session teardown (#531)", () => {
     const shell = readFileSync(join(ROOT, "template-pwa", "src", "pwa.tsx"), "utf8");
 
@@ -254,12 +307,16 @@ describe("scaffold npm audit (GHSA-g3hv-75wg-m249)", () => {
  * resolves one copy: `@tanstack/react-query` and `react-hook-form` carry React
  * context, and a second copy splits provider and consumer.
  *
- * `lucide-react` is the one deliberate exception: `docs/icons.md` tells npm/yarn
- * apps not to declare it (a declaration that drifts from the SDK's range pulls a
- * second copy, which the generated icon slug tables may not match) and covers
- * pnpm there, and `tempest doctor` audits it.
+ * `lucide-react` used to be the one deliberate exception, left to the SDK as
+ * `docs/icons.md` prescribed for npm/yarn. #787 reverted that: the recipes import
+ * it straight from app code (`admin-crud`, `live-trip`, `field-app-offline`,
+ * `example-management-app`), and a pnpm scaffold of 0.101.0 failed `tsc` with
+ * `TS2307: Cannot find module 'lucide-react'` on such a file (measured on
+ * 05/12/2026 with `npx pnpm@9 install`). Declared with the SDK's range, the same
+ * scaffold type-checks and `pnpm why lucide-react` shows one copy, 1.88.0, shared
+ * by the app and the SDK. The range test below keeps it in step, which is what
+ * the old exception was protecting.
  */
-const UNDECLARED_ON_PURPOSE: ReadonlySet<string> = new Set(["lucide-react"]);
 
 /**
  * SDK dependencies that some documentation page imports directly, i.e. that an
@@ -293,12 +350,15 @@ describe("scaffold declares what the docs import (#747)", () => {
     it("declares every SDK dependency the docs import from app code", () => {
         const imported = dependenciesImportedByTheDocs();
         expect(imported).toEqual(
-            expect.arrayContaining(["@tanstack/react-query", "react-hook-form", "zod"]),
+            expect.arrayContaining([
+                "@tanstack/react-query",
+                "lucide-react",
+                "react-hook-form",
+                "zod",
+            ]),
         );
 
-        const missing = imported.filter(
-            (name) => !UNDECLARED_ON_PURPOSE.has(name) && declared[name] === undefined,
-        );
+        const missing = imported.filter((name) => declared[name] === undefined);
         expect(
             missing,
             `template/package.json does not declare ${missing.join(", ")}, which the docs ` +
@@ -315,8 +375,61 @@ describe("scaffold declares what the docs import (#747)", () => {
         expect(drifted, drifted.join("\n")).toEqual([]);
     });
 
-    it("leaves lucide-react to the SDK, as docs/icons.md prescribes", () => {
-        expect(declared["lucide-react"]).toBeUndefined();
+    it("declares lucide-react on the SDK's range, so a pnpm app can import it (#787)", () => {
+        expect(
+            declared["lucide-react"],
+            "this used to assert the opposite (docs/icons.md left lucide to the SDK); the " +
+                "recipes import lucide-react from app code, and an undeclared import fails " +
+                "tsc under pnpm. The SDK's exact range keeps one copy under every manager.",
+        ).toBe(sdk.dependencies["lucide-react"]);
+    });
+
+    it("merge mode lets the template's devDependencies win and lists each replaced range (#786)", () => {
+        const dir = mkdtempSync(join(tmpdir(), "tempest-merge-devdeps-"));
+        try {
+            writeFileSync(
+                join(dir, "package.json"),
+                JSON.stringify({
+                    name: "existing-app",
+                    devDependencies: { eslint: "^9.0.0", typescript: "^5.4.0", vitest: "^3.0.0" },
+                }),
+            );
+            const run = spawnSync(
+                process.execPath,
+                [join(ROOT, "bin", "create-tempest-app.mjs"), "."],
+                { cwd: dir, encoding: "utf8", env: { ...process.env, NO_COLOR: "1" } },
+            );
+            expect(run.status, run.stderr).toBe(0);
+
+            const tplDev = manifest("template").devDependencies;
+            const merged = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+            expect(merged.devDependencies.eslint).toBe(tplDev.eslint);
+            expect(merged.devDependencies.typescript).toBe(tplDev.typescript);
+            expect(merged.devDependencies.vitest).toBe("^3.0.0");
+
+            expect(run.stdout).toContain("Replaced 2 devDependency range(s)");
+            expect(run.stdout).toContain(`eslint: ^9.0.0 → ${tplDev.eslint}`);
+            expect(run.stdout).toContain(`typescript: ^5.4.0 → ${tplDev.typescript}`);
+            expect(run.stdout).not.toContain("vitest:");
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    it("merge mode stays quiet when no devDependency range was replaced", () => {
+        const dir = mkdtempSync(join(tmpdir(), "tempest-merge-devdeps-"));
+        try {
+            writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "existing-app" }));
+            const run = spawnSync(
+                process.execPath,
+                [join(ROOT, "bin", "create-tempest-app.mjs"), "."],
+                { cwd: dir, encoding: "utf8", env: { ...process.env, NO_COLOR: "1" } },
+            );
+            expect(run.status, run.stderr).toBe(0);
+            expect(run.stdout).not.toContain("Replaced");
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
     });
 
     it("merge mode keeps a dependency the project already declares", () => {

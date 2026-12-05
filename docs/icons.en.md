@@ -52,14 +52,11 @@ including a name that only exists at runtime:
     The name is lucide's, in kebab-case: `"circle-alert"`, not `"CircleAlert"`.
     `"trash-2"`, not `"Trash2"`. In dev, a wrong name logs that hint to the console.
 
-## Do not install `lucide-react` yourself
+## `lucide-react`: one copy, on the SDK's range
 
-`lucide-react` is a **direct dependency of the SDK** — installing it in your app is
-what creates a problem, not what solves one.
-
-```bash
-npm uninstall lucide-react
-```
+`lucide-react` is a **direct dependency of the SDK**. What matters is not whether
+your app declares it — it is that there is **only one copy**, on the range the SDK
+declares.
 
 !!! danger "Two copies of lucide = duplicated bytes and a broken slug table"
     If your `package.json` declares `lucide-react` on a different range than the
@@ -74,20 +71,23 @@ npm uninstall lucide-react
        `X is not exported by lucide-react` — pointing inside the SDK, which makes
        the cause hard to find.
 
-    The rule: **one copy only**, the one the SDK brought.
+    The rule: **one copy only**, on the SDK's range.
 
-!!! info "If you import lucide components directly"
+!!! info "The scaffold declares it, on the same range"
     Using only `<Icon name="…" />`, you never need to declare lucide anywhere.
 
-    If you also write `import { Save } from "lucide-react"` in your own code, what
-    happens depends on the package manager:
+    But the recipes write `import { Save } from "lucide-react"` in app code, and
+    importing what you do not declare only works by accident:
 
     - **npm / yarn** — hoisting makes the SDK's copy visible at the root of your
-      `node_modules`, so the import resolves without you declaring anything. This is
-      the recommended path.
+      `node_modules`, so the import resolves even without a declaration.
     - **pnpm** (strict isolation) — an app cannot see a dependency it did not
-      declare, so you **must** declare it. In that case use **the SDK's own range**
-      (`"lucide-react": "^1.77.0"`) so there is still only one copy.
+      declare, and `tsc` fails with `Cannot find module 'lucide-react'`.
+
+    That is why the `package.json` that `create-tempest-app` generates declares
+    `"lucide-react": "^1.77.0"` — **the SDK's own range**, which a repo test keeps in
+    step. The same range on both sides resolves to a single copy under any package
+    manager; `tempest doctor` reports it as `info`, not as a warning.
 
 !!! tip "Confirm only one survived"
     ```bash
@@ -95,7 +95,7 @@ npm uninstall lucide-react
     ```
     More than one line in the output (or a copy nested under
     `node_modules/tempest-react-sdk/node_modules/`) means two instances — run
-    `npm dedupe`, and if it persists, drop the declaration from your `package.json`.
+    `npm dedupe`, and if it persists, align your `package.json` range with the SDK's.
 
 ## Why not lucide's `DynamicIcon`
 

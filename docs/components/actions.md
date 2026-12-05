@@ -467,7 +467,7 @@ export function Filtros() {
 
 > **Quando usar**: a última barreira antes de uma ação irreversível ou cara (excluir, sobrescrever, cancelar). Sempre com `variant="danger"` quando destrutiva.
 
-Prompt destrutivo pré-montado em cima do [`Modal`](./overlay.md) (texto + 2 botões).
+Prompt destrutivo pré-montado em cima do [`Modal`](./overlay.md) (texto + 2 botões, ou 1 com `hideCancel`).
 
 ```tsx
 import { useState } from "react";
@@ -514,6 +514,7 @@ export function ExcluirUsuario({
 | `variant`      | `"primary" \| "danger"`                                      | `"primary"`   |
 | `confirmIcon`  | `ReactNode` (vira o `leftIcon` do botão de confirmar)        | —             |
 | `loading`      | `boolean` (spinner no confirmar + trava o diálogo, ver abaixo) | `false`     |
+| `hideCancel`   | `boolean` (um botão só, com o foco inicial — ver abaixo)      | `false`     |
 | `onConfirm`    | `() => void \| Promise<void>`                                | —             |
 | `onCancel`     | `() => void`                                                 | —             |
 
@@ -558,6 +559,47 @@ export function SairDaConta({ signOut }: { signOut: () => Promise<void> }) {
     );
 }
 ```
+
+### Aviso informativo: um botão só
+
+Quando não há escolha a fazer — "este medicamento está em uso e não pode ser
+excluído" —, dois botões que só fecham parecem uma pergunta que não existe
+("Fechar" ao lado de "Entendi"). Com `hideCancel`, o rodapé mostra só o botão de
+confirmar, e é ele que recebe o foco ao abrir: `Enter` já fecha o aviso. `Esc`,
+clique no backdrop e o × continuam chamando `onCancel`, então passe o mesmo
+fechamento para os dois.
+
+```tsx
+import { useState } from "react";
+import { Button, ConfirmDialog } from "tempest-react-sdk";
+
+export function ExcluirMedicamento() {
+    const [aviso, setAviso] = useState(false);
+
+    return (
+        <>
+            <Button variant="secondary" onClick={() => setAviso(true)}>
+                Excluir medicamento
+            </Button>
+            <ConfirmDialog
+                open={aviso}
+                hideCancel
+                title="Não é possível excluir"
+                description="Este medicamento está em uso por uma vacinação. Remova a vacinação antes."
+                confirmLabel="Entendi"
+                onConfirm={() => setAviso(false)}
+                onCancel={() => setAviso(false)}
+            />
+        </>
+    );
+}
+```
+
+!!! note "O foco inicial muda só com `hideCancel`"
+    O diálogo de dois botões continua abrindo com o foco no primeiro tab stop, o
+    × do header — focar o confirmar de uma pergunta destrutiva deixaria um `Enter`
+    distraído excluir. No aviso, o único botão é a única resposta, e o foco vai
+    para ele.
 
 ## `InstallButton`
 

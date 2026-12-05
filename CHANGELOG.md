@@ -4,6 +4,8 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+## [0.101.0] — 2026-12-05
+
 ### Alterado
 
 - **`/vision` re-vendorizado de `ort-vision-sdk-web` 0.13.0 → 0.14.0: o `onnxruntime-web` passa a

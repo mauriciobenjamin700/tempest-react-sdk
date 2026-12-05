@@ -4,6 +4,23 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Alterado
+
+- **`/vision` re-vendorizado de `ort-vision-sdk-web` 0.12.0 → 0.13.0.** Três mudanças de
+  comportamento vêm junto: (1) um `run` que falha dentro do backend WebGPU (erro começando com
+  `[WebGPU]`, como o `Kernel "[Resize]" failed. Error: Invalid data type` de um YOLO float16
+  numa GPU Mali) reconstrói a sessão nos providers restantes, repete a execução, tira `webgpu`
+  de `session.providers` e avisa uma vez — antes, pedir `["webgpu", "wasm"]` nesse aparelho
+  significava nenhuma inferência; (2) modelo com peso float16 num adapter sem `shader-f16`
+  deixa de ir ao WebGPU, onde devolvia saída toda zerada sem erro (0 detecções contra 1 a
+  0,9458 no WASM, medido upstream no `onnxruntime-web` 1.25.1/SwiftShader); (3) os pipelines de
+  letterbox e resize mantêm o canvas de destino na GPU (`willReadFrequently: false`): 4–6 ms a
+  menos por quadro no WebGPU num Android Mali, 3,0 → 2,4 ms numa RTX desktop, pixels idênticos
+  (medição do bench de browser do upstream). Regerado com `npm run vendor:vision`.
+  O budget `vision entry (onnxruntime-web external)` sobe de 17 para 17,5 kB: a fatia foi de
+  16 526 para 17 074 B br (+548 B), o código do fallback e da leitura de pesos float16
+  (`npx size-limit --json`, campo `size` do check, `dist/` buildado antes e depois do vendor).
+
 ## [0.100.0] — 2026-11-29
 
 ### Adicionado

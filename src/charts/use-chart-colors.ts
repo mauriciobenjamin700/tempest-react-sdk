@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
-
 import { resolveChartColors } from "./palette";
+import { useThemeResolved } from "./use-theme-resolved";
 
 /**
  * Theme-aware series colors for a chart.
@@ -23,34 +22,6 @@ import { resolveChartColors } from "./palette";
  * ```
  */
 export function useChartColors(explicit?: string[], element?: Element | null): string[] {
-    const [resolved, setResolved] = useState<string[]>(() =>
-        explicit ? explicit : resolveChartColors(element),
-    );
-
-    useEffect(() => {
-        if (explicit) return;
-        if (typeof window === "undefined" || typeof MutationObserver === "undefined") return;
-
-        const target = element ?? document.documentElement;
-        if (!target) return;
-
-        const sync = (): void => setResolved(resolveChartColors(target));
-        sync();
-
-        const roots = new Set<Element>([target]);
-        const documentRoot = target.ownerDocument?.documentElement;
-        if (documentRoot) roots.add(documentRoot);
-
-        const observer = new MutationObserver(sync);
-        for (const root of roots) {
-            observer.observe(root, {
-                attributes: true,
-                attributeFilter: ["data-tempest-theme", "class", "style"],
-            });
-        }
-
-        return () => observer.disconnect();
-    }, [explicit, element]);
-
+    const resolved = useThemeResolved(resolveChartColors, element, explicit === undefined);
     return explicit ?? resolved;
 }

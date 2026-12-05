@@ -1,5 +1,6 @@
 import { Cell, Legend, Pie, PieChart as RPieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { cn } from "@/utils/cn";
+import { CHART_TOOLTIP_STYLES, renderChartLegendText } from "./chrome";
 import { useChartColors } from "./use-chart-colors";
 import { toTooltipFormatter } from "./types";
 import type { PieChartProps } from "./types";
@@ -29,8 +30,10 @@ export function PieChart({
     const palette = useChartColors(colors);
     const chart = (
         <RPieChart width={width} height={height}>
-            {showTooltip ? <Tooltip formatter={toTooltipFormatter(valueFormatter)} /> : null}
-            {showLegend ? <Legend /> : null}
+            {showTooltip ? (
+                <Tooltip {...CHART_TOOLTIP_STYLES} formatter={toTooltipFormatter(valueFormatter)} />
+            ) : null}
+            {showLegend ? <Legend formatter={renderChartLegendText} /> : null}
             <Pie
                 data={data}
                 dataKey={category}

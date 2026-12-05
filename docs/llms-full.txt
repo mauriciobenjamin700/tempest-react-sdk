@@ -6067,12 +6067,61 @@ const palette = resolveChartColors();
 
 `useChartColors` observa o atributo `data-tempest-theme` e re-resolve na troca de
 tema; passar um array explícito curto-circuita o hook (nenhum observer é criado).
-Precisa da cor do grid/eixo? `resolveChartChrome("grid" | "axis")`.
+Precisa da cor do grid/eixo fora do React? `resolveChartChrome("grid" | "axis")`.
 
 !!! tip "Tema escopado numa seção"
     Os dois aceitam um elemento: `useChartColors(undefined, sectionRef.current)`
     resolve os tokens **daquela** subárvore, então uma seção com tema próprio
     pinta seus gráficos com a paleta dela.
+
+### Eixo, grid e tooltip
+
+O texto dos eixos, as linhas de eixo e o grid saem de `--tempest-chart-axis` e
+`--tempest-chart-grid`; o tooltip sai de `--tempest-surface`, `--tempest-border`
+e `--tempest-text`; o texto da legenda, de `--tempest-text-muted`. Nos dois temas,
+sem prop nenhuma. ✅
+
+| Peça | Token | Claro | Escuro |
+| --- | --- | --- | --- |
+| texto e linha do eixo | `--tempest-chart-axis` → `--tempest-text-subtle` | 4,97:1 no `bg` | 5,19:1 no `bg` |
+| grid | `--tempest-chart-grid` → `--tempest-border` | linha fina | linha fina |
+| caixa do tooltip | `--tempest-surface` + `--tempest-border` | | |
+| texto do tooltip | `--tempest-text` | 16,85:1 | 16,14:1 |
+| texto da legenda | `--tempest-text-muted` (o ícone fica na cor da série) | 7,69:1 | 9,11:1 |
+
+Contraste medido na 0.101.0 + #766, Chromium headless sobre a gallery buildada
+(seção `#ex-chart-labels-axis`, `transition` desligada, 1280 e 390 px), lendo
+`getComputedStyle` do texto e do fundo efetivo.
+
+!!! info "Por que o tooltip não pinta cada linha com a cor da série"
+    O padrão do recharts escreve cada linha do tooltip na cor da série. Como
+    texto, a cor de série não passa: a paleta é calibrada para marca (3:1), não
+    para texto (4,5:1). A linha continua nomeando a série; a cor fica no ícone
+    da legenda e no próprio gráfico.
+
+Montando um gráfico recharts à mão? Use as mesmas peças:
+
+```tsx
+import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts";
+import { CHART_TOOLTIP_STYLES, useChartChrome } from "tempest-react-sdk/charts";
+
+export function GraficoProprio({ data }: { data: Array<{ mes: string; total: number }> }) {
+  const chrome = useChartChrome();
+  return (
+    <LineChart width={480} height={240} data={data}>
+      <CartesianGrid strokeDasharray="3 3" stroke={chrome.grid} />
+      <XAxis dataKey="mes" stroke={chrome.axis} tick={{ fill: chrome.axis }} />
+      <YAxis stroke={chrome.axis} tick={{ fill: chrome.axis }} />
+      <Tooltip {...CHART_TOOLTIP_STYLES} cursor={{ stroke: chrome.axis }} />
+      <Line dataKey="total" />
+    </LineChart>
+  );
+}
+```
+
+`useChartChrome` re-resolve na troca de tema, como `useChartColors`, e aceita o
+mesmo elemento de escopo. `CHART_TOOLTIP_STYLES` usa `var()` direto: o tooltip é
+HTML, não SVG, então o token resolve ali.
 
 ## Escala contínua: magnitude e polaridade
 
@@ -6199,6 +6248,9 @@ você passa `width`:
   `donut` opcional.
 - `RadarChart` reusa `CartesianChartProps` (`index` = eixo angular); ignora
   `showGrid`/`stack`.
+- Eixo, grid e tooltip seguem o tema (`--tempest-chart-axis`, `--tempest-chart-grid`,
+  `--tempest-surface`); num gráfico recharts próprio, use `useChartChrome` e
+  `CHART_TOOLTIP_STYLES`.
 - `DEFAULT_CHART_COLORS` é a paleta padrão (6 cores); sobrescreva via a prop
   `colors`, cicladas por série/fatia.
 - Sem `width`, o gráfico é **responsivo** (estica no pai via
@@ -6262,7 +6314,7 @@ TypeScript
 
 Integration
   [✓] vite.config.ts uses createViteConfig
-  [✓] src/main.tsx imports styles.css
+  [✓] src/main.tsx imports styles/auto.css, cut by tempestStyles()
 
 Stylesheets
   [i] 34 stylesheet(s) · 210 rules · 806 declarations
@@ -6322,7 +6374,7 @@ Tooling
     …
     Adopting the SDK (optional)
       [i] install — npm i tempest-react-sdk
-      [i] import the stylesheet once, in your entry — import "tempest-react-sdk/styles.css"
+      [i] import the stylesheet once, in your entry — import "tempest-react-sdk/styles/auto.css" — with tempestStyles() in vite.config it ships only the CSS of the components you import
       [i] not all-or-nothing — one component at a time works
     ```
 
@@ -6354,7 +6406,7 @@ Tooling
 
 **TypeScript** — alias `@/*`; **`moduleResolution`** ∈ `bundler`/`node16`/`nodenext` (senão os _subpath exports_ como `tempest-react-sdk/br` não resolvem tipos — silencioso!); **`jsx: "react-jsx"`**; **`strict: true`**; **`skipLibCheck`** ligado; com testes + `vitest`, avisa se o `types` do tsconfig omite `vitest/globals`.
 
-**Integration** — `vite.config.*` usando `createViteConfig`; num projeto com o SDK e o `vitest` instalado, a config que o Vitest carrega (`vitest.config.*`, senão `vite.config.*`) incluindo o `tempestVitest()` — sem ele, todo teste que importa o SDK cai com `Unknown file extension ".css"` ([Testes com Vitest](./vite-config.md#testes-com-vitest)); **`@vitejs/plugin-react`** instalado (JSX/Fast Refresh); import do `styles.css` no entry (e aviso se importado **mais de uma vez**).
+**Integration** — `vite.config.*` usando `createViteConfig`; num projeto com o SDK e o `vitest` instalado, a config que o Vitest carrega (`vitest.config.*`, senão `vite.config.*`) incluindo o `tempestVitest()` — sem ele, todo teste que importa o SDK cai com `Unknown file extension ".css"` ([Testes com Vitest](./vite-config.md#testes-com-vitest)); **`@vitejs/plugin-react`** instalado (JSX/Fast Refresh); import da folha de fundação no entry: `styles/auto.css` com o `tempestStyles()` no `vite.config` passa direto; `styles/auto.css` sem o plugin, ou o `styles.css` inteiro, passam com uma dica de recorte (num PWA em produção, o CSS da abertura foi de 32,1 para 11,0 kB brotli na troca); `styles/tokens.css` ou `styles/core.css` escolhidos à mão também passam; sem nenhum, aviso. Aviso também se uma folha for importada **mais de uma vez**, ou se `styles.css` e `styles/auto.css` aparecerem juntos.
 
 **Stylesheets** — análise de **sintaxe e semântica** de todo `.css` do projeto (CSS Modules incluídos): CSS que o browser derruba, declaração morta, nome que não existe, e bloco repetido que pede uma classe global. É a seção detalhada na próxima seção deste guia — [Análise de CSS](#analise-de-css). Aqui o `doctor` mostra no máximo **6 achados por severidade** e diz quantos ficaram de fora; a lista completa sai no `tempest fix --dry-run`.
 
@@ -43418,11 +43470,11 @@ my-app/
 ├── index.html
 ├── package.json          # deps: react, react-dom, tempest-react-sdk; devDeps: vite, @vitejs/plugin-react, typescript, @types/*
 ├── tsconfig.json         # alias @ -> ./src em "paths"
-├── vite.config.ts        # createViteConfig({ plugins: [tempestThemeInit(), tempestCsp()] })
+├── vite.config.ts        # createViteConfig({ plugins: [tempestStyles({ reset: "global" }), tempestThemeInit(), tempestCsp()] })
 ├── .env.example          # VITE_API_URL
 ├── .gitignore
 └── src/
-    ├── main.tsx          # createRoot + "tempest-react-sdk/styles.css" + <App/>
+    ├── main.tsx          # createRoot + "tempest-react-sdk/styles/auto.css" + <App/>
     ├── App.tsx           # <AppProviders> envolvendo <AppRouter routes fallback/>
     ├── routes.tsx        # defineRoutes([...]) com index, login e dashboard lazy + protegido
     ├── layouts/RootLayout.tsx   # nav (Link) + <Outlet/>, lê useAuth.use.isAuthenticated()
@@ -45969,6 +46021,22 @@ tempestStyles({
     inteiro — servir mais do que o pedido, nunca menos do que o necessário. É o mesmo
     desenho do fallback de namespace import, abaixo. Token lido de fora de `dir`
     (outro pacote, um `<style>` no `index.html`) é o caso de `tokens: "all"`.
+
+!!! tip "No `vite dev`, a folha de tokens vai inteira"
+    A varredura roda uma vez, quando o servidor sobe, e você continua importando
+    componentes depois disso. Um bloco de tokens recortado na subida deixaria o
+    componente novo lendo propriedade que ninguém declarou até reiniciar o servidor.
+    Por isso, sob `vite dev` o plugin serve o `tokens.css` inteiro; o recorte vale
+    para o `vite build`, que é o que o usuário baixa.
+
+!!! tip "App que é todo SDK: reset global"
+    O default `"scoped"` aplica o reset só dentro dos componentes e deixa `html` e
+    `body` com o app — certo para quem já tem reset próprio. Um app montado sobre o
+    SDK, como o que o `create-tempest-app` gera, perde assim a margem zero, o fundo,
+    a cor do texto e o `box-sizing` do documento. O scaffold usa
+    `tempestStyles({ reset: "global" })`: medido no app gerado (3 rotas, claro e
+    escuro, com `Button`, `Card`, `Badge` e `Input`), estilos computados idênticos aos
+    do `styles.css`, com o CSS da abertura em 4,2 kB brotli contra 33,3 kB.
 
 !!! tip "Sem o plugin, `auto.css` continua correto"
     `tempest-react-sdk/styles/auto.css` é um arquivo **real**, que sem o plugin
@@ -51450,7 +51518,7 @@ npm i onnxruntime-web
 
 !!! warning "Atualizando: `onnxruntime-web` agora precisa ser >= 1.22"
     Abaixo da 1.22 o `onnxruntime-web` não informa os shapes de entrada e saída
-    da sessão. A vision vendorada (`0.12.0`) lê esses shapes do próprio `.onnx`
+    da sessão. A vision vendorada (`0.14.0`) lê esses shapes do próprio `.onnx`
     quando o runtime não informa, então um modelo continua abrindo com o tamanho
     certo — mas é da 1.22 em diante que ela é testada contra o runtime real. O
     `/tabular` usa o mesmo dado para saber quantas features o modelo declara.
@@ -51516,6 +51584,28 @@ descartado", não "confirmado rodando".
     `InferenceSession.create` rejeita com `no available backend found` e a
     página fica **sem inferência nenhuma**, em vez de com o fallback lento que o
     aviso descreve.
+
+!!! info "Falha do WebGPU na primeira execução cai para o WASM"
+    O ORT-Web só confere os kernels do WebGPU contra o grafo no primeiro `run`,
+    não na criação: um modelo que o WebGPU não roda abria normalmente e falhava
+    em todo `predict()` — um detector YOLO float16 (opset 12) falha com
+    `[WebGPU] Kernel "[Resize] ..." failed. Error: Invalid data type` numa GPU
+    Mali de Android. Desde a vision `0.13.0`, um `run` que falha dentro do
+    backend WebGPU (erro começando com `[WebGPU]`) reconstrói a sessão com os
+    providers restantes (`wasm` quando não sobra nenhum), repete a mesma
+    execução, tira `webgpu` de `session.providers` e avisa uma vez no console.
+    Qualquer outro erro sobe como antes. Modelo carregado por URL é baixado de
+    novo para a reconstrução, e `session.raw` passa a ser outro objeto.
+
+!!! warning "Modelo float16 sem `shader-f16` não usa o WebGPU"
+    Num adapter sem o recurso `shader-f16`, o ORT-Web cria a sessão e todo `run`
+    devolve **saída zerada** — nenhuma caixa, nenhum score, nenhum erro. Medido
+    no `onnxruntime-web` 1.25.1 (SwiftShader) com um YOLO11n em meia precisão:
+    0 detecções, contra 1 com confiança 0,9458 no WASM. O `OrtSession.create`
+    agora lê os pesos do modelo e, quando algum é float16 e o adapter não tem
+    `shader-f16`, descarta `webgpu` com um aviso. Só é conferido o modelo cujos
+    bytes o SDK tem em mãos: URL com `readMetadata: false` e sem cache vai ao ORT
+    sem leitura.
 
 ## A imagem de entrada
 
@@ -52313,6 +52403,33 @@ console.log(DEFAULT_MODEL_CACHE); // "ort-vision-sdk-models"
     Publicou um modelo novo na mesma URL? Quem já tinha o antigo continua com
     ele. Versione a URL (`yolo.v2.onnx`, `?v=2`) ou apague o bucket com
     `caches.delete(DEFAULT_MODEL_CACHE)`.
+
+### O ORT fica fora da abertura da página
+
+Desde a vision `0.14.0` o `/vision` não importa o `onnxruntime-web`
+estaticamente: o módulo é baixado na primeira criação de sessão. Antes, importar
+uma tarefa de um módulo que a página carrega na abertura — ou de um barrel que
+re-exporta uma — punha o JavaScript do ORT no chunk inicial, mesmo numa tela sem
+modelo. Medido num PWA em produção: 101,6 kB brotli dos 283,6 kB que o
+`index.html` carregava eram o chunk do runtime, puxado por um barrel de
+services. Num app de uma linha (`import { Classifier }`, esbuild com
+`--splitting`), o chunk inicial foi de 98,2 para **8,8 kB** brotli, com o ORT
+(90,2 kB) num chunk sob demanda.
+
+Você não muda nada. Para adiantar o download — enquanto o usuário ainda está na
+tela anterior à câmera, por exemplo — chame `loadOrtRuntime()`:
+
+```tsx
+import { loadOrtRuntime } from "tempest-react-sdk/vision";
+
+void loadOrtRuntime();
+```
+
+!!! note "Monta tensor sem criar sessão? Carregue o runtime antes"
+    `toFloat32Tensor` é síncrono e precisa do runtime carregado. Nas tarefas
+    isso é sempre verdade, porque toda sessão passa por `OrtSession.create`.
+    Fora delas, `await loadOrtRuntime()` antes da primeira chamada; sem isso ela
+    lança `OrtVisionError`.
 
 ### Modelos preparados no Python
 

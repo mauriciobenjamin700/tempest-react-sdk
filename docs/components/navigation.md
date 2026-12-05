@@ -629,7 +629,22 @@ nome do landmark vem de `tempest.bottomNavigation.label` no catálogo do
 
 **Quando usar:** alternar entre painéis de conteúdo **dentro de uma mesma tela** (visão geral / detalhes / logs). Não use para navegar entre rotas.
 
-Tabs controlled/uncontrolled. Fade-edge mask em overflow horizontal. Variantes visuais via `variant` (`"underline"` default ou `"pill"`).
+Tabs controlled/uncontrolled. Variantes visuais via `variant` (`"underline"` default ou `"pill"`).
+
+Quando as abas não cabem (cinco abas em PT-BR num celular de 390 px), a lista rola
+por dentro e:
+
+- a aba ativa entra na área visível **na montagem** (deep link como `?tab=medicines`) e
+  **sempre que o id ativo muda**, inclusive por um `activeId` vindo de outra parte da
+  UI — só na horizontal: a página não rola;
+- um fade marca o lado que tem mais abas, e só ele. Lista que cabe não tem fade;
+- dentro de um pai flex ou grid, o `Tabs` encolhe até a largura do pai (`min-width: 0`)
+  em vez de esticar até a largura das abas e ser cortado por um ancestral.
+
+!!! tip "Teste em 390 px"
+    Na gallery (seção `navigation`, exemplo "Tabs com transbordo") a lista de cinco
+    abas passa 214 px da largura em 390 px: monta rolada até "Medicamentos" e volta
+    para "Animais" quando o botão troca o `activeId`.
 
 ```tsx
 import { useState } from "react";
@@ -656,9 +671,10 @@ export function Abas() {
 | -------------- | ----------------------- | ------- |
 | `items`        | `TabItem[]`             | —       |
 | `activeId`     | `string` (controlado)   | —       |
-| `defaultId`    | `string` (não-controlado) | —     |
-| `defaultValue` | `string` (uncontrolled) | —       |
-| `onChange`     | `(key: string) => void` | —       |
+| `defaultId`    | `string` (não-controlado) | primeiro item habilitado |
+| `onChange`     | `(id: string) => void`  | —       |
+| `variant`      | `"underline" \| "pill"` | `"underline"` |
+| `className`    | `string`                | —       |
 
 ## `Stepper`
 
@@ -826,7 +842,7 @@ export function Visao() {
 
 - Navbar: use `<nav>` (já incluso); marque ativos com `aria-current="page"`.
 - Sidebar/BottomNavigation: keyboard accessible — Tab cycle entre items.
-- Tabs: setas ←→ trocam tab quando focada.
+- Tabs: `role="tablist"`/`tab`/`tabpanel` com `aria-selected` e `aria-controls`; cada aba é um `<button>` na ordem do Tab. Setas ←→ **ainda não** trocam de aba.
 - Breadcrumbs: separador (`/`) é decorativo (aria-hidden).
 
 !!! warning "Marque o item ativo com `aria-current`"

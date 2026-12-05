@@ -4,6 +4,41 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Corrigido
+
+- **`Tabs` mantém a aba ativa visível quando a lista transborda (#819).** A aba ativa entra na
+  área visível da lista na montagem e sempre que o id ativo muda (inclusive por `activeId`
+  externo), ajustando só o `scrollLeft` da lista — a página não rola. A issue supunha que a
+  lista já rolava por dentro; medido na gallery em Chrome a 390 px, com as cinco abas da issue
+  num pai `display: grid`, a raiz do `Tabs` esticava para 522 px numa célula de 308 px, a lista
+  tinha `scrollWidth − clientWidth = 0` e "Medicamentos" ficava inteira fora da tela (borda
+  direita em x = 563), cortada por um ancestral. A raiz ganhou `min-width: 0`: agora a lista
+  tem 308 px, rola 214 px e monta com `scrollLeft = 214` e a aba ativa inteira. O primeiro
+  exemplo de `Tabs` da gallery, de três abas, também era cortado a 390 px e passa a rolar.
+  O fade das bordas, que antes ficava sempre ligado (inclusive em lista que cabe, apagando 4 px
+  do sublinhado da primeira aba), agora aparece só do lado que esconde abas
+  (`data-overflow-start` / `data-overflow-end`). Medição: script Playwright contra a gallery
+  (`npx vite --port <porta>` em `examples/gallery`), lendo `scrollWidth`, `clientWidth`,
+  `scrollLeft` e o retângulo da aba ativa; o script está no corpo do PR.
+- **`Dropzone` aplica `accept` em todo arquivo (#789).** Antes só `maxSize` era conferido: um PDF
+  solto numa área `accept="image/*"` chegava em `onDrop` — e escolhido pela opção "Todos os
+  arquivos" do seletor também, caminho que a issue não citava. Agora o arquivo fora do tipo vai
+  para `onReject` e nunca para `onDrop`. `onReject` ganhou um segundo argumento,
+  `rejections: DropzoneRejection[]` (`{ file, reason: "type" | "size" }`), para o app distinguir
+  tipo errado de tamanho; o primeiro argumento não mudou. Tipo novo exportado:
+  `DropzoneRejection`.
+- **A regra de `accept` do `FileUpload` não aceita mais todo arquivo sem MIME quando a lista
+  termina em vírgula.** `accept="image/*,"` gerava um token vazio que casava com
+  `file.type === ""` — um `.bin` passava num seletor só de imagens. A regra saiu para
+  `src/utils/file-accept.ts`, interna, e é a mesma no `Dropzone` e no `FileUpload`.
+- **`Combobox` e `MultiSelect` buscam sem diferenciar acentos (#773).** A busca padrão passa pelo
+  `foldText` interno do #764, como `Command`, `DataTable` e `useClientFilter`: "sao" acha
+  "São Paulo", "joao" acha "João", "Pará" acha "Para de Minas". Medido antes, com Testing Library:
+  "sao", "joao" e "acao" devolviam zero opções nos dois componentes. O exemplo do `Combobox` na
+  doc passava um `filter` com `toLowerCase` — o mesmo defeito —, e saiu.
+- **Doc do `Tabs`**: a tabela listava um prop `defaultValue` que não existe, e a seção de A11y
+  dizia que as setas ←→ trocam de aba, o que o componente não faz.
+
 ## [0.101.0] — 2026-12-05
 
 ### Alterado

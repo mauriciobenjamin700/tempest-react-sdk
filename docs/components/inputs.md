@@ -313,6 +313,11 @@ export function Ordenacao() {
 
 Select com busca + filtro. Keyboard nav (↑↓ Enter Esc).
 
+A busca padrão ignora maiúsculas **e acentos**: "sao" acha "São Paulo", "joao" acha
+"João" e "Pará" acha "Para de Minas" — a mesma regra do `Command`, do `DataTable` e do
+`useClientFilter`. Passe `filter` só quando o critério for outro (casar por `value`,
+por prefixo, por sinônimo).
+
 ```tsx
 import { useState } from "react";
 import { Combobox } from "tempest-react-sdk";
@@ -332,9 +337,6 @@ export function Cidade() {
             options={CIDADES}
             value={city}
             onChange={setCity}
-            filter={(option, query) =>
-                String(option.label).toLowerCase().includes(query.toLowerCase())
-            }
         />
     );
 }
@@ -356,7 +358,7 @@ export function Cidade() {
 
 **Quando usar:** várias opções entre muitas, com busca e chips removíveis. Para uma única opção use `Combobox`; para poucas opções booleanas use `Checkbox`.
 
-Multi-select filtrável com chips removíveis. Keyboard nav (↑↓ navega, Enter alterna, Esc fecha, Backspace com query vazia remove o último chip).
+Multi-select filtrável com chips removíveis. Keyboard nav (↑↓ navega, Enter alterna, Esc fecha, Backspace com query vazia remove o último chip). A busca padrão ignora maiúsculas e acentos, como a do `Combobox`: "sao" acha "São Paulo".
 
 ```tsx
 import { MultiSelect, type MultiSelectOption } from "tempest-react-sdk";
@@ -384,7 +386,7 @@ function Example() {
 | `error`        | `string`                                         | —                             |
 | `disabled`     | `boolean`                                         | `false`                       |
 | `maxItems`     | `number`                                          | —                             |
-| `filter`       | `(option, query) => boolean`                     | —                             |
+| `filter`       | `(option, query) => boolean`                     | busca sem caixa e sem acento  |
 | `emptyMessage` | `string`                                          | `"Nenhuma opção encontrada"`  |
 | `portal`       | `boolean` (lista em `document.body`)             | `true`                        |
 | `className`    | `string`                                         | —                             |
@@ -733,8 +735,16 @@ Para um campo pronto com label, lista de arquivos e estilo de formulário, use
 `FileUpload`.
 
 Área drag-and-drop com input de arquivo escondido — clicável e focável por
-teclado. Filtra por `maxSize` antes de chamar `onDrop`; rejeitados vão em
-`onReject`.
+teclado. Filtra por `accept` e por `maxSize` antes de chamar `onDrop`; rejeitados vão em
+`onReject`, com o motivo de cada um.
+
+!!! info "`accept` vale para o drop e para o seletor"
+    O atributo `accept` do `<input>` é só uma dica para o seletor: o arrasto não
+    passa por ele, e a opção "Todos os arquivos" do seletor também não. Por isso o
+    `Dropzone` confere cada arquivo contra `accept` — com a mesma regra do
+    `FileUpload` (`.ext` pelo nome, `tipo/*` pelo prefixo do MIME, o resto pelo MIME
+    exato) — e um PDF solto numa área `accept="image/*"` vai para `onReject` com
+    motivo `"type"`, nunca para `onDrop`. O tipo é conferido antes do tamanho.
 
 ```tsx
 import { useState } from "react";
@@ -749,7 +759,11 @@ function Uploader() {
         multiple
         maxSize={5 * 1024 * 1024}
         onDrop={(accepted) => setFiles(accepted)}
-        onReject={(rejected) => alert(`${rejected.length} arquivo(s) acima de 5 MB`)}
+        onReject={(_rejected, reasons) => {
+          const wrongType = reasons.filter((r) => r.reason === "type").length;
+          const tooLarge = reasons.filter((r) => r.reason === "size").length;
+          alert(`${wrongType} fora do tipo, ${tooLarge} acima de 5 MB`);
+        }}
       >
         Arraste imagens aqui ou clique para selecionar
       </Dropzone>
@@ -766,14 +780,16 @@ function Uploader() {
 | Prop        | Tipo                       | Default |
 | ----------- | -------------------------- | ------- |
 | `onDrop`    | `(files: File[]) => void`  | —       |
-| `accept`    | `string`                   | —       |
+| `accept`    | `string` (conferido em todo arquivo) | —       |
 | `multiple`  | `boolean`                  | `true`  |
 | `capture`   | `boolean \| "user" \| "environment"` | — ([abre a câmera](#abrir-a-camera-do-celular-capture)) |
 | `maxSize`   | `number` (bytes)           | —       |
-| `onReject`  | `(files: File[]) => void`  | —       |
+| `onReject`  | `(files: File[], rejections: DropzoneRejection[]) => void` | —       |
 | `disabled`  | `boolean`                  | `false` |
 | `children`  | `ReactNode`                | prompt padrão |
 | `className` | `string`                   | —       |
+
+`DropzoneRejection` é `{ file: File; reason: "type" | "size" }`.
 
 **A11y**: `role="button"` + `tabIndex` (Enter/Espaço abrem o seletor); `aria-disabled` quando `disabled`.
 

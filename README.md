@@ -1386,7 +1386,7 @@ await notificationsStore.updateMany("u1", { read: true });
 await notificationsStore.clear("u1");
 ```
 
-API: `put` / `bulkPut` / `get` / `list` / `update` / `updateMany` / `delete` / `clear` / `count`. `raw` (Dexie table) and `db` (Dexie instance) are exposed for advanced queries. Every write rejects with `StorageFullError` (original error in `cause`) when the browser refuses it for lack of space; for writes through `raw`/`db`, test the error with `isQuotaExceededError`.
+API: `put` / `bulkPut` / `get` / `list` / `listBy` / `countBy` / `clearBy` / `update` / `updateMany` / `delete` / `clear` / `count`. With `ownerField`, a missing owner (`undefined`/`null`/`""`) rejects with `TypeError` instead of reaching every owner; pass `ALL_OWNERS` to act on every owner on purpose. `raw` (Dexie table) and `db` (Dexie instance) are exposed for advanced queries. Every write rejects with `StorageFullError` (original error in `cause`) when the browser refuses it for lack of space; for writes through `raw`/`db`, test the error with `isQuotaExceededError`.
 
 ### Error boundary recipe
 

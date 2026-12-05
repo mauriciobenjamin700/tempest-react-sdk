@@ -618,7 +618,9 @@ export function listPhotos(visitId: string): Promise<VisitPhoto[]> {
 O [`listBy`](../offline.md#listar-por-outro-indice-listby) vai pelo índice `visit_id` e
 continua preso ao dono: o `photos.raw.where("visit_id")` direto no Dexie também usava o
 índice, mas devolvia a foto de outro técnico com a mesma visita. Sem ninguém logado, a
-função lança em vez de chamar `listBy` sem dono — que listaria as fotos de todos.
+função lança uma mensagem que o técnico entende; `listBy` sem dono também rejeitaria
+(desde a 0.102.0 owner ausente é `TypeError`, não mais "as fotos de todos"), mas com um
+erro escrito para o desenvolvedor.
 
 A foto entra no banco com `upload_url: null`. Quem a manda para o servidor é o motor de
 sync, antes do `deliver`, na próxima vez que a visita sincronizar.

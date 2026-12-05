@@ -4,6 +4,58 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Alterado
+
+- **`OfflineStore` com `ownerField` falha fechado com owner ausente (#780) — quebra de
+  comportamento.** `list`, `listBy`, `count`, `clear` e `updateMany` com `owner`
+  `undefined`/`null`/`""` operavam sobre **todos** os donos: num tablet compartilhado,
+  `list(session?.userId)` com ninguém logado lia os registros de todos os técnicos e
+  `clear(session?.userId)` no logout apagava o trabalho não sincronizado de todos.
+  Reproduzido na `main` (0.101.0) com dois donos, um registro cada: `list(undefined)` → 2,
+  `count(undefined)` → 2, `list("")` → 2, e `clear(undefined)` zerou os dois. Agora esses
+  métodos (e os novos `countBy`/`clearBy`) rejeitam com `TypeError` nomeando o método e o
+  `ownerField`; nada é lido nem escrito. Store sem `ownerField` não muda. `get`, `update`,
+  `delete` (por chave) e `put`/`bulkPut` sem `owner` (gravam o dono que o registro traz)
+  também não mudam.
+  **Migração:** onde o app queria de fato todos os donos, troque `undefined` por
+  `ALL_OWNERS` — `store.clear()` → `store.clear(ALL_OWNERS)`, `store.list(undefined, opts)` →
+  `store.list(ALL_OWNERS, opts)`, `store.updateMany(undefined, x)` →
+  `store.updateMany(ALL_OWNERS, x)`. Onde o owner vinha de uma sessão que pode estar vazia,
+  trate o deslogado antes da chamada (`if (!userId) return []`).
+- **`SyncState.pending`, `pendingCount()` e `listPending()` passam a ser de quem está logado
+  (#770).** Com `getPrincipal`, contavam e listavam a outbox inteira: com
+  `foreignEntries: "hold"`, o `<SyncStatusBadge>` da Ana mostrava para sempre as 3 entradas
+  seguradas do Carlos (reproduzido na 0.101.0: Carlos enfileira 3, Ana entra e sincroniza
+  duas vezes → `getState().pending` 3, `pendingCount()` 3; agora 0 e 0, com `held` 3). As
+  entradas que a sessão atual não entrega — de outro principal, ou feitas deslogado quando
+  alguém está logado — contam no novo **`SyncState.held`** (também em `useOfflineSync` e
+  `useSyncStatus`); `pending + held` é o tamanho da fila. `listPending()` deixa de fora o
+  payload de outra pessoa. Sem `getPrincipal` nada muda (`held` sempre 0). `pendingBytes`
+  continua somando a fila inteira: mede o aparelho, não a sessão.
+  **Migração:** quem lia `pending` como tamanho total da fila soma `pending + held`. Quem
+  monta `SyncState` à mão (mock de teste) precisa do campo `held`.
+
+### Adicionado
+
+- **`ALL_OWNERS` e o tipo `OwnerScope`** em `tempest-react-sdk` (e `/offline`): o owner que
+  alcança todos os donos de um store com `ownerField`, escrito de propósito.
+- **`OfflineStore.countBy(índice, valor, owner)` e `clearBy(índice, valor, owner)` (#781).**
+  Contam e apagam pelo índice com a mesma regra de dono do `listBy` — o
+  `raw.where(índice).equals(valor)` usava o índice mas perdia o dono. `clearBy` devolve
+  quantos apagou e rejeita com `StorageFullError` como as outras escritas.
+
+### Budgets
+
+- **#780/#781/#770, medido com `npm run build && npx size-limit --json` sobre a `main` em
+  `e5662d4` e sobre este branch**, bytes brotli: `slice: offline + PWA surface` 6 235 → 6 509
+  (+274 B, teto 6,3 → 6,55 kB) — o `scopeOf` fail-closed, `countBy`/`clearBy` e a divisão
+  `pending`/`held`; `ceiling: full barrel ESM` 186 697 → 187 026 (+329 B, teto 186,8 →
+  187,1 kB); `ceiling: full barrel CJS` 221 170 → 221 539 (+369 B, teto 221,3 → 221,6 kB).
+  `slice: AIChat` 11 384 → 11 465 (+81 B, teto 11,4 → 11,5 kB) sem importar nada do offline:
+  o bundle do esbuild das duas árvores (`esbuild --bundle --minify` sobre `{ AIChat }`) só
+  difere nos nomes minificados (`Me` → `Oe`), ruído de mangling que a fatia, a 16 B do teto,
+  não absorvia. As outras fatias variaram de −3 a +32 B.
+
 ## [0.101.0] — 2026-12-05
 
 ### Alterado

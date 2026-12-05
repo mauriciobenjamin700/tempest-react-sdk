@@ -48,7 +48,7 @@ describe("Dropzone", () => {
         const big = makeFile("big.txt", 500);
         fireEvent.drop(zone, { dataTransfer: { files: [small, big] } });
         expect(onDrop).toHaveBeenCalledWith([small]);
-        expect(onReject).toHaveBeenCalledWith([big]);
+        expect(onReject).toHaveBeenCalledWith([big], [{ file: big, reason: "size" }]);
     });
 
     it("opens the dialog on Enter key", () => {
@@ -130,7 +130,10 @@ describe("Dropzone — drag states and file filtering", () => {
             dataTransfer: { files: fileList(makeFile("big.bin", 50)) },
         });
         expect(onDrop).not.toHaveBeenCalled();
-        expect(onReject).toHaveBeenCalledWith([expect.objectContaining({ name: "big.bin" })]);
+        expect(onReject).toHaveBeenCalledWith(
+            [expect.objectContaining({ name: "big.bin" })],
+            [{ file: expect.objectContaining({ name: "big.bin" }), reason: "size" }],
+        );
     });
 
     it("accepts files through the hidden input and clears it", () => {
@@ -175,5 +178,66 @@ describe("Dropzone — camera capture (#722)", () => {
         const { container } = render(<Dropzone onDrop={() => {}} />);
         const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
         expect(input.hasAttribute("capture")).toBe(false);
+    });
+});
+
+describe("Dropzone — accept is enforced, not only hinted (#789)", () => {
+    function typed(name: string, type: string, size = 10): File {
+        const file = new File(["x"], name, { type });
+        Object.defineProperty(file, "size", { value: size });
+        return file;
+    }
+
+    it("never hands a dropped file outside accept to onDrop", () => {
+        const onDrop = vi.fn();
+        const onReject = vi.fn();
+        render(<Dropzone accept="image/*" onDrop={onDrop} onReject={onReject} />);
+        const photo = typed("foto.jpg", "image/jpeg");
+        const pdf = typed("contrato.pdf", "application/pdf");
+        fireEvent.drop(screen.getByRole("button"), { dataTransfer: { files: [photo, pdf] } });
+        expect(onDrop).toHaveBeenCalledWith([photo]);
+        expect(onReject).toHaveBeenCalledWith([pdf], [{ file: pdf, reason: "type" }]);
+    });
+
+    it("filters a dialog pick too, since the dialog's All files option bypasses accept", () => {
+        const onDrop = vi.fn();
+        const onReject = vi.fn();
+        const { container } = render(
+            <Dropzone accept=".pdf" onDrop={onDrop} onReject={onReject} />,
+        );
+        const input = container.querySelector("input[type=file]") as HTMLInputElement;
+        const image = typed("foto.png", "image/png");
+        Object.defineProperty(input, "files", { value: [image] });
+        fireEvent.change(input);
+        expect(onDrop).not.toHaveBeenCalled();
+        expect(onReject).toHaveBeenCalledWith([image], [{ file: image, reason: "type" }]);
+    });
+
+    it("tells a wrong type from an oversized file, checking the type first", () => {
+        const onDrop = vi.fn();
+        const onReject = vi.fn();
+        render(<Dropzone accept="image/*" maxSize={100} onDrop={onDrop} onReject={onReject} />);
+        const bigPdf = typed("grande.pdf", "application/pdf", 500);
+        const bigPhoto = typed("grande.jpg", "image/jpeg", 500);
+        const photo = typed("foto.jpg", "image/jpeg", 50);
+        fireEvent.drop(screen.getByRole("button"), {
+            dataTransfer: { files: [bigPdf, bigPhoto, photo] },
+        });
+        expect(onDrop).toHaveBeenCalledWith([photo]);
+        expect(onReject).toHaveBeenCalledWith(
+            [bigPdf, bigPhoto],
+            [
+                { file: bigPdf, reason: "type" },
+                { file: bigPhoto, reason: "size" },
+            ],
+        );
+    });
+
+    it("still passes every file through when accept is absent", () => {
+        const onDrop = vi.fn();
+        render(<Dropzone onDrop={onDrop} />);
+        const files = [typed("a.pdf", "application/pdf"), typed("b.bin", "")];
+        fireEvent.drop(screen.getByRole("button"), { dataTransfer: { files } });
+        expect(onDrop).toHaveBeenCalledWith(files);
     });
 });

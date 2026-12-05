@@ -9,6 +9,7 @@ import {
     Tooltip,
 } from "recharts";
 import { cn } from "@/utils/cn";
+import { CHART_TOOLTIP_STYLES, renderChartLegendText, useChartChrome } from "./chrome";
 import { useChartColors } from "./use-chart-colors";
 import { seriesName, toTooltipFormatter } from "./types";
 import type { CartesianChartProps } from "./types";
@@ -35,13 +36,20 @@ export function RadarChart({
     className,
 }: CartesianChartProps) {
     const palette = useChartColors(colors);
+    const chrome = useChartChrome();
     const chart = (
         <RRadarChart data={data} width={width} height={height}>
-            <PolarGrid />
-            <PolarAngleAxis dataKey={index} />
-            <PolarRadiusAxis />
-            {showTooltip ? <Tooltip formatter={toTooltipFormatter(valueFormatter)} /> : null}
-            {showLegend ? <Legend /> : null}
+            <PolarGrid stroke={chrome.grid} />
+            <PolarAngleAxis dataKey={index} stroke={chrome.axis} tick={{ fill: chrome.axis }} />
+            <PolarRadiusAxis stroke={chrome.axis} tick={{ fill: chrome.axis }} />
+            {showTooltip ? (
+                <Tooltip
+                    {...CHART_TOOLTIP_STYLES}
+                    cursor={{ stroke: chrome.axis }}
+                    formatter={toTooltipFormatter(valueFormatter)}
+                />
+            ) : null}
+            {showLegend ? <Legend formatter={renderChartLegendText} /> : null}
             {categories.map((category, i) => {
                 const color = palette[i % palette.length];
                 return (

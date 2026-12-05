@@ -283,7 +283,7 @@ What it reads, and what it does **not** send:
     The Client Hints version (`platformVersion`) goes through the same rule: dotted numbers only
     (`14.0.0`, `15.0.0`, `14.2.1`). Audit run-16 saw `"14 user=alice"` become
     `os_version: "Android 14 user=alice"`; since #657 a version without that shape is ignored, and
-    the user agent's stays. Since #684 the shape is that of real versions: up to three groups of up to three digits, with no leading zero (`10.15.7`, `0.3.0`) — `12345` or `1.2.3.4` are left out too.
+    the user agent's stays. Since #684 the shape is that of real versions: up to three groups of up to three digits, with no leading zero (`10.15.7`, `0.3.0`) — `12345` or `1.2.3.4` are left out too. Since #782 the version read from the user agent itself (`Android 14;`, `OS 17_2_1`, the desktop-mode iPad's `Version/17.2`) goes through the same shape; one that does not becomes the bare family (`"Android"`, `"iOS"`).
 
 !!! check "`device_id` does not give away an anonymous report"
     The device id survives sign-out. Sent with an anonymous report — before login, after logout, or

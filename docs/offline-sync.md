@@ -165,6 +165,7 @@ sync.clearOutbox();
     await sync.enqueue("update", "v1", { text: "vistoria do Carlos" });
     technicianId = "ana";
     console.log((await sync.flush()).held); // 1 — fica na fila, não sai com a sessão da Ana
+    console.log(sync.getState().pending, sync.getState().held); // 0 1 — o badge da Ana fica em dia
     technicianId = "carlos";
     console.log((await sync.flush()).succeeded); // 1 — sai quando o Carlos volta
     ```
@@ -172,7 +173,7 @@ sync.clearOutbox();
     Em nenhuma das duas políticas a entrada sai com a sessão de outra pessoa. O que muda:
 
     - **A ordem por registro continua valendo.** Uma entrada segurada segura também as seguintes **do mesmo registro** (`summary.deferred`), como uma falha: se a edição mais nova da Ana saísse antes, a do Carlos, mais velha, a sobrescreveria quando ele voltasse. Vale também no padrão: uma edição feita deslogado não passa mais na frente da edição segurada do dono.
-    - **`pendingCount()` e o `pending` do `useOfflineSync` contam as entradas seguradas** — o badge da Ana mostra que há trabalho do Carlos no aparelho. `clearOutbox()` continua sendo o que esvazia a fila.
+    - **`pending` é de quem está logado; a entrada segurada conta em `held`.** `SyncState.pending`, `pendingCount()` e `listPending()` descrevem o que a sessão atual vai entregar; as entradas de outra pessoa (ou feitas deslogado, quando alguém está logado) contam em `SyncState.held` e não aparecem no `listPending()` — o payload é trabalho do Carlos, não da Ana. Até a 0.101.0 o `pending` contava a fila inteira, e o `<SyncStatusBadge>` da Ana mostrava "3 pendentes" que nenhum sync dela baixava (#770). `pending + held` é o tamanho da fila; `clearOutbox()` continua sendo o que esvazia a fila, de todos os donos.
     - Com `"hold"`, entrada enfileirada **deslogado** também fica segurada (no padrão, é apagada), e só sai de novo com ninguém logado.
 
 !!! danger "A ordem por registro é preservada na falha — e antes não era"
@@ -551,7 +552,7 @@ export function startSync(): void {
 
 ## UI reativa e flush automático
 
-Não fie o estado de sincronização na mão: `useOfflineSync(sync, opts)` inscreve o componente no motor (via `subscribe`/`getState`) e expõe `{ phase, pending, syncing, lastSummary, lastError, uploadedBytes, totalBytes, pendingBytes, persisted, flush, enqueue }`, com flush opcional no mount, no evento `online` e num intervalo. `useSyncStatus(sync)` devolve um `{ tone, pending, syncing }` pronto pro `<SyncStatusBadge>`. Para a barra offline e o prompt de atualização do SW, veja **[PWA & Offline-First](./pwa.md)**.
+Não fie o estado de sincronização na mão: `useOfflineSync(sync, opts)` inscreve o componente no motor (via `subscribe`/`getState`) e expõe `{ phase, pending, held, syncing, lastSummary, lastError, uploadedBytes, totalBytes, pendingBytes, persisted, flush, enqueue }`, com flush opcional no mount, no evento `online` e num intervalo. `useSyncStatus(sync)` devolve um `{ tone, pending, held, syncing }` pronto pro `<SyncStatusBadge>`. Para a barra offline e o prompt de atualização do SW, veja **[PWA & Offline-First](./pwa.md)**.
 
 ```tsx
 import { useOfflineSync, SyncStatusBadge, useSyncStatus } from "tempest-react-sdk";

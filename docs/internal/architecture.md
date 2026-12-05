@@ -120,6 +120,27 @@ medição (carrega CSS como módulo vazio). **Budget é por fatia importada**, n
 pelo barrel inteiro — o barrel cresce com toda feature e não diz nada sobre o
 custo do consumidor. Os dois checks de barrel existem como teto explícito.
 
+**Os tetos do barrel medem bytes minificados (`"brotli": false`); as fatias, brotli**
+(#778). Sobre o barrel, o brotli 11 oscila centenas de bytes com uma edição
+cosmética, e o teto subia em quase todo PR sem código novo. Medido em 05/12/2026 com
+`node scripts/size-noise.mjs <entrada>` (20 edições por tipo, mesmas opções do
+size-limit):
+
+| Entrada | Edição | minificado | gzip | brotli |
+| --- | --- | --- | --- | --- |
+| barrel ESM | renomear propriedade | 0 | 0..17 | −18..+361 |
+| barrel ESM | uma letra numa string | 0 | 0..5 | 0..+376 |
+| barrel CJS | renomear propriedade | 0 | 1..17 | −39..+385 |
+| typical app (13 kB) | renomear propriedade | 0 | 1..16 | −40..+59 |
+
+Rebuild real, trocando "menor" por "minor" em `presigned-post.ts`: os dois barrels
++211 B brotli (o CJS estourou o teto de então), 0 B minificado e 0 B gzip. Numa fatia
+de ~13 kB o ruído fica em ±60 B, abaixo da folga de 50–150 B que o
+`merge-queue.mjs` deixa ao remedir (`ceil((bytes + 50) / 100)`, em décimos de kB), então
+as fatias continuam em brotli, que é o custo real do consumidor. Fatia que estoura por
+menos de ~60 B depois de uma mudança cosmética é ruído: confira com o
+`size-noise.mjs` antes de subir o teto. Guard: `test/merge-queue.test.ts`.
+
 Subir um teto é a resposta certa quando os bytes compram comportamento — com o
 número medido e a razão escritos no CHANGELOG. Sem isso, o teto vira carimbo.
 

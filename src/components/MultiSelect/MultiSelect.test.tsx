@@ -285,3 +285,33 @@ describe("MultiSelect — states", () => {
         expect(screen.queryByPlaceholderText("Escolha")).not.toBeInTheDocument();
     });
 });
+
+describe("MultiSelect — accent-insensitive search (#773)", () => {
+    it.each([
+        ["sao", "São Paulo"],
+        ["SAO", "São Paulo"],
+        ["rio de", "Rio de Janeiro"],
+    ])("finds the accented label when typing %s without accents", (query, label) => {
+        render(<MultiSelect options={OPTIONS} value={[]} onChange={() => {}} />);
+        const input = screen.getByRole("combobox");
+        fireEvent.focus(input);
+        fireEvent.change(input, { target: { value: query } });
+        const found = screen.getAllByRole("option");
+        expect(found).toHaveLength(1);
+        expect(found[0]).toHaveTextContent(label);
+    });
+
+    it("finds an unaccented label when the query carries the accent", () => {
+        render(
+            <MultiSelect
+                options={[{ value: "pa", label: "Para de Minas" }]}
+                value={[]}
+                onChange={() => {}}
+            />,
+        );
+        const input = screen.getByRole("combobox");
+        fireEvent.focus(input);
+        fireEvent.change(input, { target: { value: "Pará" } });
+        expect(screen.getAllByRole("option")).toHaveLength(1);
+    });
+});

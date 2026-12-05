@@ -141,6 +141,13 @@ Medir o barrel diria só "o pacote cresceu", que cresce com toda feature e não
 informa nada sobre o que **você** paga. O barrel continua tendo um teto, mas como
 teto explícito de entrada inteira — não como orçamento de consumidor.
 
+Esse teto é medido em **bytes minificados**, não em brotli. Sobre os ~630 kB do
+barrel, o brotli responde a uma letra trocada numa mensagem com centenas de bytes
+para cima ou para baixo, e um teto que oscila assim sobe em todo PR sem que código
+nenhum tenha entrado. Em bytes minificados, o teto só se move quando o código muda,
+e na exata medida da mudança. As fatias continuam em brotli, que é o que o seu app
+transfere.
+
 !!! tip "Import dinâmico é o outro lado da moeda"
 
     Rota que ninguém abriu não precisa estar no bundle inicial. O

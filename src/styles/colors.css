@@ -302,9 +302,9 @@
     --tempest-chart-diverging-8: #ba473f;
     --tempest-chart-diverging-9: #870f11;
 
-    /* Chart chrome — axis lines, grid and tooltip surface. */
-    --tempest-chart-grid: var(--tempest-gray-200);
-    --tempest-chart-axis: var(--tempest-gray-500);
+    /* Chart chrome. Axis text is text: it follows --tempest-text-subtle. */
+    --tempest-chart-grid: var(--tempest-border);
+    --tempest-chart-axis: var(--tempest-text-subtle);
 
     /*
      * Syntax colours for `CodeBlock`.
@@ -506,8 +506,8 @@
     --tempest-chart-diverging-8: #ba473f;
     --tempest-chart-diverging-9: #94020c;
 
-    --tempest-chart-grid: var(--tempest-gray-300);
-    --tempest-chart-axis: var(--tempest-gray-600);
+    --tempest-chart-grid: var(--tempest-border);
+    --tempest-chart-axis: var(--tempest-text-subtle);
 
     /* Syntax colours, solved against the dark surface. See the light block. */
     --tempest-code-comment: #838b93;

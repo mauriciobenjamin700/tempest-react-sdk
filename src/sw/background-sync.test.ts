@@ -133,6 +133,54 @@ describe("installBackgroundSync", () => {
         expect(await countQueue("test-q-skip")).toBe(0);
     });
 
+    /**
+     * #783: before the fix, one 5 MiB chunk failing its 5 default attempts
+     * offline left 6 entries (the creation `POST` and 5 `PATCH`es) and
+     * 26 214 400 body bytes in IndexedDB, and their replay was a `409` per
+     * `PATCH` plus an orphan upload. The page's tus client resumes on its own.
+     */
+    it.each([
+        ["without match", undefined],
+        ["with a match that covers the upload endpoint", /\/files/],
+    ])("never queues a tus request, %s, and leaves it to the network", async (_label, match) => {
+        const queue = `test-q-tus-${match ? "match" : "default"}`;
+        installBackgroundSync({ match, queueName: queue });
+        fetchMock.mockRejectedValue(new Error("offline"));
+        const tus = { "Tus-Resumable": "1.0.0" };
+
+        const responded: boolean[] = [];
+        for (const request of [
+            new Request("https://app.test/files", {
+                method: "POST",
+                headers: { ...tus, "Upload-Length": "8" },
+            }),
+            new Request("https://app.test/files/abc", {
+                method: "PATCH",
+                headers: {
+                    ...tus,
+                    "Upload-Offset": "0",
+                    "Content-Type": "application/offset+octet-stream",
+                },
+                body: new Uint8Array(8),
+            }),
+        ]) {
+            let called = false;
+            listeners.fetch[0]?.({
+                request,
+                respondWith: () => {
+                    called = true;
+                },
+                waitUntil: () => {},
+            });
+            responded.push(called);
+        }
+
+        expect(responded).toEqual([false, false]);
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(registerMock).not.toHaveBeenCalled();
+        expect(await countQueue(queue)).toBe(0);
+    });
+
     it("drains the queue on a matching periodicsync event", async () => {
         const queue = "test-q-periodic";
         installBackgroundSync({ queueName: queue });

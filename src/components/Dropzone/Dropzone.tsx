@@ -9,13 +9,27 @@ import type { DragEvent, InputHTMLAttributes, KeyboardEvent, ReactNode } from "r
 import { UPLOAD_MESSAGES } from "@/i18n/messages/upload";
 import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
+import { matchesAccept } from "@/utils/file-accept";
 import styles from "./Dropzone.module.css";
+
+/** One file {@link Dropzone} refused, and why. */
+export interface DropzoneRejection {
+    /** The refused file. */
+    file: File;
+    /** `"type"` when it is outside `accept` (checked first), `"size"` when above `maxSize`. */
+    reason: "type" | "size";
+}
 
 /** Props for {@link Dropzone}. */
 export interface DropzoneProps {
     /** Called with the accepted files after a drop or file-dialog selection. */
     onDrop: (files: File[]) => void;
-    /** `accept` attribute forwarded to the hidden file input. */
+    /**
+     * Accepted types (`".pdf,image/*,text/csv"`). Forwarded to the hidden file input
+     * **and** checked on every file, dropped or picked: the attribute is only a hint
+     * to the dialog, and a drop never sees it. Files outside the list go to
+     * `onReject` with reason `"type"`, never to `onDrop`.
+     */
     accept?: string;
     /** Allow selecting/dropping multiple files. Default `true`. */
     multiple?: boolean;
@@ -31,8 +45,12 @@ export interface DropzoneProps {
     disabled?: boolean;
     /** Maximum file size in bytes; larger files are filtered out. */
     maxSize?: number;
-    /** Called with files rejected by `maxSize`. */
-    onReject?: (files: File[]) => void;
+    /**
+     * Called with the files that failed `accept` or `maxSize`. The second argument
+     * says why each one failed, so the app can tell "wrong type" from "too large";
+     * the first keeps the original shape for existing callers.
+     */
+    onReject?: (files: File[], rejections: DropzoneRejection[]) => void;
     /** Custom inner content. Falls back to a default prompt. */
     children?: ReactNode;
     /** Extra class applied to the drop area. */
@@ -41,7 +59,9 @@ export interface DropzoneProps {
 
 /**
  * Drag-and-drop file area with a hidden file input. Clickable and keyboard
- * focusable; filters by `maxSize` before calling `onDrop`.
+ * focusable; filters by `accept` and `maxSize` before calling `onDrop`, with the
+ * same type rule as `FileUpload` — the check runs on drops and on dialog picks,
+ * because neither path enforces the `accept` attribute (#789).
  *
  * @example
  * <Dropzone accept="image/*" maxSize={5 * 1024 * 1024} onDrop={setFiles}>
@@ -68,18 +88,20 @@ export function Dropzone({
         const all = Array.from(fileList);
         const limited = multiple ? all : all.slice(0, 1);
 
-        if (maxSize === undefined) {
-            onDrop(limited);
-            return;
-        }
-
         const accepted: File[] = [];
-        const rejected: File[] = [];
+        const rejections: DropzoneRejection[] = [];
         for (const file of limited) {
-            if (file.size > maxSize) rejected.push(file);
-            else accepted.push(file);
+            if (!matchesAccept(file, accept)) rejections.push({ file, reason: "type" });
+            else if (maxSize !== undefined && file.size > maxSize) {
+                rejections.push({ file, reason: "size" });
+            } else accepted.push(file);
         }
-        if (rejected.length > 0) onReject?.(rejected);
+        if (rejections.length > 0) {
+            onReject?.(
+                rejections.map((rejection) => rejection.file),
+                rejections,
+            );
+        }
         if (accepted.length > 0) onDrop(accepted);
     };
 

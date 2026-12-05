@@ -41,6 +41,12 @@ lado. Leia antes de confiar numa medição, num gate ou numa afirmação da doc.
   raspar o texto: quando existe a fonte, contar o arquivo é adivinhar com mais
   passos.
 
+- **Brotli não serve de teto para entrada grande (#778).** Sobre os ~630 kB do
+  barrel, uma letra trocada numa string move o brotli 11 de 0 a +376 B, e renomear
+  uma propriedade de −18 a +361 B, com 0 B minificado e no máximo 17 B gzip
+  (`node scripts/size-noise.mjs dist/tempest-react-sdk.js`, 05/12/2026). O teto do
+  barrel subia em quase todo PR por isso. Os tetos do barrel passaram a medir bytes
+  minificados; a tabela está em [`architecture.md`](./architecture.md#budgets-de-tamanho).
 - **Contagem publicada precisa do método junto.** "543 exports" não reproduz:
   contar `export` no `.d.ts` dá ~1250. Só `Object.keys(await import(dist))` bate.
 - **Taxa medida por amostragem vai com o N declarado**, e num N onde ela é
@@ -228,3 +234,17 @@ parou a v0.97.0 antes do `npm publish`. Os exemplos do `/speech` nunca tinham si
 checados contra o código-fonte. Hoje `docs example entries` reprova subpath com
 `types` no `exports` que falte no `ENTRIES`. Ao rodar um guard de doc localmente,
 rode também com `dist/` fora do caminho.
+
+**Nome que vem de outra seção era `any` (#769).** O guard compila cada bloco
+sozinho, e um bloco que usava o `store` criado na seção anterior via `store` como
+nome não declarado (TS2304) — ou, importado de `./store`, como módulo inexistente
+(TS2307) —, ambos no filtro de fragmento. `store.save(...)`, método que o
+`OfflineStore` nunca teve, passava. Logando o filtro em vez de descartá-lo (05/12/2026):
+dos 935 blocos compilados, 169 tinham nome não declarado e 194 import local sem
+resolução. Hoje o guard liga cada bloco ao bloco anterior mais próximo da mesma página
+que declara o nome (`linkPageBlocks`): 214 blocos ganharam ligação, os diagnósticos
+filtrados caíram de 753 para 501, e apareceu um defeito real — `usePaginatedQuery` e
+`useCursorQuery` documentados com `api.get(path, { params })` não compilavam, porque
+`OffsetParams`/`CursorParams` eram interfaces sem index signature. O que sobra no filtro
+é nome que nenhuma seção declara (o `App` do leitor, o `toast` do kit de UI dele). Os
+`@example` de JSDoc em `src/` continuam sem guard.

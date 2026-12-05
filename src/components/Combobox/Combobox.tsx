@@ -13,6 +13,7 @@ import { CaretIcon } from "@/components/Select/CaretIcon";
 import { PICKER_MESSAGES } from "@/i18n/messages/pickers";
 import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
+import { foldText } from "@/utils/fold-text";
 import styles from "./Combobox.module.css";
 import { useListboxDismiss } from "./use-listbox-dismiss";
 
@@ -31,7 +32,7 @@ export interface ComboboxProps {
     helperText?: string;
     error?: string;
     disabled?: boolean;
-    /** Custom filter — return true to keep the option. Default is case-insensitive substring match on label. */
+    /** Custom filter — return true to keep the option. Default is a case- and accent-insensitive substring match on label ("sao" finds "São Paulo"). */
     filter?: (option: ComboboxOption, query: string) => boolean;
     /** Message shown when no option matches. */
     emptyMessage?: string;
@@ -53,7 +54,7 @@ const LIST_OFFSET = 4;
 
 function defaultFilter(option: ComboboxOption, query: string): boolean {
     if (!query) return true;
-    return option.label.toLowerCase().includes(query.toLowerCase());
+    return foldText(option.label).includes(foldText(query));
 }
 
 /**

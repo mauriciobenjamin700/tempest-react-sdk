@@ -658,8 +658,25 @@ automatically.
 **When to use:** switch between content panels **within a single screen**
 (overview / details / logs). Don't use it to navigate between routes.
 
-Controlled/uncontrolled tabs. Fade-edge mask on horizontal overflow. Visual
-variants via `variant` (`"underline"` default or `"pill"`).
+Controlled/uncontrolled tabs. Visual variants via `variant` (`"underline"` default
+or `"pill"`).
+
+When the tabs do not fit (five PT-BR tabs on a 390 px phone), the list scrolls
+inside itself and:
+
+- the active tab is scrolled into view **on mount** (a deep link like
+  `?tab=medicines`) and **whenever the active id changes**, including an `activeId`
+  set from elsewhere in the UI — horizontally only: the page does not scroll;
+- an edge fade marks the side that has more tabs, and only that side. A list that
+  fits has no fade;
+- inside a flex or grid parent, `Tabs` shrinks to the parent's width
+  (`min-width: 0`) instead of stretching to the tabs' width and being clipped by an
+  ancestor.
+
+!!! tip "Try it at 390 px"
+    In the gallery (`navigation` section, "Tabs com transbordo" example) the
+    five-tab list is 214 px wider than the list at 390 px: it mounts scrolled to
+    "Medicamentos" and goes back to "Animais" when the button changes `activeId`.
 
 ```tsx
 import { useState } from "react";
@@ -686,9 +703,10 @@ export function Abas() {
 | -------------- | ----------------------- | ------- |
 | `items`        | `TabItem[]`             | —       |
 | `activeId`     | `string` (controlled)   | —       |
-| `defaultId`    | `string` (uncontrolled) | —       |
-| `defaultValue` | `string` (uncontrolled) | —       |
-| `onChange`     | `(key: string) => void` | —       |
+| `defaultId`    | `string` (uncontrolled) | first enabled item |
+| `onChange`     | `(id: string) => void`  | —       |
+| `variant`      | `"underline" \| "pill"` | `"underline"` |
+| `className`    | `string`                | —       |
 
 ## `Stepper`
 
@@ -863,7 +881,7 @@ export function Visao() {
 
 - Navbar: uses `<nav>` (already included); mark active items with `aria-current="page"`.
 - Sidebar/BottomNavigation: keyboard accessible — Tab cycles between items.
-- Tabs: ←→ arrows switch tabs when focused.
+- Tabs: `role="tablist"`/`tab`/`tabpanel` with `aria-selected` and `aria-controls`; each tab is a `<button>` in Tab order. ←→ arrows do **not** switch tabs yet.
 - Breadcrumbs: the separator (`/`) is decorative (aria-hidden).
 
 !!! warning "Mark the active item with `aria-current`"

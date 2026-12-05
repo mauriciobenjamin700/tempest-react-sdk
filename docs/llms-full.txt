@@ -6262,7 +6262,7 @@ TypeScript
 
 Integration
   [✓] vite.config.ts uses createViteConfig
-  [✓] src/main.tsx imports styles.css
+  [✓] src/main.tsx imports styles/auto.css, cut by tempestStyles()
 
 Stylesheets
   [i] 34 stylesheet(s) · 210 rules · 806 declarations
@@ -6322,7 +6322,7 @@ Tooling
     …
     Adopting the SDK (optional)
       [i] install — npm i tempest-react-sdk
-      [i] import the stylesheet once, in your entry — import "tempest-react-sdk/styles.css"
+      [i] import the stylesheet once, in your entry — import "tempest-react-sdk/styles/auto.css" — with tempestStyles() in vite.config it ships only the CSS of the components you import
       [i] not all-or-nothing — one component at a time works
     ```
 
@@ -6354,7 +6354,7 @@ Tooling
 
 **TypeScript** — alias `@/*`; **`moduleResolution`** ∈ `bundler`/`node16`/`nodenext` (senão os _subpath exports_ como `tempest-react-sdk/br` não resolvem tipos — silencioso!); **`jsx: "react-jsx"`**; **`strict: true`**; **`skipLibCheck`** ligado; com testes + `vitest`, avisa se o `types` do tsconfig omite `vitest/globals`.
 
-**Integration** — `vite.config.*` usando `createViteConfig`; num projeto com o SDK e o `vitest` instalado, a config que o Vitest carrega (`vitest.config.*`, senão `vite.config.*`) incluindo o `tempestVitest()` — sem ele, todo teste que importa o SDK cai com `Unknown file extension ".css"` ([Testes com Vitest](./vite-config.md#testes-com-vitest)); **`@vitejs/plugin-react`** instalado (JSX/Fast Refresh); import do `styles.css` no entry (e aviso se importado **mais de uma vez**).
+**Integration** — `vite.config.*` usando `createViteConfig`; num projeto com o SDK e o `vitest` instalado, a config que o Vitest carrega (`vitest.config.*`, senão `vite.config.*`) incluindo o `tempestVitest()` — sem ele, todo teste que importa o SDK cai com `Unknown file extension ".css"` ([Testes com Vitest](./vite-config.md#testes-com-vitest)); **`@vitejs/plugin-react`** instalado (JSX/Fast Refresh); import da folha de fundação no entry: `styles/auto.css` com o `tempestStyles()` no `vite.config` passa direto; `styles/auto.css` sem o plugin, ou o `styles.css` inteiro, passam com uma dica de recorte (num PWA em produção, o CSS da abertura foi de 32,1 para 11,0 kB brotli na troca); `styles/tokens.css` ou `styles/core.css` escolhidos à mão também passam; sem nenhum, aviso. Aviso também se uma folha for importada **mais de uma vez**, ou se `styles.css` e `styles/auto.css` aparecerem juntos.
 
 **Stylesheets** — análise de **sintaxe e semântica** de todo `.css` do projeto (CSS Modules incluídos): CSS que o browser derruba, declaração morta, nome que não existe, e bloco repetido que pede uma classe global. É a seção detalhada na próxima seção deste guia — [Análise de CSS](#analise-de-css). Aqui o `doctor` mostra no máximo **6 achados por severidade** e diz quantos ficaram de fora; a lista completa sai no `tempest fix --dry-run`.
 
@@ -7386,7 +7386,7 @@ export function Filtros() {
 
 > **Quando usar**: a última barreira antes de uma ação irreversível ou cara (excluir, sobrescrever, cancelar). Sempre com `variant="danger"` quando destrutiva.
 
-Prompt destrutivo pré-montado em cima do [`Modal`](./overlay.md) (texto + 2 botões).
+Prompt destrutivo pré-montado em cima do [`Modal`](./overlay.md) (texto + 2 botões, ou 1 com `hideCancel`).
 
 ```tsx
 import { useState } from "react";
@@ -7433,6 +7433,7 @@ export function ExcluirUsuario({
 | `variant`      | `"primary" \| "danger"`                                      | `"primary"`   |
 | `confirmIcon`  | `ReactNode` (vira o `leftIcon` do botão de confirmar)        | —             |
 | `loading`      | `boolean` (spinner no confirmar + trava o diálogo, ver abaixo) | `false`     |
+| `hideCancel`   | `boolean` (um botão só, com o foco inicial — ver abaixo)      | `false`     |
 | `onConfirm`    | `() => void \| Promise<void>`                                | —             |
 | `onCancel`     | `() => void`                                                 | —             |
 
@@ -7477,6 +7478,47 @@ export function SairDaConta({ signOut }: { signOut: () => Promise<void> }) {
     );
 }
 ```
+
+### Aviso informativo: um botão só
+
+Quando não há escolha a fazer — "este medicamento está em uso e não pode ser
+excluído" —, dois botões que só fecham parecem uma pergunta que não existe
+("Fechar" ao lado de "Entendi"). Com `hideCancel`, o rodapé mostra só o botão de
+confirmar, e é ele que recebe o foco ao abrir: `Enter` já fecha o aviso. `Esc`,
+clique no backdrop e o × continuam chamando `onCancel`, então passe o mesmo
+fechamento para os dois.
+
+```tsx
+import { useState } from "react";
+import { Button, ConfirmDialog } from "tempest-react-sdk";
+
+export function ExcluirMedicamento() {
+    const [aviso, setAviso] = useState(false);
+
+    return (
+        <>
+            <Button variant="secondary" onClick={() => setAviso(true)}>
+                Excluir medicamento
+            </Button>
+            <ConfirmDialog
+                open={aviso}
+                hideCancel
+                title="Não é possível excluir"
+                description="Este medicamento está em uso por uma vacinação. Remova a vacinação antes."
+                confirmLabel="Entendi"
+                onConfirm={() => setAviso(false)}
+                onCancel={() => setAviso(false)}
+            />
+        </>
+    );
+}
+```
+
+!!! note "O foco inicial muda só com `hideCancel`"
+    O diálogo de dois botões continua abrindo com o foco no primeiro tab stop, o
+    × do header — focar o confirmar de uma pergunta destrutiva deixaria um `Enter`
+    distraído excluir. No aviso, o único botão é a única resposta, e o foco vai
+    para ele.
 
 ## `InstallButton`
 
@@ -12389,10 +12431,10 @@ export function Cards({ navigate }: { navigate: (to: string) => void }) {
 | Prop          | Tipo                                                  | Default     |
 | ------------- | ----------------------------------------------------- | ----------- |
 | `title`       | `ReactNode`                                           | —           |
-| `actions`     | `ReactNode` (slot direito do header)                  | —           |
+| `actions`     | `ReactNode` (slot direito do header, na linha do título) | —        |
 | `footer`      | `ReactNode`                                           | —           |
 | `elevation`   | `"flat" \| "default" \| "raised" \| "elevated"`       | `"default"` |
-| `interactive` | `boolean` (cursor pointer + hover ring)               | `false`     |
+| `interactive` | `boolean` (o card vira botão: `role`, Tab, Enter/Espaço) | `false`  |
 | `flush`       | `boolean` (zero padding interno — pra hospedar Table) | `false`     |
 
 !!! tip "Use `flush` para hospedar tabelas e listas"
@@ -12406,7 +12448,55 @@ export function Cards({ navigate }: { navigate: (to: string) => void }) {
     própria margem, os blocos encostavam (#710).
 
 !!! note "`interactive` torna o card inteiro um botão"
-    Com `interactive`, o card recebe `role="button"`, `tabIndex={0}` e handler de teclado (Enter/Space). Evite colocar outros elementos clicáveis dentro de um card interativo — clicks aninhados disputam o mesmo gesto e confundem a navegação por teclado.
+    Com `interactive`, o card recebe `role="button"`, `tabIndex={0}` e responde ao
+    teclado como um `<button>` nativo: `Enter` aciona no keydown e `Espaço` no keyup
+    (sem rolar a página). O acionamento chama `element.click()`, então o seu
+    `onClick` recebe o mesmo evento de um clique. `role` ou `tabIndex` passados por
+    você prevalecem; tecla vinda de um controle dentro do card não aciona o card; e
+    um `onKeyDown`/`onKeyUp` seu que chama `preventDefault()` cancela o
+    acionamento. Até a 0.101.0 a doc prometia isso e o componente só aplicava o
+    `tabIndex`: o card era focável por Tab, mas não era anunciado como botão nem
+    respondia a Enter/Espaço (#772). Não coloque outros clicáveis dentro de um card
+    interativo — um botão não pode conter botões.
+
+### Header com ação
+
+O título ocupa a largura livre e quebra o próprio texto; as `actions` ficam na
+primeira linha, alinhadas à direita, com o tamanho delas. Só um conjunto de ações
+largo demais para deixar ao título o piso de `8rem` desce para baixo dele — ainda
+alinhado à direita, quebrando entre si —, em vez de empurrar a página para o lado.
+
+```tsx
+import { Button, Card } from "tempest-react-sdk";
+
+export function SecoesDoAnimal() {
+    return (
+        <>
+            <Card title="Ocorrências clínicas (1)" actions={<Button size="sm">Adicionar</Button>}>
+                Nenhuma ocorrência aberta.
+            </Card>
+            <Card
+                title="Pesagens e escore de condição corporal (12)"
+                actions={<Button size="sm">Adicionar</Button>}
+            >
+                Última pesagem: 42 kg.
+            </Card>
+        </>
+    );
+}
+```
+
+Medido na gallery (`examples/gallery`, seção `data-display`) com Playwright no
+Chromium, card de 308 px em viewport de 390 px: antes, o título de uma linha
+"Ocorrências clínicas (1)" (203 px) já mandava o botão "Adicionar" (86 px) para a
+linha de baixo, encostado à **esquerda**. O header também perdia 40 px: o padding do
+`.card` somava ao do header, e o divisor parava antes das bordas. Agora o padding
+fica só no header, no corpo e no rodapé.
+
+!!! tip "Ajuste o piso do título com `--tempest-card-title-min`"
+    O piso de `8rem` é o que decide quando as ações descem. Um app com ações mais
+    largas e títulos curtos pode baixá-lo; um com títulos que não podem ficar
+    estreitos, subi-lo: `<Card style={{ "--tempest-card-title-min": "12rem" }} …>`.
 
 ## `Kbd`
 
@@ -12507,7 +12597,7 @@ export function Participantes() {
 Pontos-chave de acessibilidade:
 
 - `Avatar.alt` descreve o usuário (nome), não a mídia; as iniciais vêm de `name`.
-- `Card` com `interactive` aplica `role="button"` + teclado (Enter/Space) — não aninhe outros clicáveis.
+- `Card` com `interactive` aplica `role="button"`, tab stop e teclado (Enter/Espaço) — não aninhe outros clicáveis.
 - `Kbd`: repita um por tecla em combinações.
 
 Relacionados: [actions](./actions.md) (`Button` dentro de `Card.actions`) · [data](./data.md) (`Card flush` hospedando `Table`) · [layout](./layout.md) (organizar cards em grid/stack).
@@ -15523,6 +15613,11 @@ function DeleteButton({ id }: { id: string }) {
 
 !!! info "Construído sobre os componentes existentes"
     `open` renderiza um `Modal` e `confirm` renderiza um `ConfirmDialog` — você herda focus trap, scroll lock, Esc e backdrop sem configurar nada. O `onConfirm` pode ser `async`: o dialog mostra `loading` até a promise resolver e fecha sozinho ao terminar.
+
+!!! tip "Aviso de um botão só com `confirm`"
+    `confirm({ message, confirmLabel: "Entendi", hideCancel: true })` empilha o
+    `ConfirmDialog` informativo: um botão só, com o foco inicial, que fecha o aviso.
+    `Esc` e backdrop continuam chamando `onCancel`.
 
 !!! warning "Precisa do `<ModalsProvider>` acima"
     `useModals()` lança um erro se chamado fora de um `<ModalsProvider>`. Monte o provider uma única vez perto da raiz do app.
@@ -43418,11 +43513,11 @@ my-app/
 ├── index.html
 ├── package.json          # deps: react, react-dom, tempest-react-sdk; devDeps: vite, @vitejs/plugin-react, typescript, @types/*
 ├── tsconfig.json         # alias @ -> ./src em "paths"
-├── vite.config.ts        # createViteConfig({ plugins: [tempestThemeInit(), tempestCsp()] })
+├── vite.config.ts        # createViteConfig({ plugins: [tempestStyles({ reset: "global" }), tempestThemeInit(), tempestCsp()] })
 ├── .env.example          # VITE_API_URL
 ├── .gitignore
 └── src/
-    ├── main.tsx          # createRoot + "tempest-react-sdk/styles.css" + <App/>
+    ├── main.tsx          # createRoot + "tempest-react-sdk/styles/auto.css" + <App/>
     ├── App.tsx           # <AppProviders> envolvendo <AppRouter routes fallback/>
     ├── routes.tsx        # defineRoutes([...]) com index, login e dashboard lazy + protegido
     ├── layouts/RootLayout.tsx   # nav (Link) + <Outlet/>, lê useAuth.use.isAuthenticated()
@@ -45969,6 +46064,22 @@ tempestStyles({
     inteiro — servir mais do que o pedido, nunca menos do que o necessário. É o mesmo
     desenho do fallback de namespace import, abaixo. Token lido de fora de `dir`
     (outro pacote, um `<style>` no `index.html`) é o caso de `tokens: "all"`.
+
+!!! tip "No `vite dev`, a folha de tokens vai inteira"
+    A varredura roda uma vez, quando o servidor sobe, e você continua importando
+    componentes depois disso. Um bloco de tokens recortado na subida deixaria o
+    componente novo lendo propriedade que ninguém declarou até reiniciar o servidor.
+    Por isso, sob `vite dev` o plugin serve o `tokens.css` inteiro; o recorte vale
+    para o `vite build`, que é o que o usuário baixa.
+
+!!! tip "App que é todo SDK: reset global"
+    O default `"scoped"` aplica o reset só dentro dos componentes e deixa `html` e
+    `body` com o app — certo para quem já tem reset próprio. Um app montado sobre o
+    SDK, como o que o `create-tempest-app` gera, perde assim a margem zero, o fundo,
+    a cor do texto e o `box-sizing` do documento. O scaffold usa
+    `tempestStyles({ reset: "global" })`: medido no app gerado (3 rotas, claro e
+    escuro, com `Button`, `Card`, `Badge` e `Input`), estilos computados idênticos aos
+    do `styles.css`, com o CSS da abertura em 4,2 kB brotli contra 33,3 kB.
 
 !!! tip "Sem o plugin, `auto.css` continua correto"
     `tempest-react-sdk/styles/auto.css` é um arquivo **real**, que sem o plugin
@@ -51450,7 +51561,7 @@ npm i onnxruntime-web
 
 !!! warning "Atualizando: `onnxruntime-web` agora precisa ser >= 1.22"
     Abaixo da 1.22 o `onnxruntime-web` não informa os shapes de entrada e saída
-    da sessão. A vision vendorada (`0.12.0`) lê esses shapes do próprio `.onnx`
+    da sessão. A vision vendorada (`0.14.0`) lê esses shapes do próprio `.onnx`
     quando o runtime não informa, então um modelo continua abrindo com o tamanho
     certo — mas é da 1.22 em diante que ela é testada contra o runtime real. O
     `/tabular` usa o mesmo dado para saber quantas features o modelo declara.
@@ -51516,6 +51627,28 @@ descartado", não "confirmado rodando".
     `InferenceSession.create` rejeita com `no available backend found` e a
     página fica **sem inferência nenhuma**, em vez de com o fallback lento que o
     aviso descreve.
+
+!!! info "Falha do WebGPU na primeira execução cai para o WASM"
+    O ORT-Web só confere os kernels do WebGPU contra o grafo no primeiro `run`,
+    não na criação: um modelo que o WebGPU não roda abria normalmente e falhava
+    em todo `predict()` — um detector YOLO float16 (opset 12) falha com
+    `[WebGPU] Kernel "[Resize] ..." failed. Error: Invalid data type` numa GPU
+    Mali de Android. Desde a vision `0.13.0`, um `run` que falha dentro do
+    backend WebGPU (erro começando com `[WebGPU]`) reconstrói a sessão com os
+    providers restantes (`wasm` quando não sobra nenhum), repete a mesma
+    execução, tira `webgpu` de `session.providers` e avisa uma vez no console.
+    Qualquer outro erro sobe como antes. Modelo carregado por URL é baixado de
+    novo para a reconstrução, e `session.raw` passa a ser outro objeto.
+
+!!! warning "Modelo float16 sem `shader-f16` não usa o WebGPU"
+    Num adapter sem o recurso `shader-f16`, o ORT-Web cria a sessão e todo `run`
+    devolve **saída zerada** — nenhuma caixa, nenhum score, nenhum erro. Medido
+    no `onnxruntime-web` 1.25.1 (SwiftShader) com um YOLO11n em meia precisão:
+    0 detecções, contra 1 com confiança 0,9458 no WASM. O `OrtSession.create`
+    agora lê os pesos do modelo e, quando algum é float16 e o adapter não tem
+    `shader-f16`, descarta `webgpu` com um aviso. Só é conferido o modelo cujos
+    bytes o SDK tem em mãos: URL com `readMetadata: false` e sem cache vai ao ORT
+    sem leitura.
 
 ## A imagem de entrada
 
@@ -52313,6 +52446,33 @@ console.log(DEFAULT_MODEL_CACHE); // "ort-vision-sdk-models"
     Publicou um modelo novo na mesma URL? Quem já tinha o antigo continua com
     ele. Versione a URL (`yolo.v2.onnx`, `?v=2`) ou apague o bucket com
     `caches.delete(DEFAULT_MODEL_CACHE)`.
+
+### O ORT fica fora da abertura da página
+
+Desde a vision `0.14.0` o `/vision` não importa o `onnxruntime-web`
+estaticamente: o módulo é baixado na primeira criação de sessão. Antes, importar
+uma tarefa de um módulo que a página carrega na abertura — ou de um barrel que
+re-exporta uma — punha o JavaScript do ORT no chunk inicial, mesmo numa tela sem
+modelo. Medido num PWA em produção: 101,6 kB brotli dos 283,6 kB que o
+`index.html` carregava eram o chunk do runtime, puxado por um barrel de
+services. Num app de uma linha (`import { Classifier }`, esbuild com
+`--splitting`), o chunk inicial foi de 98,2 para **8,8 kB** brotli, com o ORT
+(90,2 kB) num chunk sob demanda.
+
+Você não muda nada. Para adiantar o download — enquanto o usuário ainda está na
+tela anterior à câmera, por exemplo — chame `loadOrtRuntime()`:
+
+```tsx
+import { loadOrtRuntime } from "tempest-react-sdk/vision";
+
+void loadOrtRuntime();
+```
+
+!!! note "Monta tensor sem criar sessão? Carregue o runtime antes"
+    `toFloat32Tensor` é síncrono e precisa do runtime carregado. Nas tarefas
+    isso é sempre verdade, porque toda sessão passa por `OrtSession.create`.
+    Fora delas, `await loadOrtRuntime()` antes da primeira chamada; sem isso ela
+    lança `OrtVisionError`.
 
 ### Modelos preparados no Python
 

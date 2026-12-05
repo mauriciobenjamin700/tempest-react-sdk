@@ -14,7 +14,8 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
   bastava — o `Entendi` ganha `autoFocus`, que o trap respeita. O diálogo de dois botões não
   muda: continua abrindo no ×, para um `Enter` distraído não confirmar uma exclusão. Validado no
   Chromium (Playwright, gallery seção `modal`, 390 px e 1280 px, claro e escuro): 1 botão no
-  rodapé, foco em "Entendi", e `Esc`, backdrop e `Enter` fecham.
+  rodapé, foco em "Entendi", e `Esc`, backdrop e `Enter` fecham. O `confirm()` do `useModals()`
+  aceita o mesmo `hideCancel` em `ConfirmModalOptions` e o repassa ao `ConfirmDialog`.
 
 ### Corrigido
 

@@ -216,6 +216,11 @@ function DeleteButton({ id }: { id: string }) {
 !!! info "Construído sobre os componentes existentes"
     `open` renderiza um `Modal` e `confirm` renderiza um `ConfirmDialog` — você herda focus trap, scroll lock, Esc e backdrop sem configurar nada. O `onConfirm` pode ser `async`: o dialog mostra `loading` até a promise resolver e fecha sozinho ao terminar.
 
+!!! tip "Aviso de um botão só com `confirm`"
+    `confirm({ message, confirmLabel: "Entendi", hideCancel: true })` empilha o
+    `ConfirmDialog` informativo: um botão só, com o foco inicial, que fecha o aviso.
+    `Esc` e backdrop continuam chamando `onCancel`.
+
 !!! warning "Precisa do `<ModalsProvider>` acima"
     `useModals()` lança um erro se chamado fora de um `<ModalsProvider>`. Monte o provider uma única vez perto da raiz do app.
 

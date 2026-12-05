@@ -4,6 +4,34 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Adicionado
+
+- **`activateWaiting` em `registerServiceWorker` (e `useServiceWorkerUpdate`), #861.** Com
+  `autoUpdate`, decide quando o worker em espera recebe `SKIP_WAITING`: consultado quando o worker
+  é encontrado em espera, depois de cada poll e a cada `visibilitychange`, até responder `true`. O
+  `autoUpdate` só recarrega no `controllerchange`, então um worker com
+  `installPrecache({ skipWaiting: false })` ficava em `waiting` até toda janela fechar. Medido no
+  Chromium 159 com poll de 1 s: depois de 5 polls a página seguia no worker antigo; com
+  `activateWaiting: () => true`, o worker novo assumiu e a página recarregou nele.
+
+### Corrigido
+
+- **`installBackgroundSync` enfileirava upload tus (#783).** Toda requisição com `Tus-Resumable`
+  passa direto para a rede, com ou sem `match`. Antes, um chunk de 5 MiB que falhava as 5
+  tentativas offline gravava 6 entradas e 26 214 400 bytes no IndexedDB; no replay, os 5 `PATCH`
+  davam `409` (o cliente já tinha retomado pelo `HEAD`) e o `POST` abria um segundo upload (medido
+  com fake-indexeddb sobre o handler real).
+- **`registerServiceWorker` relê `registration.waiting` depois de cada poll do `autoUpdate` e
+  acompanha o worker que ainda está `installing` quando o `register()` resolve (#861).** A issue
+  atribuía o deploy preso a essa janela; no Chromium 159 ela não abriu — o `register()` entra na
+  fila atrás da atualização em curso e resolve com o worker já em `waiting`, com instalação de 3 s
+  e `register()` atrasado de 0 a 3,5 s. A causa medida foi o `autoUpdate` sem ativação (acima). As
+  duas leituras ficam porque a especificação não garante a fila em todo motor.
+- **Exemplo de `onUpdate` em Web Push recarregava logo depois do `skipWaiting`.** O
+  `skipWaiting` só envia uma mensagem; o exemplo agora recarrega no `controllerchange`. No
+  Chromium 159 o reload imediato caiu no worker novo em 10 de 10 tentativas, mas é uma corrida
+  com a entrega da mensagem, não uma garantia.
+
 ## [0.101.0] — 2026-12-05
 
 ### Alterado

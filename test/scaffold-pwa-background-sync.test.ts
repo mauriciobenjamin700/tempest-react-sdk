@@ -116,26 +116,25 @@ function tusChunk(offset: number, size: number): Request {
     });
 }
 
-function headerOf(entry: QueuedEntry, name: string): string | undefined {
-    const pairs = Array.isArray(entry.headers) ? entry.headers : Object.entries(entry.headers);
-    return pairs.find(([key]) => key.toLowerCase() === name.toLowerCase())?.[1];
-}
-
 describe("--pwa background sync scope (#727)", () => {
-    it("the 0.92.0 match queued a failed tus PATCH with its chunk and its stale Upload-Offset", async () => {
+    /**
+     * Up to 0.101.0 this asserted the opposite: the 0.92.0 `match` (every
+     * same-origin `/api/` mutation) queued the failed tus `PATCH` with its 1 MiB
+     * chunk and its stale `Upload-Offset: 5242880`. #783 moved the exclusion into
+     * `installBackgroundSync` itself, so a `match` that covers the upload endpoint
+     * no longer lets a tus request in.
+     */
+    it("the 0.92.0 match no longer queues a failed tus PATCH: the SDK excludes tus (#783)", async () => {
         const queue = "scaffold-727-before";
         installBackgroundSync({
             queueName: queue,
             match: (url) => url.origin === ORIGIN && url.pathname.startsWith("/api/"),
         });
 
-        await dispatchFetch(tusChunk(5_242_880, 1_048_576));
+        const takenOver = await dispatchFetch(tusChunk(5_242_880, 1_048_576));
 
-        const [entry] = await readQueue(queue);
-        expect(entry?.method).toBe("PATCH");
-        expect(headerOf(entry!, "Upload-Offset")).toBe("5242880");
-        const body = entry!.body;
-        expect(typeof body === "string" ? body.length : body?.byteLength).toBe(1_048_576);
+        expect(takenOver).toBe(false);
+        expect(await readQueue(queue)).toEqual([]);
     });
 
     it("the scaffold leaves every tus request to the upload client", async () => {

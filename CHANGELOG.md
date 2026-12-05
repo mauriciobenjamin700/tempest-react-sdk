@@ -65,6 +65,7 @@ doctor` pula arquivo com esse banner, então os dois saíam da análise. O scrip
 
 ### Budgets
 
+- **Budgets remedidos sobre a soma com a `main` ao mergear #871** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM, minified bytes` 635 933 B (teto 631.8 kB → 636 kB); `ceiling: full barrel CJS, minified bytes` 767 916 B (teto 762.8 kB → 768 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
 - **Budgets remedidos sobre a soma com a `main` ao mergear #877** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM` 188 235 B (teto 188.2 kB → 188.3 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
 - **Budgets remedidos sobre a soma com a `main` ao mergear #875** (`npm run build && npx size-limit --json`): `slice: offline + PWA surface` 6 600 B (teto 6.55 kB → 6.7 kB); `ceiling: full barrel ESM` 188 141 B (teto 188.1 kB → 188.2 kB); `ceiling: full barrel CJS` 222 783 B (teto 222.7 kB → 222.9 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
 - **Budgets remedidos sobre a soma com a `main` ao mergear #873** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM` 188 027 B (teto 188 kB → 188.1 kB); `ceiling: full barrel CJS` 222 627 B (teto 222.5 kB → 222.7 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.

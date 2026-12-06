@@ -6,7 +6,7 @@
 import { Fragment, useMemo, useRef, type HTMLAttributes, type ReactNode } from "react";
 
 import { useScrollOverflow } from "@/hooks/use-scroll-overflow";
-import { useTempestLocale } from "@/i18n/use-tempest-text";
+import { useTempestStrings } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 
 import { CodeBlock } from "../CodeBlock";
@@ -50,8 +50,8 @@ export interface MarkdownProps extends Omit<HTMLAttributes<HTMLDivElement>, Over
 
 /** Accessible name of a table that scrolls sideways, per locale. */
 const TABLE_STRINGS = {
-    "pt-BR": "Tabela rolável",
-    en: "Scrollable table",
+    "pt-BR": { table: "Tabela rolável" },
+    en: { table: "Scrollable table" },
 } as const;
 
 /**
@@ -264,7 +264,7 @@ function Table({
 }) {
     const scroll = useRef<HTMLDivElement | null>(null);
     const overflowing = useScrollOverflow(scroll, "horizontal");
-    const resolvedLocale = useTempestLocale(locale);
+    const { strings } = useTempestStrings(locale, TABLE_STRINGS, "tempest.markdown");
 
     return (
         <div
@@ -272,7 +272,7 @@ function Table({
             className={styles.tableScroll}
             tabIndex={overflowing ? 0 : undefined}
             role={overflowing ? "region" : undefined}
-            aria-label={overflowing ? TABLE_STRINGS[resolvedLocale] : undefined}
+            aria-label={overflowing ? strings.table : undefined}
         >
             <table className={styles.table}>
                 <thead>

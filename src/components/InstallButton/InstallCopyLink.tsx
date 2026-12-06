@@ -1,29 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/Button";
+import { INSTALL_MESSAGES } from "@/i18n/messages/install";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { writeToClipboard } from "@/share/write-to-clipboard";
 import styles from "./InstallButton.module.css";
 
 /** Copy shown by {@link InstallCopyLink}. */
 export interface InstallCopyLinkLabels {
-    /** Button label before copying. Default `"Copiar link"`. */
+    /** Button label before copying. Default `tempest.install.copy`. */
     copy: string;
-    /** Button label after a successful copy. Default `"Link copiado"`. */
+    /** Button label after a successful copy. Default `tempest.install.copied`. */
     copied: string;
     /**
      * Shown next to the selected address when no copy path worked. Default
-     * `"Toque e segure o link para copiar."`.
+     * `tempest.install.copyManual`.
      */
     manual: string;
-    /** Accessible name of the read-only address field. Default `"Link da página"`. */
+    /** Accessible name of the read-only address field. Default `tempest.install.copyField`. */
     field: string;
 }
-
-const DEFAULT_LABELS: InstallCopyLinkLabels = {
-    copy: "Copiar link",
-    copied: "Link copiado",
-    manual: "Toque e segure o link para copiar.",
-    field: "Link da página",
-};
 
 const COPIED_RESET_MS = 2000;
 
@@ -31,7 +26,7 @@ const COPIED_RESET_MS = 2000;
 export interface InstallCopyLinkProps {
     /** Address to copy. Defaults to `window.location.href` at click time. */
     url?: string;
-    /** Overrides for any of the PT-BR default labels. */
+    /** Overrides for any of the default labels (`tempest.install.*` catalog keys). */
     labels?: Partial<InstallCopyLinkLabels>;
 }
 
@@ -53,7 +48,14 @@ export interface InstallCopyLinkProps {
  * <InstallCopyLink labels={{ copy: "Copy link", copied: "Link copied" }} />
  */
 export function InstallCopyLink({ url, labels }: InstallCopyLinkProps) {
-    const text: InstallCopyLinkLabels = { ...DEFAULT_LABELS, ...labels };
+    const { t } = useTempestText(INSTALL_MESSAGES);
+    const text: InstallCopyLinkLabels = {
+        copy: t("tempest.install.copy"),
+        copied: t("tempest.install.copied"),
+        manual: t("tempest.install.copyManual"),
+        field: t("tempest.install.copyField"),
+        ...labels,
+    };
     const [state, setState] = useState<"idle" | "copied" | "manual">("idle");
     const [manualUrl, setManualUrl] = useState<string>("");
     const fieldRef = useRef<HTMLInputElement | null>(null);

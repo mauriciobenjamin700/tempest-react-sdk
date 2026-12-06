@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
+import { renderInEnglish as render } from "../../../test/render-in-english";
 import { describe, expect, it, vi } from "vitest";
 import { Calendar } from "./Calendar";
 

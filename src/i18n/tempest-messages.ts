@@ -1,3 +1,24 @@
+import { AUTH_MESSAGES } from "./messages/auth";
+import { AVATAR_GROUP_MESSAGES } from "./messages/avatar-group";
+import { CALENDAR_MESSAGES } from "./messages/calendar";
+import { CAROUSEL_MESSAGES } from "./messages/carousel";
+import { IMAGE_CROPPER_MESSAGES } from "./messages/image-cropper";
+import { INSTALL_MESSAGES } from "./messages/install";
+import { KANBAN_MESSAGES } from "./messages/kanban";
+import { LIGHTBOX_MESSAGES } from "./messages/lightbox";
+import { NAVIGATION_RAIL_MESSAGES } from "./messages/navigation-rail";
+import { PERF_HUD_MESSAGES } from "./messages/perf-hud";
+import { PIN_INPUT_MESSAGES } from "./messages/pin-input";
+import { POST_INSTALL_MESSAGES } from "./messages/post-install";
+import { RANGE_SLIDER_MESSAGES } from "./messages/range-slider";
+import { RATING_STARS_MESSAGES } from "./messages/rating-stars";
+import { REFRESH_INDICATOR_MESSAGES } from "./messages/refresh-indicator";
+import { SCROLL_AREA_MESSAGES } from "./messages/scroll-area";
+import { SIGNATURE_PAD_MESSAGES } from "./messages/signature-pad";
+import { SPARKLINE_MESSAGES } from "./messages/sparkline";
+import { STORAGE_USAGE_MESSAGES } from "./messages/storage-usage";
+import { TIME_PICKER_MESSAGES } from "./messages/time-picker";
+import { WIZARD_MESSAGES } from "./messages/wizard";
 import { BOTTOM_SHEET_MESSAGES } from "./messages/bottom-sheet";
 import { CHIP_INPUT_MESSAGES } from "./messages/chip-input";
 import { COMMAND_MESSAGES } from "./messages/command";
@@ -48,13 +69,43 @@ const TABLES = [
     TOAST_MESSAGES,
     UPDATE_PROMPT_MESSAGES,
     UPLOAD_MESSAGES,
+    AUTH_MESSAGES,
+    AVATAR_GROUP_MESSAGES,
+    CALENDAR_MESSAGES,
+    CAROUSEL_MESSAGES,
+    IMAGE_CROPPER_MESSAGES,
+    INSTALL_MESSAGES,
+    KANBAN_MESSAGES,
+    LIGHTBOX_MESSAGES,
+    NAVIGATION_RAIL_MESSAGES,
+    PERF_HUD_MESSAGES,
+    PIN_INPUT_MESSAGES,
+    POST_INSTALL_MESSAGES,
+    RANGE_SLIDER_MESSAGES,
+    RATING_STARS_MESSAGES,
+    REFRESH_INDICATOR_MESSAGES,
+    SCROLL_AREA_MESSAGES,
+    SIGNATURE_PAD_MESSAGES,
+    SPARKLINE_MESSAGES,
+    STORAGE_USAGE_MESSAGES,
+    TIME_PICKER_MESSAGES,
+    WIZARD_MESSAGES,
 ] as const;
+
+/**
+ * The keys of one table, distributed over a union of tables.
+ *
+ * `keyof (A | B)` is the keys the two **share** — none, for tables with disjoint
+ * keys — which made {@link TempestMessageKey} `never` until #878. A conditional
+ * type distributes, so this yields every key of every table.
+ */
+type TableKeys<T> = T extends { en: infer E } ? keyof E : never;
 
 /**
  * Keys of the SDK's own sentences — the default texts its components show when
  * the app passes none.
  */
-export type TempestMessageKey = keyof (typeof TABLES)[number]["en"];
+export type TempestMessageKey = TableKeys<(typeof TABLES)[number]>;
 
 /**
  * The SDK's default texts, in the two languages it ships: `pt-BR` and `en`.

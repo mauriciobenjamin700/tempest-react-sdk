@@ -247,10 +247,10 @@ export function CadastroEmEtapas() {
 | `defaultActiveIndex` | `number`                                      | `0`        | Índice inicial (não controlado).                             |
 | `onStepChange`       | `(index, step) => void`                       | —          | Chamado a cada troca de passo.                               |
 | `onComplete`         | `() => void \| Promise<void>`                 | —          | Chamado quando o último passo passa na validação.            |
-| `nextLabel`          | `string`                                      | `"Next"`   | Rótulo do botão de avanço.                                   |
-| `backLabel`          | `string`                                      | `"Back"`   | Rótulo do botão de voltar.                                   |
-| `finishLabel`        | `string`                                      | `"Finish"` | Rótulo no último passo.                                      |
-| `optionalLabel`      | `string`                                      | `"(optional)"` | Sufixo do passo opcional no indicador — troque para localizar.  |
+| `nextLabel`          | `string`                                      | `"Avançar"` | Rótulo do botão de avanço (`tempest.wizard.next`).          |
+| `backLabel`          | `string`                                      | `"Voltar"` | Rótulo do botão de voltar (`tempest.wizard.back`).           |
+| `finishLabel`        | `string`                                      | `"Concluir"` | Rótulo no último passo (`tempest.wizard.finish`).          |
+| `optionalLabel`      | `string`                                      | `"(opcional)"` | Sufixo do passo opcional no indicador (`tempest.wizard.optional`). |
 | `clickableSteps`     | `boolean`                                     | `false`    | Permite pular clicando no indicador.                         |
 | `renderActions`      | `(controls: WizardControls) => ReactNode`     | —          | Substitui a linha de botões padrão.                          |
 

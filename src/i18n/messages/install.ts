@@ -1,0 +1,53 @@
+import type { MessageTable } from "../use-tempest-text";
+
+/** `InstallButton`, `InstallBanner`, `InstallCopyLink` and the default install hint. `{placeholders}` in the hints are filled with markup (a bold menu entry, a link). */
+export const INSTALL_MESSAGES = {
+    "pt-BR": {
+        "tempest.install.install": "Instalar",
+        "tempest.install.installApp": "Instalar app",
+        "tempest.install.how": "Como instalar",
+        "tempest.install.title": "Instale o app",
+        "tempest.install.dismiss": "Dispensar",
+        "tempest.install.ios": "Toque em {share} e escolha {addToHome}.",
+        "tempest.install.share": "Compartilhar",
+        "tempest.install.addToHome": "Adicionar à Tela de Início",
+        "tempest.install.inAppBrowser": "O navegador deste app não instala aplicativos.",
+        "tempest.install.openInChrome": "{link} para instalar.",
+        "tempest.install.openInChromeLink": "Abra no Chrome",
+        "tempest.install.openInSafari":
+            "Toque em {menu} e escolha {safari} (ou {browser}). Se não achar, copie o link e cole no Safari.",
+        "tempest.install.safari": "Abrir no Safari",
+        "tempest.install.browser": "Abrir no navegador",
+        "tempest.install.manual": "Abra o menu do navegador ({menu}) e escolha {installApp}.",
+        "tempest.install.manualChrome": "Se não houver essa opção, {link}.",
+        "tempest.install.manualChromeLink": "abra no Chrome",
+        "tempest.install.copy": "Copiar link",
+        "tempest.install.copied": "Link copiado",
+        "tempest.install.copyManual": "Toque e segure o link para copiar.",
+        "tempest.install.copyField": "Link da página",
+    },
+    en: {
+        "tempest.install.install": "Install",
+        "tempest.install.installApp": "Install app",
+        "tempest.install.how": "How to install",
+        "tempest.install.title": "Install the app",
+        "tempest.install.dismiss": "Dismiss",
+        "tempest.install.ios": "Tap {share} and choose {addToHome}.",
+        "tempest.install.share": "Share",
+        "tempest.install.addToHome": "Add to Home Screen",
+        "tempest.install.inAppBrowser": "This app's browser cannot install apps.",
+        "tempest.install.openInChrome": "{link} to install.",
+        "tempest.install.openInChromeLink": "Open in Chrome",
+        "tempest.install.openInSafari":
+            "Tap {menu} and choose {safari} (or {browser}). If it isn't there, copy the link and paste it in Safari.",
+        "tempest.install.safari": "Open in Safari",
+        "tempest.install.browser": "Open in browser",
+        "tempest.install.manual": "Open the browser menu ({menu}) and choose {installApp}.",
+        "tempest.install.manualChrome": "If that option is missing, {link}.",
+        "tempest.install.manualChromeLink": "open in Chrome",
+        "tempest.install.copy": "Copy link",
+        "tempest.install.copied": "Link copied",
+        "tempest.install.copyManual": "Press and hold the link to copy it.",
+        "tempest.install.copyField": "Page link",
+    },
+} as const satisfies MessageTable<string>;

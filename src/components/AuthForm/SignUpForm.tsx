@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import type { z } from "zod";
 import { AuthForm } from "./AuthForm";
-import { SIGN_UP_FIELDS } from "./auth-defaults";
+import { useAuthDefaults } from "./auth-defaults";
 import { AuthPrompt } from "./AuthLinks";
-import { signUpSchema } from "./auth-schemas";
+import type { signUpSchema } from "./auth-schemas";
 import type { AuthField, AuthFieldName, AuthFormLabels, AuthPresetProps } from "./types";
 
-/** Sentences of {@link SignUpForm}, PT-BR by default. */
+/** Sentences of {@link SignUpForm}: `tempest.auth.*` catalog keys, pt-BR with no `I18nProvider`. */
 export interface SignUpFormLabels extends AuthFormLabels {
     /** Default `"Já tem uma conta?"`. */
     signInPrompt: string;
@@ -28,11 +28,6 @@ export interface SignUpFormProps<
     /** Overrides for the fixed sentences. */
     labels?: Partial<SignUpFormLabels>;
 }
-
-const DEFAULT_LABELS: Omit<SignUpFormLabels, keyof AuthFormLabels> = {
-    signInPrompt: "Já tem uma conta?",
-    signIn: "Entrar",
-};
 
 /**
  * Sign-up form: name, e-mail and password by default, plus the "Já tem uma conta?"
@@ -56,17 +51,22 @@ export function SignUpForm<TSchema extends z.ZodTypeAny = typeof signUpSchema>({
     fields,
     links,
     labels,
-    submitLabel = "Criar conta",
+    submitLabel,
     ...props
 }: SignUpFormProps<TSchema>): ReactNode {
-    const text = { ...DEFAULT_LABELS, ...labels };
+    const { t, schemas, fields: defaults } = useAuthDefaults();
+    const text: Omit<SignUpFormLabels, keyof AuthFormLabels> = {
+        signInPrompt: t("tempest.auth.signInPrompt"),
+        signIn: t("tempest.auth.signIn"),
+        ...labels,
+    };
     return (
         <AuthForm<TSchema>
             {...props}
-            schema={schema ?? (signUpSchema as unknown as TSchema)}
-            fields={fields ?? (SIGN_UP_FIELDS as readonly AuthField<AuthFieldName<TSchema>>[])}
+            schema={schema ?? (schemas.signUp as unknown as TSchema)}
+            fields={fields ?? (defaults.signUp as readonly AuthField<AuthFieldName<TSchema>>[])}
             labels={labels}
-            submitLabel={submitLabel}
+            submitLabel={submitLabel ?? t("tempest.auth.createAccount")}
             afterSubmit={
                 <AuthPrompt prompt={text.signInPrompt} label={text.signIn} to={links?.signIn} />
             }

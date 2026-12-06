@@ -569,6 +569,7 @@ function Example() {
 | `minDate`        | `Date`                            | —                           |
 | `maxDate`        | `Date`                            | —                           |
 | `weekStartsOn`   | `0 \| 1`                          | `0`                         |
+| `locale`         | `string` (BCP 47)                 | o do `I18nProvider`, ou `"pt-BR"` |
 | `className`      | `string`                          | —                           |
 
 `DateRange` é `{ start: Date | null; end: Date | null }`.
@@ -1094,11 +1095,13 @@ export function AssinaturaDaEntrega({ entregaId }: { entregaId: string }) {
 | `penColor`      | `string`                    | cor computada | Cor do traço. O default segue `--tempest-text`.               |
 | `penWidth`      | `number`                    | `2`           | Espessura do traço.                                           |
 | `disabled`      | `boolean`                   | `false`       | Bloqueia o desenho e esmaece a superfície.                    |
-| `label`         | `string`                    | `"Signature"` | Nome acessível do canvas.                                     |
+| `label`         | `string`                    | `"Assinatura"` | Nome acessível do canvas (`tempest.signaturePad.label`).     |
 | `onBegin`       | `() => void`                | —             | Chamado no início de cada traço.                              |
 | `onEnd`         | `(dataUrl: string) => void` | —             | Chamado ao fim de cada traço, com a imagem atual.             |
 | `onEmptyChange` | `(isEmpty: boolean) => void`| —             | Chamado quando a vacuidade muda — ligue no botão de submit.    |
 | `showActions`   | `boolean`                   | `true`        | Renderiza os botões Desfazer/Limpar.                          |
+| `clearLabel`    | `string`                    | `"Limpar"`    | Botão limpar (`tempest.signaturePad.clear`).                  |
+| `undoLabel`     | `string`                    | `"Desfazer"`  | Botão desfazer (`tempest.signaturePad.undo`).                 |
 
 **Handle imperativo** (`ref`): `clear()`, `undo()`, `isEmpty()`, `toDataURL(type?, quality?)`, `toBlob(type?, quality?)`.
 

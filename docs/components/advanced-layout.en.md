@@ -94,6 +94,7 @@ const [date, setDate] = useState<Date>();
 | `minDate`       | `Date`                  | —       | Earliest selectable date (inclusive)              |
 | `maxDate`       | `Date`                  | —       | Latest selectable date (inclusive)                |
 | `weekStartsOn`  | `0 \| 1`                | `0`     | First column — `0` Sunday, `1` Monday             |
+| `locale`        | `string` (BCP 47)       | the `I18nProvider`'s, or `"pt-BR"` | Language of the day and month names (through `Intl`) and of the navigation buttons |
 
 !!! tip "Keyboard"
     Arrow keys move focus by day (←/→) or week (↑/↓); Enter/Space selects the focused day.

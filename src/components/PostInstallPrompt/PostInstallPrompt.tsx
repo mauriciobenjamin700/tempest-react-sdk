@@ -9,21 +9,23 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/Button";
 import { Modal } from "@/components/Modal";
 import { useBeforeInstallPrompt } from "@/hooks/use-before-install-prompt";
+import { POST_INSTALL_MESSAGES } from "@/i18n/messages/post-install";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import styles from "./PostInstallPrompt.module.css";
 
 export interface PostInstallPromptProps {
-    /** Dialog title. Default `"App instalado"`. */
+    /** Dialog title. Default `tempest.postInstall.title` ("App instalado" / "App installed"). */
     title?: ReactNode;
-    /** Where the installed app is. Default PT-BR copy pointing at the home screen. */
+    /** Where the installed app is. Default `tempest.postInstall.description`. */
     description?: ReactNode;
-    /** Label of the button that closes this tab. Default `"Fechar esta aba"`. */
+    /** Label of the button that closes this tab. Default `tempest.postInstall.close`. */
     closeLabel?: string;
-    /** Label of the button that keeps using the browser. Default `"Continuar no navegador"`. */
+    /** Label of the button that keeps using the browser. Default `tempest.postInstall.continue`. */
     continueLabel?: string;
     /**
      * Shown instead of the close button when the browser will not let the page
-     * close its own tab. Default PT-BR copy asking the user to close it.
+     * close its own tab. Default `tempest.postInstall.closeBlocked`.
      */
     closeBlockedMessage?: ReactNode;
     /** Called when the user chooses to keep using the browser (button, Escape or backdrop). */
@@ -70,15 +72,25 @@ function canScriptCloseTab(): boolean {
  * <PostInstallPrompt onContinue={() => analytics.track("post_install_continue")} />
  */
 export function PostInstallPrompt({
-    title = "App instalado",
-    description = "Ele já está na tela inicial (ou na lista de apps) do seu dispositivo. Abra por lá para usar em tela cheia.",
-    closeLabel = "Fechar esta aba",
-    continueLabel = "Continuar no navegador",
-    closeBlockedMessage = "Este navegador não deixa a página fechar a própria aba: feche-a você e abra o app pelo ícone.",
+    title: titleProp,
+    description: descriptionProp,
+    closeLabel: closeLabelProp,
+    continueLabel: continueLabelProp,
+    closeBlockedMessage: closeBlockedMessageProp,
     onContinue,
     className,
 }: PostInstallPromptProps) {
     const { installed } = useBeforeInstallPrompt();
+    const text = useTempestText(POST_INSTALL_MESSAGES);
+    const title = titleProp === undefined ? text.t("tempest.postInstall.title") : titleProp;
+    const description =
+        descriptionProp === undefined ? text.t("tempest.postInstall.description") : descriptionProp;
+    const closeLabel = closeLabelProp ?? text.t("tempest.postInstall.close");
+    const continueLabel = continueLabelProp ?? text.t("tempest.postInstall.continue");
+    const closeBlockedMessage =
+        closeBlockedMessageProp === undefined
+            ? text.t("tempest.postInstall.closeBlocked")
+            : closeBlockedMessageProp;
     const [dismissed, setDismissed] = useState(false);
     const [closeBlocked, setCloseBlocked] = useState(false);
 

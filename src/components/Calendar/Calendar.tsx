@@ -9,6 +9,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import type { HTMLAttributes, KeyboardEvent } from "react";
 import { cn } from "@/utils/cn";
 import styles from "./Calendar.module.css";
+import { useCalendarNames } from "./calendar-names";
 
 export type WeekStart = 0 | 1;
 
@@ -32,23 +33,13 @@ export interface CalendarProps extends Omit<
     maxDate?: Date;
     /** First column of the week — `0` Sunday (default) or `1` Monday. */
     weekStartsOn?: WeekStart;
+    /**
+     * BCP 47 locale of the day and month names (through `Intl`) and of the
+     * navigation labels. Default: the active `I18nProvider`'s locale, or
+     * `"pt-BR"` with no provider.
+     */
+    locale?: string;
 }
-
-const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTH_LABELS = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
 
 const DAYS_IN_GRID = 42;
 
@@ -145,6 +136,7 @@ export function Calendar({
     minDate,
     maxDate,
     weekStartsOn = 0,
+    locale,
     className,
     ...props
 }: CalendarProps) {
@@ -170,9 +162,11 @@ export function Calendar({
         [visibleMonth, weekStartsOn],
     );
 
-    const weekdayLabels = useMemo(() => {
-        return Array.from({ length: 7 }, (_, i) => WEEKDAY_LABELS[(i + weekStartsOn) % 7]);
-    }, [weekStartsOn]);
+    const names = useCalendarNames(locale);
+    const weekdayLabels = Array.from(
+        { length: 7 },
+        (_, i) => names.weekdays[(i + weekStartsOn) % 7],
+    );
 
     const changeMonth = useCallback(
         (offset: number): void => {
@@ -238,18 +232,18 @@ export function Calendar({
                 <button
                     type="button"
                     className={styles.nav}
-                    aria-label="Previous month"
+                    aria-label={names.previous}
                     onClick={() => changeMonth(-1)}
                 >
                     {"‹"}
                 </button>
                 <span className={styles.title} aria-live="polite">
-                    {MONTH_LABELS[visibleMonth.getMonth()]} {visibleMonth.getFullYear()}
+                    {names.monthTitle(visibleMonth)}
                 </span>
                 <button
                     type="button"
                     className={styles.nav}
-                    aria-label="Next month"
+                    aria-label={names.next}
                     onClick={() => changeMonth(1)}
                 >
                     {"›"}

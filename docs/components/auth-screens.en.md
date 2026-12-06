@@ -469,6 +469,23 @@ it in `onSubmit`, where it also decides what an expired token looks like. `hints
 becomes a list above the button — the copy is yours, because only the backend
 knows its rules.
 
+## In another language
+
+Labels, buttons, links and the zod schema messages of the four presets are the `tempest.auth.*` keys of the [catalog](../i18n.md#component-default-texts): pt-BR with no provider, English with `I18nProvider locale="en"`, and any other language by copying the keys. zod writes the message into the schema when it is built, so the exported schemas (`loginSchema`, `signUpSchema`…) and lists (`LOGIN_FIELDS`…) stay pt-BR; with no `schema`/`fields`, a preset builds its own in the active language. For a schema in a language outside a form, use `createAuthSchemas`:
+
+```tsx
+import { createAuthSchemas } from "tempest-react-sdk";
+
+export const { login } = createAuthSchemas({
+    emailRequired: "Enter your email",
+    emailInvalid: "Enter a valid email",
+    passwordMin: "At least 8 characters",
+    nameRequired: "Enter your full name",
+    confirmPassword: "Confirm the new password",
+    passwordMismatch: "The passwords don't match",
+});
+```
+
 ## Link destinations
 
 The presets' `links` (`forgotPassword`, `signUp`, `signIn`) and `AuthPage`'s `back` go to react-router's `Link`, which writes the string to `href`. Both pass through `safeLinkUrl`'s list first (`http:`, `https:`, `mailto:`, `tel:`, `sms:` and relative URLs):

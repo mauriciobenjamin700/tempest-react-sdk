@@ -10,6 +10,8 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import { cn } from "@/utils/cn";
 import { Button } from "../Button";
 import styles from "./SignaturePad.module.css";
+import { SIGNATURE_PAD_MESSAGES } from "@/i18n/messages/signature-pad";
+import { useTempestText } from "@/i18n/use-tempest-text";
 
 /** A single sampled point of a stroke, in CSS pixels relative to the canvas. */
 interface Point {
@@ -46,7 +48,7 @@ export interface SignaturePadProps {
     penWidth?: number;
     /** Blocks drawing and dims the surface. */
     disabled?: boolean;
-    /** Accessible name of the surface. Default `"Signature"`. */
+    /** Accessible name of the surface. Default `tempest.signaturePad.label` ("Assinatura" / "Signature"). */
     label?: string;
     /** Called on the first move of each stroke. */
     onBegin?: () => void;
@@ -56,7 +58,9 @@ export interface SignaturePadProps {
     onEmptyChange?: (isEmpty: boolean) => void;
     /** Renders the Clear/Undo buttons. Default `true`. */
     showActions?: boolean;
+    /** Clear button. Default `tempest.signaturePad.clear` ("Limpar" / "Clear"). */
     clearLabel?: string;
+    /** Undo button. Default `tempest.signaturePad.undo` ("Desfazer" / "Undo"). */
     undoLabel?: string;
     className?: string;
 }
@@ -93,17 +97,21 @@ export const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(fu
         penColor,
         penWidth = 2,
         disabled = false,
-        label = "Signature",
+        label: labelProp,
         onBegin,
         onEnd,
         onEmptyChange,
         showActions = true,
-        clearLabel = "Clear",
-        undoLabel = "Undo",
+        clearLabel: clearLabelProp,
+        undoLabel: undoLabelProp,
         className,
     },
     ref,
 ) {
+    const text = useTempestText(SIGNATURE_PAD_MESSAGES);
+    const label = labelProp ?? text.t("tempest.signaturePad.label");
+    const clearLabel = clearLabelProp ?? text.t("tempest.signaturePad.clear");
+    const undoLabel = undoLabelProp ?? text.t("tempest.signaturePad.undo");
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const strokesRef = useRef<Point[][]>([]);
     const drawingRef = useRef(false);

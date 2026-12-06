@@ -404,6 +404,93 @@ doctor` pula arquivo com esse banner, então os dois saíam da análise. O scrip
   `slice: AIChat` 11 549 B (teto 11,6 kB, dentro) — a ordem dos módulos mudou com os exports
   novos da `main`, como no #721.
 
+### Alterado
+
+- **`Calendar`, `DateRangePicker`, `Carousel`, `Lightbox`, `SignaturePad`, `Wizard` e
+  `AvatarGroup` falam pt-BR sem `I18nProvider` (#878) — mudança visível.** Os sete nasciam em
+  inglês com ou sem provider (58 literais, medidos com o varredor de AST abaixo). Agora seguem a
+  regra do resto do SDK: pt-BR sem provider, inglês com `en`/`en-*`, prop explícita sempre vence.
+  Os textos são chaves `tempest.calendar.*`, `tempest.carousel.*`, `tempest.lightbox.*`,
+  `tempest.signaturePad.*`, `tempest.wizard.*` (inclusive o `optionalLabel`, "(opcional)") e
+  `tempest.avatarGroup.more`; o fechar do `Lightbox` é o `tempest.common.close`. Os nomes de dia e
+  mês do `Calendar` e do `DateRangePicker` saem do `Intl` no locale ativo — "janeiro de 2026" sem
+  provider, "January 2026" com `en` (o mesmo texto de antes), "enero de 2026" com `es`, sem
+  catálogo — e os dois ganham a prop `locale` (tag BCP 47), como o `Scheduler`. Decisão registrada
+  em `docs/internal/decisions.md`. **Migração:** para manter o inglês, monte
+  `<I18nProvider locale="en">` ou passe as props de texto (`nextLabel`, `backLabel`,
+  `finishLabel`, `closeLabel`, `label`…) ou `locale="en"` no `Calendar`/`DateRangePicker`.
+- **Os textos padrão fixos em pt-BR que restavam passam pelo catálogo (#878).** Medido com dois
+  varredores de AST (TypeScript compiler API) sobre `src/components`, sem testes, excluindo as
+  pastas com tabela pt/en atrás de `locale`, os sete componentes acima e identificadores
+  (`TS_PATH=node_modules/typescript node i18n878-inventory.cjs <repo> src/components pt`): **93
+  literais em 19 pastas na `main` em `11123898` → 8 em 2 arquivos**. Ganham chaves `tempest.*`
+  (124 novas; o `TEMPEST_MESSAGES` vai de 74 para 198): telas de auth (`tempest.auth.*` — rótulos,
+  botões, links, `AuthPage` e as **mensagens do schema zod**), instalação PWA (`tempest.install.*`
+  para `InstallButton`, `InstallBanner`, `InstallCopyLink` e a instrução padrão;
+  `tempest.postInstall.*`), `StorageUsage`, `PerfHud`, `Sparkline` (o resumo acessível),
+  `RangeSlider`, `ImageCropper`, `TimePicker`, `Kanban`, `RatingStars` (também o "N estrela(s)",
+  agora plural de verdade), `PinInput`, `ScrollArea`, `NavigationRail` e `RefreshIndicator`. Sem
+  provider o texto é o mesmo de antes. A instrução de instalação e a dica do `ImageCropper` têm
+  marcação no meio da frase; viraram frases inteiras com espaços nomeados (`{share}`, `{menu}`,
+  `{link}`), para o catálogo traduzir a frase toda e reordenar os trechos em negrito. Os 8 que
+  sobram: as 6 frases pt-BR dos schemas exportados (`loginSchema`…), de propósito — o zod grava a
+  mensagem na criação do schema —, e o "Todos"/"— Não definido —" do `Select`, que sai de funções
+  puras (`withAllOption`, `withEmptyOption`).
+- **Dez componentes com tabela própria atrás de `locale` leem o catálogo (#878).** `FilterPanel`,
+  `FilterBar`, `Transfer`, `Tour`, `VideoPlayer`, `AudioPlayer`, `AudioRecorder`,
+  `BarcodeScanner`, `CopyButton` e `Markdown`: com provider e sem prop `locale`, cada frase fixa
+  da tabela é procurada como `tempest.<componente>.<nome>` (`tempest.filterPanel.apply`), e a
+  tabela embutida é o default — um terceiro idioma traduz sem passar `labels`. Frase montada a
+  partir de número e as mensagens de erro de câmera/microfone continuam na tabela; `locale`
+  explícito pula o catálogo. Ficam de fora `Chat`, `ChatComposer`, `AIChat`, `AIChatComposer`,
+  `AIChatTurn` (frases resolvidas em subcomponentes e funções puras) e `CodeBlock` (só frases
+  montadas), listados no #878.
+
+### Adicionado
+
+- **`createAuthSchemas(messages)`** e os tipos `AuthSchemaMessages`/`AuthSchemas`: os quatro
+  schemas dos presets de auth com as mensagens no idioma dado. Os presets o usam com o catálogo
+  quando o app não passa `schema`; `loginSchema` & cia. continuam exportados, em pt-BR, e um teste
+  fixa que as frases deles são as da tabela `tempest.auth.*`. `authEmail` aceita as duas
+  mensagens como parâmetro opcional.
+- **Prop `locale` em `Calendar` e `DateRangePicker`** (tag BCP 47; default o locale do
+  `I18nProvider`, ou `"pt-BR"`).
+- `describeSeries` (de `Sparkline`) aceita um terceiro parâmetro, o resolvedor das frases; sem
+  ele, pt-BR como antes.
+
+### Corrigido
+
+- **`TempestMessageKey` era `never`.** `keyof (A | B)` é a interseção das chaves, e as tabelas
+  do catálogo não compartilham chave nenhuma, então `TEMPEST_MESSAGES.en["tempest.common.close"]`
+  reprovava no `tsc` (`TS7053 … Record<never, string>`). Agora é a união de todas as chaves.
+
+### Budgets
+
+`npm run build && npx size-limit --json` sobre a `main` em `11123898` (worktree descartável) e
+sobre o branch; bytes brotli nas fatias, minificados nos tetos do barrel. Teto novo por
+`ceil((bytes + 50) / 100)` décimos de kB, a regra do `merge-queue.mjs`:
+
+| Check                                                 |   main | branch |      Δ | teto                |
+| ----------------------------------------------------- | -----: | -----: | -----: | ------------------- |
+| `slice: PerfHud`                                      |   4422 |   5008 |   +586 | 4.6 kB → 5.1 kB     |
+| `slice: auth screens`                                 |   9434 |  10303 |   +869 | 9.5 kB → 10.4 kB    |
+| `slice: Pix checkout screen`                          |   6642 |   6745 |   +103 | 6.7 kB → 6.8 kB     |
+| `ceiling: full barrel ESM, minified bytes`            | 642233 | 658965 | +16732 | 642.3 kB → 659.1 kB |
+| `ceiling: full barrel CJS, minified bytes`            | 776798 | 797206 | +20408 | 776.9 kB → 797.3 kB |
+| `slice: VideoPlayer — transport, rate and fullscreen` |   4884 |   5001 |   +117 | 4.95 kB → 5.1 kB    |
+| `slice: Pix`                                          |   6907 |   7016 |   +109 | 6.95 kB → 7.1 kB    |
+| `slice: BR payment rails`                             |  10077 |  10207 |   +130 | 10.15 kB → 10.3 kB  |
+| `slice: Chat`                                         |  11481 |  11890 |   +409 | 11.55 kB → 12 kB    |
+| `slice: AIChat`                                       |  11549 |  11664 |   +115 | 11.6 kB → 11.8 kB   |
+| `slice: device capture`                               |   5854 |   6002 |   +148 | 5.9 kB → 6.1 kB     |
+
+Os bytes compram comportamento: cada fatia passa a carregar as tabelas pt-BR **e** en dos seus
+textos e, nos componentes de tabela própria, o `useTempestStrings` que lê o catálogo. Os maiores
+são `auth screens` (+869 B: 26 frases em dois idiomas mais a fábrica de schemas), `PerfHud`
+(+586 B: 20 frases) e `Chat` (+409 B: a thread embute `Lightbox`, `VideoPlayer`, `AudioPlayer`
+e `AudioRecorder`, os quatro migrados). O barrel cresce pelas 124 chaves em dois idiomas mais o
+`TEMPEST_MESSAGES` que as junta.
+
 ## [0.101.0] — 2026-12-05
 
 ### Alterado

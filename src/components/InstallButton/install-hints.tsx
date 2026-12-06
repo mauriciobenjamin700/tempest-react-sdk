@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { InstallMethod } from "@/hooks/use-install-prompt";
-import { InstallCopyLink } from "./InstallCopyLink";
+import { InstallHint } from "./InstallHint";
 
 /** What an install affordance needs to render the instruction for a method. */
 export interface InstallHintInput {
@@ -32,50 +32,13 @@ export type RenderInstallHint = (input: InstallHintInput) => ReactNode;
  * navegador" depending on the app — plus {@link InstallCopyLink}, which works in
  * every app whatever its menu calls the entry.
  *
+ * The sentences are the `tempest.install.*` catalog keys: pt-BR with no
+ * `I18nProvider`, English for `en`/`en-*` (#878).
+ *
  * @param input - The resolved method and the optional Chrome intent.
  * @returns The instruction, or `null` when the method needs none.
  */
 export function defaultInstallHint({ method, openInChromeIntent }: InstallHintInput): ReactNode {
-    if (method === "ios") {
-        return (
-            <>
-                Toque em <strong>Compartilhar</strong> e escolha{" "}
-                <strong>Adicionar à Tela de Início</strong>.
-            </>
-        );
-    }
-    if (method === "open-in-browser") {
-        return (
-            <>
-                O navegador deste app não instala aplicativos.{" "}
-                {openInChromeIntent ? (
-                    <>
-                        <a href={openInChromeIntent}>Abra no Chrome</a> para instalar.
-                    </>
-                ) : (
-                    <>
-                        Toque em <strong>⋯</strong> e escolha <strong>Abrir no Safari</strong> (ou{" "}
-                        <strong>Abrir no navegador</strong>). Se não achar, copie o link e cole no
-                        Safari.
-                    </>
-                )}
-                <InstallCopyLink />
-            </>
-        );
-    }
-    if (method === "manual") {
-        return (
-            <>
-                Abra o menu do navegador (<strong>⋮</strong>) e escolha{" "}
-                <strong>Instalar app</strong>.
-                {openInChromeIntent ? (
-                    <>
-                        {" "}
-                        Se não houver essa opção, <a href={openInChromeIntent}>abra no Chrome</a>.
-                    </>
-                ) : null}
-            </>
-        );
-    }
-    return null;
+    if (method !== "ios" && method !== "open-in-browser" && method !== "manual") return null;
+    return <InstallHint method={method} openInChromeIntent={openInChromeIntent} />;
 }

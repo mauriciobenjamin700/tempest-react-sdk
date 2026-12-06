@@ -70,11 +70,11 @@ export type AuthFieldName<TSchema extends z.ZodTypeAny> = Extract<keyof z.infer<
 
 /** Fixed sentences of {@link AuthFormProps}, PT-BR by default. */
 export interface AuthFormLabels {
-    /** Text of the divider drawn above the `social` slot. Default `"ou"`. */
+    /** Text of the divider drawn above the `social` slot. Default `tempest.auth.divider` ("ou" / "or"). */
     divider: string;
     /**
      * Fallback sentence of the error alert, when the thrown error carries nothing
-     * better. Default `"Não foi possível concluir agora. Tente de novo."`.
+     * better. Default `tempest.auth.error`.
      */
     error: string;
 }
@@ -90,7 +90,7 @@ export interface AuthFormProps<TSchema extends z.ZodTypeAny> {
      * an alert above the form.
      */
     onSubmit: (values: z.infer<TSchema>) => Promise<void> | void;
-    /** Submit button content. Default `"Enviar"`. */
+    /** Submit button content. Default `tempest.auth.submit` ("Enviar" / "Submit"); each preset has its own key. */
     submitLabel?: ReactNode;
     /** Initial values. Fields left out start as `""` (`false` for checkboxes). */
     defaultValues?: Partial<z.input<TSchema>>;

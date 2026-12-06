@@ -692,7 +692,7 @@ Com `persisted === false` e `onRequestPersist`, aparece o botão "Tornar armazen
 | `persisted`        | `boolean \| null`               | —       |
 | `warnAt`           | `number` (razão em `[0, 1]`)    | `0.8`   |
 | `onRequestPersist` | `() => unknown`                 | —       |
-| `labels`           | `Partial<StorageUsageLabels>`   | PT-BR   |
+| `labels`           | `Partial<StorageUsageLabels>`   | chaves `tempest.storage.*` (pt-BR sem provider) |
 
 `null` é "o navegador não informa": com `usage` ou `quota` `null` (ou `quota` `0`) a barra dá lugar a uma frase, em vez de uma barra vazia que leria 0%. `pendingBytes` omitido esconde a linha de pendências; `persisted` `null` não mostra aviso nem botão.
 
@@ -732,7 +732,7 @@ Fechado, ocupa uma linha no canto ("Desempenho 82% · CPU normal · checkout 410
 | `position`    | `"bottom-right" \| "bottom-left" \| "top-right" \| "top-left" \| "inline"` | `"bottom-right"` |
 | `maxReports`  | `number`                                                                 | `5`              |
 | `defaultOpen` | `boolean`                                                                | `false`          |
-| `labels`      | `Partial<PerfHudLabels>`                                                 | PT-BR            |
+| `labels`      | `Partial<PerfHudLabels>`                                                 | chaves `tempest.perfHud.*` (pt-BR sem provider) |
 
 Fonte que o navegador não expõe (bateria e pressão no Safari/Firefox) aparece como "indisponível neste navegador", nunca como zero; fonte suportada que ainda não respondeu aparece como "…". `"inline"` tira o `position: fixed`, para uma página de debug.
 

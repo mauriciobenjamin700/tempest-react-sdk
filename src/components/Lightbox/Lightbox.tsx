@@ -10,6 +10,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { useScrollLock } from "@/hooks/use-scroll-lock";
 import { useEscapeLayer } from "@/components/Portal/escape-layer";
+import { LIGHTBOX_MESSAGES } from "@/i18n/messages/lightbox";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import { Portal } from "../Portal";
 import styles from "./Lightbox.module.css";
@@ -43,8 +45,11 @@ export interface LightboxProps {
      * end at the last image reads as a bug more often than as a boundary.
      */
     loop?: boolean;
+    /** Close button. Default `tempest.common.close` ("Fechar" / "Close"). */
     closeLabel?: string;
+    /** Previous-image button. Default `tempest.lightbox.previous`. */
     previousLabel?: string;
+    /** Next-image button. Default `tempest.lightbox.next`. */
     nextLabel?: string;
     className?: string;
 }
@@ -82,12 +87,16 @@ export function Lightbox({
     showThumbnails,
     showCounter = true,
     loop = true,
-    closeLabel = "Close",
-    previousLabel = "Previous image",
-    nextLabel = "Next image",
+    closeLabel: closeLabelProp,
+    previousLabel: previousLabelProp,
+    nextLabel: nextLabelProp,
     className,
 }: LightboxProps) {
     const containerRef = useRef<HTMLDivElement>(null);
+    const text = useTempestText(LIGHTBOX_MESSAGES);
+    const closeLabel = closeLabelProp ?? text.t("tempest.common.close");
+    const previousLabel = previousLabelProp ?? text.t("tempest.lightbox.previous");
+    const nextLabel = nextLabelProp ?? text.t("tempest.lightbox.next");
     const [internalIndex, setInternalIndex] = useState(index);
     const isControlled = onIndexChange !== undefined;
     const current = isControlled ? index : internalIndex;

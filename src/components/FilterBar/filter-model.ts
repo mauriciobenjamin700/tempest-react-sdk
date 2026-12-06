@@ -289,6 +289,12 @@ const EN: FilterStrings = {
 };
 
 /** Locale strings for the bar. */
+export const FILTER_STRINGS: Readonly<Record<"pt-BR" | "en", FilterStrings>> = {
+    "pt-BR": PT_BR,
+    en: EN,
+};
+
+/** Locale strings for the bar, by language. */
 export function filterStrings(locale: "pt-BR" | "en"): FilterStrings {
     return locale === "en" ? EN : PT_BR;
 }

@@ -757,7 +757,7 @@ With `persisted === false` and `onRequestPersist`, a "make storage persistent" b
 | `persisted`        | `boolean \| null`               | —       |
 | `warnAt`           | `number` (ratio in `[0, 1]`)    | `0.8`   |
 | `onRequestPersist` | `() => unknown`                 | —       |
-| `labels`           | `Partial<StorageUsageLabels>`   | PT-BR   |
+| `labels`           | `Partial<StorageUsageLabels>`   | `tempest.storage.*` keys (pt-BR with no provider) |
 
 `null` means "the browser does not report it": with `usage` or `quota` `null` (or `quota` `0`) the bar is replaced by a sentence, instead of an empty bar that would read as 0%. Omitting `pendingBytes` hides the pending line; `persisted` `null` shows neither warning nor button.
 
@@ -797,9 +797,9 @@ Collapsed, it takes one line in a corner ("Desempenho 82% · CPU normal · check
 | `position`    | `"bottom-right" \| "bottom-left" \| "top-right" \| "top-left" \| "inline"` | `"bottom-right"` |
 | `maxReports`  | `number`                                                                 | `5`              |
 | `defaultOpen` | `boolean`                                                                | `false`          |
-| `labels`      | `Partial<PerfHudLabels>`                                                 | PT-BR            |
+| `labels`      | `Partial<PerfHudLabels>`                                                 | `tempest.perfHud.*` keys (pt-BR with no provider) |
 
-A source the browser does not expose (battery and pressure on Safari/Firefox) reads "unavailable", never zero; a supported source that has not answered yet reads "…". `"inline"` drops the `position: fixed`, for a debug page. Default texts are PT-BR; pass `labels` for English.
+A source the browser does not expose (battery and pressure on Safari/Firefox) reads "unavailable", never zero; a supported source that has not answered yet reads "…". `"inline"` drops the `position: fixed`, for a debug page. Default texts are the `tempest.perfHud.*` keys: pt-BR with no provider, English under an `en` `I18nProvider`.
 
 **A11y:** an `<aside>` named by the title — the only landmark; the blocks inside are not `region`s, and a second HUD on the same page takes its own `aria-label` — with the content inside a native `<details>` — it opens and closes from the keyboard without script. Bars are decorative (`aria-hidden`): each has its number written next to it.
 

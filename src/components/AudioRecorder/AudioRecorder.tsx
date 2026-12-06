@@ -20,7 +20,7 @@ import { cn } from "@/utils/cn";
 
 import { AudioPlayer } from "../AudioPlayer";
 import styles from "./AudioRecorder.module.css";
-import { useTempestLocale } from "@/i18n/use-tempest-text";
+import { useTempestStrings } from "@/i18n/use-tempest-text";
 
 /** DOM attributes this component redefines. */
 type OverriddenDomProps = "children" | "onError";
@@ -150,8 +150,7 @@ export function AudioRecorder({
     className,
     ...rest
 }: AudioRecorderProps) {
-    const locale = useTempestLocale(localeProp);
-    const strings = STRINGS[locale];
+    const { locale, strings } = useTempestStrings(localeProp, STRINGS, "tempest.audioRecorder");
     const permission = useMediaPermission("microphone");
     const mic = useMicrophone({ deviceId, messages: strings.microphone });
     const [converting, setConverting] = useState(false);

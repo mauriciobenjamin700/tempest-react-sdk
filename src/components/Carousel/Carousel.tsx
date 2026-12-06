@@ -5,6 +5,8 @@
  */
 import { useCallback, useState } from "react";
 import type { HTMLAttributes, ReactNode } from "react";
+import { CAROUSEL_MESSAGES } from "@/i18n/messages/carousel";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import styles from "./Carousel.module.css";
 
@@ -32,6 +34,8 @@ export interface CarouselProps extends Omit<HTMLAttributes<HTMLDivElement>, "chi
  * - Prev/next arrows (disabled at the ends unless `loop`); dot indicators jump.
  * - Controlled (`index`) or uncontrolled (`defaultIndex`).
  * - Arrow Left/Right on the focused region navigates.
+ * - Arrow, dot and slide labels are `tempest.carousel.*` catalog keys: pt-BR with
+ *   no `I18nProvider`, English for `en`/`en-*`.
  *
  * @example
  * <Carousel loop>
@@ -52,6 +56,7 @@ export function Carousel({
     ...props
 }: CarouselProps) {
     const count = children.length;
+    const text = useTempestText(CAROUSEL_MESSAGES);
     const isControlled = index !== undefined;
     const [internalIndex, setInternalIndex] = useState<number>(defaultIndex);
     const current = isControlled ? index : internalIndex;
@@ -100,7 +105,10 @@ export function Carousel({
                             key={slideIndex}
                             role="group"
                             aria-roledescription="slide"
-                            aria-label={`${slideIndex + 1} of ${count}`}
+                            aria-label={text.t("tempest.carousel.position", {
+                                index: slideIndex + 1,
+                                count,
+                            })}
                             aria-hidden={slideIndex !== current}
                             className={styles.slide}
                         >
@@ -115,7 +123,7 @@ export function Carousel({
                     <button
                         type="button"
                         className={cn(styles.arrow, styles.prev)}
-                        aria-label="Previous slide"
+                        aria-label={text.t("tempest.carousel.previous")}
                         disabled={!loop && atStart}
                         onClick={() => goTo(current - 1)}
                     >
@@ -124,7 +132,7 @@ export function Carousel({
                     <button
                         type="button"
                         className={cn(styles.arrow, styles.next)}
-                        aria-label="Next slide"
+                        aria-label={text.t("tempest.carousel.next")}
                         disabled={!loop && atEnd}
                         onClick={() => goTo(current + 1)}
                     >
@@ -134,13 +142,17 @@ export function Carousel({
             )}
 
             {showDots && count > 1 && (
-                <div className={styles.dots} role="tablist" aria-label="Slides">
+                <div
+                    className={styles.dots}
+                    role="tablist"
+                    aria-label={text.t("tempest.carousel.slides")}
+                >
                     {children.map((_, dotIndex) => (
                         <button
                             key={dotIndex}
                             type="button"
                             role="tab"
-                            aria-label={`Go to slide ${dotIndex + 1}`}
+                            aria-label={text.t("tempest.carousel.goTo", { index: dotIndex + 1 })}
                             aria-selected={dotIndex === current}
                             className={cn(styles.dot, dotIndex === current && styles.dotActive)}
                             onClick={() => goTo(dotIndex)}

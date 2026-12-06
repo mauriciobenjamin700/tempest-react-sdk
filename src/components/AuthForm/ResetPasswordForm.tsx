@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import type { z } from "zod";
 import { AuthForm } from "./AuthForm";
-import { RESET_PASSWORD_FIELDS } from "./auth-defaults";
+import { useAuthDefaults } from "./auth-defaults";
 import { AuthPrompt } from "./AuthLinks";
-import { resetPasswordSchema } from "./auth-schemas";
+import type { resetPasswordSchema } from "./auth-schemas";
 import type { AuthField, AuthFieldName, AuthFormLabels, AuthPresetProps } from "./types";
 import styles from "./AuthForm.module.css";
 
-/** Sentences of {@link ResetPasswordForm}, PT-BR by default. */
+/** Sentences of {@link ResetPasswordForm}: `tempest.auth.*` catalog keys, pt-BR with no `I18nProvider`. */
 export interface ResetPasswordFormLabels extends AuthFormLabels {
     /** Default `"Lembrou a senha?"`. */
     signInPrompt: string;
@@ -38,12 +38,6 @@ export interface ResetPasswordFormProps<
     labels?: Partial<ResetPasswordFormLabels>;
 }
 
-const DEFAULT_LABELS: Omit<ResetPasswordFormLabels, keyof AuthFormLabels> = {
-    signInPrompt: "Lembrou a senha?",
-    signIn: "Entrar",
-    hints: "Requisitos da senha",
-};
-
 /**
  * "Choose a new password" form: password and confirmation, with the mismatch
  * reported under the confirmation field.
@@ -67,19 +61,25 @@ export function ResetPasswordForm<TSchema extends z.ZodTypeAny = typeof resetPas
     hints,
     links,
     labels,
-    submitLabel = "Redefinir senha",
+    submitLabel,
     ...props
 }: ResetPasswordFormProps<TSchema>): ReactNode {
-    const text = { ...DEFAULT_LABELS, ...labels };
+    const { t, schemas, fields: defaults } = useAuthDefaults();
+    const text: Omit<ResetPasswordFormLabels, keyof AuthFormLabels> = {
+        signInPrompt: t("tempest.auth.rememberedPrompt"),
+        signIn: t("tempest.auth.signIn"),
+        hints: t("tempest.auth.hints"),
+        ...labels,
+    };
     return (
         <AuthForm<TSchema>
             {...props}
-            schema={schema ?? (resetPasswordSchema as unknown as TSchema)}
+            schema={schema ?? (schemas.resetPassword as unknown as TSchema)}
             fields={
-                fields ?? (RESET_PASSWORD_FIELDS as readonly AuthField<AuthFieldName<TSchema>>[])
+                fields ?? (defaults.resetPassword as readonly AuthField<AuthFieldName<TSchema>>[])
             }
             labels={labels}
-            submitLabel={submitLabel}
+            submitLabel={submitLabel ?? t("tempest.auth.resetPassword")}
             beforeSubmit={
                 hints !== undefined &&
                 hints.length > 0 && (

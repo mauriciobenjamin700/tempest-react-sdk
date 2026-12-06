@@ -13,6 +13,8 @@ import { X } from "lucide-react";
 import { cn } from "@/utils/cn";
 import { Button } from "@/components/Button";
 import { useInstallPrompt } from "@/hooks/use-install-prompt";
+import { INSTALL_MESSAGES } from "@/i18n/messages/install";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { defaultInstallHint } from "@/components/InstallButton/install-hints";
 import type { RenderInstallHint } from "@/components/InstallButton/install-hints";
 import type { InstallOutcome } from "@/components/InstallButton";
@@ -22,13 +24,13 @@ import styles from "./InstallBanner.module.css";
 export type InstallBannerPosition = "inline" | "bottom";
 
 export interface InstallBannerProps {
-    /** Headline. Default `"Instale o app"`. */
+    /** Headline. Default `tempest.install.title` ("Instale o app" / "Install the app"). */
     title?: ReactNode;
     /** Supporting copy under the title. */
     description?: ReactNode;
-    /** Install button label. Default `"Instalar"`. */
+    /** Install button label. Default `tempest.install.install`. */
     installLabel?: string;
-    /** Accessible label for the dismiss button. Default `"Dispensar"`. */
+    /** Accessible label for the dismiss button. Default `tempest.install.dismiss`. */
     dismissLabel?: string;
     /** Optional leading icon. */
     icon?: ReactNode;
@@ -49,7 +51,7 @@ export interface InstallBannerProps {
     declineCooldownMs?: number;
     /**
      * Install button label used when the browser cannot be prompted and the
-     * banner shows the manual instruction. Default `"Como instalar"`.
+     * banner shows the manual instruction. Default `tempest.install.how`.
      */
     hintLabel?: string;
     /**
@@ -156,11 +158,11 @@ function readDismissed(storageKey?: string, declineCooldownMs?: number): boolean
  * />
  */
 export function InstallBanner({
-    title = "Instale o app",
+    title: titleProp,
     description,
-    installLabel = "Instalar",
-    hintLabel = "Como instalar",
-    dismissLabel = "Dispensar",
+    installLabel: installLabelProp,
+    hintLabel: hintLabelProp,
+    dismissLabel: dismissLabelProp,
     icon,
     storageKey,
     declineCooldownMs,
@@ -178,6 +180,11 @@ export function InstallBanner({
     );
     const [hintOpen, setHintOpen] = useState(false);
     const hintId = useId();
+    const { t } = useTempestText(INSTALL_MESSAGES);
+    const title = titleProp === undefined ? t("tempest.install.title") : titleProp;
+    const installLabel = installLabelProp ?? t("tempest.install.install");
+    const hintLabel = hintLabelProp ?? t("tempest.install.how");
+    const dismissLabel = dismissLabelProp ?? t("tempest.install.dismiss");
 
     if (!visible || method === "none" || dismissed) return null;
 

@@ -244,10 +244,10 @@ export function SteppedSignup() {
 | `defaultActiveIndex` | `number`                                      | `0`        | Initial index (uncontrolled).                                |
 | `onStepChange`       | `(index, step) => void`                       | —          | Called on every step change.                                 |
 | `onComplete`         | `() => void \| Promise<void>`                 | —          | Called when the last step passes validation.                 |
-| `nextLabel`          | `string`                                      | `"Next"`   | Advance button label.                                        |
-| `backLabel`          | `string`                                      | `"Back"`   | Back button label.                                           |
-| `finishLabel`        | `string`                                      | `"Finish"` | Label on the last step.                                      |
-| `optionalLabel`      | `string`                                      | `"(optional)"` | Suffix for an optional step in the indicator — override to localize. |
+| `nextLabel`          | `string`                                      | `"Avançar"` | Advance button label (`tempest.wizard.next`; "Next" for `en`). |
+| `backLabel`          | `string`                                      | `"Voltar"` | Back button label (`tempest.wizard.back`; "Back" for `en`). |
+| `finishLabel`        | `string`                                      | `"Concluir"` | Label on the last step (`tempest.wizard.finish`; "Finish" for `en`). |
+| `optionalLabel`      | `string`                                      | `"(opcional)"` | Suffix for an optional step in the indicator (`tempest.wizard.optional`). |
 | `clickableSteps`     | `boolean`                                     | `false`    | Allows jumping by clicking the indicator.                    |
 | `renderActions`      | `(controls: WizardControls) => ReactNode`     | —          | Replaces the default button row.                             |
 

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
+import { renderInEnglish as render } from "../../../test/render-in-english";
 import { DateRangePicker, type DateRange } from "./DateRangePicker";
 
 function Harness({ initial }: { initial?: DateRange }) {

@@ -30,6 +30,23 @@ Propor o oposto sem isso é refazer uma conversa que já aconteceu.
 - **i18n minimalista in-house.** Quem precisa de plural avançado, namespace ou
   carga async usa `i18next` direto; o SDK cobre o caso simples (~1,5 kB gzip).
 
+- **Texto padrão de componente: pt-BR sem provider, inglês com `en`/`en-*`, prop vence**
+  (#746, #878 — 06/12/2026). Vale para todo componente, inclusive os sete que nasceram em
+  inglês (`Calendar`, `DateRangePicker`, `Carousel`, `Lightbox`, `SignaturePad`, `Wizard`,
+  `AvatarGroup`, 58 literais medidos com o varredor de AST do #878): sem `I18nProvider` eles
+  passaram a falar pt-BR. Decisão do dono (por delegação) no #878: o SDK é de apps Tempest, que
+  são pt-BR, e duas regras de default no mesmo SDK obrigam o app a saber qual componente segue
+  qual. A alternativa — manter inglês sem provider, como o `CopyButton` fez no #746 — foi
+  rejeitada para esses sete; o `CopyButton` continua a exceção registrada (nasce em inglês sem
+  provider). Migração de quem dependia do inglês: `<I18nProvider locale="en">` ou as props de
+  texto. Nomes de dia e mês vêm do `Intl` no locale ativo, não de tabela, então qualquer idioma
+  sai certo sem catálogo. Reabre com um consumidor real que monte o SDK em inglês sem provider.
+- **Mensagem de schema zod de módulo fica em pt-BR; o preset monta o seu no idioma ativo**
+  (#878). O zod grava a mensagem quando o schema é criado, então `loginSchema` & cia. só podem
+  falar uma língua; trocá-los por chave quebraria quem exibe a mensagem direto. Os presets usam
+  `createAuthSchemas(messages)` com o catálogo; o teste fixa que as frases pt-BR do módulo são as
+  da tabela `tempest.auth.*`.
+
 ## Estilo e tema
 
 - **CSS Modules com prefixo `tempest_`, e só isso.** Não existe modo headless

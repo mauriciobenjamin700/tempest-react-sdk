@@ -16,12 +16,12 @@ import {
     filterItems,
     movableIds,
     splitSides,
-    transferStrings,
+    TRANSFER_STRINGS,
     type TransferItem,
     type TransferSide,
 } from "./transfer-state";
 import styles from "./Transfer.module.css";
-import { useTempestLocale } from "@/i18n/use-tempest-text";
+import { useTempestStrings } from "@/i18n/use-tempest-text";
 
 /** DOM attributes this component redefines. */
 type OverriddenDomProps = "children" | "onChange" | "defaultValue";
@@ -82,8 +82,7 @@ export function Transfer({
     className,
     ...rest
 }: TransferProps) {
-    const locale = useTempestLocale(localeProp);
-    const strings = transferStrings(locale);
+    const { strings } = useTempestStrings(localeProp, TRANSFER_STRINGS, "tempest.transfer");
     const baseId = useId();
     const [checked, setChecked] = useState<Set<string>>(new Set());
     const [queries, setQueries] = useState<{ source: string; target: string }>({

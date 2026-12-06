@@ -3696,6 +3696,13 @@ Medir o barrel diria só "o pacote cresceu", que cresce com toda feature e não
 informa nada sobre o que **você** paga. O barrel continua tendo um teto, mas como
 teto explícito de entrada inteira — não como orçamento de consumidor.
 
+Esse teto é medido em **bytes minificados**, não em brotli. Sobre os ~630 kB do
+barrel, o brotli responde a uma letra trocada numa mensagem com centenas de bytes
+para cima ou para baixo, e um teto que oscila assim sobe em todo PR sem que código
+nenhum tenha entrado. Em bytes minificados, o teto só se move quando o código muda,
+e na exata medida da mudança. As fatias continuam em brotli, que é o que o seu app
+transfere.
+
 !!! tip "Import dinâmico é o outro lado da moeda"
 
     Rota que ninguém abriu não precisa estar no bundle inicial. O
@@ -8709,10 +8716,10 @@ export function CadastroEmEtapas() {
 | `defaultActiveIndex` | `number`                                      | `0`        | Índice inicial (não controlado).                             |
 | `onStepChange`       | `(index, step) => void`                       | —          | Chamado a cada troca de passo.                               |
 | `onComplete`         | `() => void \| Promise<void>`                 | —          | Chamado quando o último passo passa na validação.            |
-| `nextLabel`          | `string`                                      | `"Next"`   | Rótulo do botão de avanço.                                   |
-| `backLabel`          | `string`                                      | `"Back"`   | Rótulo do botão de voltar.                                   |
-| `finishLabel`        | `string`                                      | `"Finish"` | Rótulo no último passo.                                      |
-| `optionalLabel`      | `string`                                      | `"(optional)"` | Sufixo do passo opcional no indicador — troque para localizar.  |
+| `nextLabel`          | `string`                                      | `"Avançar"` | Rótulo do botão de avanço (`tempest.wizard.next`).          |
+| `backLabel`          | `string`                                      | `"Voltar"` | Rótulo do botão de voltar (`tempest.wizard.back`).           |
+| `finishLabel`        | `string`                                      | `"Concluir"` | Rótulo no último passo (`tempest.wizard.finish`).          |
+| `optionalLabel`      | `string`                                      | `"(opcional)"` | Sufixo do passo opcional no indicador (`tempest.wizard.optional`). |
 | `clickableSteps`     | `boolean`                                     | `false`    | Permite pular clicando no indicador.                         |
 | `renderActions`      | `(controls: WizardControls) => ReactNode`     | —          | Substitui a linha de botões padrão.                          |
 
@@ -9707,6 +9714,7 @@ const [date, setDate] = useState<Date>();
 | `minDate`       | `Date`                  | —       | Data mínima selecionável (inclusiva)              |
 | `maxDate`       | `Date`                  | —       | Data máxima selecionável (inclusiva)              |
 | `weekStartsOn`  | `0 \| 1`                | `0`     | Primeira coluna — `0` domingo, `1` segunda        |
+| `locale`        | `string` (BCP 47)       | o do `I18nProvider`, ou `"pt-BR"` | Língua dos nomes de dia e mês (via `Intl`) e dos botões de navegação |
 
 !!! tip "Teclado"
     Setas movem o foco por dia (←/→) ou por semana (↑/↓); Enter/Espaço seleciona o dia focado.
@@ -10418,6 +10426,23 @@ export function ResetPasswordScreen() {
 O token de redefinição fica fora dos campos: ele vem da URL, e o app o junta no
 `onSubmit`, onde também decide como fica um token expirado. `hints` vira uma lista
 acima do botão — o texto é seu, porque só o backend sabe as regras dele.
+
+## Em outro idioma
+
+Rótulos, botões, links e as mensagens do schema zod dos quatro presets são as chaves `tempest.auth.*` do [catálogo](../i18n.md#textos-padrao-dos-componentes): pt-BR sem provider, inglês com `I18nProvider locale="en"`, e qualquer outro idioma copiando as chaves. O zod grava a mensagem no schema quando ele é criado, então os schemas exportados (`loginSchema`, `signUpSchema`…) e as listas (`LOGIN_FIELDS`…) continuam em pt-BR; sem `schema`/`fields`, o preset monta os dele no idioma ativo. Para o schema num idioma fora de um formulário, use `createAuthSchemas`:
+
+```tsx
+import { createAuthSchemas } from "tempest-react-sdk";
+
+export const { login } = createAuthSchemas({
+    emailRequired: "Enter your email",
+    emailInvalid: "Enter a valid email",
+    passwordMin: "At least 8 characters",
+    nameRequired: "Enter your full name",
+    confirmPassword: "Confirm the new password",
+    passwordMismatch: "The passwords don't match",
+});
+```
 
 ## Destinos dos links
 
@@ -12296,7 +12321,7 @@ Com `persisted === false` e `onRequestPersist`, aparece o botão "Tornar armazen
 | `persisted`        | `boolean \| null`               | —       |
 | `warnAt`           | `number` (razão em `[0, 1]`)    | `0.8`   |
 | `onRequestPersist` | `() => unknown`                 | —       |
-| `labels`           | `Partial<StorageUsageLabels>`   | PT-BR   |
+| `labels`           | `Partial<StorageUsageLabels>`   | chaves `tempest.storage.*` (pt-BR sem provider) |
 
 `null` é "o navegador não informa": com `usage` ou `quota` `null` (ou `quota` `0`) a barra dá lugar a uma frase, em vez de uma barra vazia que leria 0%. `pendingBytes` omitido esconde a linha de pendências; `persisted` `null` não mostra aviso nem botão.
 
@@ -12336,7 +12361,7 @@ Fechado, ocupa uma linha no canto ("Desempenho 82% · CPU normal · checkout 410
 | `position`    | `"bottom-right" \| "bottom-left" \| "top-right" \| "top-left" \| "inline"` | `"bottom-right"` |
 | `maxReports`  | `number`                                                                 | `5`              |
 | `defaultOpen` | `boolean`                                                                | `false`          |
-| `labels`      | `Partial<PerfHudLabels>`                                                 | PT-BR            |
+| `labels`      | `Partial<PerfHudLabels>`                                                 | chaves `tempest.perfHud.*` (pt-BR sem provider) |
 
 Fonte que o navegador não expõe (bateria e pressão no Safari/Firefox) aparece como "indisponível neste navegador", nunca como zero; fonte suportada que ainda não respondeu aparece como "…". `"inline"` tira o `position: fixed`, para uma página de debug.
 
@@ -12973,6 +12998,11 @@ export function Ordenacao() {
 
 Select com busca + filtro. Keyboard nav (↑↓ Enter Esc).
 
+A busca padrão ignora maiúsculas **e acentos**: "sao" acha "São Paulo", "joao" acha
+"João" e "Pará" acha "Para de Minas" — a mesma regra do `Command`, do `DataTable` e do
+`useClientFilter`. Passe `filter` só quando o critério for outro (casar por `value`,
+por prefixo, por sinônimo).
+
 ```tsx
 import { useState } from "react";
 import { Combobox } from "tempest-react-sdk";
@@ -12992,9 +13022,6 @@ export function Cidade() {
             options={CIDADES}
             value={city}
             onChange={setCity}
-            filter={(option, query) =>
-                String(option.label).toLowerCase().includes(query.toLowerCase())
-            }
         />
     );
 }
@@ -13016,7 +13043,7 @@ export function Cidade() {
 
 **Quando usar:** várias opções entre muitas, com busca e chips removíveis. Para uma única opção use `Combobox`; para poucas opções booleanas use `Checkbox`.
 
-Multi-select filtrável com chips removíveis. Keyboard nav (↑↓ navega, Enter alterna, Esc fecha, Backspace com query vazia remove o último chip).
+Multi-select filtrável com chips removíveis. Keyboard nav (↑↓ navega, Enter alterna, Esc fecha, Backspace com query vazia remove o último chip). A busca padrão ignora maiúsculas e acentos, como a do `Combobox`: "sao" acha "São Paulo".
 
 ```tsx
 import { MultiSelect, type MultiSelectOption } from "tempest-react-sdk";
@@ -13044,7 +13071,7 @@ function Example() {
 | `error`        | `string`                                         | —                             |
 | `disabled`     | `boolean`                                         | `false`                       |
 | `maxItems`     | `number`                                          | —                             |
-| `filter`       | `(option, query) => boolean`                     | —                             |
+| `filter`       | `(option, query) => boolean`                     | busca sem caixa e sem acento  |
 | `emptyMessage` | `string`                                          | `"Nenhuma opção encontrada"`  |
 | `portal`       | `boolean` (lista em `document.body`)             | `true`                        |
 | `className`    | `string`                                         | —                             |
@@ -13227,6 +13254,7 @@ function Example() {
 | `minDate`        | `Date`                            | —                           |
 | `maxDate`        | `Date`                            | —                           |
 | `weekStartsOn`   | `0 \| 1`                          | `0`                         |
+| `locale`         | `string` (BCP 47)                 | o do `I18nProvider`, ou `"pt-BR"` |
 | `className`      | `string`                          | —                           |
 
 `DateRange` é `{ start: Date | null; end: Date | null }`.
@@ -13393,8 +13421,16 @@ Para um campo pronto com label, lista de arquivos e estilo de formulário, use
 `FileUpload`.
 
 Área drag-and-drop com input de arquivo escondido — clicável e focável por
-teclado. Filtra por `maxSize` antes de chamar `onDrop`; rejeitados vão em
-`onReject`.
+teclado. Filtra por `accept` e por `maxSize` antes de chamar `onDrop`; rejeitados vão em
+`onReject`, com o motivo de cada um.
+
+!!! info "`accept` vale para o drop e para o seletor"
+    O atributo `accept` do `<input>` é só uma dica para o seletor: o arrasto não
+    passa por ele, e a opção "Todos os arquivos" do seletor também não. Por isso o
+    `Dropzone` confere cada arquivo contra `accept` — com a mesma regra do
+    `FileUpload` (`.ext` pelo nome, `tipo/*` pelo prefixo do MIME, o resto pelo MIME
+    exato) — e um PDF solto numa área `accept="image/*"` vai para `onReject` com
+    motivo `"type"`, nunca para `onDrop`. O tipo é conferido antes do tamanho.
 
 ```tsx
 import { useState } from "react";
@@ -13409,7 +13445,11 @@ function Uploader() {
         multiple
         maxSize={5 * 1024 * 1024}
         onDrop={(accepted) => setFiles(accepted)}
-        onReject={(rejected) => alert(`${rejected.length} arquivo(s) acima de 5 MB`)}
+        onReject={(_rejected, reasons) => {
+          const wrongType = reasons.filter((r) => r.reason === "type").length;
+          const tooLarge = reasons.filter((r) => r.reason === "size").length;
+          alert(`${wrongType} fora do tipo, ${tooLarge} acima de 5 MB`);
+        }}
       >
         Arraste imagens aqui ou clique para selecionar
       </Dropzone>
@@ -13426,14 +13466,16 @@ function Uploader() {
 | Prop        | Tipo                       | Default |
 | ----------- | -------------------------- | ------- |
 | `onDrop`    | `(files: File[]) => void`  | —       |
-| `accept`    | `string`                   | —       |
+| `accept`    | `string` (conferido em todo arquivo) | —       |
 | `multiple`  | `boolean`                  | `true`  |
 | `capture`   | `boolean \| "user" \| "environment"` | — ([abre a câmera](#abrir-a-camera-do-celular-capture)) |
 | `maxSize`   | `number` (bytes)           | —       |
-| `onReject`  | `(files: File[]) => void`  | —       |
+| `onReject`  | `(files: File[], rejections: DropzoneRejection[]) => void` | —       |
 | `disabled`  | `boolean`                  | `false` |
 | `children`  | `ReactNode`                | prompt padrão |
 | `className` | `string`                   | —       |
+
+`DropzoneRejection` é `{ file: File; reason: "type" | "size" }`.
 
 **A11y**: `role="button"` + `tabIndex` (Enter/Espaço abrem o seletor); `aria-disabled` quando `disabled`.
 
@@ -13738,11 +13780,13 @@ export function AssinaturaDaEntrega({ entregaId }: { entregaId: string }) {
 | `penColor`      | `string`                    | cor computada | Cor do traço. O default segue `--tempest-text`.               |
 | `penWidth`      | `number`                    | `2`           | Espessura do traço.                                           |
 | `disabled`      | `boolean`                   | `false`       | Bloqueia o desenho e esmaece a superfície.                    |
-| `label`         | `string`                    | `"Signature"` | Nome acessível do canvas.                                     |
+| `label`         | `string`                    | `"Assinatura"` | Nome acessível do canvas (`tempest.signaturePad.label`).     |
 | `onBegin`       | `() => void`                | —             | Chamado no início de cada traço.                              |
 | `onEnd`         | `(dataUrl: string) => void` | —             | Chamado ao fim de cada traço, com a imagem atual.             |
 | `onEmptyChange` | `(isEmpty: boolean) => void`| —             | Chamado quando a vacuidade muda — ligue no botão de submit.    |
 | `showActions`   | `boolean`                   | `true`        | Renderiza os botões Desfazer/Limpar.                          |
+| `clearLabel`    | `string`                    | `"Limpar"`    | Botão limpar (`tempest.signaturePad.clear`).                  |
+| `undoLabel`     | `string`                    | `"Desfazer"`  | Botão desfazer (`tempest.signaturePad.undo`).                 |
 
 **Handle imperativo** (`ref`): `clear()`, `undo()`, `isEmpty()`, `toDataURL(type?, quality?)`, `toBlob(type?, quality?)`.
 
@@ -15227,7 +15271,22 @@ nome do landmark vem de `tempest.bottomNavigation.label` no catálogo do
 
 **Quando usar:** alternar entre painéis de conteúdo **dentro de uma mesma tela** (visão geral / detalhes / logs). Não use para navegar entre rotas.
 
-Tabs controlled/uncontrolled. Fade-edge mask em overflow horizontal. Variantes visuais via `variant` (`"underline"` default ou `"pill"`).
+Tabs controlled/uncontrolled. Variantes visuais via `variant` (`"underline"` default ou `"pill"`).
+
+Quando as abas não cabem (cinco abas em PT-BR num celular de 390 px), a lista rola
+por dentro e:
+
+- a aba ativa entra na área visível **na montagem** (deep link como `?tab=medicines`) e
+  **sempre que o id ativo muda**, inclusive por um `activeId` vindo de outra parte da
+  UI — só na horizontal: a página não rola;
+- um fade marca o lado que tem mais abas, e só ele. Lista que cabe não tem fade;
+- dentro de um pai flex ou grid, o `Tabs` encolhe até a largura do pai (`min-width: 0`)
+  em vez de esticar até a largura das abas e ser cortado por um ancestral.
+
+!!! tip "Teste em 390 px"
+    Na gallery (seção `navigation`, exemplo "Tabs com transbordo") a lista de cinco
+    abas passa 214 px da largura em 390 px: monta rolada até "Medicamentos" e volta
+    para "Animais" quando o botão troca o `activeId`.
 
 ```tsx
 import { useState } from "react";
@@ -15254,9 +15313,10 @@ export function Abas() {
 | -------------- | ----------------------- | ------- |
 | `items`        | `TabItem[]`             | —       |
 | `activeId`     | `string` (controlado)   | —       |
-| `defaultId`    | `string` (não-controlado) | —     |
-| `defaultValue` | `string` (uncontrolled) | —       |
-| `onChange`     | `(key: string) => void` | —       |
+| `defaultId`    | `string` (não-controlado) | primeiro item habilitado |
+| `onChange`     | `(id: string) => void`  | —       |
+| `variant`      | `"underline" \| "pill"` | `"underline"` |
+| `className`    | `string`                | —       |
 
 ## `Stepper`
 
@@ -15424,7 +15484,7 @@ export function Visao() {
 
 - Navbar: use `<nav>` (já incluso); marque ativos com `aria-current="page"`.
 - Sidebar/BottomNavigation: keyboard accessible — Tab cycle entre items.
-- Tabs: setas ←→ trocam tab quando focada.
+- Tabs: `role="tablist"`/`tab`/`tabpanel` com `aria-selected` e `aria-controls`; cada aba é um `<button>` na ordem do Tab. Setas ←→ **ainda não** trocam de aba.
 - Breadcrumbs: separador (`/`) é decorativo (aria-hidden).
 
 !!! warning "Marque o item ativo com `aria-current`"
@@ -25490,6 +25550,159 @@ As chaves, com o padrão em pt-BR / en:
 | `tempest.bottomSheet.handle` | Arrastar para fechar | Drag to close | `BottomSheet` |
 | `tempest.scheduler.grid` | Grade de horários | Time grid | `Scheduler` |
 | `tempest.scheduler.agenda` | Agenda | Schedule | `Scheduler` |
+| `tempest.auth.submit` | Enviar | Submit | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.divider` | ou | or | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.error` | Não foi possível concluir agora. Tente de novo. | We couldn't finish that now. Try again. | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.email` | E-mail | Email | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.emailPlaceholder` | voce@exemplo.com | you@example.com | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.password` | Senha | Password | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.name` | Nome | Name | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.forgotHelper` | Enviaremos um link para você criar uma nova senha. | We'll send you a link to create a new password. | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.newPassword` | Nova senha | New password | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.confirmPassword` | Confirme a nova senha | Confirm the new password | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.signIn` | Entrar | Sign in | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.signUp` | Cadastre-se | Sign up | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.createAccount` | Criar conta | Create account | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.resetPassword` | Redefinir senha | Reset password | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.sendLink` | Enviar link | Send link | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.forgotPassword` | Esqueceu a senha? | Forgot your password? | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.signUpPrompt` | Não tem uma conta? | Don't have an account? | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.signInPrompt` | Já tem uma conta? | Already have an account? | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.rememberedPrompt` | Lembrou a senha? | Remembered your password? | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.hints` | Requisitos da senha | Password requirements | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.back` | Voltar | Back | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.emailRequired` | Informe seu e-mail | Enter your email | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.emailInvalid` | Informe um e-mail válido | Enter a valid email | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.passwordMin` | A senha deve ter no mínimo 8 caracteres | The password must have at least 8 characters | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.nameRequired` | Informe seu nome completo | Enter your full name | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.passwordMismatch` | As senhas não coincidem | The passwords don't match | `AuthForm`, presets, `AuthPage` |
+| `tempest.avatarGroup.more` | Mais {count} | {count} more | `AvatarGroup` |
+| `tempest.calendar.previous` | Mês anterior | Previous month | `Calendar`, `DateRangePicker` |
+| `tempest.calendar.next` | Próximo mês | Next month | `Calendar`, `DateRangePicker` |
+| `tempest.carousel.previous` | Slide anterior | Previous slide | `Carousel` |
+| `tempest.carousel.next` | Próximo slide | Next slide | `Carousel` |
+| `tempest.carousel.slides` | Slides | Slides | `Carousel` |
+| `tempest.carousel.goTo` | Ir para o slide {index} | Go to slide {index} | `Carousel` |
+| `tempest.carousel.position` | {index} de {count} | {index} of {count} | `Carousel` |
+| `tempest.imageCropper.label` | Área de recorte | Crop area | `ImageCropper` |
+| `tempest.imageCropper.zoom` | Zoom | Zoom | `ImageCropper` |
+| `tempest.imageCropper.reset` | Centralizar | Center | `ImageCropper` |
+| `tempest.imageCropper.hint` | Arraste para reposicionar. Setas movem, {zoomIn} e {zoomOut} dão zoom, {reset} centraliza. | Drag to reposition. Arrows move, {zoomIn} and {zoomOut} zoom, {reset} centers. | `ImageCropper` |
+| `tempest.install.install` | Instalar | Install | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.installApp` | Instalar app | Install app | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.how` | Como instalar | How to install | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.title` | Instale o app | Install the app | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.dismiss` | Dispensar | Dismiss | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.ios` | Toque em {share} e escolha {addToHome}. | Tap {share} and choose {addToHome}. | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.share` | Compartilhar | Share | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.addToHome` | Adicionar à Tela de Início | Add to Home Screen | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.inAppBrowser` | O navegador deste app não instala aplicativos. | This app's browser cannot install apps. | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.openInChrome` | {link} para instalar. | {link} to install. | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.openInChromeLink` | Abra no Chrome | Open in Chrome | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.openInSafari` | Toque em {menu} e escolha {safari} (ou {browser}). Se não achar, copie o link e cole no Safari. | Tap {menu} and choose {safari} (or {browser}). If it isn't there, copy the link and paste it in Safari. | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.safari` | Abrir no Safari | Open in Safari | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.browser` | Abrir no navegador | Open in browser | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.manual` | Abra o menu do navegador ({menu}) e escolha {installApp}. | Open the browser menu ({menu}) and choose {installApp}. | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.manualChrome` | Se não houver essa opção, {link}. | If that option is missing, {link}. | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.manualChromeLink` | abra no Chrome | open in Chrome | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.copy` | Copiar link | Copy link | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.copied` | Link copiado | Link copied | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.copyManual` | Toque e segure o link para copiar. | Press and hold the link to copy it. | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.copyField` | Link da página | Page link | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.kanban.empty` | Nenhum card | No cards | `Kanban` |
+| `tempest.kanban.card` | Card do quadro — Espaço pega, setas movem, Espaço solta | Board card — Space picks up, arrows move, Space drops | `Kanban` |
+| `tempest.kanban.label` | Quadro | Board | `Kanban` |
+| `tempest.lightbox.previous` | Imagem anterior | Previous image | `Lightbox` |
+| `tempest.lightbox.next` | Próxima imagem | Next image | `Lightbox` |
+| `tempest.navigationRail.label` | Navegação lateral | Side navigation | `NavigationRail` |
+| `tempest.perfHud.title` | Desempenho | Performance | `PerfHud` |
+| `tempest.perfHud.battery` | Bateria | Battery | `PerfHud` |
+| `tempest.perfHud.charging` | carregando | charging | `PerfHud` |
+| `tempest.perfHud.discharging` | na bateria | on battery | `PerfHud` |
+| `tempest.perfHud.drain` | {rate} %/h | {rate} %/h | `PerfHud` |
+| `tempest.perfHud.drainPending` | medindo consumo… | measuring drain… | `PerfHud` |
+| `tempest.perfHud.cpu` | CPU | CPU | `PerfHud` |
+| `tempest.perfHud.nominal` | normal | nominal | `PerfHud` |
+| `tempest.perfHud.fair` | moderada | fair | `PerfHud` |
+| `tempest.perfHud.serious` | alta | serious | `PerfHud` |
+| `tempest.perfHud.critical` | crítica | critical | `PerfHud` |
+| `tempest.perfHud.lastInput` | Último toque | Last input | `PerfHud` |
+| `tempest.perfHud.inputDelay` | espera | delay | `PerfHud` |
+| `tempest.perfHud.processing` | handler | handler | `PerfHud` |
+| `tempest.perfHud.presentation` | pintura | paint | `PerfHud` |
+| `tempest.perfHud.interactions` | Interações | Interactions | `PerfHud` |
+| `tempest.perfHud.longFrames` | {duration} travado em {count} frame(s) longo(s) | {duration} blocked in {count} long frame(s) | `PerfHud` |
+| `tempest.perfHud.failed` | falhou | failed | `PerfHud` |
+| `tempest.perfHud.unavailable` | indisponível neste navegador | unavailable in this browser | `PerfHud` |
+| `tempest.perfHud.empty` | Nenhuma interação medida ainda. | No interaction measured yet. | `PerfHud` |
+| `tempest.pinInput.digit` | Dígito {index} | Digit {index} | `PinInput` |
+| `tempest.postInstall.title` | App instalado | App installed | `PostInstallPrompt` |
+| `tempest.postInstall.description` | Ele já está na tela inicial (ou na lista de apps) do seu dispositivo. Abra por lá para usar em tela cheia. | It is already on your device's home screen (or app list). Open it from there to use it full screen. | `PostInstallPrompt` |
+| `tempest.postInstall.close` | Fechar esta aba | Close this tab | `PostInstallPrompt` |
+| `tempest.postInstall.continue` | Continuar no navegador | Keep using the browser | `PostInstallPrompt` |
+| `tempest.postInstall.closeBlocked` | Este navegador não deixa a página fechar a própria aba: feche-a você e abra o app pelo ícone. | This browser does not let the page close its own tab: close it yourself and open the app from its icon. | `PostInstallPrompt` |
+| `tempest.rangeSlider.min` | Mínimo | Minimum | `RangeSlider` |
+| `tempest.rangeSlider.max` | Máximo | Maximum | `RangeSlider` |
+| `tempest.rangeSlider.namedMin` | {name} (mínimo) | {name} (minimum) | `RangeSlider` |
+| `tempest.rangeSlider.namedMax` | {name} (máximo) | {name} (maximum) | `RangeSlider` |
+| `tempest.rating.label` | Avaliação | Rating | `RatingStars` |
+| `tempest.rating.star_one` | {count} estrela | {count} star | `RatingStars` |
+| `tempest.rating.star_other` | {count} estrelas | {count} stars | `RatingStars` |
+| `tempest.refresh.label` | Atualizando | Refreshing | `RefreshIndicator` |
+| `tempest.scrollArea.label` | Área rolável | Scrollable area | `ScrollArea` |
+| `tempest.signaturePad.label` | Assinatura | Signature | `SignaturePad` |
+| `tempest.signaturePad.clear` | Limpar | Clear | `SignaturePad` |
+| `tempest.signaturePad.undo` | Desfazer | Undo | `SignaturePad` |
+| `tempest.sparkline.empty` | Sem dados | No data | `Sparkline` |
+| `tempest.sparkline.single` | Valor único: {value} | Single value: {value} | `Sparkline` |
+| `tempest.sparkline.summary` | {count} pontos, {direction}. Início {first}, fim {last}. Mínimo {min}, máximo {max}. | {count} points, {direction}. Start {first}, end {last}. Minimum {min}, maximum {max}. | `Sparkline` |
+| `tempest.sparkline.up` | subindo | rising | `Sparkline` |
+| `tempest.sparkline.down` | descendo | falling | `Sparkline` |
+| `tempest.sparkline.flat` | estável | flat | `Sparkline` |
+| `tempest.storage.title` | Armazenamento | Storage | `StorageUsage` |
+| `tempest.storage.used` | {usage} de {quota} usados | {usage} of {quota} used | `StorageUsage` |
+| `tempest.storage.pending` | {pending} pendentes de envio | {pending} waiting to upload | `StorageUsage` |
+| `tempest.storage.nothingPending` | Nada pendente de envio | Nothing waiting to upload | `StorageUsage` |
+| `tempest.storage.unsupported` | Este navegador não informa o uso de armazenamento. | This browser does not report storage usage. | `StorageUsage` |
+| `tempest.storage.overLimit` | Armazenamento quase cheio. Sincronize antes de registrar mais dados. | Storage is almost full. Sync before recording more data. | `StorageUsage` |
+| `tempest.storage.notPersisted` | O armazenamento não é permanente: o navegador pode apagar os dados ainda não enviados. | Storage is not persistent: the browser may delete data that was not uploaded yet. | `StorageUsage` |
+| `tempest.storage.persist` | Tornar armazenamento permanente | Make storage persistent | `StorageUsage` |
+| `tempest.timePicker.hours` | Horas | Hours | `TimePicker` |
+| `tempest.timePicker.minutes` | Minutos | Minutes | `TimePicker` |
+| `tempest.timePicker.period` | Período | Period | `TimePicker` |
+| `tempest.wizard.next` | Avançar | Next | `Wizard` |
+| `tempest.wizard.back` | Voltar | Back | `Wizard` |
+| `tempest.wizard.finish` | Concluir | Finish | `Wizard` |
+| `tempest.wizard.optional` | (opcional) | (optional) | `Wizard` |
+
+### Componentes que antes falavam inglês
+
+`Calendar`, `DateRangePicker`, `Carousel`, `Lightbox`, `SignaturePad`, `Wizard` e
+`AvatarGroup` nasciam em **inglês**, com ou sem provider. Desde o #878 eles seguem a
+mesma regra do resto do SDK: pt-BR sem provider, inglês com `en`/`en-*`, prop
+explícita sempre vence. Os nomes de dia e mês do `Calendar` e do `DateRangePicker`
+saem do `Intl` no locale ativo — ou da prop `locale` nova, uma tag BCP 47 —, então
+um terceiro idioma já vem certo sem catálogo nenhum:
+
+```tsx
+import { Calendar, I18nProvider } from "tempest-react-sdk";
+
+export function Agenda() {
+    return (
+        <I18nProvider locale="es" messages={{ es: {} }}>
+            <Calendar month={new Date(2026, 0, 1)} />
+        </I18nProvider>
+    );
+}
+```
+
+O título sai "enero de 2026"; sem o provider, "janeiro de 2026".
+
+!!! warning "Quem dependia do inglês sem provider"
+    Um app sem `I18nProvider` que mostrava esses sete componentes passa a vê-los em
+    pt-BR. Para manter o inglês, monte `<I18nProvider locale="en">` ou passe as
+    props de texto (`nextLabel`, `closeLabel`, `label`…) ou `locale="en"` no
+    `Calendar`/`DateRangePicker`.
 
 ### Componentes com prop `locale`
 
@@ -25502,15 +25715,38 @@ locale lê pt-BR. Sem provider nenhum, fica o padrão de antes — pt-BR, e ingl
 `CopyButton`, que sempre nasceu em inglês. O `Scheduler` recebe o locale do
 provider direto no `Intl` (`locale` dele é uma tag BCP 47).
 
-Esses componentes não leem chave `tempest.*` do catálogo: para um terceiro idioma,
-use as props de texto deles (`labels`, `strings` e afins).
+Para um terceiro idioma, dez deles leem o catálogo: cada frase **fixa** da tabela
+é a chave `tempest.<componente>.<nome>`, com o nome igual ao da prop de texto
+(`labels`, `strings`) do componente. Frase montada a partir de número ("Passo 2 de
+5", "3 filtros ativos") e as mensagens de erro de câmera/microfone continuam vindo
+da tabela embutida — essas ainda pedem a prop.
+
+| Prefixo | Componente | Chaves |
+| --- | --- | --- |
+| `tempest.filterPanel` | `FilterPanel` | `title`, `clear`, `apply` |
+| `tempest.filterBar` | `FilterBar` | `add`, `apply`, `cancel`, `clear`, `field`, `operator`, `value`, `from`, `to`, `yes`, `no`, `empty` (os nomes dos operadores ainda não) |
+| `tempest.transfer` | `Transfer` | `sourceTitle`, `targetTitle`, `search`, `toTarget`, `toSource`, `allToTarget`, `allToSource`, `empty`, `noMatches` |
+| `tempest.tour` | `Tour` | `next`, `back`, `finish`, `skip`, `close` |
+| `tempest.videoPlayer` | `VideoPlayer` | `play`, `pause`, `seek`, `mute`, `unmute`, `volume`, `rate`, `enterFullscreen`, `exitFullscreen` |
+| `tempest.audioPlayer` | `AudioPlayer` | `play`, `pause`, `seek` |
+| `tempest.audioRecorder` | `AudioRecorder` | `record`, `stop`, `pause`, `resume`, `retake`, `level`, `asking`, `denied`, `unsupported`, `idleHint`, `recording`, `paused`, `converting` |
+| `tempest.barcodeScanner` | `BarcodeScanner` | `viewport`, `scanning`, `paused`, `opening`, `hint`, `torchOn`, `torchOff`, `unsupported`, `retry` |
+| `tempest.copyButton` | `CopyButton` | `copy`, `copied` |
+| `tempest.markdown` | `Markdown` | `table` (nome da tabela rolável) |
 
 ```tsx
 import { FilterPanel, I18nProvider } from "tempest-react-sdk";
 
+const messages = {
+    es: {
+        "tempest.filterPanel.title": "Filtros",
+        "tempest.filterPanel.apply": "Aplicar",
+    },
+};
+
 export function Filtros({ onApply }: { onApply: () => void }) {
     return (
-        <I18nProvider locale="en" messages={{ en: {} }}>
+        <I18nProvider locale="es" messages={messages}>
             <FilterPanel onApply={onApply}>
                 <span>campos</span>
             </FilterPanel>
@@ -25519,22 +25755,20 @@ export function Filtros({ onApply }: { onApply: () => void }) {
 }
 ```
 
-O título sai "Filters" e o botão "Apply filters" sem `locale="en"` no `FilterPanel`;
-`locale="pt-BR"` explícito continua vencendo o provider.
+O botão sai "Aplicar"; chave que falta no catálogo cai na tabela embutida (pt-BR,
+porque `es` não é inglês). `locale="pt-BR"` ou `locale="en"` explícito pula o
+catálogo e usa a tabela do SDK naquele idioma.
 
 !!! note "Ainda fora do catálogo"
-    As telas de auth (`LoginForm`, `SignUpForm`, `ForgotPasswordForm`,
-    `ResetPasswordForm`, `AuthPage` e as mensagens do schema zod), os componentes de
-    instalação PWA (`InstallButton`, `InstallBanner`, `PostInstallPrompt`),
-    `StorageUsage`, `Kanban`, `TimePicker`, `RatingStars`, `RangeSlider`,
-    `PinInput`, `ScrollArea`, `NavigationRail`, `RefreshIndicator`, `ImageCropper`,
-    `Sparkline`, `PerfHud` e o "Todos"/"— Não definido —" do `Select` ainda têm o
-    texto padrão fixo em pt-BR — passe as props de texto deles. `Calendar`,
-    `DateRangePicker`, `Carousel`, `Lightbox`, `SignaturePad`, `Wizard` e
-    `AvatarGroup` têm o padrão fixo em **inglês**. A migração continua no #878.
-    As mensagens do [`useDescribeApiError`](./http.md) já passavam pelo
-    catálogo (`tempest.error.offline`, `tempest.error.validation`), mas sem tabela
-    em inglês.
+    `Chat`, `ChatComposer`, `AIChat`, `AIChatComposer`, `AIChatTurn` e `CodeBlock`
+    seguem o provider para escolher entre pt-BR e en, mas não leem chave
+    `tempest.*`: as frases deles são resolvidas dentro de subcomponentes e funções
+    puras (`chatStrings`, `typingLabel`, `dayLabel`) ou são todas montadas a partir
+    de valores. O "Todos"/"— Não definido —" do `Select` sai de funções puras
+    (`withAllOption`, `withEmptyOption`) e continua em pt-BR — passe o rótulo. A
+    continuação está no #878. As mensagens do [`useDescribeApiError`](./http.md)
+    já passavam pelo catálogo (`tempest.error.offline`, `tempest.error.validation`),
+    mas sem tabela em inglês.
 
 ## Plurais
 
@@ -30500,15 +30734,31 @@ registerServiceWorker({
   url: "/sw.js",
   onUpdate: (waiting) => {
     if (confirm("Nova versão disponível. Recarregar?")) {
+      navigator.serviceWorker.addEventListener("controllerchange", () => window.location.reload(), {
+        once: true,
+      });
       skipWaiting(waiting);
-      window.location.reload();
     }
   },
 });
 ```
 
+O reload vai no `controllerchange`, não logo depois do `skipWaiting`: o `skipWaiting` só **envia uma mensagem** ao worker em espera. Recarregar antes de ele assumir é uma corrida — se a navegação sai antes de o worker processar a mensagem, a página volta controlada pelo worker antigo e mostra o mesmo build. Em React, `useServiceWorkerUpdate().applyUpdate` já faz isso por você (veja [PWA](./pwa.md#1-registrar-o-service-worker-e-atualizar-com-consentimento)).
+
 !!! tip "Atualização automática (sem `vite-plugin-pwa`)"
-    Se você prefere que cada deploy chegue sozinho ao usuário — sem prompt de "recarregar?" — ligue `autoUpdate`. O helper passa a chamar `registration.update()` num intervalo (`updateIntervalMs`, padrão 1h) e recarrega a página assim que um novo worker assume o controle (`controllerchange`), com guarda contra loop de reload. É o comportamento auto-update do `vite-plugin-pwa`, mas implementado direto sobre `navigator.serviceWorker`, sem depender dele:
+    Ligue `autoUpdate` para o helper chamar `registration.update()` num intervalo (`updateIntervalMs`, padrão 1h) e recarregar a página assim que um novo worker assume o controle (`controllerchange`), com guarda contra loop de reload. É o comportamento auto-update do `vite-plugin-pwa`, implementado direto sobre `navigator.serviceWorker`.
+
+    O `autoUpdate` **não ativa** o worker novo: ele recarrega quando o worker assume. Quem decide quando o worker assume é o próprio worker (`self.skipWaiting()`) ou o `activateWaiting`:
+
+    | Worker (`installPrecache`) | `autoUpdate` | `activateWaiting` | O que acontece no deploy |
+    | -- | -- | -- | -- |
+    | `skipWaiting: true` (padrão) | ligado | — | ativa sozinho, a página recarrega no `controllerchange` |
+    | `skipWaiting: true` (padrão) | desligado | — | ativa sozinho; a página segue com o JS antigo até a próxima navegação |
+    | `skipWaiting: false` | ligado | omitido | **fica em `waiting`** até toda janela do app fechar — num PWA instalado, pode ser nunca |
+    | `skipWaiting: false` | ligado | `() => boolean` | ativa quando a função disser `true`, e a página recarrega |
+    | `skipWaiting: false` | desligado | — | `onUpdate` avisa; o app pergunta e chama `skipWaiting` (exemplo acima) |
+
+    A linha do meio foi medida no Chromium 159 (05/12/2026, poll de 1 s): depois de 5 polls o worker novo seguia `installed` e a página no worker antigo.
 
     ```ts
     import { registerServiceWorker } from "tempest-react-sdk";
@@ -30517,9 +30767,11 @@ registerServiceWorker({
       url: "/sw.js",
       autoUpdate: true, // poll + reload no controllerchange
       updateIntervalMs: 60 * 60 * 1000, // 1h (padrão)
-      reloadOnActivate: true, // padrão; use `false` para só fazer o poll
+      activateWaiting: () => document.visibilityState === "hidden",
     });
     ```
+
+    O `activateWaiting` é consultado quando o worker é encontrado em espera, depois de cada poll e a cada mudança de visibilidade da página, até responder `true`; exceção conta como `false`. Com a resposta acima, o deploy entra quando a pessoa troca de aba ou minimiza o app — nunca no meio de um formulário na tela. O worker precisa tratar a mensagem `SKIP_WAITING` (`installSkipWaitingListener` ou `installPushHandler`).
 
     Deixe `reloadOnActivate: false` quando quiser continuar o poll mas controlar o reload você mesmo (ex.: exibir um toast antes).
 
@@ -31265,6 +31517,11 @@ Quando um worker novo termina de instalar, `updateAvailable` vira `true`; `apply
 !!! tip "Deixe `autoUpdate` desligado aqui"
     `useServiceWorkerUpdate` existe para dar a decisão de recarregar ao usuário. Se você quer recarga silenciosa, use `registerServiceWorker({ url, autoUpdate: true })` direto, sem o hook.
 
+    O `autoUpdate` recarrega quando o worker novo **assume**, e não o ativa. Com `installPrecache({ skipWaiting: false })` o worker fica em `waiting` até toda janela fechar — passe `activateWaiting` para dizer quando ele pode assumir. A matriz completa está em [Web Push → Registrar o SW](./push.md#registrar-o-sw).
+
+!!! note "O worker que instalou antes de a página registrar"
+    Além do `waiting` lido no registro e do `updatefound`, `registerServiceWorker` acompanha o worker que ainda está `installing` quando o `register()` resolve, e relê `registration.waiting` depois de cada poll do `autoUpdate`. No Chromium 159 essa janela não abriu: o `register()` entra na fila atrás da atualização em curso e só resolve com o worker já em `waiting` (medido com instalação de 3 s e `register()` atrasado de 0 a 3,5 s, 05/12/2026). As duas leituras não dependem disso, e o hook herda as duas.
+
 ## 2. Precache + cache runtime + navigation preload
 
 Dentro do seu `sw.ts`, registre as rotas específicas **antes** do precache (para vencerem o catch-all):
@@ -31352,6 +31609,8 @@ A revalidação que continua depois da resposta — o refresh do `stale-while-re
 ## 3. Background sync + periodic sync
 
 `installBackgroundSync` enfileira mutações (`POST`/`PUT`/`PATCH`/`DELETE`) que falham offline e as reenvia quando a rede volta — via Background Sync API, com fallback oportunista para navegadores sem ela (Safari).
+
+Upload tus (toda requisição com `Tus-Resumable`, como as do `createResumableUpload`) **nunca** entra na fila, com ou sem `match`: o cliente de upload retoma sozinho, relendo o offset com `HEAD`. Até a 0.101.0, um chunk de 5 MiB que falhava as 5 tentativas offline deixava 6 entradas e 26 214 400 bytes no IndexedDB, e o replay dava `409` em cada `PATCH` e abria um segundo upload com o `POST`.
 
 ```ts
 import { installBackgroundSync } from "tempest-react-sdk/sw";
@@ -42914,6 +43173,8 @@ O preço é que token **gira**. O carimbo é refeito a cada gravação do regist
 
 Com um getter qualquer, o handle não distingue um refresh de um login de outra conta — os dois são só um token novo. Por isso o `abort()` encerra também a exceção do registro próprio: um `start()`/`resume()` depois dele se comporta como um handle novo, que só retoma o registro se o dono atual o carimbou e, senão, cria outro upload com `Idempotency-Key` nova. Até a 0.82.0, o `resume()` depois do `abort()` que esta página manda chamar no `onSessionEnd` continuava "o próprio upload" com o token de quem estivesse logado — o de B, na URL de A, com a `Idempotency-Key` de A (#561). Sem `abort()`, a linha acima continua valendo: troque o getter por `auth.getToken` ou passe `getPrincipal`.
 
+O que a troca não leva mais é o **registro** de B. Desde a **0.102.0**, o run só regrava e só apaga (ao terminar) o registro que ainda carrega a **própria** `Idempotency-Key` (#782). Até a 0.101.0, depois que o upload de B do mesmo arquivo gravava o registro dele, o próximo chunk de A punha a URL de A de volta sob a chave, carimbada com o token de **B** — e o próximo handle de B adotava o upload de A —, e o fim do upload de A apagava o registro de B. Um registro que não é do run (ou que alguém esqueceu) deixa de ser escrito: o upload segue, só não grava mais ponto de retomada. Num `storage` próprio, `get` precisa devolver o que o `set` gravou.
+
 #### `getToken: auth.getToken` — o registro é da sessão
 
 Quando o `getToken` é o **próprio** getter que o `createTempestAuth` devolveu, o upload lê dele a sessão do preset ([`auth.sessionKey()`](./auth.md#a-sessao-como-chave-authsessionkey)) e a usa como `getPrincipal`. A sessão não gira no refresh, então o reload depois de uma rotação retoma; e ela muda no `login()` de outra conta, então o run para antes de o token novo chegar à URL do upload anterior:
@@ -48358,7 +48619,7 @@ O que ele lê, e o que ele **não** manda:
     A versão das Client Hints (`platformVersion`) passa pela mesma regra: só número com ponto
     (`14.0.0`, `15.0.0`, `14.2.1`). A auditoria run-16 viu `"14 user=alice"` virar
     `os_version: "Android 14 user=alice"`; desde o #657 uma versão sem esse formato é ignorada, e
-    fica a do user agent. Desde o #684 o formato é o das versões reais: até três grupos de até três dígitos, sem zero à esquerda (`10.15.7`, `0.3.0`) — `12345` ou `1.2.3.4` também ficam de fora.
+    fica a do user agent. Desde o #684 o formato é o das versões reais: até três grupos de até três dígitos, sem zero à esquerda (`10.15.7`, `0.3.0`) — `12345` ou `1.2.3.4` também ficam de fora. Desde o #782 a versão lida do próprio user agent (`Android 14;`, `OS 17_2_1`, `Version/17.2` do iPad em modo desktop) passa pelo mesmo formato; a que não passa vira a família sem versão (`"Android"`, `"iOS"`).
 
 !!! check "`device_id` não denuncia relato anônimo"
     O id do aparelho sobrevive ao logout. Se fosse junto num relato anônimo — antes do login, depois

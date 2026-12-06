@@ -18,6 +18,9 @@ import {
     useState,
 } from "react";
 
+import { IMAGE_CROPPER_MESSAGES } from "@/i18n/messages/image-cropper";
+import { richText } from "@/i18n/rich-text";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 
 import {
@@ -65,7 +68,7 @@ export interface ImageCropperProps extends Omit<HTMLAttributes<HTMLDivElement>, 
     shape?: "rect" | "circle";
     /** Called whenever the crop changes, e.g. to enable a submit button. */
     onCropChange?: (state: { zoom: number; offset: Offset }) => void;
-    /** Accessible name for the crop area. */
+    /** Accessible name for the crop area. Default `tempest.imageCropper.label`. */
     label?: string;
     ref?: React.Ref<ImageCropperHandle>;
 }
@@ -106,7 +109,7 @@ export function ImageCropper({
     outputQuality = 0.92,
     shape = "rect",
     onCropChange,
-    label = "Área de recorte",
+    label: labelProp,
     className,
     ref,
     ...rest
@@ -119,6 +122,8 @@ export function ImageCropper({
      * description would silently never associate with the frame.
      */
     const hintId = `${useId()}-hint`;
+    const text = useTempestText(IMAGE_CROPPER_MESSAGES);
+    const label = labelProp ?? text.t("tempest.imageCropper.label");
 
     const frameRef = useRef<HTMLDivElement>(null);
     const imageRef = useRef<HTMLImageElement | null>(null);
@@ -381,17 +386,20 @@ export function ImageCropper({
                     step={0.01}
                     value={zoom}
                     onChange={(event) => applyZoom(Number(event.target.value))}
-                    aria-label="Zoom"
+                    aria-label={text.t("tempest.imageCropper.zoom")}
                     disabled={!natural}
                 />
                 <button type="button" className={styles.reset} onClick={reset} disabled={!natural}>
-                    Centralizar
+                    {text.t("tempest.imageCropper.reset")}
                 </button>
             </div>
 
             <p id={hintId} className={styles.hint}>
-                Arraste para reposicionar. Setas movem, <kbd>+</kbd> e <kbd>−</kbd> dão zoom,{" "}
-                <kbd>0</kbd> centraliza.
+                {richText(text.t("tempest.imageCropper.hint"), {
+                    zoomIn: <kbd>+</kbd>,
+                    zoomOut: <kbd>−</kbd>,
+                    reset: <kbd>0</kbd>,
+                })}
             </p>
         </div>
     );

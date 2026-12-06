@@ -13,7 +13,7 @@ import type { BarcodeDetectorLike, BarcodeFormat, BarcodeScanResult } from "@/ca
 import { cn } from "@/utils/cn";
 
 import styles from "./BarcodeScanner.module.css";
-import { useTempestLocale } from "@/i18n/use-tempest-text";
+import { useTempestStrings } from "@/i18n/use-tempest-text";
 
 /** DOM attributes this component redefines. */
 type OverriddenDomProps = "children" | "onError";
@@ -135,8 +135,7 @@ export function BarcodeScanner({
     className,
     ...rest
 }: BarcodeScannerProps) {
-    const locale = useTempestLocale(localeProp);
-    const strings = STRINGS[locale];
+    const { strings } = useTempestStrings(localeProp, STRINGS, "tempest.barcodeScanner");
     const {
         videoRef,
         status,

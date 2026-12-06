@@ -12,7 +12,7 @@ import { Button } from "../Button";
 import { Card } from "../Card";
 import { Grid, type ResponsiveValue } from "../Layout";
 import styles from "./FilterPanel.module.css";
-import { useTempestLocale } from "@/i18n/use-tempest-text";
+import { useTempestStrings } from "@/i18n/use-tempest-text";
 
 /** Labels the panel writes itself. */
 export interface FilterPanelLabels {
@@ -125,9 +125,9 @@ export function FilterPanel({
     style,
     ...props
 }: FilterPanelProps) {
-    const locale = useTempestLocale(localeProp);
+    const { strings } = useTempestStrings(localeProp, LABELS, "tempest.filterPanel");
     const formId = useId();
-    const text: FilterPanelLabels = { ...LABELS[locale], ...labels };
+    const text: FilterPanelLabels = { ...strings, ...labels };
     const heading = title ?? text.title;
 
     const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {

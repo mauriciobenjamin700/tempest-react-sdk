@@ -335,7 +335,7 @@ function CPFField() {
 - `validateCPF` / `validateCNPJ` rodam o **algoritmo de dígito verificador** completo e rejeitam sequências repetidas — são funções puras reaproveitáveis no client e no servidor.
 - Os inputs mascarados são **controlados** e chamam `onChange(string)` (não um evento); `MoneyInput` trabalha em **centavos inteiros**.
 - `unmask` tira a máscara antes de enviar pro backend.
-- `useViaCEP` resolve `null` em qualquer falha (formato inválido ou CEP inexistente) — sempre cheque o retorno; dispare no `onBlur`.
+- `useViaCEP` resolve `null` em qualquer falha (formato inválido ou CEP inexistente) — sempre cheque o retorno; dispare no `onBlur`. O `error` segue o `I18nProvider` (chaves `tempest.viaCep.*`, pt-BR sem provider) e `useViaCEP({ messages })` troca a frase por código — veja [Mensagens de erro dos hooks](./i18n.md#mensagens-de-erro-dos-hooks).
 - Plugue os validadores no zod via `.refine()` e ligue os inputs com `<Controller>` ou `<FormField>`.
 
 ## Veja também

@@ -5,9 +5,12 @@
  * continuous-mode restart loop, and its length is mostly the vendor quirks the
  * docstring warns about.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useStableCallback } from "@/hooks/use-stable-callback";
+import { useOptionalI18n } from "@/i18n/i18n-context";
+import { SPEECH_RECOGNITION_MESSAGES } from "@/i18n/messages/speech-recognition";
+import { useTempestText } from "@/i18n/use-tempest-text";
 
 /** One reading of what was heard. */
 export interface SpeechAlternativeLike {
@@ -74,7 +77,11 @@ export type SpeechErrorKind =
     | "language-not-supported"
     | "unknown";
 
-/** A classified speech error with a human-readable, English message. */
+/**
+ * A classified speech error with a human-readable message: the one
+ * {@link UseSpeechRecognitionOptions.messages} supplies for its `kind`, else the
+ * active `I18nProvider`'s, else English.
+ */
 export interface SpeechError {
     kind: SpeechErrorKind;
     message: string;
@@ -106,6 +113,18 @@ export interface UseSpeechRecognitionOptions {
     onEnd?: () => void;
     /** Build the recogniser yourself — another engine, or a stub in a test. */
     factory?: () => SpeechRecognitionLike;
+    /**
+     * The text of `error.message` for each error kind, replacing the SDK's sentence
+     * and the engine's own text. Kinds left out keep the default (#888): under an
+     * `I18nProvider` the app's catalog (`tempest.speechRecognition.<kind>`) and then
+     * the built-in table — English for `en`/`en-*`, pt-BR otherwise, with the
+     * engine's text kept only for `unknown`; with no provider, the engine's text or
+     * the English sentence, as before.
+     *
+     * Applied when the error is read, so switching locale re-labels an error already
+     * on screen; `onError` gets the sentence of the moment it fired.
+     */
+    messages?: Partial<Record<SpeechErrorKind, string>>;
 }
 
 /** Value returned by {@link useSpeechRecognition}. */
@@ -130,17 +149,11 @@ export interface UseSpeechRecognitionResult {
     reset: () => void;
 }
 
-/** English messages for the `error` codes the spec defines. */
-const MESSAGES: Record<SpeechErrorKind, string> = {
-    unsupported: "Speech recognition is not supported in this browser.",
-    "not-allowed": "Microphone permission denied. Enable access in your browser settings.",
-    "no-speech": "No speech was detected.",
-    "audio-capture": "No microphone available on this device.",
-    network: "The recognition service could not be reached.",
-    aborted: "Recognition was cancelled.",
-    "language-not-supported": "The recognition service does not support this language.",
-    unknown: "Unexpected error during speech recognition.",
-};
+/** A failure as caught: its kind and whatever text the engine attached (often none). */
+interface CaughtSpeechError {
+    kind: SpeechErrorKind;
+    raw: string;
+}
 
 /**
  * Map a spec `error` code to a kind an app can branch on.
@@ -235,13 +248,16 @@ export function useSpeechRecognition(
         onError,
         onEnd,
         factory,
+        messages,
     } = options;
+    const i18n = useOptionalI18n();
+    const text = useTempestText(SPEECH_RECOGNITION_MESSAGES);
 
     const [supported] = useState(() => factory !== undefined || isSpeechRecognitionSupported());
     const [listening, setListening] = useState(false);
     const [transcript, setTranscript] = useState("");
     const [interim, setInterim] = useState("");
-    const [error, setError] = useState<SpeechError | null>(null);
+    const [caught, setCaught] = useState<CaughtSpeechError | null>(null);
 
     const sessionRef = useRef<SpeechRecognitionLike | null>(null);
 
@@ -250,9 +266,28 @@ export function useSpeechRecognition(
     );
     const emitFinal = useStableCallback((text: string) => onFinal?.(text));
     const emitEnd = useStableCallback(() => onEnd?.());
-    const emitError = useStableCallback((failure: SpeechError) => {
-        setError(failure);
-        onError?.(failure);
+    /**
+     * The sentence for a failure, in the order {@link UseSpeechRecognitionOptions.messages}
+     * documents. With no provider it is the engine's text or the English table —
+     * what the hook printed before #888.
+     */
+    const describe = useCallback(
+        ({ kind, raw }: CaughtSpeechError): SpeechError => {
+            const key = `tempest.speechRecognition.${kind}` as const;
+            const override = messages?.[kind];
+            if (override !== undefined) return { kind, message: override };
+            if (!i18n) return { kind, message: raw || SPEECH_RECOGNITION_MESSAGES.en[key] };
+            return { kind, message: kind === "unknown" && raw ? raw : text.t(key) };
+        },
+        [messages, i18n, text],
+    );
+    const error = useMemo<SpeechError | null>(
+        () => (caught ? describe(caught) : null),
+        [caught, describe],
+    );
+    const emitError = useStableCallback((failure: CaughtSpeechError) => {
+        setCaught(failure);
+        onError?.(describe(failure));
     });
 
     const teardown = useCallback((): void => {
@@ -275,7 +310,7 @@ export function useSpeechRecognition(
             });
         const session = build();
         if (!session) {
-            emitError({ kind: "unsupported", message: MESSAGES.unsupported });
+            emitError({ kind: "unsupported", raw: "" });
             return;
         }
 
@@ -312,7 +347,7 @@ export function useSpeechRecognition(
 
         session.onerror = (event: SpeechRecognitionErrorEventLike): void => {
             const kind = classifySpeechError(event.error);
-            emitError({ kind, message: event.message || MESSAGES[kind] });
+            emitError({ kind, raw: event.message ?? "" });
         };
 
         session.onend = (): void => {
@@ -324,16 +359,13 @@ export function useSpeechRecognition(
 
         session.onstart = (): void => setListening(true);
 
-        setError(null);
+        setCaught(null);
         try {
             session.start();
         } catch (failure) {
             // Chromium throws `InvalidStateError` when a session is already running in
             // another component. Reporting it beats leaving a dead handle behind.
-            emitError({
-                kind: "unknown",
-                message: failure instanceof Error ? failure.message : MESSAGES.unknown,
-            });
+            emitError({ kind: "unknown", raw: failure instanceof Error ? failure.message : "" });
             return;
         }
         sessionRef.current = session;
@@ -362,7 +394,7 @@ export function useSpeechRecognition(
     const reset = useCallback((): void => {
         setTranscript("");
         setInterim("");
-        setError(null);
+        setCaught(null);
     }, []);
 
     /**

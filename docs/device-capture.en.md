@@ -398,7 +398,11 @@ Three states decide whether this feels right, and two of them are easy to miss:
 
 ### Messages in the app's language: `messages`
 
-`error.message` is **English** by default. To show the error in another language without
+`error.message` is **English** with no `I18nProvider`; under a provider it follows the
+active language, and your catalog replaces it under `tempest.screen.<kind>`
+(`tempest.camera.*` for `useCameraStream`, `tempest.speechRecognition.*` for
+`useSpeechRecognition`) — see [Hook error messages](./i18n.md#hook-error-messages).
+To show the error in another language without
 wrapping the hook, pass `messages` — one text per `kind`, the same contract as
 `useMicrophone` and `useCameraStream`:
 

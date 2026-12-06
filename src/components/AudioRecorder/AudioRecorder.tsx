@@ -108,7 +108,14 @@ const STRINGS = {
         recording: "Recording",
         paused: "Paused",
         converting: "Converting…",
-        microphone: undefined,
+        microphone: {
+            unsupported: "Microphone capture is not supported in this browser.",
+            insecure: "Microphone access requires a secure (HTTPS) connection.",
+            "permission-denied":
+                "Microphone permission denied. Enable access in your browser settings.",
+            "not-found": "No microphone available on this device.",
+            "in-use": "The microphone is in use by another app. Close it and try again.",
+        },
     },
 } as const;
 

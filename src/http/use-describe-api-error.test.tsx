@@ -38,9 +38,25 @@ describe("useDescribeApiError", () => {
         expect(result.current(VALIDATION, "fallback")).toBe("Check the highlighted fields.");
     });
 
-    it("falls back to pt-BR when the catalog never defined the validation key", () => {
+    /**
+     * Inverted in #888. Before it, a miss under an `en` provider fell back to the
+     * pt-BR default, because `tempest.error.*` was not in `TEMPEST_MESSAGES` and
+     * the hook had no English table: an English app showed pt-BR on every failed
+     * form. The rule is now the components' one — English for `en`/`en-*`, pt-BR
+     * for any other locale.
+     */
+    it("falls back to the English table when an en catalog never defined the validation key", () => {
         const { result } = renderHook(() => useDescribeApiError(), {
             wrapper: withCatalog({ en: { "some.other.key": "nope" } }),
+        });
+        expect(result.current(VALIDATION, "fallback")).toBe(
+            "Check the highlighted fields and try again.",
+        );
+    });
+
+    it("falls back to pt-BR when a non-English catalog never defined the validation key", () => {
+        const { result } = renderHook(() => useDescribeApiError(), {
+            wrapper: withCatalog({ es: { "some.other.key": "nope" } }, "es"),
         });
         expect(result.current(VALIDATION, "fallback")).toBe(DEFAULT_API_ERROR_STRINGS.validation);
     });
@@ -54,11 +70,15 @@ describe("useDescribeApiError", () => {
         expect(result.current(OFFLINE, "fallback")).toBe("You appear to be offline.");
     });
 
-    it("falls back to the default instead of printing the raw key", () => {
+    /** Inverted in #888 for the same reason as the validation miss above. */
+    it("falls back to the built-in sentence of the locale instead of printing the raw key", () => {
         const { result } = renderHook(() => useDescribeApiError(), {
             wrapper: withCatalog({ en: { "other.key": "x" } }),
         });
-        expect(result.current(OFFLINE, "fallback")).toBe(DEFAULT_API_ERROR_STRINGS.offline);
+        expect(result.current(OFFLINE, "fallback")).toBe(
+            "Can't reach the server. Check your connection and try again.",
+        );
+        expect(result.current(OFFLINE, "fallback")).not.toBe("tempest.error.offline");
     });
 
     it("runs the same funnel as the pure function for everything else", () => {

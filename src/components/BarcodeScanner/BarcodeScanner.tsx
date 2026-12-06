@@ -86,7 +86,14 @@ const STRINGS = {
         torchOff: "Turn torch on",
         unsupported: "This browser cannot decode barcodes.",
         retry: "Try again",
-        camera: undefined,
+        camera: {
+            unsupported: "Camera capture is not supported in this browser.",
+            insecure: "Camera access requires a secure (HTTPS) connection.",
+            "permission-denied":
+                "Camera permission denied. Enable access in your browser settings.",
+            "no-camera": "No camera available on this device.",
+            "in-use": "The camera is in use by another app. Close it and try again.",
+        },
     },
 } as const;
 

@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { VIACEP_MESSAGES } from "@/i18n/messages/viacep";
+import { useTempestText } from "@/i18n/use-tempest-text";
+
 export interface ViaCEPResult {
     cep: string;
     logradouro: string;
@@ -40,12 +43,24 @@ export interface UseViaCEPResult {
     reset: () => void;
 }
 
-/** User-facing message for each {@link ViaCEPErrorCode}. */
-const VIACEP_ERROR_MESSAGES: Readonly<Record<ViaCEPErrorCode, string>> = {
-    invalid: "CEP inválido.",
-    "not-found": "CEP não encontrado.",
-    unavailable: "Serviço de CEP indisponível. Tente novamente.",
-};
+/** Options for {@link useViaCEP}. */
+export interface UseViaCEPOptions {
+    /**
+     * The text of `error` for each {@link ViaCEPErrorCode}, replacing the SDK's
+     * sentence. Codes left out keep it.
+     *
+     * Wins over the app's catalog. Read when `error` is read, so a change re-labels
+     * an error already on screen without a new lookup.
+     */
+    messages?: Partial<Record<ViaCEPErrorCode, string>>;
+}
+
+/** Catalog key of each {@link ViaCEPErrorCode}, under `tempest.viaCep.*`. */
+const VIACEP_ERROR_KEYS = {
+    invalid: "tempest.viaCep.invalid",
+    "not-found": "tempest.viaCep.notFound",
+    unavailable: "tempest.viaCep.unavailable",
+} as const satisfies Record<ViaCEPErrorCode, keyof (typeof VIACEP_MESSAGES)["pt-BR"]>;
 
 /**
  * React hook for the public ViaCEP service (`viacep.com.br`). No backend
@@ -57,12 +72,22 @@ const VIACEP_ERROR_MESSAGES: Readonly<Record<ViaCEPErrorCode, string>> = {
  * user already corrected cannot overwrite the newer one (#849). `reset()` and
  * unmount abort the request in flight the same way.
  *
- * `error` is always one of three fixed Portuguese messages. A non-2xx response
- * or a body that is not JSON is `"unavailable"` instead of the raw
- * `JSON.parse` message, which used to surface as
+ * `error` is always one of three fixed sentences, never a parser message. A
+ * non-2xx response or a body that is not JSON is `"unavailable"` instead of the
+ * raw `JSON.parse` message, which used to surface as
  * `Unexpected token '<', "<html>502 "... is not valid JSON` (#848).
+ *
+ * The sentence follows the active `I18nProvider` (#888): the app's catalog under
+ * `tempest.viaCep.*`, then English for `en`/`en-*` and pt-BR for any other
+ * locale. With no provider it is pt-BR, as it always was. `options.messages`
+ * wins over both.
+ *
+ * @param options - See {@link UseViaCEPOptions}.
+ * @returns The lookup state and its `lookup`/`reset` controls.
  */
-export function useViaCEP(): UseViaCEPResult {
+export function useViaCEP(options: UseViaCEPOptions = {}): UseViaCEPResult {
+    const { messages } = options;
+    const text = useTempestText(VIACEP_MESSAGES);
     const [loading, setLoading] = useState<boolean>(false);
     const [errorCode, setErrorCode] = useState<ViaCEPErrorCode | null>(null);
     const [data, setData] = useState<ViaCEPResult | null>(null);
@@ -126,7 +151,7 @@ export function useViaCEP(): UseViaCEPResult {
 
     return {
         loading,
-        error: errorCode ? VIACEP_ERROR_MESSAGES[errorCode] : null,
+        error: errorCode ? (messages?.[errorCode] ?? text.t(VIACEP_ERROR_KEYS[errorCode])) : null,
         errorCode,
         data,
         lookup,

@@ -12,6 +12,8 @@ import {
     type MediaAccessError,
     type MediaAccessErrorKind,
 } from "@/audio/media-access";
+import { SCREEN_MESSAGES } from "@/i18n/messages/media-access";
+import { useMediaErrorMessage } from "@/audio/use-media-error-message";
 import { useStableCallback } from "@/hooks/use-stable-callback";
 
 /** Lifecycle of a screen share. */
@@ -82,8 +84,10 @@ export interface UseScreenCaptureOptions {
      */
     onCancelled?: (reason: unknown) => void;
     /**
-     * The text of `error.message` for each error kind, replacing the built-in English
-     * sentence — the hook's i18n. Kinds left out keep the English default.
+     * The text of `error.message` for each error kind, replacing the SDK's sentence.
+     * Kinds left out keep it: under an `I18nProvider` the app's catalog
+     * (`tempest.screen.<kind>`) and then the built-in table — English for
+     * `en`/`en-*`, pt-BR otherwise; with no provider, the classifier's English (#888).
      *
      * Applied when the error is read, not when it is caught, so switching locale while
      * the error is on screen re-labels it without opening the picker again; the `kind`
@@ -114,7 +118,7 @@ export interface UseScreenCaptureResult {
     stream: MediaStream | null;
     /**
      * Classified error, or `null`. A cancelled picker leaves this `null`. Its `message`
-     * is English unless {@link UseScreenCaptureOptions.messages} covers its `kind`.
+     * follows {@link UseScreenCaptureOptions.messages}, then the active `I18nProvider`.
      */
     error: MediaAccessError | null;
     /** What the user actually picked, when the browser reports it. */
@@ -173,7 +177,8 @@ function isCancellation(err: unknown): boolean {
  * built on it (`useVideoRecorder`) deliberately does not, so stopping a recording
  * leaves the share running for the next take.
  *
- * Pass `options.messages` to show the errors in the app's language.
+ * The errors follow the active `I18nProvider` (pt-BR or English, or the app's
+ * catalog under `tempest.screen.*`); `options.messages` wins over it.
  *
  * @param options - See {@link UseScreenCaptureOptions}.
  * @returns The stream, its status, a classified error and `start`/`stop`.
@@ -200,7 +205,8 @@ export function useScreenCapture(options: UseScreenCaptureOptions = {}): UseScre
     const [status, setStatus] = useState<ScreenCaptureStatus>("idle");
     const [stream, setStream] = useState<MediaStream | null>(null);
     const [caught, setCaught] = useState<MediaAccessError | null>(null);
-    const override = caught ? messages?.[caught.kind] : undefined;
+    const localized = useMediaErrorMessage(SCREEN_MESSAGES, "screen", caught?.kind);
+    const override = caught ? (messages?.[caught.kind] ?? localized) : undefined;
     const error = useMemo<MediaAccessError | null>(
         () =>
             caught && override !== undefined ? { kind: caught.kind, message: override } : caught,

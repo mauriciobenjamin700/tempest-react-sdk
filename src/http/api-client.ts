@@ -17,6 +17,8 @@ import {
     isRetriableStatus,
 } from "./errors";
 import { retry as retryWithBackoff } from "./retry";
+import { API_CLIENT_ERROR_MESSAGES } from "../i18n/messages/api-client-error";
+import { sdkApiError } from "./sdk-error";
 import type { RetryOptions } from "./retry";
 import { withTimeout } from "./timeout";
 import type { ApiClient, ApiClientConfig, RequestAuthContext, RequestOptions } from "./types";
@@ -318,12 +320,11 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
             timed.dispose();
         }
         if (holdRedirects && isStoppedRedirect(response)) {
-            throw new TempestApiError({
-                status: response.status,
-                code: REDIRECT_REFUSED,
-                requestId,
-                detail: "Redirect não seguido: a requisição levava os headers fixos do cliente.",
-            });
+            throw sdkApiError(
+                { status: response.status, code: REDIRECT_REFUSED, requestId },
+                API_CLIENT_ERROR_MESSAGES,
+                "tempest.error.redirectRefused",
+            );
         }
         return response;
     }

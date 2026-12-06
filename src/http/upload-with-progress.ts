@@ -15,6 +15,8 @@ import {
 import { csrfHeaders } from "./csrf";
 import type { CsrfOptions } from "./csrf";
 import { buildApiError, SessionSupersededError, TempestApiError } from "./errors";
+import { UPLOAD_ERROR_MESSAGES } from "../i18n/messages/upload-error";
+import { sdkApiError } from "./sdk-error";
 
 export interface UploadProgressEvent {
     /** Bytes already uploaded. */
@@ -289,12 +291,15 @@ async function sendWithoutRedirects(init: ManualUpload): Promise<UploadAnswer> {
         response.type === "opaqueredirect" ||
         (response.status >= 300 && response.status < 400 && response.status !== 304)
     ) {
-        throw new TempestApiError({
-            status: response.status,
-            code: UPLOAD_REDIRECT_REFUSED,
-            detail: "Redirect não seguido no upload.",
-            requestId: init.requestId || undefined,
-        });
+        throw sdkApiError(
+            {
+                status: response.status,
+                code: UPLOAD_REDIRECT_REFUSED,
+                requestId: init.requestId || undefined,
+            },
+            UPLOAD_ERROR_MESSAGES,
+            "tempest.error.uploadRedirectRefused",
+        );
     }
     return {
         status: response.status,
@@ -473,12 +478,15 @@ export function uploadWithProgress<T = unknown>(options: UploadWithProgressOptio
             const landed = xhr.responseURL ? originOf(xhr.responseURL) : null;
             if (landed !== null && landed !== originOf(url)) {
                 reject(
-                    new TempestApiError({
-                        status: xhr.status,
-                        code: UPLOAD_REDIRECT_REFUSED,
-                        detail: "O upload foi redirecionado para outra origem.",
-                        requestId: sentRequestId || undefined,
-                    }),
+                    sdkApiError(
+                        {
+                            status: xhr.status,
+                            code: UPLOAD_REDIRECT_REFUSED,
+                            requestId: sentRequestId || undefined,
+                        },
+                        UPLOAD_ERROR_MESSAGES,
+                        "tempest.error.uploadCrossOrigin",
+                    ),
                 );
                 return;
             }

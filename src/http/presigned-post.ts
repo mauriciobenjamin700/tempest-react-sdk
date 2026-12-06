@@ -1,4 +1,6 @@
+import { PRESIGNED_ERROR_MESSAGES } from "../i18n/messages/presigned-error";
 import { TempestApiError } from "./errors";
+import { sdkApiError } from "./sdk-error";
 import { uploadWithProgress } from "./upload-with-progress";
 import type { UploadProgressEvent } from "./upload-with-progress";
 
@@ -39,25 +41,29 @@ export interface UploadPresignedPostOptions {
  * condition are both `AccessDenied` and differ only in the message
  * (`Policy expired` / `Policy Condition failed`).
  */
-const S3_ERRORS: Readonly<Record<string, { status: number; code: string; detail: string }>> = {
-    EntityTooLarge: {
-        status: 413,
-        code: "FILE_TOO_LARGE",
-        detail: "Arquivo maior que o permitido.",
-    },
-    EntityTooSmall: {
-        status: 400,
-        code: "FILE_TOO_SMALL",
-        detail: "Arquivo menor que o permitido.",
-    },
+const S3_ERRORS: Readonly<
+    Record<
+        string,
+        { status: number; code: string; key: keyof (typeof PRESIGNED_ERROR_MESSAGES)["pt-BR"] }
+    >
+> = {
+    EntityTooLarge: { status: 413, code: "FILE_TOO_LARGE", key: "tempest.error.fileTooLarge" },
+    EntityTooSmall: { status: 400, code: "FILE_TOO_SMALL", key: "tempest.error.fileTooSmall" },
     AccessDenied: {
         status: 403,
         code: "SIGNED_URL_INVALID",
-        detail: "O link de envio não aceita este arquivo.",
+        key: "tempest.error.signedUrlInvalid",
     },
 };
 
 const EXPIRED_POLICY = /policy expired/i;
+
+/** What an `AccessDenied` whose message says the policy expired maps to. */
+const EXPIRED_POLICY_ERROR = {
+    status: 403,
+    code: "SIGNED_URL_EXPIRED",
+    key: "tempest.error.signedUrlExpired",
+} as const;
 
 /**
  * Text of the first `<tag>` element in an S3 XML error body.
@@ -84,19 +90,23 @@ function normalizeError(error: unknown): unknown {
     const s3Code = xmlText(error.body, "Code");
     if (!s3Code) return error;
     const message = xmlText(error.body, "Message") ?? "";
+    const requestId = xmlText(error.body, "RequestId") ?? error.requestId;
     const mapped =
         s3Code === "AccessDenied" && EXPIRED_POLICY.test(message)
-            ? {
-                  status: 403,
-                  code: "SIGNED_URL_EXPIRED",
-                  detail: "O link de envio expirou.",
-              }
-            : (S3_ERRORS[s3Code] ?? { status: error.status, code: s3Code, detail: message });
+            ? EXPIRED_POLICY_ERROR
+            : S3_ERRORS[s3Code];
+    if (mapped) {
+        return sdkApiError(
+            { status: mapped.status, code: mapped.code, requestId, body: error.body },
+            PRESIGNED_ERROR_MESSAGES,
+            mapped.key,
+        );
+    }
     return new TempestApiError({
-        status: mapped.status,
-        code: mapped.code,
-        detail: mapped.detail || error.detail,
-        requestId: xmlText(error.body, "RequestId") ?? error.requestId,
+        status: error.status,
+        code: s3Code,
+        detail: message || error.detail,
+        requestId,
         body: error.body,
     });
 }
@@ -144,11 +154,15 @@ export async function uploadPresignedPost(
 ): Promise<void> {
     const { onProgress, signal, fileName } = options;
     if (file.size > post.max_bytes) {
-        throw new TempestApiError({
-            status: 413,
-            code: "FILE_TOO_LARGE",
-            detail: `Arquivo de ${file.size} bytes excede o limite de ${post.max_bytes} bytes.`,
-        });
+        throw sdkApiError(
+            { status: 413, code: "FILE_TOO_LARGE" },
+            PRESIGNED_ERROR_MESSAGES,
+            "tempest.error.fileOverLimit",
+            {
+                size: file.size,
+                limit: post.max_bytes,
+            },
+        );
     }
 
     const form = new FormData();

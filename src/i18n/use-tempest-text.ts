@@ -1,8 +1,11 @@
 import { useMemo } from "react";
 
 import type { InterpolationValues } from "./create-i18n";
+import { fill } from "./fill";
 import { useOptionalI18n } from "./i18n-context";
 import type { I18nContextValue } from "./i18n-context";
+
+export { fill };
 
 /**
  * A component's built-in sentences, keyed the same in both languages the SDK
@@ -22,24 +25,6 @@ export interface TempestText<K extends string> {
      * `{count}`.
      */
     plural: (base: string, count: number, params?: InterpolationValues) => string;
-}
-
-/**
- * Fill `{name}` placeholders, leaving unknown ones untouched.
- *
- * Internal; exported for the pure helpers that build a sentence outside React
- * (`describeSeries`) and default to the pt-BR table.
- *
- * @param template - The sentence.
- * @param params - Values per placeholder.
- * @returns The filled sentence.
- */
-export function fill(template: string, params?: InterpolationValues): string {
-    if (!params) return template;
-    return template.replace(/\{(\w+)\}/g, (match, name: string) => {
-        const value = params[name];
-        return value === undefined ? match : String(value);
-    });
 }
 
 /**
@@ -196,6 +181,34 @@ export function useTempestStrings<M extends Readonly<Record<TempestLocale, objec
 }
 
 /**
+ * One built-in sentence, resolved through a provider that may be absent: the
+ * app's catalog under `key`, then the table in English for `en`/`en-*` and in
+ * pt-BR otherwise; with no provider, pt-BR.
+ *
+ * Internal. {@link useTempestText}'s `t`, for a caller that learns the table
+ * only at call time — `useDescribeApiError` re-reading the `detail` of an error
+ * the SDK threw, whose table travels with the error (#888).
+ *
+ * @param i18n - The active provider, or `null`.
+ * @param table - The built-in sentences.
+ * @param key - The sentence.
+ * @param params - Values for its `{placeholders}`.
+ * @returns The sentence.
+ */
+export function tempestText<K extends string>(
+    i18n: I18nContextValue | null,
+    table: MessageTable<K>,
+    key: K,
+    params?: InterpolationValues,
+): string {
+    const builtin: Readonly<Record<string, string>> = isEnglishLocale(i18n?.locale)
+        ? table.en
+        : table["pt-BR"];
+    const fallback = builtin[key] ?? key;
+    return i18n ? i18n.t(key, params, { default: fallback }) : fill(fallback, params);
+}
+
+/**
  * A component's default texts, resolved through the active `I18nProvider`.
  *
  * Internal: each component passes **its own** table, so a slice that renders an
@@ -219,10 +232,7 @@ export function useTempestText<K extends string>(table: MessageTable<K>): Tempes
             ? table.en
             : table["pt-BR"];
         return {
-            t: (key, params) => {
-                const fallback = builtin[key] ?? key;
-                return i18n ? i18n.t(key, params, { default: fallback }) : fill(fallback, params);
-            },
+            t: (key, params) => tempestText(i18n, table, key, params),
             plural: (base, count, params) => {
                 const fallback = builtin[`${base}_${count === 1 ? "one" : "other"}`] ?? base;
                 return i18n

@@ -399,6 +399,18 @@ function clientIsEmpty(queryClient: QueryClient): boolean {
 }
 
 /**
+ * A session source a live handle registered on a client's watcher: how it
+ * reads whether someone is signed in, and the listener it holds on the
+ * preset, if any.
+ */
+interface WatchedSource {
+    /** Whether someone is signed in on this source now; may throw. */
+    signedIn: () => boolean;
+    /** Removes this source's listener from the preset, while it holds one. */
+    stop: (() => void) | null;
+}
+
+/**
  * The queries of a client whose data no session can answer for, as the
  * client-wide watcher of {@link watchSignedOutWrites} saw them written.
  *
@@ -412,16 +424,69 @@ interface SignedOutWrites {
     sessionSeen: boolean;
     /** Queries written with `setQueryData` while nobody was, after that. */
     unattributed: WeakSet<Query>;
+    /** The sources of the handles live on the client now. */
+    live: Set<WatchedSource>;
+    /** The source read once no handle is live: the last one disposed. */
+    last: WatchedSource | null;
 }
 
 const signedOutWrites = new WeakMap<QueryClient, SignedOutWrites>();
 
 /**
+ * Read a source, failing closed.
+ *
+ * @param source - The source.
+ * @returns Whether it says someone is signed in; a throw reads as nobody.
+ */
+function sourceSignedIn(source: WatchedSource): boolean {
+    try {
+        return source.signedIn();
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * Note on the record whether someone is signed in now, by the sources it
+ * follows: every live handle's, or the last disposed one's once none is live.
+ *
+ * Fails closed both ways. A session seen on any source marks the record, so a
+ * later signed-out write is kept out; a write counts as signed in only when
+ * every live source says so, so a handle whose own session ended is not
+ * vouched for by another one still signed in. Once a session was seen,
+ * nothing a preset notification could note changes, so every listener the
+ * record holds on a preset is removed.
+ *
+ * @param record - The client's record.
+ * @returns Whether a write made now is attributed to a session.
+ */
+function noteSessions(record: SignedOutWrites): boolean {
+    const sources = record.live.size > 0 ? [...record.live] : record.last ? [record.last] : [];
+    const readings = sources.map(sourceSignedIn);
+    if (!record.sessionSeen && readings.some(Boolean)) {
+        record.sessionSeen = true;
+        for (const source of record.live) {
+            source.stop?.();
+            source.stop = null;
+        }
+    }
+    return readings.length > 0 && readings.every(Boolean);
+}
+
+/** What {@link watchSignedOutWrites} hands a handle. */
+interface SignedOutWatch {
+    /** The client's record, shared by every handle on it. */
+    record: SignedOutWrites;
+    /** Unregister the handle's source, once it is disposed. Idempotent. */
+    release: () => void;
+}
+
+/**
  * Watch, for the whole life of `queryClient`, the writes no session answers
  * for: a `setQueryData` (a `success` with `manual: true` in TanStack's
- * `updated` event) made while nobody is signed in, once someone was. Installed
- * by the first handle with `auth` or `getPrincipal` on the client; every other
- * handle on it shares the record.
+ * `updated` event) made while nobody is signed in, once someone was. The
+ * first handle with `auth` or `getPrincipal` on the client installs the cache
+ * listener; every handle registers its own session source while it lives.
  *
  * Such a write is usually the promise of an app that started in the session
  * that just ended — an `onSuccess` that awaits something of its own, then
@@ -432,52 +497,71 @@ const signedOutWrites = new WeakMap<QueryClient, SignedOutWrites>();
  * account's handle started a new lineage on that client and stamped the ended
  * session's data with its own fingerprint (security audit run-14 U7, run-15).
  *
+ * The sources read are the live handles', not the first handle's: before
+ * #684 the record kept reading the session of the first handle created on the
+ * client and never removed the listener it added to that preset, so a later
+ * handle on another session was not watched by its own, and every client that
+ * had a handle left one listener on the preset for good (security audit
+ * run-17). A preset listener is now held only while its handle lives and no
+ * session was seen yet; once no handle is live, the last one disposed is read
+ * on cache events, which keeps the #653 gap — after the ended session's handle
+ * cleared, before the next one exists — watched.
+ *
  * A fetch is not filtered: its response came through the app's request layer,
  * and `auth.api` already refuses one of an ended session (#609). A write while
  * nobody ever signed in on the tab is a visitor's and is persisted as before.
  * A signed-in read that throws counts as nobody, so the write is kept out.
  *
  * @param queryClient - The client.
- * @param signedIn - Whether someone is signed in now; may throw.
+ * @param signedIn - Whether someone is signed in now on the handle's session;
+ * may throw.
  * @param subscribe - Notifies every session install or end, when the session
  * is the preset's, so one installed and ended between two cache events counts.
- * @returns The client's record.
+ * @returns The client's record and the handle's release.
  */
 function watchSignedOutWrites(
     queryClient: QueryClient,
     signedIn: () => boolean,
     subscribe: ((listener: () => void) => () => void) | undefined,
-): SignedOutWrites {
-    const existing = signedOutWrites.get(queryClient);
-    if (existing) return existing;
-    const record: SignedOutWrites = { sessionSeen: false, unattributed: new WeakSet() };
-    signedOutWrites.set(queryClient, record);
-    const someoneSignedIn = (): boolean => {
-        try {
-            return signedIn();
-        } catch {
-            return false;
-        }
+): SignedOutWatch {
+    let record = signedOutWrites.get(queryClient);
+    if (!record) {
+        const created: SignedOutWrites = {
+            sessionSeen: false,
+            unattributed: new WeakSet(),
+            live: new Set(),
+            last: null,
+        };
+        record = created;
+        signedOutWrites.set(queryClient, created);
+        queryClient.getQueryCache().subscribe((event: QueryCacheNotifyEvent) => {
+            const now = noteSessions(created);
+            if (event.type !== "updated" || event.action.type !== "success") return;
+            if (event.action.manual !== true) {
+                created.unattributed.delete(event.query);
+            } else if (created.sessionSeen && !now) {
+                created.unattributed.add(event.query);
+            }
+        });
+    }
+    const watched = record;
+    const source: WatchedSource = { signedIn, stop: null };
+    watched.live.add(source);
+    if (!watched.sessionSeen && subscribe) {
+        source.stop = subscribe(() => {
+            noteSessions(watched);
+        });
+    }
+    noteSessions(watched);
+    return {
+        record: watched,
+        release: () => {
+            if (!watched.live.delete(source)) return;
+            source.stop?.();
+            source.stop = null;
+            watched.last = source;
+        },
     };
-    const noteSession = (): boolean => {
-        const now = someoneSignedIn();
-        if (now) record.sessionSeen = true;
-        return now;
-    };
-    subscribe?.(() => {
-        noteSession();
-    });
-    noteSession();
-    queryClient.getQueryCache().subscribe((event: QueryCacheNotifyEvent) => {
-        const now = noteSession();
-        if (event.type !== "updated" || event.action.type !== "success") return;
-        if (event.action.manual !== true) {
-            record.unattributed.delete(event.query);
-        } else if (record.sessionSeen && !now) {
-            record.unattributed.add(event.query);
-        }
-    });
-    return record;
 }
 
 /**
@@ -605,7 +689,7 @@ export function persistQueryClientOffline(
 
     if (auth && clientIsEmpty(queryClient)) clientSessions.delete(queryClient);
 
-    const outOfSession = auth
+    const watcher = auth
         ? watchSignedOutWrites(
               queryClient,
               () => auth.sessionKey() !== null,
@@ -614,6 +698,7 @@ export function persistQueryClientOffline(
         : getPrincipal
           ? watchSignedOutWrites(queryClient, () => currentOwner(getPrincipal) !== null, undefined)
           : null;
+    const outOfSession = watcher?.record ?? null;
 
     /**
      * Dehydrate the client, leaving out the queries written while nobody was
@@ -830,11 +915,13 @@ export function persistQueryClientOffline(
             cancelTimer();
             unsubscribeCache();
             unsubscribeSession?.();
+            watcher?.release();
         },
         async clear(clearOptions = {}) {
             ended = true;
             cancelTimer();
             unsubscribeSession?.();
+            watcher?.release();
             if (auth) lineage().ended = true;
             const previous = pendingClears.get(slot);
             const run = endSession(clearOptions.resetClient ?? false);

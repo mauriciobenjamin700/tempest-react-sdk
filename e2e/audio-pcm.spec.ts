@@ -41,12 +41,38 @@ test.describe("audio PCM for models", () => {
         await page.goto("/");
     });
 
+    /**
+     * The recording is stopped by the audio clock, and its length is checked
+     * against that clock and against the browser's own decode.
+     *
+     * It used to stop after `setTimeout(1500)` and require more than 1.2 s of
+     * PCM. A wall-clock sleep says nothing about how much audio the rendering
+     * thread produced in it: under load it produced less, and the recording
+     * follows the audio thread, not the wall. Measured with the old timer, 48
+     * CPU burners and the browser at `nice -n 10` (load ~83, 10 runs): the
+     * wall slept 1.500 s every time while `context.currentTime` advanced
+     * 1.23–1.49 s, and the file came out 1.26–1.56 s long, so one run landed
+     * 0.06 s from the bound; under a full `make check` at load ~45 it read
+     * exactly 1.2 and failed (#889).
+     *
+     * So the loop now waits for `currentTime` to cover 1.5 s, which is the
+     * audio actually rendered into the recorder, and the length is held to
+     * two references instead of a wall-clock window: the browser's native
+     * decode of the same file at 48 kHz (the resampler must keep the
+     * duration to the sample) and the audio-clock span of the recording.
+     * The file runs 0.016–0.051 s past that span (36 runs at the same load)
+     * and grows in 60 ms steps, hence the band of −0.1 s to +0.3 s. A
+     * stalled audio thread no longer shortens it: suspending the context
+     * for 400 ms inside the window gave 1.14 s with the old timer and
+     * 1.56 s with this loop.
+     */
     test("decodes a MediaRecorder recording to 16 kHz mono at the recorded pitch", async ({
         page,
     }) => {
         const result = await page.evaluate(async () => {
             const { decodeAudioToPcm } = await import("/audio-dist/decode-pcm.js");
             const context = new AudioContext();
+            await context.resume();
             const oscillator = context.createOscillator();
             oscillator.frequency.value = 440;
             const destination = context.createMediaStreamDestination();
@@ -55,12 +81,23 @@ test.describe("audio PCM for models", () => {
             const recorder = new MediaRecorder(destination.stream);
             const chunks: Blob[] = [];
             recorder.ondataavailable = (event) => chunks.push(event.data);
+            const started = new Promise((resolve) => (recorder.onstart = resolve));
             recorder.start();
-            await new Promise((resolve) => setTimeout(resolve, 1500));
+            await started;
+            const from = context.currentTime;
+            const deadline = performance.now() + 20_000;
+            while (context.currentTime - from < 1.5 && performance.now() < deadline) {
+                await new Promise((resolve) => setTimeout(resolve, 25));
+            }
+            const recorded = context.currentTime - from;
+            const stopped = new Promise((resolve) => (recorder.onstop = resolve));
             recorder.stop();
-            await new Promise((resolve) => (recorder.onstop = resolve));
+            await stopped;
             oscillator.stop();
             const blob = new Blob(chunks, { type: recorder.mimeType });
+            const native = await new OfflineAudioContext(1, 1, 48_000).decodeAudioData(
+                await blob.arrayBuffer(),
+            );
             const pcm = await decodeAudioToPcm(blob, { sampleRate: 16_000 });
             const body = pcm.samples.subarray(1600, pcm.samples.length - 1600);
             let crossings = 0;
@@ -70,13 +107,17 @@ test.describe("audio PCM for models", () => {
             return {
                 rate: pcm.sampleRate,
                 seconds: pcm.samples.length / pcm.sampleRate,
+                nativeSeconds: native.duration,
+                recorded,
                 hz: crossings / (body.length / 16_000),
                 mime: recorder.mimeType,
             };
         });
         expect(result.rate).toBe(16_000);
-        expect(result.seconds).toBeGreaterThan(1.2);
-        expect(result.seconds).toBeLessThan(1.8);
+        expect(result.recorded).toBeGreaterThanOrEqual(1.5);
+        expect(Math.abs(result.seconds - result.nativeSeconds)).toBeLessThan(1 / 16_000 + 1e-9);
+        expect(result.seconds).toBeGreaterThan(result.recorded - 0.1);
+        expect(result.seconds).toBeLessThan(result.recorded + 0.3);
         expect(Math.abs(result.hz - 440)).toBeLessThan(5);
     });
 

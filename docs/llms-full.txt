@@ -37576,6 +37576,10 @@ Ana vê que há trabalho do Carlos esperando no tablet.
 O `pendingBytes` soma as fotos que ainda não subiram, e `uploadedBytes`/`totalBytes`
 acompanham a que está subindo agora — o técnico vê a barra andar no 2G, em vez de um
 "enviando" parado.
+Nesta receita ele conta só as fotos de quem está logado: o `list` dos anexos lê pelo técnico
+da sessão, então as fotos de uma entrada segurada de outro técnico ficam fora da soma. Ler
+por `ALL_OWNERS` para incluí-las tiraria a proteção que impede subir a foto de outro técnico
+com o token da sessão.
 
 O `lastError` mostra o motivo da última falha. "Failed to fetch" no pasto é rotina; o que
 você quer ver é um `401` ou um `413` que não vai passar sozinho.

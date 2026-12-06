@@ -491,6 +491,18 @@ test.describe("captureFrame", () => {
      * the fix. CPU throttling, the lever #680 used, does **not** reproduce it
      * (0 of 30 at 20×): the race is the page's thread getting ahead of the
      * media pipeline, and throttling the page slows the wrong side.
+     *
+     * `loadedmetadata` alone does not reach that window on a loaded machine:
+     * the element can still be at `readyState` 1 there, `captureFrame` then
+     * waits for `loadeddata` itself, and the test stops exercising the case it
+     * is named for. That is how it failed its own `readyState >= 2`
+     * precondition under a full `make check` at load ~45 (#889). So the
+     * element is driven to `HAVE_CURRENT_DATA` by its event, `loadeddata`,
+     * when `loadedmetadata` left it short, and the precondition the test
+     * stands on is asserted rather than assumed: the browser refuses to read
+     * a frame (`InvalidStateError`) right before the capture runs. Both hold
+     * whichever event got there first, because a paused metadata-only
+     * element does not decode a frame on its own (table in `frame.ts`).
      */
     test("reads the first frame even when readyState got there before it", async ({ page }) => {
         const result = await page.evaluate(async () => {
@@ -508,14 +520,27 @@ test.describe("captureFrame", () => {
             await new Promise((resolve) =>
                 video.addEventListener("loadedmetadata", resolve, { once: true }),
             );
+            if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+                await new Promise((resolve) =>
+                    video.addEventListener("loadeddata", resolve, { once: true }),
+                );
+            }
             const readyState = video.readyState;
+            const before = await createImageBitmap(video).then(
+                (bitmap) => {
+                    bitmap.close();
+                    return "readable";
+                },
+                (error: unknown) => (error as DOMException).name,
+            );
 
             const shot = await captureFrame(video, { type: "image/png" });
             const read = await api.bandOf(shot.blob);
-            return { readyState, band: read.band, rgb: read.rgb, width: shot.width };
+            return { readyState, before, band: read.band, rgb: read.rgb, width: shot.width };
         });
 
         expect(result.readyState).toBeGreaterThanOrEqual(2);
+        expect(result.before).toBe("InvalidStateError");
         expect(result.width).toBe(64);
         expect(result.band, `centre pixel was rgb(${result.rgb.join(",")})`).toBe(0);
     });

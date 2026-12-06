@@ -14,7 +14,7 @@ export interface VisuallyHiddenProps extends HTMLAttributes<HTMLElement> {
  * icon-only controls.
  *
  * @example
- * <button><Icon /><VisuallyHidden>Close</VisuallyHidden></button>
+ * <button><Icon name="x" /><VisuallyHidden>Close</VisuallyHidden></button>
  */
 export function VisuallyHidden({
     as = "span",

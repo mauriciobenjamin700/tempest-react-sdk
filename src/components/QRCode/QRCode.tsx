@@ -55,7 +55,12 @@ export interface QRCodeProps extends Omit<HTMLAttributes<HTMLDivElement>, "child
  *
  * @example
  * <QRCode value="https://tempest.dev" />
- * <QRCode value={pixPayload} level="H" size={220} label="QR do Pix" />
+ * <QRCode
+ *     value={pixPayload({ key: "pix@acme.com", merchantName: "ACME", merchantCity: "SAO PAULO" })}
+ *     level="H"
+ *     size={220}
+ *     label="QR do Pix"
+ * />
  */
 export function QRCode({
     value,

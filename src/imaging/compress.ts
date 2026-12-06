@@ -42,6 +42,10 @@ export interface CompressedImage extends ProcessedImage {
 /**
  * Compress an image until it fits a byte budget.
  *
+ * Resizing first is what usually does the work: halving the long edge
+ * removes three quarters of the pixels, which no quality setting matches.
+ * Pass `width`/`height` when the source is a full-resolution photo.
+ *
  * @example
  * ```ts
  * const upload = await compressToTarget(file, {
@@ -54,10 +58,6 @@ export interface CompressedImage extends ProcessedImage {
  *     console.warn(`still ${upload.bytes} bytes at quality ${upload.quality}`);
  * }
  * ```
- *
- * Resizing first is what usually does the work: halving the long edge
- * removes three quarters of the pixels, which no quality setting matches.
- * Pass `width`/`height` when the source is a full-resolution photo.
  *
  * @param source Anything decodable.
  * @param options Byte budget plus the usual resize and format options.

@@ -102,7 +102,8 @@ function parseValue(raw: string | null, fallback: UrlStateValue): UrlStateValue 
  *   onPageChange={(pagina) => set({ pagina })}
  *   pageSize={state.por_pagina}
  *   onPageSizeChange={(por_pagina) => set({ por_pagina })}
- *   ...
+ *   columns={columns}
+ *   data={rows}
  * />
  */
 export function useUrlState<T extends UrlStateDefaults>(

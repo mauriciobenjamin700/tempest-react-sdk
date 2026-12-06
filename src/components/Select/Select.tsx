@@ -115,7 +115,7 @@ export type SelectProps = SelectFieldProps | SelectChipProps | SelectBareProps;
  * <ListTile title="Idioma" trailing={<Select variant="chip" aria-label="Idioma" options={langs} />} />
  *
  * @example
- * <Select variant="bare" wrapperClassName={styles.filtro} aria-label="Status" options={status} />
+ * <Select variant="bare" wrapperClassName={styles.filtro} aria-label="Status" options={statuses} />
  */
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(props, ref) {
     const {

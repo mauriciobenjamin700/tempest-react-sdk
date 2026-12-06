@@ -57,7 +57,11 @@ interface OSRMResponse {
  *
  * @example
  * const backend = createOSRMBackend({ baseUrl: "https://osrm.internal" });
- * const estimate = await backend.route(origin, destination, { mode: "car" });
+ * const estimate = await backend.route(
+ *     { latitude: -23.5505, longitude: -46.6333 },
+ *     { latitude: -23.5614, longitude: -46.6559 },
+ *     { mode: "car" },
+ * );
  */
 export function createOSRMBackend(options: OSRMBackendOptions): RoutingBackend {
     const { baseUrl, fetch = globalThis.fetch, modeDurationFactors } = options;

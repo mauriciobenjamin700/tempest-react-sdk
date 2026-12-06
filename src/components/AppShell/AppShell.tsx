@@ -45,8 +45,8 @@ export interface AppShellProps extends HTMLAttributes<HTMLDivElement> {
  * @example
  * <AppShell
  *     navbar={<Navbar logo={<Brand />} actions={<UserMenu />} />}
- *     sidebar={<Sidebar items={...} value={tab} onChange={setTab} />}
- *     bottomNav={<BottomNavigation items={...} value={tab} onChange={setTab} />}
+ *     sidebar={<Sidebar items={sections} value={tab} onChange={setTab} />}
+ *     bottomNav={<BottomNavigation items={sections} value={tab} onChange={setTab} />}
  *     footer={<Footer brand={<Brand />} bottom={<small>© 2026</small>} />}
  * >
  *     <Page title="Dashboard">{content}</Page>

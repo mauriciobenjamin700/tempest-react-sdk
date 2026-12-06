@@ -88,6 +88,21 @@ doctor` pula arquivo com esse banner, então os dois saíam da análise. O scrip
   toda chave opcional em todo nível de objeto plano, arrays inteiros — como o runtime, que
   substitui array em vez de fundir. Só alarga o parâmetro: toda chamada que compilava continua
   compilando.
+- **O observador de escrita deslogada do `persistQueryClientOffline` ficava preso ao primeiro
+  handle (#684, auditoria run-17).** O registro por `QueryClient` do #653 guardava a fonte de
+  sessão do primeiro handle criado no client e nunca tirava o listener que pôs no preset. Medido
+  sobre a `main` em `2ccd095` (`npx vitest run src/query/offline-persistence.watcher.test.ts`, 6
+  de 6 testes novos falham): um handle posterior sobre outra sessão não era observado pela sua,
+  e o `setQueryData` depois do logout dela saía no snapshot da próxima conta
+  (`b-late: ["private-of-B"]` sob o dono de C); 25 ciclos de criar/descartar handle deixavam 25
+  listeners no preset. Agora cada handle registra a própria fonte enquanto vive; uma escrita só
+  conta como logada quando todas as fontes vivas dizem que há alguém (falha fechada); o listener
+  no preset sai no descarte do handle ou assim que uma sessão é vista; sem handle vivo, a fonte
+  do último descartado segue lida nas mudanças do cache, e o intervalo do #653 continua
+  observado. Depois: 0 listener ao fim dos 25 ciclos. O limite que fica — dado de A que entra no
+  client já na sessão de B, por promise ou store do app — está medido e escrito em
+  `docs/query.md` (`src/query/offline-persistence.signed-in-write.test.ts`): zerar o client no
+  logout e no login não muda o resultado, porque o dado chega depois do reset.
 
 ### Alterado
 
@@ -123,6 +138,10 @@ doctor` pula arquivo com esse banner, então os dois saíam da análise. O scrip
 
 ### Budgets
 
+- **#684, medido com `npm run build && npx size-limit --json` sobre a `main` em `2ccd095` e sobre
+  este branch**: `ceiling: full barrel ESM, minified bytes` 659 786 → 660 178 B (teto 659.9 kB →
+  660.3 kB); `ceiling: full barrel CJS, minified bytes` 798 029 → 798 423 B (teto 798.1 kB →
+  798.5 kB), pelo registro de fontes do observador de escrita deslogada. Nenhuma fatia estourou.
 - **Budgets remedidos sobre a soma com a `main` ao mergear #883** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM, minified bytes` 659 786 B (teto 659.1 kB → 659.9 kB); `ceiling: full barrel CJS, minified bytes` 798 029 B (teto 797.3 kB → 798.1 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
 - **Budgets remedidos sobre a soma com a `main` ao mergear #879** (`npm run build && npx size-limit --json`): `slice: offline + PWA surface` 7 097 B (teto 6.75 kB → 7.2 kB); `ceiling: full barrel ESM, minified bytes` 642 233 B (teto 636 kB → 642.3 kB); `ceiling: full barrel CJS, minified bytes` 776 798 B (teto 768 kB → 776.9 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
 - **Budgets remedidos sobre a soma com a `main` ao mergear #871** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM, minified bytes` 635 933 B (teto 631.8 kB → 636 kB); `ceiling: full barrel CJS, minified bytes` 767 916 B (teto 762.8 kB → 768 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.

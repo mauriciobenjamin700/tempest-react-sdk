@@ -2,6 +2,7 @@ import { useMemo } from "react";
 
 import type { InterpolationValues } from "./create-i18n";
 import { useOptionalI18n } from "./i18n-context";
+import type { I18nContextValue } from "./i18n-context";
 
 /**
  * A component's built-in sentences, keyed the same in both languages the SDK
@@ -78,6 +79,28 @@ export function useTempestLocale(
     return isEnglishLocale(i18n.locale) ? "en" : "pt-BR";
 }
 
+/**
+ * The `locale` a component hands to the SDK components it renders inside
+ * itself (`AIChatTurn` → `Markdown` → `CopyButton`).
+ *
+ * Internal. With a provider and no prop it is `undefined`, so the child resolves
+ * from the provider too and reads the app's catalog — a resolved `"pt-BR"` there
+ * would count as an explicit prop and skip it. With no provider it is the
+ * parent's resolved language, so a child whose standalone default differs
+ * (`CopyButton`, English) still speaks the parent's language, as it always did.
+ *
+ * @param localeProp - The parent's `locale` prop.
+ * @param resolved - The parent's resolved language.
+ * @returns The `locale` to pass down.
+ */
+export function useNestedLocale(
+    localeProp: TempestLocale | undefined,
+    resolved: TempestLocale,
+): TempestLocale | undefined {
+    const i18n = useOptionalI18n();
+    return localeProp ?? (i18n ? undefined : resolved);
+}
+
 /** What {@link useTempestStrings} resolves: the language and its sentences. */
 export interface TempestStrings<T> {
     /** The language picked, as {@link useTempestLocale} decides it. */
@@ -87,20 +110,68 @@ export interface TempestStrings<T> {
 }
 
 /**
+ * Pick the counted form of a sentence and fill it: `<base>_one` for 1,
+ * `<base>_other` otherwise, with `{count}` filled — the same suffixes
+ * `createI18n`'s `plural` reads, so a catalog translates both forms under
+ * `tempest.<component>.<base>_one` and `_other`.
+ *
+ * Internal; for the tables {@link useTempestStrings} resolves.
+ *
+ * @param table - The resolved sentences.
+ * @param base - The sentence name without the suffix.
+ * @param count - The number the sentence counts.
+ * @param params - Other placeholders.
+ * @returns The filled sentence.
+ */
+export function countSentence<B extends string>(
+    table: Readonly<Record<`${B}_one` | `${B}_other`, string>>,
+    base: B,
+    count: number,
+    params?: InterpolationValues,
+): string {
+    const form: `${B}_one` | `${B}_other` = count === 1 ? `${base}_one` : `${base}_other`;
+    return fill(table[form], { count, ...params });
+}
+
+/**
+ * Lay the app's catalog over one built-in table: every string entry, at any
+ * depth, is looked up as `<prefix>.<path>` with the built-in sentence as the
+ * default. Anything that is not a string or a plain object is kept as is.
+ *
+ * @param i18n - The active provider.
+ * @param builtin - The built-in table, or a nested group of it.
+ * @param prefix - The catalog path of `builtin`.
+ * @returns A copy with the catalog's sentences in place.
+ */
+function overlayCatalog(i18n: I18nContextValue, builtin: object, prefix: string): object {
+    const resolved: Record<string, unknown> = { ...(builtin as Record<string, unknown>) };
+    for (const [key, value] of Object.entries(builtin)) {
+        if (typeof value === "string") {
+            resolved[key] = i18n.t(`${prefix}.${key}`, undefined, { default: value });
+        } else if (value !== null && typeof value === "object") {
+            resolved[key] = overlayCatalog(i18n, value, `${prefix}.${key}`);
+        }
+    }
+    return resolved;
+}
+
+/**
  * The sentences of a component that keeps its own pt-BR/en table behind a
- * `locale` prop (`FilterPanel`, `VideoPlayer`, `Transfer`, …), read through the
- * app's catalog too.
+ * `locale` prop (`FilterPanel`, `VideoPlayer`, `Transfer`, `Chat`, …), read
+ * through the app's catalog too.
  *
  * Internal. The language is {@link useTempestLocale}'s. Then, when there is a
- * provider and the component got no `locale` prop, every **string** entry of the
- * table is looked up in the app's catalog under `<prefix>.<entry>` —
- * `tempest.filterPanel.apply` — and the built-in sentence is the default (#878).
- * That is what lets a third language translate these components without passing
- * their text props. Entries that are functions (a sentence built from a count) or
- * nested objects keep the built-in table; those still take the component's text
- * props. An explicit `locale` prop skips the catalog: it asked for the SDK's own
- * table in that language, and a catalog in the provider's language would answer
- * in the wrong one.
+ * provider and the component got no `locale` prop, every **string** of the table
+ * is looked up in the app's catalog under `<prefix>.<path>` —
+ * `tempest.filterPanel.apply`, `tempest.chat.quoteKind.image` — and the built-in
+ * sentence is the default (#878). That is what lets a third language translate
+ * these components without passing their text props. The tables hold only
+ * strings so that this reaches every sentence: one built from a value is a
+ * template with `{placeholders}` filled by {@link fill}, and one built from a
+ * count is a `<name>_one`/`<name>_other` pair read by {@link countSentence}. An
+ * explicit `locale` prop skips the catalog: it asked for the SDK's own table in
+ * that language, and a catalog in the provider's language would answer in the
+ * wrong one.
  *
  * @param localeProp - The component's `locale` prop.
  * @param tables - The built-in table per language. Module-level, so the result
@@ -120,13 +191,7 @@ export function useTempestStrings<M extends Readonly<Record<TempestLocale, objec
     return useMemo<TempestStrings<M[TempestLocale]>>(() => {
         const builtin: M[TempestLocale] = tables[locale];
         if (!i18n || localeProp) return { locale, strings: builtin };
-        const strings: Record<string, unknown> = { ...(builtin as Record<string, unknown>) };
-        for (const [key, value] of Object.entries(builtin)) {
-            if (typeof value === "string") {
-                strings[key] = i18n.t(`${prefix}.${key}`, undefined, { default: value });
-            }
-        }
-        return { locale, strings: strings as M[TempestLocale] };
+        return { locale, strings: overlayCatalog(i18n, builtin, prefix) as M[TempestLocale] };
     }, [i18n, locale, localeProp, tables, prefix]);
 }
 

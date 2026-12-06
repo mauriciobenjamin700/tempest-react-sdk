@@ -15,13 +15,12 @@ import {
     isComplete,
     isMulti,
     isValueless,
-    operatorLabel,
     operatorsFor,
     type Filter,
     type FilterField,
 } from "./filter-model";
 import styles from "./FilterBar.module.css";
-import { useTempestStrings } from "@/i18n/use-tempest-text";
+import { countSentence, fill, useTempestStrings } from "@/i18n/use-tempest-text";
 
 /** DOM attributes this component redefines. */
 type OverriddenDomProps = "children" | "onChange";
@@ -127,7 +126,7 @@ export function FilterBar({
             <ul className={styles.chips}>
                 {value.length === 0 && !draft && <li className={styles.empty}>{strings.empty}</li>}
                 {value.map((filter, index) => {
-                    const description = describeFilter(filter, fields, locale);
+                    const description = describeFilter(filter, fields, locale, strings);
                     return (
                         <li
                             key={`${filter.field}-${filter.operator}-${index}`}
@@ -137,7 +136,7 @@ export function FilterBar({
                             <button
                                 type="button"
                                 className={styles.remove}
-                                aria-label={strings.remove(description)}
+                                aria-label={fill(strings.remove, { description })}
                                 onClick={() => removeAt(index)}
                             >
                                 ×
@@ -185,7 +184,7 @@ export function FilterBar({
                         >
                             {operatorsFor(field).map((operator) => (
                                 <option key={operator} value={operator}>
-                                    {operatorLabel(operator, locale)}
+                                    {strings.operators[operator]}
                                 </option>
                             ))}
                         </select>
@@ -233,7 +232,7 @@ export function FilterBar({
             )}
 
             <VisuallyHidden aria-live="polite" role="status">
-                {strings.active(value.length)}
+                {countSentence(strings, "active", value.length)}
             </VisuallyHidden>
         </div>
     );

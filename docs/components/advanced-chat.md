@@ -151,7 +151,7 @@ O componente é **apresentacional e controlado**, como o resto do SDK: recebe a 
 
 #### `ChatBubble`
 
-Exportado à parte pelo mesmo motivo do `ChatComposer`: quem monta a própria thread (lista virtualizada, layout de duas colunas) reaproveita a bolha inteira — citação, anexos, reações, ticks, menu de ações e tombstone — em vez de recriá-la. Recebe `message`, `own`, `locale` e os mesmos handlers do `<Chat>`.
+Exportado à parte pelo mesmo motivo do `ChatComposer`: quem monta a própria thread (lista virtualizada, layout de duas colunas) reaproveita a bolha inteira — citação, anexos, reações, ticks, menu de ações e tombstone — em vez de recriá-la. Recebe `message`, `own` e os mesmos handlers do `<Chat>`; `locale` é opcional e, omitido, segue o `I18nProvider` e as chaves `tempest.chat.*` do [catálogo](../i18n.md#componentes-com-prop-locale).
 
 Para os ticks fora da bolha existem as duas funções puras que ela usa: `resolveReceiptState(message)` devolve `"sending" | "sent" | "delivered" | "read" | "failed"`, e `receiptLabel(receipt, strings)` devolve a frase ("Lida por 4 de 9") que vai no `title` e no leitor de tela.
 

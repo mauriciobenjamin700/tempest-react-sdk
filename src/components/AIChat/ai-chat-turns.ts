@@ -208,6 +208,15 @@ const EN: AIChatStrings = {
     turnActions: "Message actions",
 };
 
+/**
+ * Both tables, for `useTempestStrings`: read through the catalog as
+ * `tempest.aiChat.<name>`.
+ */
+export const AI_CHAT_STRINGS: Readonly<Record<"pt-BR" | "en", AIChatStrings>> = {
+    "pt-BR": PT_BR,
+    en: EN,
+};
+
 /** Locale strings for the conversation. */
 export function aiChatStrings(locale: "pt-BR" | "en"): AIChatStrings {
     return locale === "en" ? EN : PT_BR;

@@ -14,6 +14,7 @@ import { RANGE_SLIDER_MESSAGES } from "./messages/range-slider";
 import { RATING_STARS_MESSAGES } from "./messages/rating-stars";
 import { REFRESH_INDICATOR_MESSAGES } from "./messages/refresh-indicator";
 import { SCROLL_AREA_MESSAGES } from "./messages/scroll-area";
+import { SELECT_MESSAGES } from "./messages/select";
 import { SIGNATURE_PAD_MESSAGES } from "./messages/signature-pad";
 import { SPARKLINE_MESSAGES } from "./messages/sparkline";
 import { STORAGE_USAGE_MESSAGES } from "./messages/storage-usage";
@@ -90,6 +91,7 @@ const TABLES = [
     STORAGE_USAGE_MESSAGES,
     TIME_PICKER_MESSAGES,
     WIZARD_MESSAGES,
+    SELECT_MESSAGES,
 ] as const;
 
 /**

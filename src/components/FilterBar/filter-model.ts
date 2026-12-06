@@ -61,44 +61,14 @@ const VALUELESS: ReadonlySet<FilterOperator> = new Set(["empty", "notEmpty"]);
 /** Operators that take more than one value. */
 const MULTI: ReadonlySet<FilterOperator> = new Set(["between", "in"]);
 
-/** Human labels for the operators, per locale. */
-const OPERATOR_LABELS: Record<"pt-BR" | "en", Record<FilterOperator, string>> = {
-    "pt-BR": {
-        eq: "é",
-        ne: "não é",
-        contains: "contém",
-        gt: "maior que",
-        gte: "maior ou igual a",
-        lt: "menor que",
-        lte: "menor ou igual a",
-        between: "entre",
-        in: "é um de",
-        empty: "está vazio",
-        notEmpty: "não está vazio",
-    },
-    en: {
-        eq: "is",
-        ne: "is not",
-        contains: "contains",
-        gt: "greater than",
-        gte: "at least",
-        lt: "less than",
-        lte: "at most",
-        between: "between",
-        in: "is any of",
-        empty: "is empty",
-        notEmpty: "is not empty",
-    },
-};
-
 /** The operators a field offers. */
 export function operatorsFor(field: FilterField): FilterOperator[] {
     return [...(field.operators ?? OPERATORS_BY_TYPE[field.type])];
 }
 
-/** Label of an operator. */
+/** Label of an operator, from the SDK's built-in table. */
 export function operatorLabel(operator: FilterOperator, locale: "pt-BR" | "en" = "pt-BR"): string {
-    return OPERATOR_LABELS[locale][operator] ?? operator;
+    return FILTER_STRINGS[locale].operators[operator] ?? operator;
 }
 
 /** True when the operator needs no value input. */
@@ -136,6 +106,17 @@ function valueLabel(field: FilterField | undefined, raw: string): string {
 }
 
 /**
+ * The words {@link describeFilter} puts between a field and its values: the
+ * operator names and the joiner of a `between` range.
+ */
+export interface FilterWords {
+    /** One name per operator — `eq` → `"é"`. */
+    operators: Readonly<Record<FilterOperator, string>>;
+    /** Joins the two ends of a `between` range — `"e"`, `"and"`. */
+    and: string;
+}
+
+/**
  * One filter, in words: `"Status é Pago"`.
  *
  * Used for the chip and for the screen-reader announcement, from the same source —
@@ -146,10 +127,11 @@ export function describeFilter(
     filter: Filter,
     fields: readonly FilterField[],
     locale: "pt-BR" | "en" = "pt-BR",
+    words: FilterWords = FILTER_STRINGS[locale],
 ): string {
     const field = fields.find((candidate) => candidate.name === filter.field);
     const name = field?.label ?? filter.field;
-    const operator = operatorLabel(filter.operator, locale);
+    const operator = words.operators[filter.operator] ?? filter.operator;
     if (isValueless(filter.operator)) return `${name} ${operator}`;
 
     const values = Array.isArray(filter.value)
@@ -157,8 +139,7 @@ export function describeFilter(
         : [valueLabel(field, String(filter.value ?? ""))];
 
     if (filter.operator === "between" && values.length === 2) {
-        const joiner = locale === "en" ? "and" : "e";
-        return `${name} ${operator} ${values[0]} ${joiner} ${values[1]}`;
+        return `${name} ${operator} ${values[0]} ${words.and} ${values[1]}`;
     }
     return `${name} ${operator} ${values.join(", ")}`;
 }
@@ -249,9 +230,17 @@ interface FilterStrings {
     to: string;
     yes: string;
     no: string;
-    remove: (description: string) => string;
-    active: (count: number) => string;
+    /** Name of a chip's remove button, `{description}` being the filter in words. */
+    remove: string;
+    /** Count of active filters, for one. */
+    active_one: string;
+    /** Count of active filters, for `{count}` other than one. */
+    active_other: string;
     empty: string;
+    /** Joins the two ends of a `between` range. */
+    and: string;
+    /** One name per operator. */
+    operators: Record<FilterOperator, string>;
 }
 
 const PT_BR: FilterStrings = {
@@ -266,9 +255,24 @@ const PT_BR: FilterStrings = {
     to: "Até",
     yes: "Sim",
     no: "Não",
-    remove: (description) => `Remover filtro: ${description}`,
-    active: (count) => (count === 1 ? "1 filtro ativo" : `${count} filtros ativos`),
+    remove: "Remover filtro: {description}",
+    active_one: "{count} filtro ativo",
+    active_other: "{count} filtros ativos",
     empty: "Nenhum filtro",
+    and: "e",
+    operators: {
+        eq: "é",
+        ne: "não é",
+        contains: "contém",
+        gt: "maior que",
+        gte: "maior ou igual a",
+        lt: "menor que",
+        lte: "menor ou igual a",
+        between: "entre",
+        in: "é um de",
+        empty: "está vazio",
+        notEmpty: "não está vazio",
+    },
 };
 
 const EN: FilterStrings = {
@@ -283,9 +287,24 @@ const EN: FilterStrings = {
     to: "To",
     yes: "Yes",
     no: "No",
-    remove: (description) => `Remove filter: ${description}`,
-    active: (count) => (count === 1 ? "1 active filter" : `${count} active filters`),
+    remove: "Remove filter: {description}",
+    active_one: "{count} active filter",
+    active_other: "{count} active filters",
     empty: "No filters",
+    and: "and",
+    operators: {
+        eq: "is",
+        ne: "is not",
+        contains: "contains",
+        gt: "greater than",
+        gte: "at least",
+        lt: "less than",
+        lte: "at most",
+        between: "between",
+        in: "is any of",
+        empty: "is empty",
+        notEmpty: "is not empty",
+    },
 };
 
 /** Locale strings for the bar. */

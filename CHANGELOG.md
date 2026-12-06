@@ -541,6 +541,67 @@ são `auth screens` (+869 B: 26 frases em dois idiomas mais a fábrica de schema
 e `AudioRecorder`, os quatro migrados). O barrel cresce pelas 124 chaves em dois idiomas mais o
 `TEMPEST_MESSAGES` que as junta.
 
+### Alterado
+
+- **Toda frase dos componentes com tabela própria passa pelo catálogo, inclusive a montada a
+  partir de número (#878).** `Chat`, `ChatBubble`, `ChatComposer`, `AIChat`, `AIChatComposer`,
+  `AIChatTurn` e `CodeBlock` passam a ler `tempest.chat.*`, `tempest.aiChat.*` e
+  `tempest.codeBlock.*`. As tabelas internas ficaram só com strings, então o `useTempestStrings`
+  alcança tudo. Os tipos de frase:
+  - **frase montada a partir de valor** é texto com `{espaço}`, por exemplo
+    `tempest.tour.progress` (`"Passo {current} de {total}"`), `tempest.filterBar.remove` e
+    `tempest.barcodeScanner.found`;
+  - **frase que conta** é o par `_one`/`_other` do `plural`, por exemplo
+    `tempest.filterBar.active_*`, `tempest.transfer.moved_*` e `tempest.chat.react_*`;
+  - **grupo** é um ponto a mais no caminho: `tempest.filterBar.operators.eq`,
+    `tempest.chat.quoteKind.image` e as mensagens de erro de câmera e microfone,
+    `tempest.audioRecorder.microphone.<tipo>` e `tempest.barcodeScanner.camera.<tipo>`.
+
+  Sem provider, nada muda (pt-BR); com `en`/`en-*`, inglês; prop explícita continua vencendo.
+  Dentro de um componente que monta outro (`AIChatTurn` → `Markdown` → `CopyButton`), com
+  provider o filho também lê o catálogo, e sem provider fala o idioma do pai, como antes.
+  `ChatBubble.locale` passa a ser opcional e segue o provider quando omitido.
+
+  Inventário por AST (TypeScript compiler API) dos literais que o catálogo **não alcança** nas
+  pastas de tabela própria e no `Select`, com o script do PR:
+
+  ```bash
+  TS_PATH=$PWD/node_modules/typescript node i18n878b-uncataloged.cjs <repo> <profundidade>
+  ```
+
+  - na `main` em `2ccd0951`, com profundidade 1 (o hook de lá só lia o primeiro nível): **129
+    literais em 9 pastas**;
+  - no branch, com profundidade 99: **0**.
+
+  O inventário pt-BR do #883 (`node i18n878-inventory.cjs $PWD src/components pt`) vai de 8 para 6. Os 6 restantes são as frases dos schemas exportados em `auth-schemas.ts`, que ficam de
+  propósito (ver `decisions.md`).
+
+### Adicionado
+
+- **`useOptionLabels()` e as chaves `tempest.select.all`/`tempest.select.empty` (#878).**
+  `withAllOption` e `withEmptyOption` são funções puras e não enxergam o provider, então
+  continuam com "Todos"/"— Não definido —" por padrão. O hook devolve `{ all, empty }` no idioma
+  ativo ("All"/"— Not set —" com `en`) e a tela passa como `label`. O `TEMPEST_MESSAGES` vai de
+  198 para 200 chaves.
+- **`describeFilter(filter, fields, locale?, words?)` e o tipo `FilterWords` (#878).** `words`
+  (`{ operators, and }`) troca os nomes dos operadores e a junção do `entre`. O `FilterBar` passa
+  as palavras lidas do catálogo, e o padrão continua sendo a tabela do `locale`.
+
+### Budgets
+
+- **#878, medido com `npm run build && npx size-limit --json` sobre a `main` em `2ccd0951` e
+  sobre este branch**, com brotli nas fatias e bytes minificados nos tetos do barrel. Os bytes
+  são as tabelas em template, o overlay recursivo do catálogo e o `useOptionLabels`.
+
+  | Check                                      |    main |  branch |      Δ | teto                |
+  | ------------------------------------------ | ------: | ------: | -----: | ------------------- |
+  | `ceiling: full barrel ESM, minified bytes` | 659 786 | 661 105 | +1 319 | 659.9 kB → 661.2 kB |
+  | `ceiling: full barrel CJS, minified bytes` | 798 029 | 799 838 | +1 809 | 798.1 kB → 799.9 kB |
+  | `slice: Chat`                              |  11 890 |  12 019 |   +129 | 12 kB → 12.1 kB     |
+
+  Cresceram dentro do teto: `slice: AIChat` (11 664 → 11 757), `slice: CodeBlock`
+  (3 201 → 3 289) e `slice: device capture` (6 002 → 6 082).
+
 ## [0.101.0] — 2026-12-05
 
 ### Alterado

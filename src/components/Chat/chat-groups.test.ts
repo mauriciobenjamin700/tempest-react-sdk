@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { dayLabel, groupMessages, timeLabel, typingLabel, type ChatMessage } from "./chat-groups";
+import {
+    chatStrings,
+    dayLabel,
+    groupMessages,
+    timeLabel,
+    typingLabel,
+    type ChatMessage,
+} from "./chat-groups";
 
 /** Noon on 2026-03-10, local time — a stable anchor for day maths. */
 const NOON = new Date(2026, 2, 10, 12, 0, 0).getTime();
@@ -153,15 +160,19 @@ describe("typingLabel", () => {
     });
 
     it("phrases it in English too", () => {
-        expect(typingLabel(["Ana"], "en")).toBe("Ana is typing…");
-        expect(typingLabel(["Ana", "Bruno", "Cida"], "en")).toBe("3 people are typing…");
+        expect(typingLabel(["Ana"], chatStrings("en"))).toBe("Ana is typing…");
+        expect(typingLabel(["Ana", "Bruno", "Cida"], chatStrings("en"))).toBe(
+            "3 people are typing…",
+        );
     });
 });
 
 describe("typingLabel — en", () => {
     it("phrases one, two and many typists", () => {
-        expect(typingLabel(["Ana"], "en")).toBe("Ana is typing…");
-        expect(typingLabel(["Ana", "Bruno"], "en")).toBe("Ana and Bruno are typing…");
-        expect(typingLabel(["Ana", "Bruno", "Caio"], "en")).toBe("3 people are typing…");
+        expect(typingLabel(["Ana"], chatStrings("en"))).toBe("Ana is typing…");
+        expect(typingLabel(["Ana", "Bruno"], chatStrings("en"))).toBe("Ana and Bruno are typing…");
+        expect(typingLabel(["Ana", "Bruno", "Caio"], chatStrings("en"))).toBe(
+            "3 people are typing…",
+        );
     });
 });

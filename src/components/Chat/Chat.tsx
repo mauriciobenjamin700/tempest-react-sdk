@@ -13,9 +13,15 @@ import type { ContextMenuItem } from "../ContextMenu";
 import { EmptyState } from "../EmptyState";
 import { ChatBubble } from "./ChatBubble";
 import { ChatComposer, type ChatComposerHandle } from "./ChatComposer";
-import { chatStrings, dayLabel, groupMessages, typingLabel, type ChatMessage } from "./chat-groups";
+import {
+    CHAT_STRINGS,
+    dayLabel,
+    groupMessages,
+    typingLabel,
+    type ChatMessage,
+} from "./chat-groups";
 import styles from "./Chat.module.css";
-import { useTempestLocale } from "@/i18n/use-tempest-text";
+import { useTempestStrings } from "@/i18n/use-tempest-text";
 
 /** DOM attributes this component redefines. */
 type OverriddenDomProps = "children" | "onSubmit";
@@ -115,8 +121,7 @@ export function Chat({
     className,
     ...rest
 }: ChatProps) {
-    const locale = useTempestLocale(localeProp);
-    const strings = chatStrings(locale);
+    const { locale, strings } = useTempestStrings(localeProp, CHAT_STRINGS, "tempest.chat");
     const sections = groupMessages({ messages, currentUserId, windowMs: groupWindowMs });
     const composer = useRef<ChatComposerHandle | null>(null);
     const thread = useRef<HTMLDivElement | null>(null);
@@ -150,7 +155,7 @@ export function Chat({
         // Mount lands on the newest message; from then on `trackPosition` decides.
     }, []);
 
-    const typingText = typingLabel(typing, locale);
+    const typingText = typingLabel(typing, strings);
 
     return (
         <div className={cn(styles.panel, className)} {...rest}>
@@ -172,7 +177,7 @@ export function Chat({
                           section.kind === "day" ? (
                               <div key={section.key} className={styles.day}>
                                   <span className={styles.dayLabel}>
-                                      {dayLabel(section.date, { locale, now })}
+                                      {dayLabel(section.date, { locale, now, strings })}
                                   </span>
                               </div>
                           ) : (
@@ -197,7 +202,7 @@ export function Chat({
                                                   key={message.id}
                                                   message={message}
                                                   own={section.own}
-                                                  locale={locale}
+                                                  locale={localeProp}
                                                   onRetry={onRetry}
                                                   onReact={onReact}
                                                   messageActions={messageActions}
@@ -221,7 +226,7 @@ export function Chat({
                 <ChatComposer
                     ref={composer}
                     onSend={onSend}
-                    locale={locale}
+                    locale={localeProp}
                     placeholder={placeholder}
                     actions={composerActions}
                     disabled={composerDisabled}

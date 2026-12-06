@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { countSentence } from "@/i18n/use-tempest-text";
+
 import {
     applyMove,
     transferStrings,
@@ -116,12 +118,20 @@ describe("searchTextOf", () => {
 
 describe("transferStrings", () => {
     it("counts one moved item in the singular, in both locales", () => {
-        expect(transferStrings("pt-BR").moved(1, "destino")).toBe("1 item movido para destino");
-        expect(transferStrings("en").moved(1, "target")).toBe("1 item moved to target");
+        expect(countSentence(transferStrings("pt-BR"), "moved", 1, { side: "destino" })).toBe(
+            "1 item movido para destino",
+        );
+        expect(countSentence(transferStrings("en"), "moved", 1, { side: "target" })).toBe(
+            "1 item moved to target",
+        );
     });
 
     it("counts more than one in the plural, in both locales", () => {
-        expect(transferStrings("pt-BR").moved(3, "origem")).toBe("3 itens movidos para origem");
-        expect(transferStrings("en").moved(3, "source")).toBe("3 items moved to source");
+        expect(countSentence(transferStrings("pt-BR"), "moved", 3, { side: "origem" })).toBe(
+            "3 itens movidos para origem",
+        );
+        expect(countSentence(transferStrings("en"), "moved", 3, { side: "source" })).toBe(
+            "3 items moved to source",
+        );
     });
 });

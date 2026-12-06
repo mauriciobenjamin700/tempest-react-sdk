@@ -15,4 +15,10 @@ export {
     operatorLabel,
     operatorsFor,
 } from "./filter-model";
-export type { Filter, FilterField, FilterFieldType, FilterOperator } from "./filter-model";
+export type {
+    Filter,
+    FilterField,
+    FilterFieldType,
+    FilterOperator,
+    FilterWords,
+} from "./filter-model";

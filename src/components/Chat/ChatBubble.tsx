@@ -7,11 +7,12 @@
  */
 import { Suspense, lazy, type ReactNode } from "react";
 
+import { countSentence, fill, useTempestStrings } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 
 import type { ContextMenuItem } from "../ContextMenu";
 import { VisuallyHidden } from "../VisuallyHidden";
-import { chatStrings, timeLabel, type ChatMessage } from "./chat-groups";
+import { CHAT_STRINGS, timeLabel, type ChatMessage, type ChatStrings } from "./chat-groups";
 import { receiptLabel, resolveReceiptState } from "./chat-receipt";
 import styles from "./Chat.module.css";
 
@@ -37,8 +38,12 @@ export interface ChatBubbleProps {
     message: ChatMessage;
     /** Whether it belongs to the current user — side, colour and ticks. */
     own: boolean;
-    /** Locale for labels. */
-    locale: "pt-BR" | "en";
+    /**
+     * Locale for labels. Default: the active `I18nProvider` (`en`/`en-*` reads
+     * `"en"`, any other locale `"pt-BR"`, and the catalog's `tempest.chat.*` keys
+     * win), or `"pt-BR"` with no provider.
+     */
+    locale?: "pt-BR" | "en";
     /** Retry handler for a `"failed"` message. */
     onRetry?: (message: ChatMessage) => void;
     /** Toggles a reaction. Receives the emoji that was pressed. */
@@ -63,13 +68,13 @@ export interface ChatBubbleProps {
 export function ChatBubble({
     message,
     own,
-    locale,
+    locale: localeProp,
     onRetry,
     onReact,
     messageActions,
     onQuoteClick,
 }: ChatBubbleProps) {
-    const strings = chatStrings(locale);
+    const { locale, strings } = useTempestStrings(localeProp, CHAT_STRINGS, "tempest.chat");
     const receiptState = own ? resolveReceiptState(message) : null;
     const actions = message.deleted ? [] : (messageActions?.(message) ?? []);
 
@@ -83,7 +88,7 @@ export function ChatBubble({
             )}
         >
             {message.quote && !message.deleted && (
-                <QuoteStub message={message} locale={locale} onQuoteClick={onQuoteClick} />
+                <QuoteStub message={message} strings={strings} onQuoteClick={onQuoteClick} />
             )}
 
             {message.deleted ? (
@@ -110,7 +115,9 @@ export function ChatBubble({
                 <time dateTime={new Date(message.sentAt).toISOString()}>
                     {timeLabel(message.sentAt, locale)}
                 </time>
-                {receiptState && <Receipt message={message} state={receiptState} locale={locale} />}
+                {receiptState && (
+                    <Receipt message={message} state={receiptState} strings={strings} />
+                )}
             </div>
         </div>
     );
@@ -160,7 +167,9 @@ export function ChatBubble({
                                     {reaction.emoji} {reaction.count}
                                 </span>
                                 <VisuallyHidden>
-                                    {strings.react(reaction.emoji, reaction.count)}
+                                    {countSentence(strings, "react", reaction.count, {
+                                        emoji: reaction.emoji,
+                                    })}
                                 </VisuallyHidden>
                             </button>
                         </li>
@@ -180,14 +189,13 @@ export function ChatBubble({
 /** The reply stub above a body, or its blanked form once the target is gone. */
 function QuoteStub({
     message,
-    locale,
+    strings,
     onQuoteClick,
 }: {
     message: ChatMessage;
-    locale: "pt-BR" | "en";
+    strings: ChatStrings;
     onQuoteClick?: (message: ChatMessage) => void;
 }): ReactNode {
-    const strings = chatStrings(locale);
     const quote = message.quote;
     if (!quote) return null;
     const label = quote.revoked
@@ -198,7 +206,7 @@ function QuoteStub({
     const content = (
         <>
             <span className={styles.quoteAuthor}>
-                {quote.senderName ?? strings.replyingTo(quote.messageId)}
+                {quote.senderName ?? fill(strings.replyingTo, { name: quote.messageId })}
             </span>
             <span className={cn(styles.quoteText, quote.revoked && styles.quoteRevoked)}>
                 {label}
@@ -223,16 +231,21 @@ function QuoteStub({
 function Receipt({
     message,
     state,
-    locale,
+    strings,
 }: {
     message: ChatMessage;
     state: keyof typeof RECEIPT_GLYPH;
-    locale: "pt-BR" | "en";
+    strings: ChatStrings;
 }): ReactNode {
-    const strings = chatStrings(locale);
     const label =
         message.receipt && message.receipt.totalRecipients > 0 && state !== "failed"
-            ? receiptLabel(message.receipt, strings)
+            ? receiptLabel(message.receipt, {
+                  deliveredAll: strings.deliveredAll,
+                  deliveredSome: (delivered, total) =>
+                      fill(strings.deliveredSome, { delivered, total }),
+                  readAll: strings.readAll,
+                  readSome: (read, total) => fill(strings.readSome, { read, total }),
+              })
             : strings[state === "delivered" ? "sent" : state];
 
     return (

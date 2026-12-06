@@ -21,7 +21,7 @@ import {
     type TransferSide,
 } from "./transfer-state";
 import styles from "./Transfer.module.css";
-import { useTempestStrings } from "@/i18n/use-tempest-text";
+import { countSentence, fill, useTempestStrings } from "@/i18n/use-tempest-text";
 
 /** DOM attributes this component redefines. */
 type OverriddenDomProps = "children" | "onChange" | "defaultValue";
@@ -131,7 +131,11 @@ export function Transfer({
         });
         if (changed > 0) {
             const sideName = to === "target" ? strings.targetTitle : strings.sourceTitle;
-            setAnnouncement(strings.moved(changed, String(sideName).toLowerCase()));
+            setAnnouncement(
+                countSentence(strings, "moved", changed, {
+                    side: String(sideName).toLowerCase(),
+                }),
+            );
         }
     };
 
@@ -189,7 +193,10 @@ export function Transfer({
                                 </h3>
                             </div>
                             <span className={styles.count}>
-                                {strings.selected(checkedHere.length, pane.items.length)}
+                                {fill(strings.selected, {
+                                    count: checkedHere.length,
+                                    total: pane.items.length,
+                                })}
                             </span>
                         </div>
 

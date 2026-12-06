@@ -220,6 +220,7 @@ export function Filters() {
 - **`withAllOption(options, label = "Todos")`** — the `"all"` ("no filter") entry. It has to be a real option, not the `placeholder`: a placeholder reads as "nothing chosen", and nobody can tell whether the column is filtered. Compare against `ALL_OPTION_VALUE`, not the string.
 - **`withEmptyOption(options, label = "— Não definido —")`** — the `""` entry of a nullable field.
 - Neither mutates the list it receives.
+- **`useOptionLabels()`** — both labels (`{ all, empty }`) in the `I18nProvider`'s language: English with `en`/`en-*`, the catalog's `tempest.select.all`/`tempest.select.empty` keys, pt-BR with no provider. The functions run outside React and cannot see the provider, so the screen passes the label: `withAllOption(options, useOptionLabels().all)`. Full example in [i18n](../i18n.md#outside-a-component-select-and-the-auth-schemas).
 
 !!! danger "Without an empty entry, saving the form writes a value nobody chose"
     Measured in jsdom (which implements HTML's selectedness algorithm): a controlled `<select>` with `value=""` and no empty option reads back as **the first option** (`select.value === "a"`). Opening an edit form and saving it writes that value. A nullable field uses `withEmptyOption` — or, when empty just means "not chosen", `placeholder` with [`clearable`](#select-placeholder).

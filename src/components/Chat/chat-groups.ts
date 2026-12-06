@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { fill } from "@/i18n/use-tempest-text";
+
 /** What a bubble can carry besides text. */
 export type ChatAttachmentKind = "image" | "video" | "audio" | "voice" | "file";
 
@@ -228,15 +230,22 @@ export function groupMessages({
     return sections;
 }
 
-/** Labels the thread needs, per locale. */
-interface ChatStrings {
+/**
+ * Labels the thread needs, per locale. Only strings, so the catalog reaches all
+ * of them as `tempest.chat.<name>`: `{placeholders}` are filled by the caller,
+ * and `_one`/`_other` pairs are picked by count.
+ */
+export interface ChatStrings {
     thread: string;
     today: string;
     yesterday: string;
     you: string;
-    typingOne: (name: string) => string;
-    typingTwo: (a: string, b: string) => string;
-    typingMany: (n: number) => string;
+    /** `{name}` is typing. */
+    typingOne: string;
+    /** `{first}` and `{second}` are typing. */
+    typingTwo: string;
+    /** `{count}` people are typing. */
+    typingMany: string;
     sending: string;
     sent: string;
     read: string;
@@ -247,15 +256,21 @@ interface ChatStrings {
     send: string;
     deleted: string;
     edited: string;
-    replyingTo: (name: string) => string;
+    /** Stub author when the quote has no sender name; `{name}` is the message id. */
+    replyingTo: string;
     quoteRevoked: string;
     quoteKind: Record<ChatAttachmentKind, string>;
     reactions: string;
-    react: (emoji: string, count: number) => string;
+    /** A reaction read aloud, `{emoji}` by one person. */
+    react_one: string;
+    /** A reaction read aloud, `{emoji}` by `{count}` people. */
+    react_other: string;
     deliveredAll: string;
-    deliveredSome: (delivered: number, total: number) => string;
+    /** Delivered to `{delivered}` of `{total}`. */
+    deliveredSome: string;
     readAll: string;
-    readSome: (read: number, total: number) => string;
+    /** Read by `{read}` of `{total}`. */
+    readSome: string;
     messageActions: string;
     voiceNote: string;
     download: string;
@@ -266,9 +281,9 @@ const PT_BR: ChatStrings = {
     today: "Hoje",
     yesterday: "Ontem",
     you: "Você",
-    typingOne: (name) => `${name} está digitando…`,
-    typingTwo: (a, b) => `${a} e ${b} estão digitando…`,
-    typingMany: (n) => `${n} pessoas estão digitando…`,
+    typingOne: "{name} está digitando…",
+    typingTwo: "{first} e {second} estão digitando…",
+    typingMany: "{count} pessoas estão digitando…",
     sending: "Enviando",
     sent: "Enviada",
     read: "Lida",
@@ -279,7 +294,7 @@ const PT_BR: ChatStrings = {
     send: "Enviar",
     deleted: "Esta mensagem foi apagada",
     edited: "editada",
-    replyingTo: (name) => `Em resposta a ${name}`,
+    replyingTo: "Em resposta a {name}",
     quoteRevoked: "Mensagem apagada",
     quoteKind: {
         image: "Foto",
@@ -289,11 +304,12 @@ const PT_BR: ChatStrings = {
         file: "Documento",
     },
     reactions: "Reações",
-    react: (emoji, count) => `${emoji}, ${count} ${count === 1 ? "pessoa" : "pessoas"}`,
+    react_one: "{emoji}, {count} pessoa",
+    react_other: "{emoji}, {count} pessoas",
     deliveredAll: "Entregue a todos",
-    deliveredSome: (delivered, total) => `Entregue a ${delivered} de ${total}`,
+    deliveredSome: "Entregue a {delivered} de {total}",
     readAll: "Lida por todos",
-    readSome: (read, total) => `Lida por ${read} de ${total}`,
+    readSome: "Lida por {read} de {total}",
     messageActions: "Ações da mensagem",
     voiceNote: "Mensagem de voz",
     download: "Baixar",
@@ -304,9 +320,9 @@ const EN: ChatStrings = {
     today: "Today",
     yesterday: "Yesterday",
     you: "You",
-    typingOne: (name) => `${name} is typing…`,
-    typingTwo: (a, b) => `${a} and ${b} are typing…`,
-    typingMany: (n) => `${n} people are typing…`,
+    typingOne: "{name} is typing…",
+    typingTwo: "{first} and {second} are typing…",
+    typingMany: "{count} people are typing…",
     sending: "Sending",
     sent: "Sent",
     read: "Read",
@@ -317,7 +333,7 @@ const EN: ChatStrings = {
     send: "Send",
     deleted: "This message was deleted",
     edited: "edited",
-    replyingTo: (name) => `Replying to ${name}`,
+    replyingTo: "Replying to {name}",
     quoteRevoked: "Message deleted",
     quoteKind: {
         image: "Photo",
@@ -327,14 +343,24 @@ const EN: ChatStrings = {
         file: "Document",
     },
     reactions: "Reactions",
-    react: (emoji, count) => `${emoji}, ${count} ${count === 1 ? "person" : "people"}`,
+    react_one: "{emoji}, {count} person",
+    react_other: "{emoji}, {count} people",
     deliveredAll: "Delivered to everyone",
-    deliveredSome: (delivered, total) => `Delivered to ${delivered} of ${total}`,
+    deliveredSome: "Delivered to {delivered} of {total}",
     readAll: "Read by everyone",
-    readSome: (read, total) => `Read by ${read} of ${total}`,
+    readSome: "Read by {read} of {total}",
     messageActions: "Message actions",
     voiceNote: "Voice message",
     download: "Download",
+};
+
+/**
+ * Both tables, for `useTempestStrings`: read through the catalog as
+ * `tempest.chat.<name>`.
+ */
+export const CHAT_STRINGS: Readonly<Record<"pt-BR" | "en", ChatStrings>> = {
+    "pt-BR": PT_BR,
+    en: EN,
 };
 
 /** Locale strings for the thread. */
@@ -350,9 +376,12 @@ export function chatStrings(locale: "pt-BR" | "en"): ChatStrings {
  */
 export function dayLabel(
     date: number,
-    { locale = "pt-BR", now }: { locale?: "pt-BR" | "en"; now?: number } = {},
+    {
+        locale = "pt-BR",
+        now,
+        strings = chatStrings(locale),
+    }: { locale?: "pt-BR" | "en"; now?: number; strings?: ChatStrings } = {},
 ): string {
-    const strings = chatStrings(locale);
     const today = startOfDay(now ?? Date.now());
     const dayMs = 24 * 60 * 60 * 1000;
     if (date === today) return strings.today;
@@ -372,14 +401,18 @@ export function timeLabel(timestamp: number, locale: "pt-BR" | "en" = "pt-BR"): 
     });
 }
 
-/** Sentence for the typing indicator, or `null` when nobody is typing. */
-export function typingLabel(
-    names: readonly string[],
-    locale: "pt-BR" | "en" = "pt-BR",
-): string | null {
-    const strings = chatStrings(locale);
+/**
+ * Sentence for the typing indicator, or `null` when nobody is typing.
+ *
+ * @param names - Who is typing.
+ * @param strings - The thread's resolved sentences. Default: the pt-BR table.
+ * @returns The sentence, or `null`.
+ */
+export function typingLabel(names: readonly string[], strings: ChatStrings = PT_BR): string | null {
     if (names.length === 0) return null;
-    if (names.length === 1) return strings.typingOne(names[0]);
-    if (names.length === 2) return strings.typingTwo(names[0], names[1]);
-    return strings.typingMany(names.length);
+    if (names.length === 1) return fill(strings.typingOne, { name: names[0] });
+    if (names.length === 2) {
+        return fill(strings.typingTwo, { first: names[0], second: names[1] });
+    }
+    return fill(strings.typingMany, { count: names.length });
 }

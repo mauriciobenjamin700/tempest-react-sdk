@@ -17,14 +17,14 @@ import { CopyButton } from "../CopyButton";
 import { Markdown } from "../Markdown";
 import { VisuallyHidden } from "../VisuallyHidden";
 import {
-    aiChatStrings,
+    AI_CHAT_STRINGS,
     roleLabel,
     turnTime,
     type AIChatMessage,
     type AIChatVote,
 } from "./ai-chat-turns";
 import styles from "./AIChat.module.css";
-import { useTempestLocale } from "@/i18n/use-tempest-text";
+import { useNestedLocale, useTempestStrings } from "@/i18n/use-tempest-text";
 
 export interface AIChatTurnProps {
     /** The turn to render. */
@@ -96,8 +96,8 @@ export function AIChatTurn({
     defaultReasoningOpen = false,
     showLineNumbers = false,
 }: AIChatTurnProps) {
-    const locale = useTempestLocale(localeProp);
-    const strings = aiChatStrings(locale);
+    const { locale, strings } = useTempestStrings(localeProp, AI_CHAT_STRINGS, "tempest.aiChat");
+    const nestedLocale = useNestedLocale(localeProp, locale);
     const { role, content, reasoning, streaming, error, model, createdAt, attachments } = message;
     const [localVote, setLocalVote] = useState<AIChatVote | null>(null);
     const [editing, setEditing] = useState(false);
@@ -120,11 +120,11 @@ export function AIChatTurn({
             <Markdown
                 source={content}
                 showLineNumbers={showLineNumbers}
-                locale={locale}
+                locale={nestedLocale}
                 className={styles.markdownRoot}
             />
         ),
-        [content, showLineNumbers, locale],
+        [content, showLineNumbers, nestedLocale],
     );
 
     /**

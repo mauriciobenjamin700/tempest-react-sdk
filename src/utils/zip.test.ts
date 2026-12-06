@@ -1,5 +1,5 @@
 import { strFromU8, unzipSync } from "fflate";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi, type MockInstance } from "vitest";
 import { createZip } from "./zip";
 import type { ZipProgress } from "./zip";
 import { writeXlsx } from "./xlsx";
@@ -29,6 +29,24 @@ function pseudoRandom(length: number): Uint8Array {
         bytes[i] = state & 0xff;
     }
     return bytes;
+}
+
+/**
+ * Make every `performance.now()` read land a full second after the previous one,
+ * so `createZip` finds its 8 ms slice spent after every 64 KB chunk and yields.
+ *
+ * The yield tests used to get their yields from wall time: a 4–8 MiB level-6
+ * deflate takes long enough that the slice runs out on its own. That made them
+ * the slowest tests in the file and, with the machine loaded, the deflate alone
+ * outlasted Vitest's 5 s timeout (#869). Stepping the clock asserts the same
+ * property — the work is cut into slices with a macrotask between them — on a
+ * fixture of a few chunks, whatever the speed of the machine.
+ *
+ * @returns The spy; call `mockRestore()` when done.
+ */
+function stepClock(): MockInstance<() => number> {
+    let now = 0;
+    return vi.spyOn(performance, "now").mockImplementation(() => (now += 1000));
 }
 
 describe("createZip", () => {
@@ -218,15 +236,28 @@ describe("createZip", () => {
         expect(Object.keys(files).sort()).toEqual([...paths].sort());
     });
 
+    /**
+     * A macrotask the page queued before the build runs before the build
+     * settles — which only happens if `createZip` hands the event loop back
+     * between slices. Without a yield the whole build resolves on microtasks and
+     * the page's message is still waiting. The clock is stepped (see
+     * {@link stepClock}) so the slice runs out after each chunk on any machine.
+     */
     it("yields to the event loop while it works, so the page keeps moving", async () => {
-        const ticks = vi.fn();
-        const timer = setInterval(ticks, 0);
+        const clock = stepClock();
+        const page = new MessageChannel();
+        let pageRan = false;
+        page.port1.onmessage = () => {
+            pageRan = true;
+        };
+        page.port2.postMessage(null);
         try {
-            await createZip([{ path: "a.bin", data: pseudoRandom(4 * 1024 * 1024) }]);
+            await createZip([{ path: "a.bin", data: pseudoRandom(256 * 1024) }]);
+            expect(pageRan).toBe(true);
         } finally {
-            clearInterval(timer);
+            clock.mockRestore();
+            page.port1.close();
         }
-        expect(ticks).toHaveBeenCalled();
     });
 
     it("rejects with the reason when aborted before starting", async () => {
@@ -237,30 +268,47 @@ describe("createZip", () => {
         ).rejects.toThrow("cancelado");
     });
 
+    /**
+     * The signal is read at each yield, so this needs yields: the clock is
+     * stepped (see {@link stepClock}) instead of deflating 8 MiB until wall time
+     * ran the slice out, which made it load-sensitive the same way (#869).
+     */
     it("stops mid-way when aborted during the build", async () => {
+        const clock = stepClock();
         const controller = new AbortController();
         const onProgress = vi.fn((progress: ZipProgress) => {
             if (progress.loaded >= 256 * 1024) controller.abort(new Error("cancelado"));
         });
-        await expect(
-            createZip([{ path: "a.bin", data: pseudoRandom(8 * 1024 * 1024) }], {
-                signal: controller.signal,
-                onProgress,
-            }),
-        ).rejects.toThrow("cancelado");
+        try {
+            await expect(
+                createZip([{ path: "a.bin", data: pseudoRandom(1024 * 1024) }], {
+                    signal: controller.signal,
+                    onProgress,
+                }),
+            ).rejects.toThrow("cancelado");
+        } finally {
+            clock.mockRestore();
+        }
         const last = onProgress.mock.calls.at(-1)?.[0];
-        expect(last?.loaded).toBeLessThan(8 * 1024 * 1024);
+        expect(last?.loaded).toBeLessThan(1024 * 1024);
     });
 
+    /**
+     * The stepped clock (see {@link stepClock}) makes every chunk yield, so the
+     * `setTimeout` fallback is taken on each of the four chunks, rather than
+     * only when a 2 MiB deflate happened to outlast the slice (#869).
+     */
     it("works without MessageChannel, falling back to setTimeout", async () => {
+        const clock = stepClock();
         vi.stubGlobal("MessageChannel", undefined);
         try {
             const files = await unzipBlob(
-                await createZip([{ path: "a.bin", data: pseudoRandom(2 * 1024 * 1024) }]),
+                await createZip([{ path: "a.bin", data: pseudoRandom(256 * 1024) }]),
             );
-            expect(files["a.bin"]?.length).toBe(2 * 1024 * 1024);
+            expect(files["a.bin"]?.length).toBe(256 * 1024);
         } finally {
             vi.unstubAllGlobals();
+            clock.mockRestore();
         }
     });
 });

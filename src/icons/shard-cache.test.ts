@@ -36,6 +36,13 @@ describe("generated tables", () => {
             expect(alias).not.toBe(canonical);
         }
     });
+    /**
+     * The only test that imports all 53 shards, and it has to: the property is
+     * about the union of every range. Vitest transforms each shard on first
+     * import: ~0.5 s of this test on a 24-core machine already running other
+     * suites, and past the 5 s default under heavier load (#869). The work is
+     * real, not a wait, so it gets a 30 s timeout rather than a smaller fixture.
+     */
     it("covers every canonical slug exactly once, in contiguous ranges", async () => {
         const seen = new Set<string>();
 
@@ -55,7 +62,7 @@ describe("generated tables", () => {
 
         expect(seen.size).toBe(2098);
         for (const slug of iconNames) expect(seen.has(resolveIconAlias(slug))).toBe(true);
-    });
+    }, 30_000);
 });
 
 describe("resolveIconAlias", () => {

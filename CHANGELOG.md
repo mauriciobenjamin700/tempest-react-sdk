@@ -138,6 +138,7 @@ doctor` pula arquivo com esse banner, então os dois saíam da análise. O scrip
 
 ### Budgets
 
+- **Budgets remedidos sobre a soma com a `main` ao mergear #887** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM, minified bytes` 661 497 B (teto 661.2 kB → 661.6 kB); `ceiling: full barrel CJS, minified bytes` 800 232 B (teto 799.9 kB → 800.3 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
 - **#684, medido com `npm run build && npx size-limit --json` sobre a `main` em `2ccd095` e sobre
   este branch**: `ceiling: full barrel ESM, minified bytes` 659 786 → 660 178 B (teto 659.9 kB →
   660.3 kB); `ceiling: full barrel CJS, minified bytes` 798 029 → 798 423 B (teto 798.1 kB →

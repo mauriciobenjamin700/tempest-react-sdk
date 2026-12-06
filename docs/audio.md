@@ -514,8 +514,10 @@ A ordem importa: um `mediaDevices` ausente é quase nunca "este navegador não f
 
 #### Mensagens na língua do app: `messages`
 
-O `error.message` vem em **inglês** por padrão. Para mostrar o erro em outra língua sem
-embrulhar o hook, passe `messages` — um texto por `kind`:
+O `error.message` vem em **inglês** sem `I18nProvider`; com um provider ele segue o
+idioma ativo (pt-BR, ou inglês para `en`/`en-*`), e o seu catálogo pode trocá-lo pela
+chave `tempest.microphone.<kind>` — veja [Mensagens de erro dos hooks](./i18n.md#mensagens-de-erro-dos-hooks).
+Para trocar a frase sem provider, ou acima do catálogo, passe `messages` — um texto por `kind`:
 
 ```tsx
 import { useMicrophone } from "tempest-react-sdk";

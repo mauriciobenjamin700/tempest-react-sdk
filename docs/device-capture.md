@@ -396,8 +396,11 @@ Três estados decidem se isso parece certo, e dois deles são fáceis de perder:
 
 ### Mensagens na língua do app: `messages`
 
-O `error.message` vem em **inglês** por padrão. Para mostrar o erro em outra língua sem
-embrulhar o hook, passe `messages` — um texto por `kind`, o mesmo contrato do
+O `error.message` vem em **inglês** sem `I18nProvider`; com um provider ele segue o
+idioma ativo, e o catálogo troca pela chave `tempest.screen.<kind>` (`tempest.camera.*`
+no `useCameraStream`, `tempest.speechRecognition.*` no `useSpeechRecognition`) — veja
+[Mensagens de erro dos hooks](./i18n.md#mensagens-de-erro-dos-hooks). Para mostrar o
+erro em outra língua sem embrulhar o hook, passe `messages` — um texto por `kind`, o mesmo contrato do
 `useMicrophone` e do `useCameraStream`:
 
 ```tsx

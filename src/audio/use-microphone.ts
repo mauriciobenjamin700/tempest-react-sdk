@@ -7,6 +7,8 @@ import {
     type MediaAccessError,
     type MediaAccessErrorKind,
 } from "./media-access";
+import { MICROPHONE_MESSAGES } from "@/i18n/messages/media-access";
+import { useMediaErrorMessage } from "./use-media-error-message";
 
 /** Lifecycle of a microphone stream. */
 export type MicrophoneStatus = "idle" | "requesting" | "ready" | "error";
@@ -35,8 +37,10 @@ export interface UseMicrophoneOptions {
     /** Escape hatch: full constraints, replacing everything above. */
     constraints?: MediaStreamConstraints;
     /**
-     * The text of `error.message` for each error kind, replacing the built-in English
-     * sentence — the hook's i18n. Kinds left out keep the English default.
+     * The text of `error.message` for each error kind, replacing the SDK's sentence.
+     * Kinds left out keep it: under an `I18nProvider` the app's catalog
+     * (`tempest.microphone.<kind>`) and then the built-in table — English for
+     * `en`/`en-*`, pt-BR otherwise; with no provider, the classifier's English (#888).
      *
      * Applied when the error is read, not when it is caught, so switching locale while
      * the error is on screen re-labels it without asking for the microphone again; the
@@ -61,8 +65,8 @@ export interface UseMicrophoneResult {
     /** The live stream, or `null`. Feed it to {@link useAudioRecorder} or an analyser. */
     stream: MediaStream | null;
     /**
-     * Classified error, or `null` outside the `error` status. Its `message` is English
-     * unless {@link UseMicrophoneOptions.messages} covers its `kind`.
+     * Classified error, or `null` outside the `error` status. Its `message` follows
+     * {@link UseMicrophoneOptions.messages}, then the active `I18nProvider`.
      */
     error: MediaAccessError | null;
     /** Open the stream. Safe to call when already open — it is a no-op. */
@@ -82,7 +86,8 @@ export interface UseMicrophoneResult {
  * `NotReadableError` in another tab. The hook stops tracks on `stop()`, on unmount,
  * and before re-opening.
  *
- * Pass `options.messages` to show the errors in the app's language.
+ * The errors follow the active `I18nProvider` (pt-BR or English, or the app's
+ * catalog under `tempest.microphone.*`); `options.messages` wins over it.
  *
  * @param options - See {@link UseMicrophoneOptions}.
  * @returns The stream, its status, a classified error, and `start`/`stop`.
@@ -106,7 +111,8 @@ export function useMicrophone(options: UseMicrophoneOptions = {}): UseMicrophone
     const [status, setStatus] = useState<MicrophoneStatus>("idle");
     const [stream, setStream] = useState<MediaStream | null>(null);
     const [caught, setCaught] = useState<MediaAccessError | null>(null);
-    const override = caught ? messages?.[caught.kind] : undefined;
+    const localized = useMediaErrorMessage(MICROPHONE_MESSAGES, "microphone", caught?.kind);
+    const override = caught ? (messages?.[caught.kind] ?? localized) : undefined;
     const error = useMemo<MediaAccessError | null>(
         () =>
             caught && override !== undefined ? { kind: caught.kind, message: override } : caught,

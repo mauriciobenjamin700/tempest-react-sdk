@@ -514,7 +514,10 @@ The order matters: a missing `mediaDevices` is almost never "this browser cannot
 
 #### Messages in the app's language: `messages`
 
-`error.message` is **English** by default. To show the error in another language without
+`error.message` is **English** with no `I18nProvider`; under a provider it follows the
+active language (pt-BR, or English for `en`/`en-*`), and your catalog can replace it under
+`tempest.microphone.<kind>` — see [Hook error messages](./i18n.md#hook-error-messages).
+To show the error in another language without
 wrapping the hook, pass `messages` — one text per `kind`:
 
 ```tsx

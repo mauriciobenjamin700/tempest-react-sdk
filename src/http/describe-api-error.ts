@@ -3,6 +3,7 @@
 // The case everyone forgets is the request that never reached the server, which
 // without special handling renders as the nonsense "erro 0".
 
+import { API_ERROR_MESSAGES } from "../i18n/messages/api-error";
 import { isApiError, syntheticDetail } from "./errors";
 
 /** The fixed sentences {@link describeApiError} may need. */
@@ -24,24 +25,24 @@ export interface ApiErrorStrings {
 }
 
 /**
- * PT-BR defaults, used when no strings are supplied and no catalog answers.
+ * PT-BR defaults, used when no strings are supplied and no `I18nProvider` is
+ * mounted (under one, `useDescribeApiError` reads the `tempest.error.*` catalog).
  *
  * The SDK's copy is pt-BR everywhere else (`FilterBar`, `DataTable`, `Chat`), so
  * the default here matches rather than introducing an English string that only
  * shows up on a network failure.
  */
 export const DEFAULT_API_ERROR_STRINGS: ApiErrorStrings = {
-    offline: "Sem conexão com o servidor. Verifique sua internet e tente de novo.",
-    validation: "Confira os campos destacados e tente de novo.",
+    offline: API_ERROR_MESSAGES["pt-BR"]["tempest.error.offline"],
+    validation: API_ERROR_MESSAGES["pt-BR"]["tempest.error.validation"],
 };
 
 /**
  * Translation key the {@link useDescribeApiError} hook looks up.
  *
- * A catalog that does not define it falls back to
- * {@link DEFAULT_API_ERROR_STRINGS}, because `t` returns the key itself when the
- * lookup misses and printing `tempest.error.offline` at the user would be worse
- * than printing pt-BR at them.
+ * A catalog that does not define it falls back to the SDK's own sentence —
+ * English under an `en`/`en-*` provider, {@link DEFAULT_API_ERROR_STRINGS}
+ * otherwise (#888) — never to the raw key.
  */
 export const API_ERROR_OFFLINE_KEY = "tempest.error.offline";
 

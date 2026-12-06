@@ -1,17 +1,19 @@
 import { useCallback } from "react";
 
-import type { I18n } from "../i18n/create-i18n";
 import { useOptionalI18n } from "../i18n/i18n-context";
+import { API_ERROR_MESSAGES } from "../i18n/messages/api-error";
+import { tempestText, useTempestText } from "../i18n/use-tempest-text";
 import type { DescribeApiErrorOptions } from "./describe-api-error";
 import {
     API_ERROR_OFFLINE_KEY,
     API_ERROR_VALIDATION_KEY,
-    DEFAULT_API_ERROR_STRINGS,
     describeApiError,
 } from "./describe-api-error";
+import { TempestApiError } from "./errors";
+import { sdkErrorText } from "./sdk-error";
 
 /**
- * {@link describeApiError} with its fixed sentences resolved through the active
+ * {@link describeApiError} with its sentences resolved through the active
  * `I18nProvider`.
  *
  * The funnel is not duplicated — this hook only supplies the strings and calls
@@ -20,13 +22,26 @@ import {
  * and this one runs in a component without every caller passing translations
  * down by hand.
  *
- * Works with no provider at all: i18n is opt-in in this SDK, so a missing
- * provider — or a catalog that never defined `tempest.error.offline` — falls
- * back to the pt-BR default rather than crashing or printing the raw key.
+ * Two kinds of sentence go through the catalog (`TEMPEST_MESSAGES`, keys
+ * `tempest.error.*`):
  *
- * The per-call options are the pure function's, so a screen that knows the
- * backend codes it can hit passes them at the call site while the translated
- * sentences keep coming from the provider.
+ * - the fixed `offline` and `validation` sentences;
+ * - the `detail` of an error **the SDK itself threw** — a file over the
+ *   pre-signed limit, an expired upload link, a refused redirect (#888). The
+ *   throw sites are pure and write pt-BR; the hook re-reads that sentence in the
+ *   active locale. A `detail` the backend sent is shown as is: it is already
+ *   the server's sentence.
+ *
+ * The app's catalog wins under the same key; on a miss an `en`/`en-*` locale
+ * reads the English table and any other the pt-BR one. With no provider it is
+ * pt-BR, which is what every app printed before — i18n stays opt-in. The miss is
+ * the i18n layer's answer, through `t`'s `default`, never a comparison of the
+ * result with the key: a placeholder catalog that maps
+ * `"tempest.error.offline"` to itself is a hit.
+ *
+ * The per-call options are the pure function's, and they still win: a screen
+ * that knows the backend codes it can hit passes `codes` at the call site while
+ * the translated sentences keep coming from the provider.
  *
  * @example
  * const describe = useDescribeApiError();
@@ -37,47 +52,34 @@ import {
  *
  * @returns A stable `(error, fallback, options?) => string` function.
  */
-/**
- * Look one sentence up in the active catalog, falling back to the pt-BR default.
- *
- * The miss is the i18n layer's answer, through `t`'s `default`. It used to be
- * re-derived here by comparing the result against the key that had just been
- * passed in, which is wrong for a catalog that maps a key to itself —
- * `{ "tempest.error.offline": "tempest.error.offline" }`, which is what a
- * machine-generated or placeholder catalog produces. There the app's own
- * translation lost to the pt-BR default. Only the catalog's owner can answer
- * "was this key defined", and `lookup()` already knows.
- *
- * @param translate - The active catalog's `t`, if any provider is mounted.
- * @param key - The translation key to look up.
- * @param fallbackKey - Which {@link DEFAULT_API_ERROR_STRINGS} entry to use on a miss.
- * @returns The sentence to hand to `describeApiError`.
- */
-function resolve(
-    translate: I18n["t"] | undefined,
-    key: string,
-    fallbackKey: keyof typeof DEFAULT_API_ERROR_STRINGS,
-): string {
-    const fallback = DEFAULT_API_ERROR_STRINGS[fallbackKey];
-    return translate?.(key, undefined, { default: fallback }) ?? fallback;
-}
-
 export function useDescribeApiError(): (
     error: unknown,
     fallback: string,
     options?: DescribeApiErrorOptions,
 ) => string {
     const i18n = useOptionalI18n();
-    const translate = i18n?.t;
+    const text = useTempestText(API_ERROR_MESSAGES);
 
     return useCallback(
         (error: unknown, fallback: string, options?: DescribeApiErrorOptions) => {
-            return describeApiError(error, fallback, {
-                offline: resolve(translate, API_ERROR_OFFLINE_KEY, "offline"),
-                validation: resolve(translate, API_ERROR_VALIDATION_KEY, "validation"),
+            const authored = sdkErrorText(error);
+            const subject =
+                authored && error instanceof TempestApiError
+                    ? new TempestApiError({
+                          status: error.status,
+                          code: error.code,
+                          requestId: error.requestId,
+                          fields: error.fields,
+                          body: error.body,
+                          detail: tempestText(i18n, authored.table, authored.key, authored.params),
+                      })
+                    : error;
+            return describeApiError(subject, fallback, {
+                offline: text.t(API_ERROR_OFFLINE_KEY),
+                validation: text.t(API_ERROR_VALIDATION_KEY),
                 ...options,
             });
         },
-        [translate],
+        [i18n, text],
     );
 }

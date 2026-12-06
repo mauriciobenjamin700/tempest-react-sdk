@@ -103,6 +103,39 @@ doctor` pula arquivo com esse banner, então os dois saíam da análise. O scrip
   client já na sessão de B, por promise ou store do app — está medido e escrito em
   `docs/query.md` (`src/query/offline-persistence.signed-in-write.test.ts`): zerar o client no
   logout e no login não muda o resultado, porque o dado chega depois do reset.
+- **As mensagens de erro dos hooks passam pelo catálogo (#888).** Medido com o varredor de AST
+  do #878 (`TS_PATH=$PWD/node_modules/typescript node i18n878-inventory.cjs $PWD src/<pasta> pt`):
+  44 achados em `src/http`, 4 em `src/forms`, 4 em `src/audio`, 2 em `src/capture`. Lidos um a um,
+  a issue errava em três pontos: 19 dos 44 de `src/http` não são frase (`Aborted` ×8,
+  `Authorization` ×3, `Code`/`Message`/`Location`) ou são aviso de dev em inglês (5); o
+  `useViaCEP` mora em `src/forms`; e as frases de `src/audio`/`src/capture` são **inglesas**, não
+  pt-BR. O que chega à tela, e agora segue o `I18nProvider` (pt-BR
+  ou inglês para `en`/`en-*`, catálogo do app pela chave, `messages` explícito vence):
+  - `useDescribeApiError`: `tempest.error.offline`/`validation` já iam ao catálogo, mas **sem
+    tabela inglesa** — um app `en` sem as chaves via pt-BR. Agora estão no `TEMPEST_MESSAGES`.
+  - O `detail` de **16** erros que o próprio SDK monta e que o funil mostra no passo do `detail`
+    (`uploadPresignedPost` 5, `createResumableUpload` 8, `uploadWithProgress` 2,
+    `createApiClient` 1): as funções continuam puras e escrevendo pt-BR; o hook reconhece o erro
+    (registro interno, nunca `detail` do servidor) e relê a frase no idioma ativo com os mesmos
+    valores. `error.detail` e o `describeApiError` puro não mudam.
+  - `useViaCEP` (3 frases, `tempest.viaCep.*`) ganha `useViaCEP({ messages })`.
+  - `useMicrophone`, `useCameraStream`, `useScreenCapture` (5 tipos × 3 aparelhos,
+    `tempest.<aparelho>.<kind>`) e `useSpeechRecognition` (8, `tempest.speechRecognition.*`,
+    ganha `messages`).
+
+  Não entram, porque não chegam à tela: os 5 `detail` de `status: 0` (tempo esgotado, falha de
+  rede — o funil mostra a frase offline), o `Erro {status}` sintético (o funil o descarta),
+  `SessionSupersededError` e `ResumableUploadSupersededError` (a doc manda não mostrar nada) e o
+  `Resposta inválida do servidor` do `parseResponse` (erro comum, o funil mostra o `fallback` do
+  chamador). O `unknown` dos hooks de captura mantém o texto do navegador, onde está a causa.
+  **Sem provider nada muda**: `useDescribeApiError` e `useViaCEP` seguem pt-BR e os hooks de
+  captura seguem no inglês com que nasceram (decisão em `docs/internal/decisions.md`). Com
+  provider `en` sem chaves, os quatro hooks de captura mostram exatamente o que mostravam (teste
+  compara a tabela inglesa com a saída do `classifyMediaError`); com provider pt-BR, passam a
+  falar português. `AudioRecorder`/`BarcodeScanner` com `locale="en"` sob provider pt-BR seguem
+  em inglês. Testes em `src/i18n/tempest-messages.hooks.test.tsx`; os dois de
+  `use-describe-api-error.test.tsx` que fixavam o pt-BR sob provider `en` foram invertidos, com o
+  porquê. `fill` saiu para `src/i18n/fill.ts`, sem React, para a fatia pura não puxar o contexto.
 
 ### Alterado
 
@@ -138,6 +171,17 @@ doctor` pula arquivo com esse banner, então os dois saíam da análise. O scrip
 
 ### Budgets
 
+- **#888, medido com `npm run build && npx size-limit --json` sobre a `main` em `d3e8b353` e sobre
+  este branch**: `slice: typical app` 13 536 → 13 639 B (teto 13.6 → 13.7 kB); `slice: http
+client` 6 017 → 6 253 B (6.05 → 6.4 kB); `slice: forms + BR masks` 3 007 → 3 382 B (3.05 → 3.5
+  kB); `slice: auth screens` 10 310 → 10 580 B (10.4 → 10.7 kB); `slice: resumable upload` 5 428
+  → 5 821 B (5.43 → 5.9 kB); `vision entry` 17 202 → 17 725 B (17.5 → 17.8 kB); `slice: device
+capture` 6 082 → 6 751 B (6.1 → 6.9 kB); `ceiling: full barrel ESM, minified bytes` 661 497 →
+  670 096 B (661.6 → 670.2 kB); `ceiling: full barrel CJS, minified bytes` 800 232 → 810 761 B
+  (800.3 → 810.9 kB). Os bytes são as frases nas duas línguas e a leitura do provider. A primeira
+  versão custava o dobro na fatia http (+617 B): uma tabela única de 18 frases chegava inteira a
+  cada fatia; agora cada módulo que lança carrega só a sua, e o `useDescribeApiError` só as duas
+  do funil.
 - **Budgets remedidos sobre a soma com a `main` ao mergear #887** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM, minified bytes` 661 497 B (teto 661.2 kB → 661.6 kB); `ceiling: full barrel CJS, minified bytes` 800 232 B (teto 799.9 kB → 800.3 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
 - **#684, medido com `npm run build && npx size-limit --json` sobre a `main` em `2ccd095` e sobre
   este branch**: `ceiling: full barrel ESM, minified bytes` 659 786 → 660 178 B (teto 659.9 kB →

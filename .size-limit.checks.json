@@ -93,7 +93,7 @@
     "import": {
       "./dist/tempest-react-sdk.js": "{ Button, Input, Modal, Table, ToastProvider, AppProviders, AppRouter, createApiClient, createAuthStore, useDebounce }"
     },
-    "limit": "13.6 kB",
+    "limit": "13.7 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -115,7 +115,7 @@
     "import": {
       "./dist/tempest-react-sdk.js": "{ createApiClient, parseResponse, uploadWithProgress, retry, usePoll }"
     },
-    "limit": "6.05 kB",
+    "limit": "6.4 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -181,7 +181,7 @@
     "import": {
       "./dist/tempest-react-sdk.js": "{ FormField, useZodForm, zodResolver, CPFInput, CNPJInput, PhoneInput, CEPInput, MoneyInput, useViaCEP }"
     },
-    "limit": "3.05 kB",
+    "limit": "3.5 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -359,7 +359,7 @@
     "import": {
       "./dist/tempest-react-sdk.js": "{ AuthPage, LoginForm }"
     },
-    "limit": "10.4 kB",
+    "limit": "10.7 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -535,7 +535,7 @@
     "import": {
       "./dist/tempest-react-sdk.js": "{ createResumableUpload, createLocalUploadStorage, uploadFingerprint }"
     },
-    "limit": "5.43 kB",
+    "limit": "5.9 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -737,7 +737,7 @@
   {
     "name": "ceiling: full barrel ESM, minified bytes (nobody imports this — tree-shaking is the real cost; raw, not brotli: see #778)",
     "path": "dist/tempest-react-sdk.js",
-    "limit": "661.6 kB",
+    "limit": "670.2 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -757,7 +757,7 @@
   {
     "name": "ceiling: full barrel CJS, minified bytes (no tree-shaking — worst case for require() consumers; raw, not brotli: see #778)",
     "path": "dist/tempest-react-sdk.cjs",
-    "limit": "800.3 kB",
+    "limit": "810.9 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -840,7 +840,7 @@
   {
     "name": "vision entry (onnxruntime-web external)",
     "path": "dist/vision.js",
-    "limit": "17.5 KB",
+    "limit": "17.8 kB",
     "ignore": ["onnxruntime-web"]
   },
   {
@@ -1093,7 +1093,7 @@
     "import": {
       "./dist/tempest-react-sdk.js": "{ BarcodeScanner, useBarcodeScanner, useVideoRecorder, useScreenCapture, useSpeechRecognition, useTorch, createVideoRecorder }"
     },
-    "limit": "6.1 kB",
+    "limit": "6.9 kB",
     "ignore": [
       "react",
       "react-dom",

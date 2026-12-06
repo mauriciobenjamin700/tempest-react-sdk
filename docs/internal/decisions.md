@@ -46,6 +46,16 @@ Propor o oposto sem isso é refazer uma conversa que já aconteceu.
   falar uma língua; trocá-los por chave quebraria quem exibe a mensagem direto. Os presets usam
   `createAuthSchemas(messages)` com o catálogo; o teste fixa que as frases pt-BR do módulo são as
   da tabela `tempest.auth.*`.
+- **Mensagem de erro de hook: provider decide, sem provider fica o que era** (#888). Com
+  `I18nProvider`, a regra é a dos componentes (catálogo, inglês para `en`/`en-*`, pt-BR no resto;
+  `messages` vence). Sem provider, cada hook mantém a língua em que nasceu: `useDescribeApiError` e
+  `useViaCEP` em pt-BR; `useMicrophone`, `useCameraStream`, `useScreenCapture` e
+  `useSpeechRecognition` em **inglês**. Diferente dos sete componentes do #878, aqui ninguém pediu a
+  troca, e o hook entrega a frase para a tela do app — trocar a língua de quem não montou provider
+  quebraria tela sem aviso. O `unknown` dos hooks de captura fica com o texto do navegador. Função
+  pura (`uploadPresignedPost`, `createApiClient`…) **não** passa a exigir provider: escreve pt-BR
+  em `detail` e registra a chave; o `useDescribeApiError` relê no idioma ativo. Reabre se um
+  consumidor real pedir pt-BR sem provider nos hooks de captura.
 - **Tabela de texto de componente só tem string** (#878). Frase montada a partir de valor é
   template com `{espaço}` preenchido por `fill`; frase que conta é o par `_one`/`_other` lido
   por `countSentence`; grupo é objeto aninhado. Função na tabela (`(n) => "…"`) é

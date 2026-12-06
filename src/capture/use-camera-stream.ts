@@ -6,6 +6,8 @@ import {
     missingCaptureApiError,
     type MediaAccessError,
 } from "@/audio/media-access";
+import { CAMERA_MESSAGES } from "@/i18n/messages/media-access";
+import { useMediaErrorMessage } from "@/audio/use-media-error-message";
 
 /** Lifecycle status of the camera stream. */
 export type CameraStreamStatus = "idle" | "loading" | "ready" | "error";
@@ -15,8 +17,9 @@ export type CameraStreamErrorKind =
     "unsupported" | "permission-denied" | "no-camera" | "in-use" | "insecure" | "unknown";
 
 /**
- * A classified camera error with a human-readable message — English by default, or
- * the one {@link UseCameraStreamOptions.messages} supplies for its `kind`.
+ * A classified camera error with a human-readable message: the one
+ * {@link UseCameraStreamOptions.messages} supplies for its `kind`, else the active
+ * `I18nProvider`'s, else English.
  */
 export interface CameraStreamError {
     kind: CameraStreamErrorKind;
@@ -42,8 +45,10 @@ export interface UseCameraStreamOptions {
      */
     enabled?: boolean;
     /**
-     * The text of `error.message` for each error kind, replacing the built-in English
-     * sentence — the hook's i18n. Kinds left out keep the English default.
+     * The text of `error.message` for each error kind, replacing the SDK's sentence.
+     * Kinds left out keep it: under an `I18nProvider` the app's catalog
+     * (`tempest.camera.<kind>`, `not-found` for `no-camera`) and then the built-in table — English for
+     * `en`/`en-*`, pt-BR otherwise; with no provider, the classifier's English (#888).
      *
      * Applied when the error is read, not when it is caught, so switching locale while
      * the error is on screen re-labels it without re-opening the camera; the `kind` is
@@ -126,7 +131,8 @@ function classifyError(err: unknown): CameraStreamError {
  * Defaults to the rear ("environment") camera; desktops fall back to whatever
  * single camera they expose. Pass `options.constraints` to override, or
  * `options.enabled: false` to render the surface without prompting for the camera
- * at all, and `options.messages` to show the errors in the app's language.
+ * at all. The errors follow the active `I18nProvider` (pt-BR or English, or the
+ * app's catalog under `tempest.camera.*`); `options.messages` wins over it.
  *
  * Implementation notes:
  * - Cleanup detaches the stream from a *snapshotted* video node, so it releases
@@ -151,7 +157,12 @@ export function useCameraStream(options: UseCameraStreamOptions = {}): UseCamera
     const constraintsRef = useLatestRef(options.constraints ?? DEFAULT_CONSTRAINTS);
 
     const enabled = options.enabled ?? true;
-    const override = caught ? options.messages?.[caught.kind] : undefined;
+    const localized = useMediaErrorMessage(
+        CAMERA_MESSAGES,
+        "camera",
+        caught?.kind === "no-camera" ? "not-found" : caught?.kind,
+    );
+    const override = caught ? (options.messages?.[caught.kind] ?? localized) : undefined;
     const error = useMemo<CameraStreamError | null>(
         () =>
             caught && override !== undefined ? { kind: caught.kind, message: override } : caught,

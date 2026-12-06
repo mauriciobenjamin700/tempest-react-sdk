@@ -18,6 +18,8 @@ import { csrfHeaders } from "./csrf";
 import type { CsrfOptions } from "./csrf";
 import { buildApiError, isApiError, isRetriableStatus, TempestApiError } from "./errors";
 import { generateIdempotencyKey } from "./idempotency";
+import { RESUMABLE_ERROR_MESSAGES } from "../i18n/messages/resumable-error";
+import { sdkApiError } from "./sdk-error";
 import { retry, type RetryOptions } from "./retry";
 
 /** The tus protocol version this client speaks. */
@@ -630,11 +632,11 @@ async function sendWithoutRedirects(init: TusRequest): Promise<RawResponse> {
         response.type === "opaqueredirect" ||
         (response.status >= 300 && response.status < 400 && response.status !== 304)
     ) {
-        throw new TempestApiError({
-            status: response.status,
-            code: UPLOAD_REDIRECT_REFUSED,
-            detail: "Redirect não seguido: a requisição do upload levava os headers fixos.",
-        });
+        throw sdkApiError(
+            { status: response.status, code: UPLOAD_REDIRECT_REFUSED },
+            RESUMABLE_ERROR_MESSAGES,
+            "tempest.error.resumableRedirectRefused",
+        );
     }
     const text = init.method === "HEAD" ? "" : await response.text();
     return { status: response.status, text, header: (name) => response.headers.get(name) };
@@ -705,17 +707,6 @@ function parseErrorBody(text: string): unknown {
 }
 
 /**
- * Turn a refused tus response into a `TempestApiError`.
- *
- * The fallback `detail` is used unless the server sent a real error envelope,
- * because `buildApiError`'s own fallback (`"Erro 409"`) says nothing about which
- * step of the protocol broke — and that is the whole diagnostic value here.
- *
- * @param response - The raw response that was not acceptable.
- * @param detail - Message to use when the body carries none.
- * @returns The error to throw.
- */
-/**
  * The two statuses a chunk retry fixes that the shared policy cannot know about.
  *
  * `409` and `412` are the offset-divergence answers, and they are the entire
@@ -761,12 +752,30 @@ function isRetriableChunkFailure(error: unknown): boolean {
     return isRetriableStatus(error.status);
 }
 
-function failed(response: RawResponse, detail: string): TempestApiError {
+/**
+ * Turn a refused tus response into a `TempestApiError`.
+ *
+ * The SDK's sentence is used unless the server sent a real error envelope,
+ * because `buildApiError`'s own fallback (`"Erro 409"`) says nothing about which
+ * step of the protocol broke — and that is the whole diagnostic value here. It
+ * is built by `sdkApiError`, so `useDescribeApiError` shows it in the active
+ * locale; a server envelope is the backend's own sentence and is left alone.
+ *
+ * @param response - The raw response that was not acceptable.
+ * @param key - The SDK sentence to use when the body carries none.
+ * @returns The error to throw.
+ */
+function failed(
+    response: RawResponse,
+    key: keyof (typeof RESUMABLE_ERROR_MESSAGES)["pt-BR"],
+): TempestApiError {
     const body = parseErrorBody(response.text);
     const envelope = buildApiError(response.status, body, { get: response.header });
     const hasDetail =
         typeof body === "object" && body !== null && ("detail" in body || "message" in body);
-    return new TempestApiError({ ...envelope, detail: hasDetail ? envelope.detail : detail });
+    return hasDetail
+        ? new TempestApiError(envelope)
+        : sdkApiError(envelope, RESUMABLE_ERROR_MESSAGES, key);
 }
 
 /**
@@ -1191,13 +1200,14 @@ export function createResumableUpload(options: ResumableUploadOptions): Resumabl
             holdRedirects: holdsRedirects(target),
         });
         if (response.status === 404 || response.status === 410) {
-            throw new TempestApiError({
-                status: response.status,
-                detail: "O upload expirou no servidor. Comece de novo.",
-            });
+            throw sdkApiError(
+                { status: response.status },
+                RESUMABLE_ERROR_MESSAGES,
+                "tempest.error.uploadExpired",
+            );
         }
         const confirmed = parseOffset(response);
-        if (confirmed === null) throw failed(response, "HEAD sem Upload-Offset.");
+        if (confirmed === null) throw failed(response, "tempest.error.uploadOffsetMissing");
         return confirmed;
     }
 
@@ -1305,9 +1315,9 @@ export function createResumableUpload(options: ResumableUploadOptions): Resumabl
             register,
             holdRedirects: holdsRedirects(endpoint),
         });
-        if (response.status !== 201) throw failed(response, "Criação do upload recusada.");
+        if (response.status !== 201) throw failed(response, "tempest.error.uploadCreationRefused");
         const locationHeader = response.header("Location");
-        if (!locationHeader) throw failed(response, "Criação do upload sem cabeçalho Location.");
+        if (!locationHeader) throw failed(response, "tempest.error.uploadLocationMissing");
 
         url = resolveUploadUrl(locationHeader, endpoint);
         await persist();
@@ -1344,19 +1354,20 @@ export function createResumableUpload(options: ResumableUploadOptions): Resumabl
 
         if (response.status === 409 || response.status === 412) {
             resync.needed = true;
-            throw failed(response, "Offset divergente — o servidor já tinha esses bytes.");
+            throw failed(response, "tempest.error.uploadOffsetConflict");
         }
         if (response.status !== 204 && response.status !== 200) {
-            throw failed(response, "Chunk recusado pelo servidor.");
+            throw failed(response, "tempest.error.uploadChunkRefused");
         }
 
         const confirmed = parseOffset(response);
         if (confirmed !== null && confirmed <= from) {
-            throw new TempestApiError({
-                status: response.status,
-                code: UPLOAD_OFFSET_STALLED,
-                detail: `O servidor confirmou o chunk sem avançar o Upload-Offset (${from} → ${confirmed}).`,
-            });
+            throw sdkApiError(
+                { status: response.status, code: UPLOAD_OFFSET_STALLED },
+                RESUMABLE_ERROR_MESSAGES,
+                "tempest.error.uploadOffsetStalled",
+                { from, confirmed },
+            );
         }
         offset = confirmed ?? end;
         report(offset);

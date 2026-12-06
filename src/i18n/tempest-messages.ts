@@ -44,6 +44,14 @@ import { SEARCH_BAR_MESSAGES } from "./messages/search-bar";
 import { SHARE_MESSAGES } from "./messages/share";
 import { SPINNER_MESSAGES } from "./messages/spinner";
 import { TAG_MESSAGES } from "./messages/tag";
+import { API_CLIENT_ERROR_MESSAGES } from "./messages/api-client-error";
+import { API_ERROR_MESSAGES } from "./messages/api-error";
+import { PRESIGNED_ERROR_MESSAGES } from "./messages/presigned-error";
+import { RESUMABLE_ERROR_MESSAGES } from "./messages/resumable-error";
+import { UPLOAD_ERROR_MESSAGES } from "./messages/upload-error";
+import { CAMERA_MESSAGES, MICROPHONE_MESSAGES, SCREEN_MESSAGES } from "./messages/media-access";
+import { SPEECH_RECOGNITION_MESSAGES } from "./messages/speech-recognition";
+import { VIACEP_MESSAGES } from "./messages/viacep";
 
 const TABLES = [
     COMMON_MESSAGES,
@@ -92,6 +100,16 @@ const TABLES = [
     TIME_PICKER_MESSAGES,
     WIZARD_MESSAGES,
     SELECT_MESSAGES,
+    API_ERROR_MESSAGES,
+    API_CLIENT_ERROR_MESSAGES,
+    UPLOAD_ERROR_MESSAGES,
+    PRESIGNED_ERROR_MESSAGES,
+    RESUMABLE_ERROR_MESSAGES,
+    VIACEP_MESSAGES,
+    MICROPHONE_MESSAGES,
+    CAMERA_MESSAGES,
+    SCREEN_MESSAGES,
+    SPEECH_RECOGNITION_MESSAGES,
 ] as const;
 
 /**

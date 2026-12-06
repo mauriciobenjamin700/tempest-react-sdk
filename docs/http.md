@@ -1167,7 +1167,7 @@ const { mutate } = useMutation({
     `useDescribeApiError` chama a função pura. Existir nos dois formatos é sobre **onde** o código roda: contexto React não é alcançável de um interceptor, e passar tradução na mão em todo componente é o que o hook evita.
 
 !!! check "Funciona sem `I18nProvider`, e sem a chave no catálogo"
-    i18n é opt-in no SDK. Sem provider, ou com um catálogo que nunca definiu `tempest.error.offline`, a frase cai no default em pt-BR — em vez de estourar ou de imprimir a chave crua na cara do usuário (que é o que `t` devolve quando não encontra).
+    i18n é opt-in no SDK. Sem provider, ou com um catálogo que nunca definiu `tempest.error.offline`, a frase cai na tabela embutida — inglês para `en`/`en-*`, pt-BR para qualquer outro locale e sem provider — em vez de estourar ou de imprimir a chave crua na cara do usuário (que é o que `t` devolve quando não encontra). O `detail` dos erros que o próprio SDK lança (limite do pre-signed, upload expirado, redirect recusado) também é relido no idioma ativo — veja [Mensagens de erro dos hooks](./i18n.md#mensagens-de-erro-dos-hooks).
 
 !!! note "As constantes que acompanham"
     `DEFAULT_API_ERROR_STRINGS` traz as frases pt-BR usadas quando nada mais responde

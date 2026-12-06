@@ -1212,8 +1212,10 @@ A ordem importa: um `mediaDevices` ausente é quase nunca "este navegador não f
 
 #### Mensagens na língua do app: `messages`
 
-O `error.message` vem em **inglês** por padrão. Para mostrar o erro em outra língua sem
-embrulhar o hook, passe `messages` — um texto por `kind`:
+O `error.message` vem em **inglês** sem `I18nProvider`; com um provider ele segue o
+idioma ativo (pt-BR, ou inglês para `en`/`en-*`), e o seu catálogo pode trocá-lo pela
+chave `tempest.microphone.<kind>` — veja [Mensagens de erro dos hooks](./i18n.md#mensagens-de-erro-dos-hooks).
+Para trocar a frase sem provider, ou acima do catálogo, passe `messages` — um texto por `kind`:
 
 ```tsx
 import { useMicrophone } from "tempest-react-sdk";
@@ -20279,8 +20281,11 @@ Três estados decidem se isso parece certo, e dois deles são fáceis de perder:
 
 ### Mensagens na língua do app: `messages`
 
-O `error.message` vem em **inglês** por padrão. Para mostrar o erro em outra língua sem
-embrulhar o hook, passe `messages` — um texto por `kind`, o mesmo contrato do
+O `error.message` vem em **inglês** sem `I18nProvider`; com um provider ele segue o
+idioma ativo, e o catálogo troca pela chave `tempest.screen.<kind>` (`tempest.camera.*`
+no `useCameraStream`, `tempest.speechRecognition.*` no `useSpeechRecognition`) — veja
+[Mensagens de erro dos hooks](./i18n.md#mensagens-de-erro-dos-hooks). Para mostrar o
+erro em outra língua sem embrulhar o hook, passe `messages` — um texto por `kind`, o mesmo contrato do
 `useMicrophone` e do `useCameraStream`:
 
 ```tsx
@@ -21337,7 +21342,7 @@ function CPFField() {
 - `validateCPF` / `validateCNPJ` rodam o **algoritmo de dígito verificador** completo e rejeitam sequências repetidas — são funções puras reaproveitáveis no client e no servidor.
 - Os inputs mascarados são **controlados** e chamam `onChange(string)` (não um evento); `MoneyInput` trabalha em **centavos inteiros**.
 - `unmask` tira a máscara antes de enviar pro backend.
-- `useViaCEP` resolve `null` em qualquer falha (formato inválido ou CEP inexistente) — sempre cheque o retorno; dispare no `onBlur`.
+- `useViaCEP` resolve `null` em qualquer falha (formato inválido ou CEP inexistente) — sempre cheque o retorno; dispare no `onBlur`. O `error` segue o `I18nProvider` (chaves `tempest.viaCep.*`, pt-BR sem provider) e `useViaCEP({ messages })` troca a frase por código — veja [Mensagens de erro dos hooks](./i18n.md#mensagens-de-erro-dos-hooks).
 - Plugue os validadores no zod via `.refine()` e ligue os inputs com `<Controller>` ou `<FormField>`.
 
 ## Veja também
@@ -25300,7 +25305,7 @@ const { mutate } = useMutation({
     `useDescribeApiError` chama a função pura. Existir nos dois formatos é sobre **onde** o código roda: contexto React não é alcançável de um interceptor, e passar tradução na mão em todo componente é o que o hook evita.
 
 !!! check "Funciona sem `I18nProvider`, e sem a chave no catálogo"
-    i18n é opt-in no SDK. Sem provider, ou com um catálogo que nunca definiu `tempest.error.offline`, a frase cai no default em pt-BR — em vez de estourar ou de imprimir a chave crua na cara do usuário (que é o que `t` devolve quando não encontra).
+    i18n é opt-in no SDK. Sem provider, ou com um catálogo que nunca definiu `tempest.error.offline`, a frase cai na tabela embutida — inglês para `en`/`en-*`, pt-BR para qualquer outro locale e sem provider — em vez de estourar ou de imprimir a chave crua na cara do usuário (que é o que `t` devolve quando não encontra). O `detail` dos erros que o próprio SDK lança (limite do pre-signed, upload expirado, redirect recusado) também é relido no idioma ativo — veja [Mensagens de erro dos hooks](./i18n.md#mensagens-de-erro-dos-hooks).
 
 !!! note "As constantes que acompanham"
     `DEFAULT_API_ERROR_STRINGS` traz as frases pt-BR usadas quando nada mais responde
@@ -25862,9 +25867,71 @@ export function App() {
 ```
 
 A primeira opção sai "Todos (es)"; com `locale="en"` e sem a chave, "All"; sem
-provider, "Todos". As mensagens do [`useDescribeApiError`](./http.md) já passavam
-pelo catálogo (`tempest.error.offline`, `tempest.error.validation`), mas sem tabela
-em inglês.
+provider, "Todos".
+
+### Mensagens de erro dos hooks
+
+Os hooks que devolvem uma frase de erro para a tela seguem a mesma regra dos
+componentes (#888): `options.messages` (quando o hook aceita) vence, depois o seu
+catálogo pela chave `tempest.*`, depois a tabela embutida — inglês para `en`/`en-*`,
+pt-BR para qualquer outro locale.
+
+| Hook | Chaves | Sem provider |
+| --- | --- | --- |
+| [`useDescribeApiError`](./http.md) | `tempest.error.*` | pt-BR |
+| [`useViaCEP`](./forms-br.md) | `tempest.viaCep.invalid`, `.notFound`, `.unavailable` | pt-BR |
+| [`useMicrophone`](./audio.md) | `tempest.microphone.<kind>` | inglês |
+| [`useCameraStream`](./device-capture.md) | `tempest.camera.<kind>` (`not-found` para `no-camera`) | inglês |
+| [`useScreenCapture`](./device-capture.md) | `tempest.screen.<kind>` | inglês |
+| [`useSpeechRecognition`](./device-capture.md) | `tempest.speechRecognition.<kind>` | inglês |
+
+A coluna "Sem provider" é o que cada hook já mostrava antes: quem não monta
+`I18nProvider` não vê mudança nenhuma. Por isso os hooks de captura continuam em
+inglês sem provider — eles nasceram assim, e trocar a língua de quem não pediu
+quebraria a tela de alguém. Com um provider `pt-BR`, passam a falar português.
+
+```tsx
+import { I18nProvider, useViaCEP } from "tempest-react-sdk";
+
+function CepField() {
+    const viaCEP = useViaCEP();
+    return (
+        <>
+            <input aria-label="CEP" onBlur={(event) => void viaCEP.lookup(event.target.value)} />
+            {viaCEP.error && <p role="alert">{viaCEP.error}</p>}
+        </>
+    );
+}
+
+export function App() {
+    return (
+        <I18nProvider
+            locale="es"
+            messages={{ es: { "tempest.viaCep.notFound": "Código postal no encontrado." } }}
+        >
+            <CepField />
+        </I18nProvider>
+    );
+}
+```
+
+Com `locale="es"` e um CEP inexistente, o alerta diz "Código postal no
+encontrado."; com `locale="en"` e sem a chave, "CEP not found."; sem provider, "CEP
+não encontrado.".
+
+!!! info "E o `detail` dos erros que o próprio SDK lança?"
+    `uploadPresignedPost`, `createResumableUpload`, `uploadWithProgress` e
+    `createApiClient` são funções puras — rodam fora da árvore React — e escrevem o
+    `detail` em pt-BR, como sempre. O `useDescribeApiError` reconhece esses erros
+    (só os que o SDK montou, nunca um `detail` vindo do servidor) e relê a frase no
+    idioma ativo, com os mesmos valores: "Arquivo de 150 bytes excede o limite de
+    100 bytes." vira "The 150-byte file exceeds the 100-byte limit." com `en`.
+    `error.detail` e o `describeApiError` puro continuam em pt-BR.
+
+!!! note "`unknown` fica com o texto do navegador"
+    Nos hooks de captura, o erro `unknown` carrega a mensagem do próprio navegador,
+    o único lugar onde está a causa crua — o catálogo não a substitui. Para trocá-la,
+    passe `messages.unknown`.
 
 ## Plurais
 
@@ -32350,8 +32417,9 @@ export async function boot(): Promise<void> {
 - **A anotação é do `QueryClient`, não do handle.** Um handle novo sobre o mesmo client continua apagando até o client ser zerado, e só duas coisas zeram: `clear({ resetClient: true })` do handle anterior (a anotação sai depois do `queryClient.clear()`, quando nada da sessão encerrada fica em memória — **desde que ninguém esteja logado** nessa hora) ou um handle criado com o client vazio (`queryClient.clear()` ou `removeQueries()` de tudo antes). O `clear()` **sem** `resetClient` não zera: o client ainda guarda as respostas da sessão, então a anotação fica marcada como encerrada, e isso vale também para o handle de outra `key` sobre o mesmo client. Antes da 0.85.0, esse `clear()` apagava a anotação, e o handle novo criado no login carimbava as respostas de A com a impressão de B — e o `restore()` do próximo boot de B as hidratava (auditoria run-13, C1). Sem isso, seguir o conselho "crie um handle novo depois do login" carimbava as respostas de A, ainda em memória, como de B. O custo é deliberado: depois de uma sessão que acaba sem `clear()` — inclusive a sessão salva que venceu no boot —, a próxima não persiste naquele carregamento até o client ser zerado ou a página recarregar. Para não pagar, chame `clear({ resetClient: true })` no fim de toda sessão e crie o handle de novo.
 - **O reset vai no `onSessionEnd` ou depois do `logout()`**, não antes. Um `clear({ resetClient: true })` com a sessão de A ainda instalada não apaga a anotação: o handle encerrado já não observa a sessão, e uma query de A que caísse no intervalo (refetch, intervalo, foco, prefetch) chegava ao handle de B como dado anônimo e era gravada com a impressão de B — o próximo boot de B hidratava as respostas de A (auditoria run-14, C1, #609). Agora a anotação fica marcada como encerrada até um handle ser criado com o client vazio; se nada de A entrou no intervalo, o handle do login de B persiste normalmente.
 - **A resposta de uma sessão que acabou não chega ao cache.** O `auth.api` recusa, com `SessionSupersededError`, a resposta de uma request que saiu com o token de uma sessão encerrada antes de ela chegar — inclusive a `mutation` iniciada antes do `logout()`, cujo `onSuccess` fazia `setQueryData` com os dados de A já na sessão de B (na tela e no snapshot). Veja [Auth → Refresh em voo e troca de conta](./auth.md#refresh-em-voo-e-troca-de-conta-sessionsupersedederror). Um `fetch` seu, fora do `auth.api`, continua sendo responsabilidade do app.
-- **O `setQueryData` feito deslogado depois de uma sessão não vai para o snapshot** (#653). Uma promise do app iniciada na sessão de A — um `onSuccess` que faz `await` de algo seu e depois `setQueryData` — pode gravar dados de A **depois** do `logout()` e do `clear({ resetClient: true })`, quando nenhum handle observa o client: o de A já acabou, o de B ainda não existe. Antes, o handle criado no login de B começava uma anotação nova sobre esse client e gravava os dados de A com a impressão de B (medido na 0.90.0: a linha saía com o dono de B e `a-late: ["private-of-A"]`; com o handle novo criado logo após o logout, o snapshot anônimo do intervalo já os levava). Agora o client inteiro é observado desde o primeiro handle com `auth` ou `getPrincipal`, e a query escrita por `setQueryData` com ninguém logado, depois que alguém esteve, fica **fora de todo snapshot** até um fetch substituir o dado. Só ela: o resto do cache e a persistência de B continuam. Uma query buscada (fetch) no intervalo — o catálogo público da tela de login — é gravada normalmente, e o `setQueryData` de visitante antes de qualquer login na aba também. O custo: um `setQueryData` legítimo de visitante depois de um logout (carrinho anônimo, rascunho público) não persiste até a query ser buscada de novo; na tela e em memória nada muda. Reproduzido em `src/query/offline-persistence.signed-out-write.test.ts` (`npx vitest run src/query/offline-persistence.signed-out-write.test.ts`).
+- **O `setQueryData` feito deslogado depois de uma sessão não vai para o snapshot** (#653). Uma promise do app iniciada na sessão de A — um `onSuccess` que faz `await` de algo seu e depois `setQueryData` — pode gravar dados de A **depois** do `logout()` e do `clear({ resetClient: true })`, quando nenhum handle observa o client: o de A já acabou, o de B ainda não existe. Antes, o handle criado no login de B começava uma anotação nova sobre esse client e gravava os dados de A com a impressão de B (medido na 0.90.0: a linha saía com o dono de B e `a-late: ["private-of-A"]`; com o handle novo criado logo após o logout, o snapshot anônimo do intervalo já os levava). Agora o client inteiro é observado desde o primeiro handle com `auth` ou `getPrincipal`, e a query escrita por `setQueryData` com ninguém logado, depois que alguém esteve, fica **fora de todo snapshot** até um fetch substituir o dado. Só ela: o resto do cache e a persistência de B continuam. Uma query buscada (fetch) no intervalo — o catálogo público da tela de login — é gravada normalmente, e o `setQueryData` de visitante antes de qualquer login na aba também. O custo: um `setQueryData` legítimo de visitante depois de um logout (carrinho anônimo, rascunho público) não persiste até a query ser buscada de novo; na tela e em memória nada muda. Reproduzido em `src/query/offline-persistence.signed-out-write.test.ts` (`npx vitest run src/query/offline-persistence.signed-out-write.test.ts`). A observação lê a sessão de **cada handle vivo** no client, não só a do primeiro: até a 0.101.0 ela guardava a fonte de sessão do primeiro handle criado e nunca tirava o listener que pôs no preset, então um handle posterior sobre outra sessão não era observado pela sua, e um `setQueryData` depois do logout dela era gravado com a próxima conta; e cada client que teve um handle deixava um listener no preset para sempre (auditoria run-17, #684). Agora uma escrita só conta como logada quando **todas** as sessões dos handles vivos dizem que há alguém (falha fechada), o listener no preset existe só enquanto o handle vive e nenhuma sessão foi vista ainda, e, sem handle vivo, a sessão do último descartado continua sendo lida nas mudanças do cache — o intervalo do #653 segue observado. Reproduzido em `src/query/offline-persistence.watcher.test.ts` (`npx vitest run src/query/offline-persistence.watcher.test.ts`).
 - **O que fica de fora**: com um objeto de sessão seu em `auth` (não o preset), não há aviso de instalação — a sessão só é lida em mudança de cache, gravação e restore, e uma sessão instalada e encerrada entre duas delas passa despercebida. O handle só anota as sessões enquanto as observa: depois de `unsubscribe()`, o `flush()` não grava nada, e um handle criado sobre um client que **já** guarda respostas não tem como saber de qual sessão elas vieram — crie o handle no boot, antes da primeira query. E um backend que autentica por cookie sem bearer (`withCredentials`) não instala sessão nenhuma no SDK: o que ele responde é gravado como anônimo, como em qualquer app sem login.
+- **Dado de A que entra no client já na sessão de B é gravado como de B** (#684). Uma promise do app iniciada na sessão de A que só resolve **depois** do `login(B)` e faz `setQueryData`, ou uma `queryFn` que lê um store do próprio app ainda com os dados de A, são, dentro do client, idênticas à escrita e ao fetch de B — o navegador não tem contexto assíncrono que diga em que sessão a promise nasceu. Zerar o `QueryClient` não resolve: medido com o reset no logout de A **e** no login de B, a linha sai com `a-late: ["private-of-A"]` sob o dono de B, porque o dado chega depois do reset (`npx vitest run src/query/offline-persistence.signed-in-write.test.ts`). A fronteira do SDK é a camada de request (o `auth.api` recusa a resposta de sessão encerrada) e a escrita deslogada acima; a promise e o store são do app. Guarde a promise com a sessão em que ela começou — `const startedIn = auth.sessionKey()` no início, e nada de `setQueryData` se `auth.sessionKey() !== startedIn` no fim — e limpe o store do app no `onSessionEnd`, junto com o `clear({ resetClient: true })`.
 - **Quer o id do usuário como dono?** Passe `getPrincipal` junto com `auth`. Aí o principal também precisa estar carregado: com sessão instalada e `getPrincipal` respondendo ninguém (o perfil ainda não veio), conta como desconhecido — não como anônimo.
 - Chame o `restore()` **depois** do `refresh()` do boot. Antes dele, a sessão ainda não existe, e o `restore()` só hidrata o que é de ninguém.
 

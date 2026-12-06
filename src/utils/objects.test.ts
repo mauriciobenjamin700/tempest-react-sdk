@@ -82,6 +82,20 @@ describe("deepMerge", () => {
         const result = deepMerge({ a: 1 } as { a: number; b?: number }, { b: 2 });
         expect(result).toEqual({ a: 1, b: 2 });
     });
+
+    /**
+     * #874: the source was typed `Partial<T>`, optional on the top level only,
+     * so a nested partial over required nested keys — the merge this function
+     * exists for — did not compile. `tsc -b` checks this file, so the call
+     * below is the regression guard; the assertion pins the runtime result.
+     */
+    it("accepts a nested partial over required nested keys", () => {
+        const base: { a: number; nested: { x: number; y: number } } = {
+            a: 1,
+            nested: { x: 1, y: 2 },
+        };
+        expect(deepMerge(base, { nested: { y: 20 } })).toEqual({ a: 1, nested: { x: 1, y: 20 } });
+    });
 });
 
 describe("isEmpty", () => {

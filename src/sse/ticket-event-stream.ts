@@ -120,7 +120,7 @@ function ticketStreamUrl(source: TicketEventStreamSource): () => Promise<string>
  *     client: api,
  *     sessionKey: () => useAuthStore.getState().user?.id ?? null,
  *     onMessage: ({ data }) => addNotification(data),
- *     onUrlError: (error) => toast.error(describeApiError(error)),
+ *     onUrlError: (error) => toast.error(describeApiError(error, "Notificações indisponíveis")),
  * });
  *
  * @param options - Ticket source plus every {@link createEventStream} option.

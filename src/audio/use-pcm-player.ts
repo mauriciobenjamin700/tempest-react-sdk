@@ -39,10 +39,12 @@ export interface UsePcmPlayerResult {
  *   api.sendMessage(text, { speak: true });
  * }
  *
- * useEventStream("/api/stream", {
- *   onMessage: (event) => {
- *     if (event.type === "audio_chunk") voice.push(base64ToBytes(event.pcm));
- *     if (event.type === "audio_end") voice.end();
+ * type VoiceEvent = { type: "audio_chunk"; pcm: string } | { type: "audio_end" };
+ *
+ * useEventStream<VoiceEvent>("/api/stream", {
+ *   onMessage: ({ data }) => {
+ *     if (data.type === "audio_chunk") voice.push(base64ToBytes(data.pcm));
+ *     if (data.type === "audio_end") voice.end();
  *   },
  * });
  */

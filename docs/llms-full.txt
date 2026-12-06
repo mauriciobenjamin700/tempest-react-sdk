@@ -37625,6 +37625,10 @@ Ana vê que há trabalho do Carlos esperando no tablet.
 O `pendingBytes` soma as fotos que ainda não subiram, e `uploadedBytes`/`totalBytes`
 acompanham a que está subindo agora — o técnico vê a barra andar no 2G, em vez de um
 "enviando" parado.
+Nesta receita ele conta só as fotos de quem está logado: o `list` dos anexos lê pelo técnico
+da sessão, então as fotos de uma entrada segurada de outro técnico ficam fora da soma. Ler
+por `ALL_OWNERS` para incluí-las tiraria a proteção que impede subir a foto de outro técnico
+com o token da sessão.
 
 O `lastError` mostra o motivo da última falha. "Failed to fetch" no pasto é rotina; o que
 você quer ver é um `401` ou um `413` que não vai passar sozinho.
@@ -51111,7 +51115,7 @@ Cópias imutáveis e merge recursivo. Nenhuma dessas funções altera a entrada.
 | ------------------------ | --------------------------------------------------------- | ------------------------------------------------------------------- |
 | `pick(obj, keys)`        | `<T, K extends keyof T>(obj: T, keys: K[]) => Pick<T, K>` | Novo objeto só com as chaves pedidas (chaves ausentes são puladas). |
 | `omit(obj, keys)`        | `<T, K extends keyof T>(obj: T, keys: K[]) => Omit<T, K>` | Novo objeto sem as chaves indicadas.                                |
-| `deepMerge(target, src)` | `<T>(target: T, source: Partial<T>) => T`                 | Merge recursivo de objetos planos; arrays/instâncias substituem.    |
+| `deepMerge(target, src)` | `<T>(target: T, source: DeepPartial<T>) => T`             | Merge recursivo de objetos planos; arrays/instâncias substituem.    |
 | `isEmpty(value)`         | `(value: unknown) => boolean`                             | `true` pra `null`, `""`, `[]`, `{}`, `Map`/`Set` vazios.            |
 
 ```ts
@@ -51130,7 +51134,7 @@ interface Settings {
 
 const base: Settings = { a: 1, nested: { x: 1, y: 2 } };
 
-deepMerge(base, { nested: { x: 1, y: 20, z: 30 } });
+deepMerge(base, { nested: { y: 20, z: 30 } });
 // { a: 1, nested: { x: 1, y: 20, z: 30 } }
 
 isEmpty(0); // false — números nunca são "vazios"

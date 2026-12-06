@@ -250,7 +250,17 @@ function toPoints(
  *   route={osrmGeometry}
  *   trail={traveled}
  *   vehicle={{ position: fix, heading: fix.heading }}
- *   markers={[{ id: "a", label: "Praça", kind: "origin", badge: 3, content: <p>3 embarcam</p> }]}
+ *   markers={[
+ *     {
+ *       id: "a",
+ *       latitude: -23.5505,
+ *       longitude: -46.6333,
+ *       label: "Praça",
+ *       kind: "origin",
+ *       badge: 3,
+ *       content: <p>3 embarcam</p>,
+ *     },
+ *   ]}
  *   follow
  *   etaLabel="Chegada estimada em 6 minutos"
  * />

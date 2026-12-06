@@ -64,7 +64,7 @@ export function interpolatePalette(palette: readonly string[], t: number): strin
  *
  * @example
  * const color = sequentialScale(0, 100, SEQUENTIAL_BLUES);
- * <BrazilMap values={data} colorScale={color} />;
+ * <BrazilMap values={{ SP: 82, RJ: 47, MG: 31 }} colorScale={color} />;
  */
 export function sequentialScale(
     min: number,

@@ -1,4 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+
+import type * as LogMel from "@/audio/log-mel";
 
 vi.mock("@/audio/decode-pcm", () => ({
     decodeAudioToPcm: vi.fn(async () => ({
@@ -6,6 +8,34 @@ vi.mock("@/audio/decode-pcm", () => ({
         sampleRate: 16_000,
     })),
 }));
+
+/**
+ * Whether `logMelSpectrogram` runs for real; off by default.
+ *
+ * Every transcription runs the log-mel over a whole 30 s window, 150–200 ms on
+ * Node 24 even for one second of audio, and that was the whole cost of these
+ * tests — the decoder is a stub. With the machine loaded it outlasted the 5 s
+ * timeout (#869), in every test of the file, not only the first. The decode loop does not read the features, so a
+ * zero-filled spectrogram of the same shape asserts the same prompts, feeds and
+ * caches. The real one stays on in the test that pins the window split and the
+ * `[1, 80, 3000]` features, and in `src/audio/log-mel.test.ts`.
+ */
+const melSwitch = vi.hoisted(() => ({ real: false }));
+
+vi.mock("@/audio/log-mel", async (importOriginal) => {
+    const actual = await importOriginal<typeof LogMel>();
+    return {
+        ...actual,
+        logMelSpectrogram: (
+            samples: Float32Array,
+            config: LogMel.LogMelConfig,
+        ): LogMel.LogMelSpectrogram => {
+            if (melSwitch.real) return actual.logMelSpectrogram(samples, config);
+            const frames = 3000;
+            return { data: new Float32Array(config.nMels * frames), nMels: config.nMels, frames };
+        },
+    };
+});
 
 import { createWhisperTokenizer } from "./tokenizer";
 import { compressionRatio, createWhisperModel, type WhisperParts } from "./whisper";
@@ -163,7 +193,16 @@ describe("createWhisperModel", () => {
         expect(result.text).toBe("hello");
     });
 
+    /**
+     * Runs the real log-mel (see {@link melSwitch}) over two 30 s windows:
+     * 300–800 ms on a 24-core machine already running other suites. The work is
+     * real, not a wait, so it gets a 30 s timeout instead of the 5 s default.
+     */
     it("splits audio longer than 30 s into windows and joins them", async () => {
+        melSwitch.real = true;
+        onTestFinished(() => {
+            melSwitch.real = false;
+        });
         const { value, encoder } = parts([[10], [EOT], [11], [EOT]]);
         const result = await createWhisperModel(value).transcribe(new Float32Array(31 * 16_000), {
             language: "pt",
@@ -172,7 +211,7 @@ describe("createWhisperModel", () => {
         expect(encoder.run.mock.calls[0]?.[0].input_features?.dims).toEqual([1, 80, 3000]);
         expect(result.text).toBe("bom dia");
         expect(result.audioMs).toBe(31_000);
-    });
+    }, 30_000);
 
     it("stops at maxNewTokens and reports partial text", async () => {
         const { value } = parts([[10]]);

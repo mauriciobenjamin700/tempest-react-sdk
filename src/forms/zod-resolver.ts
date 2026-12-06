@@ -33,7 +33,10 @@ interface ResolverError {
  * the map's prototype instead of adding the field.
  *
  * @example
- * const form = useForm<LoginForm>({ resolver: zodResolver(loginSchema) });
+ * const loginSchema = z.object({ email: z.string().email(), password: z.string().min(8) });
+ * type LoginValues = z.infer<typeof loginSchema>;
+ *
+ * const form = useForm<LoginValues>({ resolver: zodResolver(loginSchema) });
  */
 export function zodResolver<TSchema extends z.ZodTypeAny>(
     schema: TSchema,

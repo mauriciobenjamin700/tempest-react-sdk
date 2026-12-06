@@ -48,7 +48,7 @@ export interface PageProps extends Omit<HTMLAttributes<HTMLElement>, "title"> {
  *
  * @example
  * <Page title="Pedidos" description="Acompanhe seus pedidos" actions={<Button>Novo</Button>}>
- *     <Table {...} />
+ *     <Table columns={columns} data={orders} rowKey={(order) => order.id} />
  * </Page>
  */
 export function Page({

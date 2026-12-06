@@ -20,7 +20,10 @@ export type WithSelectors<S> = S extends { getState: () => infer T }
  *
  * @example
  * const useCart = createSelectors(
- *     createStore<CartState>((set) => ({ items: [], add: (id) => ... })),
+ *     createStore<CartState>((set) => ({
+ *         items: [],
+ *         add: (id) => set((state) => ({ items: [...state.items, id] })),
+ *     })),
  * );
  * const items = useCart.use.items(); // subscribes only to `items`
  */

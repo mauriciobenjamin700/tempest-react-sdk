@@ -32,6 +32,8 @@ export interface BottomSheetProps extends Omit<HTMLAttributes<HTMLDivElement>, "
  * the opener on close.
  *
  * @example
+ * const [open, setOpen] = useState(false);
+ *
  * <BottomSheet open={open} onClose={() => setOpen(false)} title="Filters">
  *     <FilterForm />
  * </BottomSheet>

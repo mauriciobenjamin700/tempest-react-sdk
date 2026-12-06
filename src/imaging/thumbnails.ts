@@ -30,6 +30,10 @@ export interface Thumbnail extends ProcessedImage {
 /**
  * Produce several sizes from a single decode.
  *
+ * Sizes are the **longest edge**, and the aspect ratio is kept, so a
+ * portrait and a landscape photo both fit the same grid cell without a
+ * separate calculation per orientation.
+ *
  * @example
  * ```ts
  * const [thumb, card] = await createThumbnails(file, [
@@ -37,10 +41,6 @@ export interface Thumbnail extends ProcessedImage {
  *     { name: "card", size: 480 },
  * ]);
  * ```
- *
- * Sizes are the **longest edge**, and the aspect ratio is kept, so a
- * portrait and a landscape photo both fit the same grid cell without a
- * separate calculation per orientation.
  *
  * @param source Anything decodable.
  * @param specs The sizes to produce.

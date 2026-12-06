@@ -767,6 +767,10 @@ entries: Ana sees that Carlos's work is waiting on the tablet.
 `pendingBytes` sums the photos not uploaded yet, and `uploadedBytes`/`totalBytes` follow
 the one uploading right now — the technician sees the bar move on 2G, instead of a frozen
 "sending".
+In this recipe it counts only the signed-in technician's photos: the attachments `list`
+reads by the session's technician, so photos of another technician's held entry stay out of
+the sum. Reading by `ALL_OWNERS` to include them would drop the guard that keeps another
+technician's photo from uploading with the session's token.
 
 `lastError` shows why the last run failed. "Failed to fetch" in the pasture is routine;
 what you want to see is a `401` or a `413` that will not go away on its own.

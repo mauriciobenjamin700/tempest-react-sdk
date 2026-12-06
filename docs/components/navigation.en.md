@@ -706,7 +706,57 @@ export function Abas() {
 | `defaultId`    | `string` (uncontrolled) | first enabled item |
 | `onChange`     | `(id: string) => void`  | —       |
 | `variant`      | `"underline" \| "pill"` | `"underline"` |
+| `activation`   | `"automatic" \| "manual"` | `"automatic"` |
 | `className`    | `string`                | —       |
+
+### Keyboard
+
+`Tabs` follows the [WAI-ARIA tabs pattern](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/):
+the whole list is **one stop** in the `Tab` order (roving `tabIndex`: `0` on one
+tab, `-1` on the rest), and inside it:
+
+| Key        | What it does |
+| ---------- | ------------ |
+| `→` / `←`  | next / previous enabled tab, skipping disabled ones and wrapping at the ends |
+| `Home`     | first enabled tab |
+| `End`      | last enabled tab |
+| `Enter` / `Space` | activates the focused tab (only matters with `activation="manual"`) |
+
+When focus leaves the list, the stop returns to the active tab: `Shift+Tab` back
+lands on it, not on the last tab that had focus. Keys pressed with
+`Alt`/`Ctrl`/`Meta`/`Shift` are left to the browser (`Alt+←` is still "back").
+
+With `activation="automatic"` (the default) the tab that receives focus is activated
+at once, so each key press calls `onChange`. That is what WAI-ARIA recommends when
+the panel shows without latency — and here every tab's `content` is already a
+rendered node.
+
+!!! tip "Tab bound to the URL? Use `activation=\"manual\"`"
+    When `onChange` writes to the URL (`?tab=appointments`) or starts a fetch,
+    automatic activation makes **one navigation per key press**: crossing five tabs
+    with `→` pushes four history entries. With `"manual"`, the arrows only move
+    focus, and `Enter`/`Space` activates.
+
+    ```tsx
+    import { Tabs, useUrlState } from "tempest-react-sdk";
+
+    export function PatientTabs() {
+        const { state, set } = useUrlState({ tab: "overview" });
+
+        return (
+            <Tabs
+                activation="manual"
+                activeId={state.tab}
+                onChange={(tab) => set({ tab })}
+                items={[
+                    { id: "overview", label: "Overview", content: <p>Overview</p> },
+                    { id: "appointments", label: "Appointments", content: <p>Appointments</p> },
+                    { id: "exams", label: "Exams", content: <p>Exams</p> },
+                ]}
+            />
+        );
+    }
+    ```
 
 ## `Stepper`
 
@@ -881,7 +931,7 @@ export function Visao() {
 
 - Navbar: uses `<nav>` (already included); mark active items with `aria-current="page"`.
 - Sidebar/BottomNavigation: keyboard accessible — Tab cycles between items.
-- Tabs: `role="tablist"`/`tab`/`tabpanel` with `aria-selected` and `aria-controls`; each tab is a `<button>` in Tab order. ←→ arrows do **not** switch tabs yet.
+- Tabs: `role="tablist"`/`tab`/`tabpanel` with `aria-selected` and `aria-controls`; the list is a single stop in Tab order (roving `tabIndex`); ←→ skip disabled tabs and wrap, `Home`/`End` go to the ends ([Keyboard](#keyboard)).
 - Breadcrumbs: the separator (`/`) is decorative (aria-hidden).
 
 !!! warning "Mark the active item with `aria-current`"

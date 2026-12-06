@@ -430,6 +430,29 @@ doctor` pula arquivo com esse banner, então os dois saíam da análise. O scrip
   `slice: AIChat` 11 549 B (teto 11,6 kB, dentro) — a ordem dos módulos mudou com os exports
   novos da `main`, como no #721.
 
+### Adicionado
+
+- **`Tabs` navega pelo teclado no padrão de abas do WAI-ARIA, e ganha `activation` (#868).**
+  Reproduzido antes da mudança (`npx vitest run src/components/Tabs/Tabs.keyboard.test.tsx`
+  sobre a `main` em `11123898`): 9 dos 11 testes novos reprovavam — toda aba tinha
+  `tabIndex` 0 (o `Tab` passava por cada uma) e `←`/`→`/`Home`/`End` não faziam nada. Agora a
+  lista é uma parada só na ordem do `Tab` (`tabIndex` móvel), `←`/`→` pulam as desabilitadas
+  com volta circular e `Home`/`End` vão à primeira/última habilitada; ao sair da lista a parada
+  volta para a aba ativa. `activation="automatic"` (default) ativa a aba ao focá-la, como o
+  APG recomenda quando o painel aparece sem espera; `activation="manual"` só move o foco e
+  ativa com `Enter`/`Espaço` — para `activeId` preso na URL (`?aba=`), onde a ativação
+  automática faria uma navegação por tecla. A aba alcançada pelo teclado entra na área
+  visível pela mesma rolagem horizontal do #819 (foco com `preventScroll`), então a página
+  não rola. Tecla com `Alt`/`Ctrl`/`Meta`/`Shift` fica com o browser.
+
+### Budgets
+
+- **#868, medido com `npm run build && npx size-limit --json` neste branch**, contra os valores da
+  `main` em `11123898` registrados ao mergear #879: `ceiling: full barrel ESM, minified bytes`
+  642 233 → 643 055 B (teto 642,3 → 643,1 kB) e `ceiling: full barrel CJS, minified bytes`
+  776 798 → 777 621 B (teto 776,9 → 777,7 kB), pelo handler de teclado do `Tabs` e a prop `activation`.
+  Nenhuma fatia estourou.
+
 ## [0.101.0] — 2026-12-05
 
 ### Alterado

@@ -3696,6 +3696,13 @@ Medir o barrel diria só "o pacote cresceu", que cresce com toda feature e não
 informa nada sobre o que **você** paga. O barrel continua tendo um teto, mas como
 teto explícito de entrada inteira — não como orçamento de consumidor.
 
+Esse teto é medido em **bytes minificados**, não em brotli. Sobre os ~630 kB do
+barrel, o brotli responde a uma letra trocada numa mensagem com centenas de bytes
+para cima ou para baixo, e um teto que oscila assim sobe em todo PR sem que código
+nenhum tenha entrado. Em bytes minificados, o teto só se move quando o código muda,
+e na exata medida da mudança. As fatias continuam em brotli, que é o que o seu app
+transfere.
+
 !!! tip "Import dinâmico é o outro lado da moeda"
 
     Rota que ninguém abriu não precisa estar no bundle inicial. O
@@ -12973,6 +12980,11 @@ export function Ordenacao() {
 
 Select com busca + filtro. Keyboard nav (↑↓ Enter Esc).
 
+A busca padrão ignora maiúsculas **e acentos**: "sao" acha "São Paulo", "joao" acha
+"João" e "Pará" acha "Para de Minas" — a mesma regra do `Command`, do `DataTable` e do
+`useClientFilter`. Passe `filter` só quando o critério for outro (casar por `value`,
+por prefixo, por sinônimo).
+
 ```tsx
 import { useState } from "react";
 import { Combobox } from "tempest-react-sdk";
@@ -12992,9 +13004,6 @@ export function Cidade() {
             options={CIDADES}
             value={city}
             onChange={setCity}
-            filter={(option, query) =>
-                String(option.label).toLowerCase().includes(query.toLowerCase())
-            }
         />
     );
 }
@@ -13016,7 +13025,7 @@ export function Cidade() {
 
 **Quando usar:** várias opções entre muitas, com busca e chips removíveis. Para uma única opção use `Combobox`; para poucas opções booleanas use `Checkbox`.
 
-Multi-select filtrável com chips removíveis. Keyboard nav (↑↓ navega, Enter alterna, Esc fecha, Backspace com query vazia remove o último chip).
+Multi-select filtrável com chips removíveis. Keyboard nav (↑↓ navega, Enter alterna, Esc fecha, Backspace com query vazia remove o último chip). A busca padrão ignora maiúsculas e acentos, como a do `Combobox`: "sao" acha "São Paulo".
 
 ```tsx
 import { MultiSelect, type MultiSelectOption } from "tempest-react-sdk";
@@ -13044,7 +13053,7 @@ function Example() {
 | `error`        | `string`                                         | —                             |
 | `disabled`     | `boolean`                                         | `false`                       |
 | `maxItems`     | `number`                                          | —                             |
-| `filter`       | `(option, query) => boolean`                     | —                             |
+| `filter`       | `(option, query) => boolean`                     | busca sem caixa e sem acento  |
 | `emptyMessage` | `string`                                          | `"Nenhuma opção encontrada"`  |
 | `portal`       | `boolean` (lista em `document.body`)             | `true`                        |
 | `className`    | `string`                                         | —                             |
@@ -13393,8 +13402,16 @@ Para um campo pronto com label, lista de arquivos e estilo de formulário, use
 `FileUpload`.
 
 Área drag-and-drop com input de arquivo escondido — clicável e focável por
-teclado. Filtra por `maxSize` antes de chamar `onDrop`; rejeitados vão em
-`onReject`.
+teclado. Filtra por `accept` e por `maxSize` antes de chamar `onDrop`; rejeitados vão em
+`onReject`, com o motivo de cada um.
+
+!!! info "`accept` vale para o drop e para o seletor"
+    O atributo `accept` do `<input>` é só uma dica para o seletor: o arrasto não
+    passa por ele, e a opção "Todos os arquivos" do seletor também não. Por isso o
+    `Dropzone` confere cada arquivo contra `accept` — com a mesma regra do
+    `FileUpload` (`.ext` pelo nome, `tipo/*` pelo prefixo do MIME, o resto pelo MIME
+    exato) — e um PDF solto numa área `accept="image/*"` vai para `onReject` com
+    motivo `"type"`, nunca para `onDrop`. O tipo é conferido antes do tamanho.
 
 ```tsx
 import { useState } from "react";
@@ -13409,7 +13426,11 @@ function Uploader() {
         multiple
         maxSize={5 * 1024 * 1024}
         onDrop={(accepted) => setFiles(accepted)}
-        onReject={(rejected) => alert(`${rejected.length} arquivo(s) acima de 5 MB`)}
+        onReject={(_rejected, reasons) => {
+          const wrongType = reasons.filter((r) => r.reason === "type").length;
+          const tooLarge = reasons.filter((r) => r.reason === "size").length;
+          alert(`${wrongType} fora do tipo, ${tooLarge} acima de 5 MB`);
+        }}
       >
         Arraste imagens aqui ou clique para selecionar
       </Dropzone>
@@ -13426,14 +13447,16 @@ function Uploader() {
 | Prop        | Tipo                       | Default |
 | ----------- | -------------------------- | ------- |
 | `onDrop`    | `(files: File[]) => void`  | —       |
-| `accept`    | `string`                   | —       |
+| `accept`    | `string` (conferido em todo arquivo) | —       |
 | `multiple`  | `boolean`                  | `true`  |
 | `capture`   | `boolean \| "user" \| "environment"` | — ([abre a câmera](#abrir-a-camera-do-celular-capture)) |
 | `maxSize`   | `number` (bytes)           | —       |
-| `onReject`  | `(files: File[]) => void`  | —       |
+| `onReject`  | `(files: File[], rejections: DropzoneRejection[]) => void` | —       |
 | `disabled`  | `boolean`                  | `false` |
 | `children`  | `ReactNode`                | prompt padrão |
 | `className` | `string`                   | —       |
+
+`DropzoneRejection` é `{ file: File; reason: "type" | "size" }`.
 
 **A11y**: `role="button"` + `tabIndex` (Enter/Espaço abrem o seletor); `aria-disabled` quando `disabled`.
 
@@ -15227,7 +15250,22 @@ nome do landmark vem de `tempest.bottomNavigation.label` no catálogo do
 
 **Quando usar:** alternar entre painéis de conteúdo **dentro de uma mesma tela** (visão geral / detalhes / logs). Não use para navegar entre rotas.
 
-Tabs controlled/uncontrolled. Fade-edge mask em overflow horizontal. Variantes visuais via `variant` (`"underline"` default ou `"pill"`).
+Tabs controlled/uncontrolled. Variantes visuais via `variant` (`"underline"` default ou `"pill"`).
+
+Quando as abas não cabem (cinco abas em PT-BR num celular de 390 px), a lista rola
+por dentro e:
+
+- a aba ativa entra na área visível **na montagem** (deep link como `?tab=medicines`) e
+  **sempre que o id ativo muda**, inclusive por um `activeId` vindo de outra parte da
+  UI — só na horizontal: a página não rola;
+- um fade marca o lado que tem mais abas, e só ele. Lista que cabe não tem fade;
+- dentro de um pai flex ou grid, o `Tabs` encolhe até a largura do pai (`min-width: 0`)
+  em vez de esticar até a largura das abas e ser cortado por um ancestral.
+
+!!! tip "Teste em 390 px"
+    Na gallery (seção `navigation`, exemplo "Tabs com transbordo") a lista de cinco
+    abas passa 214 px da largura em 390 px: monta rolada até "Medicamentos" e volta
+    para "Animais" quando o botão troca o `activeId`.
 
 ```tsx
 import { useState } from "react";
@@ -15254,9 +15292,59 @@ export function Abas() {
 | -------------- | ----------------------- | ------- |
 | `items`        | `TabItem[]`             | —       |
 | `activeId`     | `string` (controlado)   | —       |
-| `defaultId`    | `string` (não-controlado) | —     |
-| `defaultValue` | `string` (uncontrolled) | —       |
-| `onChange`     | `(key: string) => void` | —       |
+| `defaultId`    | `string` (não-controlado) | primeiro item habilitado |
+| `onChange`     | `(id: string) => void`  | —       |
+| `variant`      | `"underline" \| "pill"` | `"underline"` |
+| `activation`   | `"automatic" \| "manual"` | `"automatic"` |
+| `className`    | `string`                | —       |
+
+### Teclado
+
+O `Tabs` segue o [padrão de abas do WAI-ARIA](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/):
+a lista inteira é **uma parada** na ordem do `Tab` (`tabIndex` móvel: `0` numa aba,
+`-1` nas outras), e dentro dela:
+
+| Tecla      | O que faz |
+| ---------- | --------- |
+| `→` / `←`  | próxima / anterior aba habilitada, pulando as desabilitadas e dando a volta nas pontas |
+| `Home`     | primeira aba habilitada |
+| `End`      | última aba habilitada |
+| `Enter` / `Espaço` | ativa a aba focada (só faz diferença em `activation="manual"`) |
+
+Ao sair da lista, a parada volta para a aba ativa: `Shift+Tab` de volta cai nela,
+não na última que teve foco. Tecla com `Alt`/`Ctrl`/`Meta`/`Shift` fica com o
+browser (`Alt+←` continua sendo "voltar").
+
+Com `activation="automatic"` (o default) a aba que recebe o foco é ativada na hora,
+então cada tecla chama `onChange`. É o que o WAI-ARIA recomenda quando o painel
+aparece sem espera — e aqui o `content` de cada aba já é um nó renderizado.
+
+!!! tip "Aba presa na URL? Use `activation=\"manual\"`"
+    Quando `onChange` escreve na URL (`?aba=consultas`) ou dispara um fetch, a
+    ativação automática faz **uma navegação por tecla**: atravessar cinco abas com
+    `→` empilha quatro entradas no histórico. Com `"manual"`, as setas só movem o
+    foco, e `Enter`/`Espaço` ativa.
+
+    ```tsx
+    import { Tabs, useUrlState } from "tempest-react-sdk";
+
+    export function AbasDoPaciente() {
+        const { state, set } = useUrlState({ aba: "visao-geral" });
+
+        return (
+            <Tabs
+                activation="manual"
+                activeId={state.aba}
+                onChange={(aba) => set({ aba })}
+                items={[
+                    { id: "visao-geral", label: "Visão geral", content: <p>Visão geral</p> },
+                    { id: "consultas", label: "Consultas", content: <p>Consultas</p> },
+                    { id: "exames", label: "Exames", content: <p>Exames</p> },
+                ]}
+            />
+        );
+    }
+    ```
 
 ## `Stepper`
 
@@ -15424,7 +15512,7 @@ export function Visao() {
 
 - Navbar: use `<nav>` (já incluso); marque ativos com `aria-current="page"`.
 - Sidebar/BottomNavigation: keyboard accessible — Tab cycle entre items.
-- Tabs: setas ←→ trocam tab quando focada.
+- Tabs: `role="tablist"`/`tab`/`tabpanel` com `aria-selected` e `aria-controls`; a lista é uma parada só na ordem do Tab (`tabIndex` móvel); ←→ pulam as desabilitadas com volta circular, `Home`/`End` vão às pontas ([Teclado](#teclado)).
 - Breadcrumbs: separador (`/`) é decorativo (aria-hidden).
 
 !!! warning "Marque o item ativo com `aria-current`"
@@ -30500,15 +30588,31 @@ registerServiceWorker({
   url: "/sw.js",
   onUpdate: (waiting) => {
     if (confirm("Nova versão disponível. Recarregar?")) {
+      navigator.serviceWorker.addEventListener("controllerchange", () => window.location.reload(), {
+        once: true,
+      });
       skipWaiting(waiting);
-      window.location.reload();
     }
   },
 });
 ```
 
+O reload vai no `controllerchange`, não logo depois do `skipWaiting`: o `skipWaiting` só **envia uma mensagem** ao worker em espera. Recarregar antes de ele assumir é uma corrida — se a navegação sai antes de o worker processar a mensagem, a página volta controlada pelo worker antigo e mostra o mesmo build. Em React, `useServiceWorkerUpdate().applyUpdate` já faz isso por você (veja [PWA](./pwa.md#1-registrar-o-service-worker-e-atualizar-com-consentimento)).
+
 !!! tip "Atualização automática (sem `vite-plugin-pwa`)"
-    Se você prefere que cada deploy chegue sozinho ao usuário — sem prompt de "recarregar?" — ligue `autoUpdate`. O helper passa a chamar `registration.update()` num intervalo (`updateIntervalMs`, padrão 1h) e recarrega a página assim que um novo worker assume o controle (`controllerchange`), com guarda contra loop de reload. É o comportamento auto-update do `vite-plugin-pwa`, mas implementado direto sobre `navigator.serviceWorker`, sem depender dele:
+    Ligue `autoUpdate` para o helper chamar `registration.update()` num intervalo (`updateIntervalMs`, padrão 1h) e recarregar a página assim que um novo worker assume o controle (`controllerchange`), com guarda contra loop de reload. É o comportamento auto-update do `vite-plugin-pwa`, implementado direto sobre `navigator.serviceWorker`.
+
+    O `autoUpdate` **não ativa** o worker novo: ele recarrega quando o worker assume. Quem decide quando o worker assume é o próprio worker (`self.skipWaiting()`) ou o `activateWaiting`:
+
+    | Worker (`installPrecache`) | `autoUpdate` | `activateWaiting` | O que acontece no deploy |
+    | -- | -- | -- | -- |
+    | `skipWaiting: true` (padrão) | ligado | — | ativa sozinho, a página recarrega no `controllerchange` |
+    | `skipWaiting: true` (padrão) | desligado | — | ativa sozinho; a página segue com o JS antigo até a próxima navegação |
+    | `skipWaiting: false` | ligado | omitido | **fica em `waiting`** até toda janela do app fechar — num PWA instalado, pode ser nunca |
+    | `skipWaiting: false` | ligado | `() => boolean` | ativa quando a função disser `true`, e a página recarrega |
+    | `skipWaiting: false` | desligado | — | `onUpdate` avisa; o app pergunta e chama `skipWaiting` (exemplo acima) |
+
+    A linha do meio foi medida no Chromium 159 (05/12/2026, poll de 1 s): depois de 5 polls o worker novo seguia `installed` e a página no worker antigo.
 
     ```ts
     import { registerServiceWorker } from "tempest-react-sdk";
@@ -30517,9 +30621,11 @@ registerServiceWorker({
       url: "/sw.js",
       autoUpdate: true, // poll + reload no controllerchange
       updateIntervalMs: 60 * 60 * 1000, // 1h (padrão)
-      reloadOnActivate: true, // padrão; use `false` para só fazer o poll
+      activateWaiting: () => document.visibilityState === "hidden",
     });
     ```
+
+    O `activateWaiting` é consultado quando o worker é encontrado em espera, depois de cada poll e a cada mudança de visibilidade da página, até responder `true`; exceção conta como `false`. Com a resposta acima, o deploy entra quando a pessoa troca de aba ou minimiza o app — nunca no meio de um formulário na tela. O worker precisa tratar a mensagem `SKIP_WAITING` (`installSkipWaitingListener` ou `installPushHandler`).
 
     Deixe `reloadOnActivate: false` quando quiser continuar o poll mas controlar o reload você mesmo (ex.: exibir um toast antes).
 
@@ -31265,6 +31371,11 @@ Quando um worker novo termina de instalar, `updateAvailable` vira `true`; `apply
 !!! tip "Deixe `autoUpdate` desligado aqui"
     `useServiceWorkerUpdate` existe para dar a decisão de recarregar ao usuário. Se você quer recarga silenciosa, use `registerServiceWorker({ url, autoUpdate: true })` direto, sem o hook.
 
+    O `autoUpdate` recarrega quando o worker novo **assume**, e não o ativa. Com `installPrecache({ skipWaiting: false })` o worker fica em `waiting` até toda janela fechar — passe `activateWaiting` para dizer quando ele pode assumir. A matriz completa está em [Web Push → Registrar o SW](./push.md#registrar-o-sw).
+
+!!! note "O worker que instalou antes de a página registrar"
+    Além do `waiting` lido no registro e do `updatefound`, `registerServiceWorker` acompanha o worker que ainda está `installing` quando o `register()` resolve, e relê `registration.waiting` depois de cada poll do `autoUpdate`. No Chromium 159 essa janela não abriu: o `register()` entra na fila atrás da atualização em curso e só resolve com o worker já em `waiting` (medido com instalação de 3 s e `register()` atrasado de 0 a 3,5 s, 05/12/2026). As duas leituras não dependem disso, e o hook herda as duas.
+
 ## 2. Precache + cache runtime + navigation preload
 
 Dentro do seu `sw.ts`, registre as rotas específicas **antes** do precache (para vencerem o catch-all):
@@ -31352,6 +31463,8 @@ A revalidação que continua depois da resposta — o refresh do `stale-while-re
 ## 3. Background sync + periodic sync
 
 `installBackgroundSync` enfileira mutações (`POST`/`PUT`/`PATCH`/`DELETE`) que falham offline e as reenvia quando a rede volta — via Background Sync API, com fallback oportunista para navegadores sem ela (Safari).
+
+Upload tus (toda requisição com `Tus-Resumable`, como as do `createResumableUpload`) **nunca** entra na fila, com ou sem `match`: o cliente de upload retoma sozinho, relendo o offset com `HEAD`. Até a 0.101.0, um chunk de 5 MiB que falhava as 5 tentativas offline deixava 6 entradas e 26 214 400 bytes no IndexedDB, e o replay dava `409` em cada `PATCH` e abria um segundo upload com o `POST`.
 
 ```ts
 import { installBackgroundSync } from "tempest-react-sdk/sw";
@@ -42914,6 +43027,8 @@ O preço é que token **gira**. O carimbo é refeito a cada gravação do regist
 
 Com um getter qualquer, o handle não distingue um refresh de um login de outra conta — os dois são só um token novo. Por isso o `abort()` encerra também a exceção do registro próprio: um `start()`/`resume()` depois dele se comporta como um handle novo, que só retoma o registro se o dono atual o carimbou e, senão, cria outro upload com `Idempotency-Key` nova. Até a 0.82.0, o `resume()` depois do `abort()` que esta página manda chamar no `onSessionEnd` continuava "o próprio upload" com o token de quem estivesse logado — o de B, na URL de A, com a `Idempotency-Key` de A (#561). Sem `abort()`, a linha acima continua valendo: troque o getter por `auth.getToken` ou passe `getPrincipal`.
 
+O que a troca não leva mais é o **registro** de B. Desde a **0.102.0**, o run só regrava e só apaga (ao terminar) o registro que ainda carrega a **própria** `Idempotency-Key` (#782). Até a 0.101.0, depois que o upload de B do mesmo arquivo gravava o registro dele, o próximo chunk de A punha a URL de A de volta sob a chave, carimbada com o token de **B** — e o próximo handle de B adotava o upload de A —, e o fim do upload de A apagava o registro de B. Um registro que não é do run (ou que alguém esqueceu) deixa de ser escrito: o upload segue, só não grava mais ponto de retomada. Num `storage` próprio, `get` precisa devolver o que o `set` gravou.
+
 #### `getToken: auth.getToken` — o registro é da sessão
 
 Quando o `getToken` é o **próprio** getter que o `createTempestAuth` devolveu, o upload lê dele a sessão do preset ([`auth.sessionKey()`](./auth.md#a-sessao-como-chave-authsessionkey)) e a usa como `getPrincipal`. A sessão não gira no refresh, então o reload depois de uma rotação retoma; e ela muda no `login()` de outra conta, então o run para antes de o token novo chegar à URL do upload anterior:
@@ -48358,7 +48473,7 @@ O que ele lê, e o que ele **não** manda:
     A versão das Client Hints (`platformVersion`) passa pela mesma regra: só número com ponto
     (`14.0.0`, `15.0.0`, `14.2.1`). A auditoria run-16 viu `"14 user=alice"` virar
     `os_version: "Android 14 user=alice"`; desde o #657 uma versão sem esse formato é ignorada, e
-    fica a do user agent. Desde o #684 o formato é o das versões reais: até três grupos de até três dígitos, sem zero à esquerda (`10.15.7`, `0.3.0`) — `12345` ou `1.2.3.4` também ficam de fora.
+    fica a do user agent. Desde o #684 o formato é o das versões reais: até três grupos de até três dígitos, sem zero à esquerda (`10.15.7`, `0.3.0`) — `12345` ou `1.2.3.4` também ficam de fora. Desde o #782 a versão lida do próprio user agent (`Android 14;`, `OS 17_2_1`, `Version/17.2` do iPad em modo desktop) passa pelo mesmo formato; a que não passa vira a família sem versão (`"Android"`, `"iOS"`).
 
 !!! check "`device_id` não denuncia relato anônimo"
     O id do aparelho sobrevive ao logout. Se fosse junto num relato anônimo — antes do login, depois

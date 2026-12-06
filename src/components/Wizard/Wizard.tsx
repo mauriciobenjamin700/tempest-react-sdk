@@ -7,6 +7,8 @@
  */
 import { useCallback, useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import { WIZARD_MESSAGES } from "@/i18n/messages/wizard";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import { Button } from "../Button";
 import { Stepper } from "../Stepper";
@@ -59,16 +61,15 @@ export interface WizardProps {
     onStepChange?: (index: number, step: WizardStep) => void;
     /** Called when the last step passes validation. */
     onComplete?: () => void | Promise<void>;
-    /** Label of the advance button. Default `"Next"`. */
+    /** Label of the advance button. Default `tempest.wizard.next` ("Avançar" / "Next"). */
     nextLabel?: string;
-    /** Label of the back button. Default `"Back"`. */
+    /** Label of the back button. Default `tempest.wizard.back` ("Voltar" / "Back"). */
     backLabel?: string;
-    /** Label of the button on the last step. Default `"Finish"`. */
+    /** Label of the button on the last step. Default `tempest.wizard.finish` ("Concluir" / "Finish"). */
     finishLabel?: string;
     /**
      * Suffix appended to an optional step's description in the indicator.
-     * Default `"(optional)"` — override it to localize, since the SDK ships no
-     * translation for component-internal copy.
+     * Default `tempest.wizard.optional` ("(opcional)" / "(optional)").
      */
     optionalLabel?: string;
     /**
@@ -125,14 +126,19 @@ export function Wizard({
     defaultActiveIndex = 0,
     onStepChange,
     onComplete,
-    nextLabel = "Next",
-    backLabel = "Back",
-    finishLabel = "Finish",
-    optionalLabel = "(optional)",
+    nextLabel: nextLabelProp,
+    backLabel: backLabelProp,
+    finishLabel: finishLabelProp,
+    optionalLabel: optionalLabelProp,
     clickableSteps = false,
     renderActions,
     className,
 }: WizardProps) {
+    const text = useTempestText(WIZARD_MESSAGES);
+    const nextLabel = nextLabelProp ?? text.t("tempest.wizard.next");
+    const backLabel = backLabelProp ?? text.t("tempest.wizard.back");
+    const finishLabel = finishLabelProp ?? text.t("tempest.wizard.finish");
+    const optionalLabel = optionalLabelProp ?? text.t("tempest.wizard.optional");
     const isControlled = activeIndex !== undefined;
     const [internalIndex, setInternalIndex] = useState(defaultActiveIndex);
     const [validating, setValidating] = useState(false);

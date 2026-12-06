@@ -25,11 +25,13 @@ export type {
 export {
     authEmail,
     authPassword,
+    createAuthSchemas,
     forgotPasswordSchema,
     loginSchema,
     resetPasswordSchema,
     signUpSchema,
 } from "./auth-schemas";
+export type { AuthSchemaMessages, AuthSchemas } from "./auth-schemas";
 export type {
     AuthField,
     AuthFieldName,

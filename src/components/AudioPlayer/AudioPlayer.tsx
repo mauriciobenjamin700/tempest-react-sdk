@@ -15,7 +15,7 @@ import { useObjectUrl } from "@/hooks/use-object-url";
 import { cn } from "@/utils/cn";
 
 import styles from "./AudioPlayer.module.css";
-import { useTempestLocale } from "@/i18n/use-tempest-text";
+import { useTempestStrings } from "@/i18n/use-tempest-text";
 
 /** DOM attributes this component redefines. */
 type OverriddenDomProps = "children";
@@ -93,8 +93,7 @@ export function AudioPlayer({
     className,
     ...rest
 }: AudioPlayerProps) {
-    const locale = useTempestLocale(localeProp);
-    const strings = STRINGS[locale];
+    const { strings } = useTempestStrings(localeProp, STRINGS, "tempest.audioPlayer");
     const audio = useRef<HTMLAudioElement | null>(null);
     const [playing, setPlaying] = useState(false);
     const [currentMs, setCurrentMs] = useState(0);

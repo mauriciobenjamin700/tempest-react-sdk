@@ -2,6 +2,8 @@ import { createElement, useContext } from "react";
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
 import { Link } from "react-router";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { AUTH_MESSAGES } from "@/i18n/messages/auth";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import { vettedHref } from "@/utils/safe-url";
 import { MainLandmarkContext } from "../AppShell/landmark";
@@ -40,7 +42,7 @@ export interface AuthPageBackAction {
      * `onClick` or, without one, no back action at all.
      */
     to?: string;
-    /** Visible label (and accessible name). Default `"Voltar"`. */
+    /** Visible label (and accessible name). Default `tempest.auth.back` ("Voltar" / "Back"). */
     label?: string;
     /** Click handler — used alone (a `<button>`) or together with `to`. */
     onClick?: () => void;
@@ -85,8 +87,6 @@ export interface AuthPageProps extends Omit<HTMLAttributes<HTMLElement>, "title"
     children?: ReactNode;
 }
 
-const DEFAULT_BACK_LABEL = "Voltar";
-
 /**
  * Render the back action, as a router link or a plain button.
  *
@@ -99,6 +99,7 @@ const DEFAULT_BACK_LABEL = "Voltar";
  * @returns The link or button, labelled by its visible text, or `null`.
  */
 function BackAction({ back }: { back: string | AuthPageBackAction }): ReactNode {
+    const text = useTempestText(AUTH_MESSAGES);
     const given: AuthPageBackAction = typeof back === "string" ? { to: back } : back;
     const to = vettedHref(given.to);
     if (given.to !== undefined && to === undefined && given.onClick === undefined) return null;
@@ -114,7 +115,7 @@ function BackAction({ back }: { back: string | AuthPageBackAction }): ReactNode 
                     strokeLinejoin="round"
                 />
             </svg>
-            <span>{action.label ?? DEFAULT_BACK_LABEL}</span>
+            <span>{action.label ?? text.t("tempest.auth.back")}</span>
         </>
     );
     if (action.to !== undefined) {

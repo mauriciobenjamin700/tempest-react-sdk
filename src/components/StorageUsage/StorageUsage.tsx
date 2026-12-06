@@ -1,4 +1,6 @@
 import { useId, useState, type HTMLAttributes } from "react";
+import { STORAGE_USAGE_MESSAGES } from "@/i18n/messages/storage-usage";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import { formatBytes } from "@/utils/numbers";
 import { Alert } from "../Alert";
@@ -24,18 +26,6 @@ export interface StorageUsageLabels {
     /** Label of the "make storage persistent" button. */
     persistAction: string;
 }
-
-const DEFAULT_LABELS: StorageUsageLabels = {
-    title: "Armazenamento",
-    used: (usage, quota) => `${usage} de ${quota} usados`,
-    pending: (pending) => `${pending} pendentes de envio`,
-    nothingPending: "Nada pendente de envio",
-    unsupported: "Este navegador não informa o uso de armazenamento.",
-    overLimit: "Armazenamento quase cheio. Sincronize antes de registrar mais dados.",
-    notPersisted:
-        "O armazenamento não é permanente: o navegador pode apagar os dados ainda não enviados.",
-    persistAction: "Tornar armazenamento permanente",
-};
 
 export interface StorageUsageProps extends Omit<HTMLAttributes<HTMLDivElement>, "children"> {
     /** Bytes used by this origin, or `null` when the browser does not report it. */
@@ -63,7 +53,10 @@ export interface StorageUsageProps extends Omit<HTMLAttributes<HTMLDivElement>, 
      * shows its loading state. Typically `useStorageEstimate().requestPersist`.
      */
     onRequestPersist?: () => unknown;
-    /** Override any rendered text. */
+    /**
+     * Override any rendered text. Defaults are the `tempest.storage.*` catalog
+     * keys: pt-BR with no `I18nProvider`, English for `en`/`en-*`.
+     */
     labels?: Partial<StorageUsageLabels>;
 }
 
@@ -112,7 +105,18 @@ export function StorageUsage({
     className,
     ...props
 }: StorageUsageProps) {
-    const text: StorageUsageLabels = { ...DEFAULT_LABELS, ...labels };
+    const { t } = useTempestText(STORAGE_USAGE_MESSAGES);
+    const text: StorageUsageLabels = {
+        title: t("tempest.storage.title"),
+        used: (used, total) => t("tempest.storage.used", { usage: used, quota: total }),
+        pending: (bytes) => t("tempest.storage.pending", { pending: bytes }),
+        nothingPending: t("tempest.storage.nothingPending"),
+        unsupported: t("tempest.storage.unsupported"),
+        overLimit: t("tempest.storage.overLimit"),
+        notPersisted: t("tempest.storage.notPersisted"),
+        persistAction: t("tempest.storage.persist"),
+        ...labels,
+    };
     const titleId = useId();
     const [persisting, setPersisting] = useState<boolean>(false);
 

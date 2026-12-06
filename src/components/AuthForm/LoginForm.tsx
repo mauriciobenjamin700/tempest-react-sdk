@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import type { z } from "zod";
 import { AuthForm } from "./AuthForm";
-import { LOGIN_FIELDS } from "./auth-defaults";
+import { useAuthDefaults } from "./auth-defaults";
 import { AuthLink, AuthPrompt } from "./AuthLinks";
-import { loginSchema } from "./auth-schemas";
+import type { loginSchema } from "./auth-schemas";
 import type { AuthField, AuthFieldName, AuthFormLabels, AuthPresetProps } from "./types";
 import styles from "./AuthForm.module.css";
 
-/** Sentences of {@link LoginForm}, PT-BR by default. */
+/** Sentences of {@link LoginForm}: `tempest.auth.*` catalog keys, pt-BR with no `I18nProvider`. */
 export interface LoginFormLabels extends AuthFormLabels {
     /** Default `"Esqueceu a senha?"`. */
     forgotPassword: string;
@@ -34,12 +34,6 @@ export interface LoginFormProps<
     labels?: Partial<LoginFormLabels>;
 }
 
-const DEFAULT_LABELS: Omit<LoginFormLabels, keyof AuthFormLabels> = {
-    forgotPassword: "Esqueceu a senha?",
-    signUpPrompt: "Não tem uma conta?",
-    signUp: "Cadastre-se",
-};
-
 /**
  * Sign-in form: e-mail and password, "forgot password" link, sign-up line and a
  * slot for social buttons.
@@ -61,17 +55,23 @@ export function LoginForm<TSchema extends z.ZodTypeAny = typeof loginSchema>({
     fields,
     links,
     labels,
-    submitLabel = "Entrar",
+    submitLabel,
     ...props
 }: LoginFormProps<TSchema>): ReactNode {
-    const text = { ...DEFAULT_LABELS, ...labels };
+    const { t, schemas, fields: defaults } = useAuthDefaults();
+    const text: Omit<LoginFormLabels, keyof AuthFormLabels> = {
+        forgotPassword: t("tempest.auth.forgotPassword"),
+        signUpPrompt: t("tempest.auth.signUpPrompt"),
+        signUp: t("tempest.auth.signUp"),
+        ...labels,
+    };
     return (
         <AuthForm<TSchema>
             {...props}
-            schema={schema ?? (loginSchema as unknown as TSchema)}
-            fields={fields ?? (LOGIN_FIELDS as readonly AuthField<AuthFieldName<TSchema>>[])}
+            schema={schema ?? (schemas.login as unknown as TSchema)}
+            fields={fields ?? (defaults.login as readonly AuthField<AuthFieldName<TSchema>>[])}
             labels={labels}
-            submitLabel={submitLabel}
+            submitLabel={submitLabel ?? t("tempest.auth.signIn")}
             beforeSubmit={
                 links?.forgotPassword !== undefined && (
                     <AuthLink to={links.forgotPassword} className={styles.forgot}>

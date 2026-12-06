@@ -4,6 +4,8 @@
  * disabled are genuinely different (a shown rating versus a control you cannot use).
  */
 import { useState } from "react";
+import { RATING_STARS_MESSAGES } from "@/i18n/messages/rating-stars";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import styles from "./RatingStars.module.css";
 
@@ -18,7 +20,7 @@ export interface RatingStarsProps {
     size?: RatingSize;
     readonly?: boolean;
     disabled?: boolean;
-    /** Accessible label for the rating group. */
+    /** Accessible label for the rating group. Default `tempest.rating.label`. */
     label?: string;
     className?: string;
 }
@@ -34,9 +36,11 @@ export function RatingStars({
     size = "md",
     readonly = false,
     disabled = false,
-    label = "Avaliação",
+    label: labelProp,
     className,
 }: RatingStarsProps) {
+    const text = useTempestText(RATING_STARS_MESSAGES);
+    const label = labelProp ?? text.t("tempest.rating.label");
     const [hover, setHover] = useState<number>(0);
     const displayed = hover > 0 ? hover : value;
 
@@ -67,7 +71,7 @@ export function RatingStars({
                         type="button"
                         role="radio"
                         aria-checked={value === starIndex}
-                        aria-label={`${starIndex} ${starIndex === 1 ? "estrela" : "estrelas"}`}
+                        aria-label={text.plural("tempest.rating.star", starIndex)}
                         className={cn(styles.star, filled && styles.filled)}
                         disabled={disabled}
                         onMouseEnter={() => !readonly && !disabled && setHover(starIndex)}

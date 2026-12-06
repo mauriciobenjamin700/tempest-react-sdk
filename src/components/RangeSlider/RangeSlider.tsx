@@ -4,6 +4,8 @@
  * the field around it. Same surface as Slider, one thumb more.
  */
 import { useCallback, useMemo } from "react";
+import { RANGE_SLIDER_MESSAGES } from "@/i18n/messages/range-slider";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import styles from "./RangeSlider.module.css";
 
@@ -25,7 +27,9 @@ export interface RangeSliderProps {
      *
      * Each thumb still gets its own suffixed name — `"Preço (mínimo)"` and
      * `"Preço (máximo)"` — because a screen reader user moving between the two
-     * needs to know which end they are on. Takes precedence over `label`.
+     * needs to know which end they are on. Takes precedence over `label`. The
+     * suffixes, and the "Mínimo"/"Máximo" names with no label at all, are the
+     * `tempest.rangeSlider.*` catalog keys.
      */
     "aria-label"?: string;
     className?: string;
@@ -50,6 +54,7 @@ export function RangeSlider({
     className,
 }: RangeSliderProps) {
     const [low, high] = value;
+    const text = useTempestText(RANGE_SLIDER_MESSAGES);
     const range = max - min;
 
     const fillLeft = useMemo(() => ((low - min) / range) * 100, [low, min, range]);
@@ -97,7 +102,11 @@ export function RangeSlider({
                     value={low}
                     onChange={handleLow}
                     disabled={disabled}
-                    aria-label={name ? `${name} (mínimo)` : "Mínimo"}
+                    aria-label={
+                        name
+                            ? text.t("tempest.rangeSlider.namedMin", { name })
+                            : text.t("tempest.rangeSlider.min")
+                    }
                 />
                 <input
                     type="range"
@@ -108,7 +117,11 @@ export function RangeSlider({
                     value={high}
                     onChange={handleHigh}
                     disabled={disabled}
-                    aria-label={name ? `${name} (máximo)` : "Máximo"}
+                    aria-label={
+                        name
+                            ? text.t("tempest.rangeSlider.namedMax", { name })
+                            : text.t("tempest.rangeSlider.max")
+                    }
                 />
             </div>
             {helperText && <span className={styles.helper}>{helperText}</span>}

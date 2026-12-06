@@ -21,7 +21,7 @@ import { cn } from "@/utils/cn";
 
 import { backdropRects, placeCard, type TourPlacement, type TourRect } from "./tour-position";
 import styles from "./Tour.module.css";
-import { useTempestLocale } from "@/i18n/use-tempest-text";
+import { useTempestStrings } from "@/i18n/use-tempest-text";
 
 /** One stop of the tour. */
 export interface TourStep {
@@ -68,6 +68,9 @@ const EN: TourStrings = {
     close: "Close tour",
     progress: (current, total) => `Step ${current} of ${total}`,
 };
+
+/** Both tables, for `useTempestStrings`. */
+const TOUR_STRINGS: Readonly<Record<"pt-BR" | "en", TourStrings>> = { "pt-BR": PT_BR, en: EN };
 
 export interface TourProps {
     /** The stops, in order. */
@@ -127,8 +130,7 @@ export function Tour({
     spotlightPadding = 4,
     className,
 }: TourProps) {
-    const locale = useTempestLocale(localeProp);
-    const strings = locale === "en" ? EN : PT_BR;
+    const { strings } = useTempestStrings(localeProp, TOUR_STRINGS, "tempest.tour");
     const [internal, setInternal] = useState(0);
     const current = Math.min(index ?? internal, Math.max(0, steps.length - 1));
     const step = steps[current];

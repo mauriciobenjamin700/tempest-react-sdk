@@ -155,6 +155,12 @@ const EN: TransferStrings = {
 };
 
 /** Locale strings for the dual list. */
+export const TRANSFER_STRINGS: Readonly<Record<"pt-BR" | "en", TransferStrings>> = {
+    "pt-BR": PT_BR,
+    en: EN,
+};
+
+/** Locale strings for the dual list, by language. */
 export function transferStrings(locale: "pt-BR" | "en"): TransferStrings {
     return locale === "en" ? EN : PT_BR;
 }

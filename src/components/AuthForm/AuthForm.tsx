@@ -12,7 +12,7 @@ import { useZodForm } from "@/forms/use-zod-form";
 import { useDescribeApiError } from "@/http/use-describe-api-error";
 import { cn } from "@/utils/cn";
 import { AuthFieldControl } from "./AuthFieldControl";
-import { DEFAULT_AUTH_FORM_LABELS } from "./auth-defaults";
+import { useAuthDefaults } from "./auth-defaults";
 import type { AuthField, AuthFormLabels, AuthFormProps } from "./types";
 import styles from "./AuthForm.module.css";
 
@@ -66,7 +66,7 @@ export function AuthForm<TSchema extends z.ZodTypeAny>({
     schema,
     fields,
     onSubmit,
-    submitLabel = "Enviar",
+    submitLabel,
     defaultValues,
     beforeSubmit,
     afterSubmit,
@@ -76,7 +76,12 @@ export function AuthForm<TSchema extends z.ZodTypeAny>({
     onError,
     className,
 }: AuthFormProps<TSchema>): ReactNode {
-    const text: AuthFormLabels = { ...DEFAULT_AUTH_FORM_LABELS, ...labels };
+    const { t } = useAuthDefaults();
+    const text: AuthFormLabels = {
+        divider: t("tempest.auth.divider"),
+        error: t("tempest.auth.error"),
+        ...labels,
+    };
     const describe = useDescribeApiError();
     const [failure, setFailure] = useState<string | null>(null);
     const form = useZodForm(schema, {
@@ -109,7 +114,7 @@ export function AuthForm<TSchema extends z.ZodTypeAny>({
                 ))}
                 {beforeSubmit}
                 <Button type="submit" fullWidth size="lg" loading={form.formState.isSubmitting}>
-                    {submitLabel}
+                    {submitLabel ?? t("tempest.auth.submit")}
                 </Button>
                 {social !== undefined && (
                     <>

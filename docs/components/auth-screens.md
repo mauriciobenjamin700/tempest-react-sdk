@@ -466,6 +466,23 @@ O token de redefinição fica fora dos campos: ele vem da URL, e o app o junta n
 `onSubmit`, onde também decide como fica um token expirado. `hints` vira uma lista
 acima do botão — o texto é seu, porque só o backend sabe as regras dele.
 
+## Em outro idioma
+
+Rótulos, botões, links e as mensagens do schema zod dos quatro presets são as chaves `tempest.auth.*` do [catálogo](../i18n.md#textos-padrao-dos-componentes): pt-BR sem provider, inglês com `I18nProvider locale="en"`, e qualquer outro idioma copiando as chaves. O zod grava a mensagem no schema quando ele é criado, então os schemas exportados (`loginSchema`, `signUpSchema`…) e as listas (`LOGIN_FIELDS`…) continuam em pt-BR; sem `schema`/`fields`, o preset monta os dele no idioma ativo. Para o schema num idioma fora de um formulário, use `createAuthSchemas`:
+
+```tsx
+import { createAuthSchemas } from "tempest-react-sdk";
+
+export const { login } = createAuthSchemas({
+    emailRequired: "Enter your email",
+    emailInvalid: "Enter a valid email",
+    passwordMin: "At least 8 characters",
+    nameRequired: "Enter your full name",
+    confirmPassword: "Confirm the new password",
+    passwordMismatch: "The passwords don't match",
+});
+```
+
 ## Destinos dos links
 
 Os `links` dos presets (`forgotPassword`, `signUp`, `signIn`) e o `back` do `AuthPage` vão para o `Link` do react-router, que escreve a string no `href`. Os dois passam antes pela lista do `safeLinkUrl` (`http:`, `https:`, `mailto:`, `tel:`, `sms:` e URL relativa):

@@ -1,3 +1,5 @@
+import { AVATAR_GROUP_MESSAGES } from "@/i18n/messages/avatar-group";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import { Avatar } from "../Avatar";
 import type { AvatarSize } from "../Avatar";
@@ -34,6 +36,8 @@ export interface AvatarGroupProps {
  * avatar's name is exposed as its label. That is deliberate: announcing seven
  * separate images with no relation between them is noise, and the overflow chip
  * carries the remaining count so the total is never hidden from a screen reader.
+ * Its name is the `tempest.avatarGroup.more` catalog key ("Mais {count}" /
+ * "{count} more").
  *
  * @example
  * ```tsx
@@ -61,6 +65,9 @@ export function AvatarGroup({
     const limit = Math.max(0, max);
     const visible = items.slice(0, limit);
     const overflow = items.length - visible.length;
+    const overflowLabel = useTempestText(AVATAR_GROUP_MESSAGES).t("tempest.avatarGroup.more", {
+        count: overflow,
+    });
 
     return (
         <div role="group" aria-label={label} className={cn(styles.group, styles[size], className)}>
@@ -76,13 +83,13 @@ export function AvatarGroup({
                         <button
                             type="button"
                             className={cn(styles.overflow, styles.overflowButton)}
-                            aria-label={`${overflow} more`}
+                            aria-label={overflowLabel}
                             onClick={onOverflowClick}
                         >
                             +{overflow}
                         </button>
                     ) : (
-                        <span className={styles.overflow} aria-label={`${overflow} more`}>
+                        <span className={styles.overflow} aria-label={overflowLabel}>
                             +{overflow}
                         </span>
                     )}

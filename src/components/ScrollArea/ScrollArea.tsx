@@ -1,5 +1,7 @@
 import { forwardRef, useCallback, useRef } from "react";
 import type { CSSProperties, HTMLAttributes } from "react";
+import { SCROLL_AREA_MESSAGES } from "@/i18n/messages/scroll-area";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import { useScrollOverflow } from "@/hooks/use-scroll-overflow";
 import styles from "./ScrollArea.module.css";
@@ -13,8 +15,8 @@ export interface ScrollAreaProps extends HTMLAttributes<HTMLDivElement> {
     orientation?: ScrollAreaOrientation;
     /**
      * Accessible name used while the content actually overflows, when the area
-     * takes a tab stop of its own. Defaults to a generic one; name it when the
-     * page holds several scroll areas.
+     * takes a tab stop of its own. Defaults to a generic one
+     * (`tempest.scrollArea.label`); name it when the page holds several scroll areas.
      */
     scrollLabel?: string;
 }
@@ -32,18 +34,11 @@ export interface ScrollAreaProps extends HTMLAttributes<HTMLDivElement> {
  * scroll never adds one. Callers may still override `tabIndex` or `role`.
  */
 export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(function ScrollArea(
-    {
-        maxHeight,
-        orientation = "vertical",
-        scrollLabel = "Área rolável",
-        className,
-        style,
-        children,
-        ...props
-    },
+    { maxHeight, orientation = "vertical", scrollLabel, className, style, children, ...props },
     ref,
 ) {
     const innerRef = useRef<HTMLDivElement>(null);
+    const defaultLabel = useTempestText(SCROLL_AREA_MESSAGES).t("tempest.scrollArea.label");
     const scrollable = useScrollOverflow(innerRef, orientation);
 
     /**
@@ -73,7 +68,7 @@ export const ScrollArea = forwardRef<HTMLDivElement, ScrollAreaProps>(function S
             style={mergedStyle}
             tabIndex={scrollable ? 0 : undefined}
             role={scrollable ? "group" : undefined}
-            aria-label={scrollable ? scrollLabel : undefined}
+            aria-label={scrollable ? (scrollLabel ?? defaultLabel) : undefined}
             {...props}
         >
             {children}

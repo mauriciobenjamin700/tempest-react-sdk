@@ -1,4 +1,6 @@
 import type { HTMLAttributes, ReactNode } from "react";
+import { NAVIGATION_RAIL_MESSAGES } from "@/i18n/messages/navigation-rail";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import styles from "./NavigationRail.module.css";
 
@@ -60,8 +62,9 @@ export function NavigationRail({
     className,
     ...props
 }: NavigationRailProps) {
+    const label = useTempestText(NAVIGATION_RAIL_MESSAGES).t("tempest.navigationRail.label");
     return (
-        <nav className={cn(styles.rail, className)} aria-label="Navegação lateral" {...props}>
+        <nav className={cn(styles.rail, className)} aria-label={label} {...props}>
             {header !== undefined && <div className={styles.header}>{header}</div>}
             <ul className={styles.list}>
                 {items.map((item) => {

@@ -16,7 +16,7 @@ import { cn } from "@/utils/cn";
 
 import { DEFAULT_PLAYBACK_RATES } from "./playback-rates";
 import styles from "./VideoPlayer.module.css";
-import { useTempestLocale } from "@/i18n/use-tempest-text";
+import { useTempestStrings } from "@/i18n/use-tempest-text";
 
 /**
  * DOM attributes this component redefines.
@@ -183,8 +183,7 @@ export function VideoPlayer({
     className,
     ...rest
 }: VideoPlayerProps) {
-    const locale = useTempestLocale(localeProp);
-    const strings = STRINGS[locale];
+    const { locale, strings } = useTempestStrings(localeProp, STRINGS, "tempest.videoPlayer");
     const shell = useRef<HTMLDivElement | null>(null);
     const video = useRef<HTMLVideoElement | null>(null);
     const probed = useRef(false);

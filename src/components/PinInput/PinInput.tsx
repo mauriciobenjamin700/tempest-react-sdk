@@ -7,6 +7,8 @@
  */
 import { forwardRef, useEffect, useId, useRef, useState } from "react";
 import type { ChangeEvent, ClipboardEvent, KeyboardEvent } from "react";
+import { PIN_INPUT_MESSAGES } from "@/i18n/messages/pin-input";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import styles from "./PinInput.module.css";
 
@@ -75,6 +77,7 @@ export const PinInput = forwardRef<HTMLDivElement, PinInputProps>(function PinIn
     },
     ref,
 ) {
+    const text = useTempestText(PIN_INPUT_MESSAGES);
     const internalId = useId();
     const wrapperId = id ?? internalId;
     const isControlled = value !== undefined;
@@ -161,7 +164,7 @@ export const PinInput = forwardRef<HTMLDivElement, PinInputProps>(function PinIn
                         value={cell}
                         disabled={disabled}
                         className={styles.cell}
-                        aria-label={`Dígito ${index + 1}`}
+                        aria-label={text.t("tempest.pinInput.digit", { index: index + 1 })}
                         aria-invalid={!!error}
                         onChange={onCellChange(index)}
                         onKeyDown={onCellKeyDown(index)}

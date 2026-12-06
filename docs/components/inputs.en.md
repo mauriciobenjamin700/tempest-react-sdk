@@ -592,6 +592,7 @@ function Example() {
 | `minDate`        | `Date`                            | —                        |
 | `maxDate`        | `Date`                            | —                        |
 | `weekStartsOn`   | `0 \| 1`                          | `0`                      |
+| `locale`         | `string` (BCP 47)                 | the `I18nProvider`'s, or `"pt-BR"` |
 | `className`      | `string`                          | —                        |
 
 `DateRange` is `{ start: Date | null; end: Date | null }`.
@@ -1130,11 +1131,13 @@ export function DeliverySignature({ deliveryId }: { deliveryId: string }) {
 | `penColor`      | `string`                    | computed color | Stroke color. The default follows `--tempest-text`.            |
 | `penWidth`      | `number`                    | `2`            | Stroke width.                                                  |
 | `disabled`      | `boolean`                   | `false`        | Blocks drawing and dims the surface.                           |
-| `label`         | `string`                    | `"Signature"`  | Accessible name of the canvas.                                 |
+| `label`         | `string`                    | `"Assinatura"` | Accessible name of the canvas (`tempest.signaturePad.label`; "Signature" for `en`). |
 | `onBegin`       | `() => void`                | —              | Called at the start of each stroke.                            |
 | `onEnd`         | `(dataUrl: string) => void` | —              | Called at the end of each stroke, with the current image.      |
 | `onEmptyChange` | `(isEmpty: boolean) => void`| —              | Called when emptiness changes — wire it to the submit button.   |
 | `showActions`   | `boolean`                   | `true`         | Renders the Undo/Clear buttons.                                |
+| `clearLabel`    | `string`                    | `"Limpar"`     | Clear button (`tempest.signaturePad.clear`).                   |
+| `undoLabel`     | `string`                    | `"Desfazer"`   | Undo button (`tempest.signaturePad.undo`).                     |
 
 **Imperative handle** (`ref`): `clear()`, `undo()`, `isEmpty()`, `toDataURL(type?, quality?)`, `toBlob(type?, quality?)`.
 

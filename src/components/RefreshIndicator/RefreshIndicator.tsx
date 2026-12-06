@@ -5,6 +5,8 @@
  */
 import { useRef, useState, type ReactNode, type TouchEvent } from "react";
 import { Spinner } from "@/components/Spinner";
+import { REFRESH_INDICATOR_MESSAGES } from "@/i18n/messages/refresh-indicator";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import styles from "./RefreshIndicator.module.css";
 
@@ -40,6 +42,7 @@ export function RefreshIndicator({
     disabled,
     className,
 }: RefreshIndicatorProps) {
+    const spinnerLabel = useTempestText(REFRESH_INDICATOR_MESSAGES).t("tempest.refresh.label");
     const containerRef = useRef<HTMLDivElement>(null);
     const startYRef = useRef<number | null>(null);
     const [pull, setPull] = useState(0);
@@ -125,7 +128,7 @@ export function RefreshIndicator({
                     transform: `translateX(-50%) translateY(${showIndicator ? pull : 0}px) rotate(${progress * 360}deg)`,
                 }}
             >
-                <Spinner size="sm" label="Atualizando" />
+                <Spinner size="sm" label={spinnerLabel} />
             </div>
             <div
                 className={cn(styles.content, (engaged || refreshing) && styles.dragging)}

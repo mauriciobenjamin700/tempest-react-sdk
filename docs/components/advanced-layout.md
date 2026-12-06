@@ -94,6 +94,7 @@ const [date, setDate] = useState<Date>();
 | `minDate`       | `Date`                  | —       | Data mínima selecionável (inclusiva)              |
 | `maxDate`       | `Date`                  | —       | Data máxima selecionável (inclusiva)              |
 | `weekStartsOn`  | `0 \| 1`                | `0`     | Primeira coluna — `0` domingo, `1` segunda        |
+| `locale`        | `string` (BCP 47)       | o do `I18nProvider`, ou `"pt-BR"` | Língua dos nomes de dia e mês (via `Intl`) e dos botões de navegação |
 
 !!! tip "Teclado"
     Setas movem o foco por dia (←/→) ou por semana (↑/↓); Enter/Espaço seleciona o dia focado.

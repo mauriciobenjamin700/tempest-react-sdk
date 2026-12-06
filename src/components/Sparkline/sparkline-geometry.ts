@@ -1,3 +1,7 @@
+import type { InterpolationValues } from "@/i18n/create-i18n";
+import { SPARKLINE_MESSAGES } from "@/i18n/messages/sparkline";
+import { fill } from "@/i18n/use-tempest-text";
+
 /** A point in the sparkline's own coordinate space. */
 export interface SparkPoint {
     x: number;
@@ -120,6 +124,27 @@ export function barRects(
     });
 }
 
+/** A `tempest.sparkline.*` key. */
+export type SparklineMessageKey = keyof (typeof SPARKLINE_MESSAGES)["en"];
+
+/**
+ * Resolves a sparkline sentence — the component passes the active
+ * `I18nProvider`'s; the default answers in pt-BR.
+ */
+export type SparklineText = (key: SparklineMessageKey, params?: InterpolationValues) => string;
+
+/**
+ * The pt-BR table, filled: what {@link describeSeries} says when called outside
+ * a component.
+ *
+ * @param key - The sentence.
+ * @param params - Values per placeholder.
+ * @returns The filled pt-BR sentence.
+ */
+function ptBR(key: SparklineMessageKey, params?: InterpolationValues): string {
+    return fill(SPARKLINE_MESSAGES["pt-BR"][key], params);
+}
+
 /**
  * A one-sentence description of the series, for the chart's accessible name.
  *
@@ -127,24 +152,38 @@ export function barRects(
  * a screen reader reaches it and reads nothing. Direction is stated in words rather
  * than implied by the shape.
  *
+ * The sentences are the `tempest.sparkline.*` catalog keys. A pure function cannot
+ * read the `I18nProvider`, so `Sparkline` passes its resolver as `text`; called on
+ * its own the description is pt-BR, as it always was (#878).
+ *
  * @param values - The series, in order.
  * @param format - How to render a single value.
+ * @param text - Resolves each sentence. Default: the pt-BR table.
  * @returns Text suitable for `aria-label`.
  */
 export function describeSeries(
     values: readonly number[],
     format: (value: number) => string = String,
+    text: SparklineText = ptBR,
 ): string {
     const usable = values.filter((v) => Number.isFinite(v));
-    if (usable.length === 0) return "Sem dados";
-    if (usable.length === 1) return `Valor único: ${format(usable[0])}`;
+    if (usable.length === 0) return text("tempest.sparkline.empty");
+    if (usable.length === 1) return text("tempest.sparkline.single", { value: format(usable[0]) });
 
     const first = usable[0];
     const last = usable[usable.length - 1];
-    const direction = last > first ? "subindo" : last < first ? "descendo" : "estável";
-    return (
-        `${usable.length} pontos, ${direction}. ` +
-        `Início ${format(first)}, fim ${format(last)}. ` +
-        `Mínimo ${format(Math.min(...usable))}, máximo ${format(Math.max(...usable))}.`
-    );
+    const trend: SparklineMessageKey =
+        last > first
+            ? "tempest.sparkline.up"
+            : last < first
+              ? "tempest.sparkline.down"
+              : "tempest.sparkline.flat";
+    return text("tempest.sparkline.summary", {
+        count: usable.length,
+        direction: text(trend),
+        first: format(first),
+        last: format(last),
+        min: format(Math.min(...usable)),
+        max: format(Math.max(...usable)),
+    });
 }

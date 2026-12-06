@@ -7,6 +7,7 @@
 import { useCallback, useMemo, useState } from "react";
 import type { HTMLAttributes } from "react";
 import { cn } from "@/utils/cn";
+import { useCalendarNames } from "../Calendar/calendar-names";
 import styles from "./DateRangePicker.module.css";
 
 export type WeekStart = 0 | 1;
@@ -33,23 +34,14 @@ export interface DateRangePickerProps extends Omit<
     maxDate?: Date;
     /** First column of the week — `0` Sunday (default) or `1` Monday. */
     weekStartsOn?: WeekStart;
+    /**
+     * BCP 47 locale of the day and month names (through `Intl`) and of the
+     * navigation labels. Default: the active `I18nProvider`'s locale, or
+     * `"pt-BR"` with no provider.
+     */
+    locale?: string;
 }
 
-const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTH_LABELS = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
 const DAYS_IN_GRID = 42;
 
 function makeDate(year: number, month: number, day: number): Date {
@@ -114,6 +106,7 @@ export function DateRangePicker({
     minDate,
     maxDate,
     weekStartsOn = 0,
+    locale,
     className,
     ...props
 }: DateRangePickerProps) {
@@ -124,9 +117,10 @@ export function DateRangePicker({
     const [hovered, setHovered] = useState<Date | null>(null);
 
     const today = useMemo(() => startOfDay(new Date()), []);
-    const weekdayLabels = useMemo(
-        () => Array.from({ length: 7 }, (_, i) => WEEKDAY_LABELS[(i + weekStartsOn) % 7]),
-        [weekStartsOn],
+    const names = useCalendarNames(locale);
+    const weekdayLabels = Array.from(
+        { length: 7 },
+        (_, i) => names.weekdays[(i + weekStartsOn) % 7],
     );
 
     const selectDate = useCallback(
@@ -171,7 +165,7 @@ export function DateRangePicker({
                 <button
                     type="button"
                     className={styles.nav}
-                    aria-label="Previous month"
+                    aria-label={names.previous}
                     onClick={() => changeMonth(-1)}
                 >
                     {"‹"}
@@ -180,7 +174,7 @@ export function DateRangePicker({
                 <button
                     type="button"
                     className={styles.nav}
-                    aria-label="Next month"
+                    aria-label={names.next}
                     onClick={() => changeMonth(1)}
                 >
                     {"›"}
@@ -194,7 +188,7 @@ export function DateRangePicker({
                     return (
                         <div key={monthOffset} className={styles.month}>
                             <div className={styles.title} aria-live="polite">
-                                {MONTH_LABELS[month.getMonth()]} {month.getFullYear()}
+                                {names.monthTitle(month)}
                             </div>
                             <div className={styles.weekdays} role="row">
                                 {weekdayLabels.map((label) => (
@@ -227,7 +221,7 @@ export function DateRangePicker({
                                                 isEnd && styles.rangeEnd,
                                                 isToday && styles.today,
                                             )}
-                                            aria-label={`${MONTH_LABELS[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`}
+                                            aria-label={names.dayLabel(date)}
                                             aria-selected={selected}
                                             aria-current={isToday ? "date" : undefined}
                                             disabled={disabled}

@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/utils/cn";
 import styles from "./CopyButton.module.css";
-import { useTempestLocale } from "@/i18n/use-tempest-text";
+import { useTempestStrings } from "@/i18n/use-tempest-text";
 
 /** Default labels, per locale, shown when no `children` are given. */
 const STRINGS = {
@@ -61,7 +61,7 @@ export function CopyButton({
     onClick,
     ...props
 }: CopyButtonProps) {
-    const locale = useTempestLocale(localeProp, "en");
+    const { strings } = useTempestStrings(localeProp, STRINGS, "tempest.copyButton", "en");
     const [copied, setCopied] = useState(false);
     const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -95,7 +95,7 @@ export function CopyButton({
             onClick={handleClick}
             {...props}
         >
-            {children ?? (copied ? STRINGS[locale].copied : STRINGS[locale].copy)}
+            {children ?? (copied ? strings.copied : strings.copy)}
         </button>
     );
 }

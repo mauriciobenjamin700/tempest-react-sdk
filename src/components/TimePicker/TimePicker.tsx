@@ -5,6 +5,8 @@
  * are the shared field contract.
  */
 import { useId, useMemo } from "react";
+import { TIME_PICKER_MESSAGES } from "@/i18n/messages/time-picker";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import styles from "./TimePicker.module.css";
 
@@ -75,6 +77,7 @@ export function TimePicker({
     disabled,
     className,
 }: TimePickerProps) {
+    const text = useTempestText(TIME_PICKER_MESSAGES);
     const id = useId();
     const { hour24, minute } = useMemo(() => parseValue(value), [value]);
 
@@ -130,7 +133,11 @@ export function TimePicker({
                 </span>
             )}
             <div className={styles.columns}>
-                <ul role="listbox" aria-label="Horas" className={styles.column}>
+                <ul
+                    role="listbox"
+                    aria-label={text.t("tempest.timePicker.hours")}
+                    className={styles.column}
+                >
                     {hourCells.map((cell) => {
                         const active = cell === selectedHourDisplay;
                         return (
@@ -149,7 +156,11 @@ export function TimePicker({
                         );
                     })}
                 </ul>
-                <ul role="listbox" aria-label="Minutos" className={styles.column}>
+                <ul
+                    role="listbox"
+                    aria-label={text.t("tempest.timePicker.minutes")}
+                    className={styles.column}
+                >
                     {minuteCells.map((cell) => {
                         const active = cell === minute;
                         return (
@@ -169,7 +180,11 @@ export function TimePicker({
                     })}
                 </ul>
                 {use12Hours && (
-                    <ul role="listbox" aria-label="Período" className={styles.column}>
+                    <ul
+                        role="listbox"
+                        aria-label={text.t("tempest.timePicker.period")}
+                        className={styles.column}
+                    >
                         {(["AM", "PM"] as Period[]).map((cell) => {
                             const active = selectedHourDisplay !== null && cell === period;
                             return (

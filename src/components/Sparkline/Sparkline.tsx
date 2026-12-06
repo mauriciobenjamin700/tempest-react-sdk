@@ -6,6 +6,8 @@
  */
 import type { HTMLAttributes } from "react";
 
+import { SPARKLINE_MESSAGES } from "@/i18n/messages/sparkline";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 
 import { areaPath, barRects, describeSeries, linePath, sparkPoints } from "./sparkline-geometry";
@@ -76,7 +78,8 @@ export function Sparkline({
     ...rest
 }: SparklineProps) {
     const points = sparkPoints({ values: data, width, height, min, max });
-    const description = label ?? describeSeries(data, valueFormatter);
+    const text = useTempestText(SPARKLINE_MESSAGES);
+    const description = label ?? describeSeries(data, valueFormatter, text.t);
     const withEnd = showEnd ?? variant !== "bar";
     const last = points[points.length - 1];
 

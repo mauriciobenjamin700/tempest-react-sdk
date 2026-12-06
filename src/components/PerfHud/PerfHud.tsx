@@ -7,6 +7,8 @@ import type {
     InteractionReport,
     PerfSnapshot,
 } from "@/perf/monitor-types";
+import { PERF_HUD_MESSAGES } from "@/i18n/messages/perf-hud";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import styles from "./PerfHud.module.css";
 
@@ -37,26 +39,6 @@ export interface PerfHudLabels {
     empty: string;
 }
 
-const DEFAULT_LABELS: PerfHudLabels = {
-    title: "Desempenho",
-    battery: "Bateria",
-    charging: "carregando",
-    discharging: "na bateria",
-    drain: (rate) => `${rate} %/h`,
-    drainPending: "medindo consumo…",
-    cpu: "CPU",
-    pressure: { nominal: "normal", fair: "moderada", serious: "alta", critical: "crítica" },
-    lastInput: "Último toque",
-    inputDelay: "espera",
-    processing: "handler",
-    presentation: "pintura",
-    interactions: "Interações",
-    longFrames: (duration, count) => `${duration} travado em ${count} frame(s) longo(s)`,
-    failed: "falhou",
-    unavailable: "indisponível neste navegador",
-    empty: "Nenhuma interação medida ainda.",
-};
-
 const PRESSURE_TONE: Record<CpuPressureState, string> = {
     nominal: styles.toneOk ?? "",
     fair: styles.toneOk ?? "",
@@ -84,7 +66,10 @@ export interface PerfHudProps extends Omit<HTMLAttributes<HTMLElement>, "childre
     maxReports?: number;
     /** Start expanded. Default `false`. */
     defaultOpen?: boolean;
-    /** Override any rendered text. */
+    /**
+     * Override any rendered text. Defaults are the `tempest.perfHud.*` catalog
+     * keys: pt-BR with no `I18nProvider`, English for `en`/`en-*`.
+     */
     labels?: Partial<PerfHudLabels>;
 }
 
@@ -268,7 +253,32 @@ export function PerfHud({
     className,
     ...props
 }: PerfHudProps) {
-    const text: PerfHudLabels = { ...DEFAULT_LABELS, ...labels };
+    const { t } = useTempestText(PERF_HUD_MESSAGES);
+    const text: PerfHudLabels = {
+        title: t("tempest.perfHud.title"),
+        battery: t("tempest.perfHud.battery"),
+        charging: t("tempest.perfHud.charging"),
+        discharging: t("tempest.perfHud.discharging"),
+        drain: (rate) => t("tempest.perfHud.drain", { rate }),
+        drainPending: t("tempest.perfHud.drainPending"),
+        cpu: t("tempest.perfHud.cpu"),
+        pressure: {
+            nominal: t("tempest.perfHud.nominal"),
+            fair: t("tempest.perfHud.fair"),
+            serious: t("tempest.perfHud.serious"),
+            critical: t("tempest.perfHud.critical"),
+        },
+        lastInput: t("tempest.perfHud.lastInput"),
+        inputDelay: t("tempest.perfHud.inputDelay"),
+        processing: t("tempest.perfHud.processing"),
+        presentation: t("tempest.perfHud.presentation"),
+        interactions: t("tempest.perfHud.interactions"),
+        longFrames: (duration, count) => t("tempest.perfHud.longFrames", { duration, count }),
+        failed: t("tempest.perfHud.failed"),
+        unavailable: t("tempest.perfHud.unavailable"),
+        empty: t("tempest.perfHud.empty"),
+        ...labels,
+    };
     const last = snapshot.reports[0];
     const input = snapshot.inputs[0];
     const summary = [

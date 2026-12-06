@@ -11,7 +11,7 @@ import { VisuallyHidden } from "../VisuallyHidden";
 import {
     defaultOperator,
     describeFilter,
-    filterStrings,
+    FILTER_STRINGS,
     isComplete,
     isMulti,
     isValueless,
@@ -21,7 +21,7 @@ import {
     type FilterField,
 } from "./filter-model";
 import styles from "./FilterBar.module.css";
-import { useTempestLocale } from "@/i18n/use-tempest-text";
+import { useTempestStrings } from "@/i18n/use-tempest-text";
 
 /** DOM attributes this component redefines. */
 type OverriddenDomProps = "children" | "onChange";
@@ -100,8 +100,7 @@ export function FilterBar({
     className,
     ...rest
 }: FilterBarProps) {
-    const locale = useTempestLocale(localeProp);
-    const strings = filterStrings(locale);
+    const { locale, strings } = useTempestStrings(localeProp, FILTER_STRINGS, "tempest.filterBar");
     const baseId = useId();
     const [draft, setDraft] = useState<Draft | null>(null);
 
@@ -257,7 +256,7 @@ function ValueInput({
     id: string;
     field: FilterField;
     draft: Draft;
-    strings: ReturnType<typeof filterStrings>;
+    strings: (typeof FILTER_STRINGS)["en"];
     onChange: (draft: Draft) => void;
 }) {
     const type = field.type === "number" ? "number" : field.type === "date" ? "date" : "text";

@@ -2,6 +2,8 @@ import { useId, useState } from "react";
 import type { ReactNode } from "react";
 import { Button, type ButtonAsButtonProps } from "@/components/Button";
 import { useInstallPrompt } from "@/hooks/use-install-prompt";
+import { INSTALL_MESSAGES } from "@/i18n/messages/install";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import { defaultInstallHint, type RenderInstallHint } from "./install-hints";
 import styles from "./InstallButton.module.css";
@@ -9,11 +11,11 @@ import styles from "./InstallButton.module.css";
 export type InstallOutcome = "accepted" | "dismissed" | "unsupported";
 
 export interface InstallButtonProps extends Omit<ButtonAsButtonProps, "onClick" | "children"> {
-    /** Button label. Default `"Instalar app"`. */
+    /** Button label. Default `tempest.install.installApp` ("Instalar app" / "Install app"). */
     label?: ReactNode;
     /**
      * Label used when the browser cannot be prompted and the button reveals the
-     * manual instruction instead. Default `"Como instalar"`.
+     * manual instruction instead. Default `tempest.install.how`.
      */
     hintLabel?: ReactNode;
     /** Called with the user's choice after the install prompt resolves. */
@@ -67,8 +69,8 @@ export interface InstallButtonProps extends Omit<ButtonAsButtonProps, "onClick" 
  * <InstallButton renderHint={({ method }) => (method === "ios" ? <IOSSteps /> : <MenuSteps />)} />
  */
 export function InstallButton({
-    label = "Instalar app",
-    hintLabel = "Como instalar",
+    label: labelProp,
+    hintLabel: hintLabelProp,
     onResult,
     renderHint = defaultInstallHint,
     manualFallbackDelayMs,
@@ -78,6 +80,9 @@ export function InstallButton({
     const { method, openInChromeIntent, install } = useInstallPrompt({ manualFallbackDelayMs });
     const [hintOpen, setHintOpen] = useState(false);
     const hintId = useId();
+    const { t } = useTempestText(INSTALL_MESSAGES);
+    const label = labelProp === undefined ? t("tempest.install.installApp") : labelProp;
+    const hintLabel = hintLabelProp === undefined ? t("tempest.install.how") : hintLabelProp;
 
     if (method === "none") return null;
 

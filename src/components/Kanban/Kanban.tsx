@@ -13,6 +13,8 @@
 import { useMemo } from "react";
 import type { ReactNode } from "react";
 import { useSortable } from "@/hooks/use-sortable";
+import { KANBAN_MESSAGES } from "@/i18n/messages/kanban";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 import styles from "./Kanban.module.css";
 
@@ -57,13 +59,17 @@ export interface KanbanProps {
     onMove: (move: KanbanMove) => void;
     /** Renders a card. Defaults to its `content`. */
     renderCard?: (card: KanbanCard, column: KanbanColumn) => ReactNode;
-    /** Text shown in a column with no cards. */
+    /** Text shown in a column with no cards. Default `tempest.kanban.empty`. */
     emptyLabel?: ReactNode;
-    /** Announced per card, so a screen reader user learns the keyboard contract. */
+    /**
+     * Announced per card, so a screen reader user learns the keyboard contract.
+     * Default `tempest.kanban.card`.
+     */
     cardRoleDescription?: string;
     /**
      * Accessible name of the board. A `listbox` without a name is unusable with a
-     * screen reader, so this has a default rather than being optional in practice.
+     * screen reader, so this has a default rather than being optional in practice:
+     * `tempest.kanban.label`.
      */
     label?: string;
     /** Blocks all dragging. */
@@ -121,12 +127,17 @@ export function Kanban({
     columns,
     onMove,
     renderCard,
-    emptyLabel = "Nenhum card",
-    cardRoleDescription = "Card do quadro — Espaço pega, setas movem, Espaço solta",
-    label = "Quadro",
+    emptyLabel: emptyLabelProp,
+    cardRoleDescription: cardRoleDescriptionProp,
+    label: labelProp,
     disabled = false,
     className,
 }: KanbanProps) {
+    const text = useTempestText(KANBAN_MESSAGES);
+    const emptyLabel =
+        emptyLabelProp === undefined ? text.t("tempest.kanban.empty") : emptyLabelProp;
+    const cardRoleDescription = cardRoleDescriptionProp ?? text.t("tempest.kanban.card");
+    const label = labelProp ?? text.t("tempest.kanban.label");
     /**
      * Flat view of every card, in column order.
      *

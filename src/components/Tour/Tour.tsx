@@ -107,7 +107,7 @@ export interface TourProps {
  * line in the app and a wrong default here.
  *
  * @example
- * const [open, setOpen] = useState(!storage.get("tour-v1"));
+ * const [open, setOpen] = useState(!storage.get("tour-v1", false));
  *
  * <Tour
  *     open={open}

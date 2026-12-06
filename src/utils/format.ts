@@ -159,12 +159,12 @@ export function formatDate(
  * as **UTC** midnight, which in UTC-3 is the 15th at 21:00, so round-tripping the
  * exact value a backend sent would move it back a day.
  *
- * @example
- * <input type="date" defaultValue={formatDateForInput(order.createdAt)} />
- *
  * Absent input answers `""` here — **not** the em dash the reading formatters
  * use — because that is what an input reads as "no value"; an em dash would
  * arrive as content the user has to delete before typing a date.
+ *
+ * @example
+ * <input type="date" defaultValue={formatDateForInput(order.createdAt)} />
  *
  * @param value - ISO string, Date, or `null`/`undefined`.
  * @param options - Text for an absent value; defaults to `""`.

@@ -155,6 +155,7 @@ function rateLabel(rate: number, locale: "pt-BR" | "en"): string {
  * for free.
  *
  * @example
+ * const screen = useScreenCapture();
  * const rec = useVideoRecorder(screen.stream);
  * {rec.recording && (
  *     <VideoPlayer src={rec.recording.blob} durationMs={rec.recording.durationMs} />

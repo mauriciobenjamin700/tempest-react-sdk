@@ -17,7 +17,7 @@ import { useThemeResolved } from "./use-theme-resolved";
  * ```tsx
  * function Sales({ data }: { data: ChartDatum[] }) {
  *   const colors = useChartColors();
- *   return <BarChart data={data} colors={colors} />;
+ *   return <BarChart data={data} index="month" categories={["revenue"]} colors={colors} />;
  * }
  * ```
  */

@@ -225,7 +225,7 @@ class GenericDb<TItem, TKey extends string | number> extends Dexie {
  *     indexes: "&id, owner_id, created_at",
  *     ownerField: "owner_id",
  * });
- * await notes.put({ id: "n1", owner_id: "u1", text: "hi", created_at: ... }, "u1");
+ * await notes.put({ id: "n1", owner_id: "u1", text: "hi", created_at: "2026-12-06T12:00:00Z" }, "u1");
  * const mine = await notes.list("u1", { orderBy: "created_at", reverse: true });
  */
 export function createOfflineStore<TItem, TKey extends string | number = string>(

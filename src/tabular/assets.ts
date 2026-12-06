@@ -73,7 +73,10 @@ export function configuredOrtAssetPath(): string | undefined {
  *
  * @example
  * ```ts
- * installPrecache([...ortAssetUrls("/ort/"), "/index.html"]);
+ * // vite.config.ts
+ * export default defineConfig({
+ *     plugins: [tempestPwaManifest({ additionalUrls: ortAssetUrls("/ort/") })],
+ * });
  * ```
  *
  * @param basePath Directory the binaries are served from.

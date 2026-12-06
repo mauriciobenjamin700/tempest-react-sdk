@@ -230,14 +230,14 @@ export function orderRange(values: readonly string[]): string[] {
  *   only matches `NULL`. A column that stores `""` instead of `NULL` is where
  *   the two disagree.
  *
- * @example
- * const visible = applyFilters(orders, filters);
- *
  * Each filter's values are normalised once, before the scan, rather than inside
  * the per-row predicate: the arity, the `between` ordering and the value array
  * depend only on the filter, so deriving them per row multiplied that work by
  * the row count. `empty`/`notEmpty` ignore their values entirely, which is why
  * the prepared shape does not need to distinguish them.
+ *
+ * @example
+ * const visible = applyFilters(orders, filters);
  *
  * @param items - The full list.
  * @param filters - Applied filters; incomplete ones are ignored.

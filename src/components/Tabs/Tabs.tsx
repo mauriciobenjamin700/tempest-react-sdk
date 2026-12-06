@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { FocusEvent, KeyboardEvent, ReactNode } from "react";
 import { cn } from "@/utils/cn";
 import styles from "./Tabs.module.css";
 
@@ -18,7 +18,44 @@ export interface TabsProps {
     activeId?: string;
     onChange?: (id: string) => void;
     variant?: "underline" | "pill";
+    /**
+     * What the arrow keys, `Home` and `End` do (WAI-ARIA tabs pattern, #868).
+     *
+     * - `"automatic"` (default): the focused tab is activated at once, so each
+     *   press fires `onChange`. The APG recommends it when the panel shows without
+     *   latency, which is the case here: every `content` is already a rendered node.
+     * - `"manual"`: the keys only move focus; `Enter` or `Space` activates. Use it
+     *   when `onChange` is expensive or visible — an `activeId` bound to the URL
+     *   (`?tab=`), where automatic activation writes one navigation per keypress, or
+     *   a panel that fetches on activation.
+     */
+    activation?: "automatic" | "manual";
     className?: string;
+}
+
+/** Keys that move between tabs, and only these: anything else keeps its default. */
+const NAVIGATION_KEYS: ReadonlySet<string> = new Set(["ArrowLeft", "ArrowRight", "Home", "End"]);
+
+/**
+ * Index of the enabled tab a navigation key lands on.
+ *
+ * Arrows step from `from` in their direction, skipping disabled tabs and wrapping
+ * around the ends; `Home`/`End` land on the first/last enabled tab.
+ *
+ * @param items - The tabs, in DOM order.
+ * @param from - Index of the tab that has focus.
+ * @param key - One of {@link NAVIGATION_KEYS}.
+ * @returns The target index, or `-1` when no tab is enabled.
+ */
+function targetIndex(items: readonly TabItem[], from: number, key: string): number {
+    const count = items.length;
+    const start = key === "Home" ? -1 : key === "End" ? count : from;
+    const step = key === "ArrowLeft" || key === "End" ? -1 : 1;
+    for (let offset = 1; offset <= count; offset += 1) {
+        const index = (((start + step * offset) % count) + count) % count;
+        if (!items[index]?.disabled) return index;
+    }
+    return -1;
 }
 
 /** Which edges of the tab list have tabs hidden past them. */
@@ -89,6 +126,19 @@ function revealTab(list: HTMLElement, tab: HTMLElement): void {
  *
  * Edges are re-read on scroll and whenever the list or a tab resizes (font load,
  * rotation), which also re-reveals the active tab.
+ *
+ * Keyboard follows the WAI-ARIA tabs pattern (#868): the tab list is one stop in
+ * the page's `Tab` order (roving `tabIndex`: `0` on one tab, `-1` on the rest);
+ * `←`/`→` move between tabs skipping disabled ones and wrapping at the ends;
+ * `Home`/`End` go to the first/last enabled tab. `activation` decides whether
+ * moving also activates. While focus is inside the list the stop follows the
+ * focused tab; once focus leaves, it returns to the active tab, so `Tab` back
+ * into the list lands on the selected tab, as the pattern asks. The tab a key
+ * lands on is focused with `preventScroll` and revealed by the same horizontal
+ * scroll as the active tab, so in `"manual"` mode a focused tab past the edge
+ * fade is brought into view without the native focus scroll moving the page.
+ * Keys pressed with
+ * `Alt`/`Ctrl`/`Meta`/`Shift` are left to the browser (`Alt+←` is history back).
  */
 export function Tabs({
     items,
@@ -96,17 +146,21 @@ export function Tabs({
     activeId,
     onChange,
     variant = "underline",
+    activation = "automatic",
     className,
 }: TabsProps) {
     const firstEnabled = items.find((item) => !item.disabled);
     const [internal, setInternal] = useState<string | undefined>(defaultId ?? firstEnabled?.id);
     const [edges, setEdges] = useState<OverflowEdges>({ start: false, end: false });
+    const [focusedId, setFocusedId] = useState<string | undefined>(undefined);
     const listRef = useRef<HTMLDivElement>(null);
 
     const isControlled = activeId !== undefined;
     const current = isControlled ? activeId : internal;
     const active = items.find((item) => item.id === current) ?? firstEnabled;
     const activeKey = active?.id;
+    const focused = items.find((item) => item.id === focusedId && !item.disabled);
+    const tabStop = focused?.id ?? (active?.disabled ? firstEnabled?.id : activeKey);
 
     const syncEdges = useCallback((): void => {
         const list = listRef.current;
@@ -138,6 +192,28 @@ export function Tabs({
         onChange?.(id);
     }
 
+    function onKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
+        if (!NAVIGATION_KEYS.has(event.key)) return;
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const tabs = Array.from(event.currentTarget.children);
+        const from = tabs.indexOf(event.target as Element);
+        if (from === -1) return;
+        const index = targetIndex(items, from, event.key);
+        const item = items[index];
+        const tab = tabs[index];
+        if (!item || !(tab instanceof HTMLElement)) return;
+        event.preventDefault();
+        tab.focus({ preventScroll: true });
+        revealTab(event.currentTarget, tab);
+        if (activation === "automatic" && item.id !== activeKey) activate(item.id);
+    }
+
+    function onBlur(event: FocusEvent<HTMLDivElement>): void {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            setFocusedId(undefined);
+        }
+    }
+
     return (
         <div className={cn(styles.root, className)}>
             <div
@@ -147,6 +223,8 @@ export function Tabs({
                 data-overflow-start={edges.start || undefined}
                 data-overflow-end={edges.end || undefined}
                 onScroll={syncEdges}
+                onKeyDown={onKeyDown}
+                onBlur={onBlur}
             >
                 {items.map((item) => {
                     const isActive = item.id === activeKey;
@@ -159,8 +237,10 @@ export function Tabs({
                             aria-controls={`panel-${item.id}`}
                             id={`tab-${item.id}`}
                             disabled={item.disabled}
+                            tabIndex={item.id === tabStop ? 0 : -1}
                             className={cn(styles.tab, isActive && styles.active)}
                             onClick={() => activate(item.id)}
+                            onFocus={() => setFocusedId(item.id)}
                         >
                             {item.label}
                         </button>

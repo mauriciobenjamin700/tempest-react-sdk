@@ -674,7 +674,56 @@ export function Abas() {
 | `defaultId`    | `string` (não-controlado) | primeiro item habilitado |
 | `onChange`     | `(id: string) => void`  | —       |
 | `variant`      | `"underline" \| "pill"` | `"underline"` |
+| `activation`   | `"automatic" \| "manual"` | `"automatic"` |
 | `className`    | `string`                | —       |
+
+### Teclado
+
+O `Tabs` segue o [padrão de abas do WAI-ARIA](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/):
+a lista inteira é **uma parada** na ordem do `Tab` (`tabIndex` móvel: `0` numa aba,
+`-1` nas outras), e dentro dela:
+
+| Tecla      | O que faz |
+| ---------- | --------- |
+| `→` / `←`  | próxima / anterior aba habilitada, pulando as desabilitadas e dando a volta nas pontas |
+| `Home`     | primeira aba habilitada |
+| `End`      | última aba habilitada |
+| `Enter` / `Espaço` | ativa a aba focada (só faz diferença em `activation="manual"`) |
+
+Ao sair da lista, a parada volta para a aba ativa: `Shift+Tab` de volta cai nela,
+não na última que teve foco. Tecla com `Alt`/`Ctrl`/`Meta`/`Shift` fica com o
+browser (`Alt+←` continua sendo "voltar").
+
+Com `activation="automatic"` (o default) a aba que recebe o foco é ativada na hora,
+então cada tecla chama `onChange`. É o que o WAI-ARIA recomenda quando o painel
+aparece sem espera — e aqui o `content` de cada aba já é um nó renderizado.
+
+!!! tip "Aba presa na URL? Use `activation=\"manual\"`"
+    Quando `onChange` escreve na URL (`?aba=consultas`) ou dispara um fetch, a
+    ativação automática faz **uma navegação por tecla**: atravessar cinco abas com
+    `→` empilha quatro entradas no histórico. Com `"manual"`, as setas só movem o
+    foco, e `Enter`/`Espaço` ativa.
+
+    ```tsx
+    import { Tabs, useUrlState } from "tempest-react-sdk";
+
+    export function AbasDoPaciente() {
+        const { state, set } = useUrlState({ aba: "visao-geral" });
+
+        return (
+            <Tabs
+                activation="manual"
+                activeId={state.aba}
+                onChange={(aba) => set({ aba })}
+                items={[
+                    { id: "visao-geral", label: "Visão geral", content: <p>Visão geral</p> },
+                    { id: "consultas", label: "Consultas", content: <p>Consultas</p> },
+                    { id: "exames", label: "Exames", content: <p>Exames</p> },
+                ]}
+            />
+        );
+    }
+    ```
 
 ## `Stepper`
 
@@ -842,7 +891,7 @@ export function Visao() {
 
 - Navbar: use `<nav>` (já incluso); marque ativos com `aria-current="page"`.
 - Sidebar/BottomNavigation: keyboard accessible — Tab cycle entre items.
-- Tabs: `role="tablist"`/`tab`/`tabpanel` com `aria-selected` e `aria-controls`; cada aba é um `<button>` na ordem do Tab. Setas ←→ **ainda não** trocam de aba.
+- Tabs: `role="tablist"`/`tab`/`tabpanel` com `aria-selected` e `aria-controls`; a lista é uma parada só na ordem do Tab (`tabIndex` móvel); ←→ pulam as desabilitadas com volta circular, `Home`/`End` vão às pontas ([Teclado](#teclado)).
 - Breadcrumbs: separador (`/`) é decorativo (aria-hidden).
 
 !!! warning "Marque o item ativo com `aria-current`"

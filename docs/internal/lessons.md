@@ -246,5 +246,18 @@ que declara o nome (`linkPageBlocks`): 214 blocos ganharam ligação, os diagnó
 filtrados caíram de 753 para 501, e apareceu um defeito real — `usePaginatedQuery` e
 `useCursorQuery` documentados com `api.get(path, { params })` não compilavam, porque
 `OffsetParams`/`CursorParams` eram interfaces sem index signature. O que sobra no filtro
-é nome que nenhuma seção declara (o `App` do leitor, o `toast` do kit de UI dele). Os
-`@example` de JSDoc em `src/` continuam sem guard.
+é nome que nenhuma seção declara (o `App` do leitor, o `toast` do kit de UI dele).
+
+**Exemplo de JSDoc não tem `import`, então o filtro do site não serve (#874).** Os
+`@example` de `src/` são escritos no escopo do símbolo documentado: com o critério do
+site ("bloco com `import` é programa"), quase nenhum seria compilado. O
+`test/jsdoc-examples.test.ts` decide pelo parser (bloco que não parseia como módulo é
+fragmento, numa lista explícita que só encolhe) e acrescenta a cada bloco o `import` de
+todo nome que ele usa e o SDK ou o `react` exportam. Duas armadilhas apareceram ao fazer
+isso: **nome do leitor que colide com export ou global** (`LoginForm`, `pixPayload`,
+`data`, `open`, `status`, `screen`, `origin`) vira o símbolo errado em vez de fragmento —
+a correção é declarar o nome no exemplo, que fica mais completo; e **prosa depois do
+exemplo** sem tag nova no meio é parte do `@example` para o editor, que a mostra como
+código no hover. Medido em 06/12/2026: 472 exemplos, 17 erros de tipo em 15 deles, um
+defeito real de API (`deepMerge` tipava `source` como `Partial<T>` e recusava o merge
+aninhado), 6 parágrafos dentro de `@example`, 2 fragmentos restantes.

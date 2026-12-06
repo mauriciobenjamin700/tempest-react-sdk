@@ -50,6 +50,23 @@ export function omit<T extends object, K extends keyof T>(obj: T, keys: K[]): Om
     return result as Omit<T, K>;
 }
 
+/**
+ * What {@link deepMerge} accepts as `source`: every key optional, at every depth
+ * of nested plain objects.
+ *
+ * Arrays stay whole, because `deepMerge` replaces an array instead of merging it
+ * element by element — a partial array would describe a merge that never
+ * happens. Before this type the parameter was `Partial<T>`, optional on the top
+ * level only, so the recursive merge the function exists for
+ * (`{ nested: { y: 20 } }` over `{ nested: { x: 1, y: 2 } }`) did not compile
+ * unless every nested key of `T` was already optional (#874).
+ */
+export type DeepPartial<T> = T extends readonly unknown[]
+    ? T
+    : T extends object
+      ? { [K in keyof T]?: DeepPartial<T[K]> }
+      : T;
+
 /** Keys {@link deepMerge} never copies from `source`. */
 const UNSAFE_MERGE_KEYS: ReadonlySet<string> = new Set(["__proto__", "constructor", "prototype"]);
 
@@ -71,15 +88,15 @@ const UNSAFE_MERGE_KEYS: ReadonlySet<string> = new Set(["__proto__", "constructo
  * @example
  * deepMerge(
  *   { a: 1, nested: { x: 1, y: 2 } },
- *   { nested: { y: 20, z: 30 } },
+ *   { nested: { y: 20 } },
  * );
- * // { a: 1, nested: { x: 1, y: 20, z: 30 } }
+ * // { a: 1, nested: { x: 1, y: 20 } }
  *
  * @example
  * deepMerge({ tags: ["a", "b"] }, { tags: ["c"] });
  * // { tags: ["c"] } (arrays replaced, not merged)
  */
-export function deepMerge<T>(target: T, source: Partial<T>): T {
+export function deepMerge<T>(target: T, source: DeepPartial<T>): T {
     if (!isPlainRecord(target) || !isPlainRecord(source)) {
         return (source === undefined ? target : (source as unknown as T)) as T;
     }

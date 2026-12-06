@@ -1,9 +1,23 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { BrazilMap } from "./BrazilMap";
 
 describe("BrazilMap", () => {
+    /**
+     * `BrazilMap` loads its geometry with `import("./br-geo")`, and the first
+     * test to render it paid for Vitest transforming the 100 KB GeoJSON inside a
+     * `waitFor` that gives up after 1 s. With the machine loaded that import
+     * alone outlasted the second (#869). Importing it once here, with a
+     * generous hook timeout, leaves each `waitFor` waiting only for what it
+     * asserts: the component's own effect resolving and React rendering the
+     * paths. The import stays dynamic in the component, so every test still
+     * goes through the async load.
+     */
+    beforeAll(async () => {
+        await import("./br-geo");
+    }, 30_000);
+
     it("renders all 27 UF paths after the geometry loads", async () => {
         const { container } = render(<BrazilMap showLabels={false} />);
         await waitFor(() => expect(container.querySelectorAll("path[data-uf]").length).toBe(27));

@@ -62,6 +62,32 @@ doctor` pula arquivo com esse banner, então os dois saíam da análise. O scrip
   os arquivos que ele mesmo copiou do upstream; o `public.ts` perdeu o banner e diz na docstring
   que é do SDK. Novo `test/vision-ownership.test.ts` reprova o banner de volta nos arquivos do SDK
   e em qualquer arquivo fora de `src/vision`.
+- **Os `@example` do JSDoc em `src/` passam a compilar, e um guard os mantém assim (#874).**
+  São os exemplos que o editor mostra no hover e que vão no `.d.ts` publicado; nenhum guard os
+  compilava. Medido com `npx vitest run test/jsdoc-examples.test.ts` em 06/12/2026: **472
+  exemplos em 331 arquivos** (`src/vision/` fora, vendorizado; o `grep` da issue conta
+  linhas e pega também dois e-mails `@example.com` — hoje dá 474 = 472 tags + 2). 26 não parseavam como escritos; com JSX irmão
+  embrulhado num fragmento, 461 parseavam e 15 deles tinham 17 erros de tipo. Corrigidos: o
+  `deepMerge` (abaixo), `BarChart` sem
+  `index`/`categories` (`useChartColors`), `Icon` sem `name` (`VisuallyHidden`), marcador do
+  `LiveRouteMap` sem `latitude`/`longitude`, `describeApiError` com um argumento, `storage.get`
+  sem fallback (`Tour`), `installPrecache([...urls])` que não existe (`ortAssetUrls` agora mostra
+  `tempestPwaManifest({ additionalUrls })`), `onMessage` do `useEventStream` lendo `event.type`
+  em vez de `data.type` (`usePcmPlayer`), e exemplos cujo nome do leitor colidia com um export
+  ou global (`LoginForm`, `pixPayload`, `data`, `open`, `status`, `screen`, `origin`). Seis
+  exemplos tinham o parágrafo de descrição **dentro** do `@example` (no hover ele aparecia como
+  parte do código) e passaram para antes da tag; `catch` sem `try`, `{...}`/`...` e um `<div>`
+  aberto foram completados. Ficam 2 fragmentos, ambos o valor de uma única propriedade, numa
+  lista explícita que só encolhe. O guard novo é `test/jsdoc-examples.test.ts` (~10–25 s de
+  compilação); a maquinaria do `docs-guard` (entries, filtro de fragmento, `linkPageBlocks`,
+  `CompilerHost`) foi para `test/example-compiler.ts`, compartilhada pelos dois.
+- **`deepMerge` não aceitava o merge aninhado que ele existe para fazer (#874).** O `source` era
+  `Partial<T>`, opcional só no primeiro nível: `deepMerge(base, { nested: { y: 20 } })` sobre um
+  `nested: { x: number; y: number }` reprovava no `tsc` (TS2741), e a doc de utilitários repetia
+  `x: 1` só para compilar. O `source` passa a ser o novo tipo `DeepPartial<T>` (exportado da raiz):
+  toda chave opcional em todo nível de objeto plano, arrays inteiros — como o runtime, que
+  substitui array em vez de fundir. Só alarga o parâmetro: toda chamada que compilava continua
+  compilando.
 
 ### Alterado
 

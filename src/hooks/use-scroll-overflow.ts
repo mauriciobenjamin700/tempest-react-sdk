@@ -36,6 +36,8 @@ export type ScrollOverflowAxis = "horizontal" | "vertical" | "both";
  *   role={scrollable ? "group" : undefined}
  *   aria-label={scrollable ? "Tabela rolável" : undefined}
  * >
+ *   <table>{rows}</table>
+ * </div>
  */
 export function useScrollOverflow(
     ref: RefObject<HTMLElement | null>,

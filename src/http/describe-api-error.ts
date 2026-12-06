@@ -200,12 +200,16 @@ function singleFieldSentence(
  * sentences resolved through `I18nProvider`.
  *
  * @example
- * catch (error) {
+ * try {
+ *     await api.post("/orders", order);
+ * } catch (error) {
  *     toast(describeApiError(error, "Não foi possível salvar o pedido"));
  * }
  *
  * @example
- * catch (error) {
+ * try {
+ *     await api.post(`/services/${serviceId}/candidates`);
+ * } catch (error) {
  *     toast(
  *         describeApiError(error, "Não foi possível se candidatar", {
  *             codes: {

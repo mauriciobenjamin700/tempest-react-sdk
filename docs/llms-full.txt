@@ -51066,7 +51066,7 @@ Cópias imutáveis e merge recursivo. Nenhuma dessas funções altera a entrada.
 | ------------------------ | --------------------------------------------------------- | ------------------------------------------------------------------- |
 | `pick(obj, keys)`        | `<T, K extends keyof T>(obj: T, keys: K[]) => Pick<T, K>` | Novo objeto só com as chaves pedidas (chaves ausentes são puladas). |
 | `omit(obj, keys)`        | `<T, K extends keyof T>(obj: T, keys: K[]) => Omit<T, K>` | Novo objeto sem as chaves indicadas.                                |
-| `deepMerge(target, src)` | `<T>(target: T, source: Partial<T>) => T`                 | Merge recursivo de objetos planos; arrays/instâncias substituem.    |
+| `deepMerge(target, src)` | `<T>(target: T, source: DeepPartial<T>) => T`             | Merge recursivo de objetos planos; arrays/instâncias substituem.    |
 | `isEmpty(value)`         | `(value: unknown) => boolean`                             | `true` pra `null`, `""`, `[]`, `{}`, `Map`/`Set` vazios.            |
 
 ```ts
@@ -51085,7 +51085,7 @@ interface Settings {
 
 const base: Settings = { a: 1, nested: { x: 1, y: 2 } };
 
-deepMerge(base, { nested: { x: 1, y: 20, z: 30 } });
+deepMerge(base, { nested: { y: 20, z: 30 } });
 // { a: 1, nested: { x: 1, y: 20, z: 30 } }
 
 isEmpty(0); // false — números nunca são "vazios"

@@ -75,6 +75,10 @@ export interface UseImageProcessingResult {
 /**
  * Run image operations with status tracking, safe against unmount.
  *
+ * The returned promises still reject on failure, so a caller can `try`
+ * around them; `status` and `error` exist for rendering, not for swallowing
+ * the failure.
+ *
  * @example
  * ```tsx
  * function Upload() {
@@ -88,10 +92,6 @@ export interface UseImageProcessingResult {
  *     return <input type="file" disabled={isWorking} onChange={(e) => onPick(e.target.files![0]!)} />;
  * }
  * ```
- *
- * The returned promises still reject on failure, so a caller can `try`
- * around them; `status` and `error` exist for rendering, not for swallowing
- * the failure.
  *
  * @returns The operations plus their state.
  */

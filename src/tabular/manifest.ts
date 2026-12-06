@@ -220,6 +220,15 @@ export async function fetchEdgeManifest(
 /**
  * Load a whole edge package: manifest, model, and the names to read it by.
  *
+ * The model bytes are checked against the `sha256` the manifest lists for
+ * them before any runtime sees them. The cache is keyed by URL and read
+ * cache-first, so a model republished in place under the same file name kept
+ * answering from the old bytes next to the new manifest — new column order,
+ * old weights, no error. A mismatch now refetches once from the network, and a
+ * second mismatch throws. Two cases are not checked: `cache: false`, where the
+ * runtime fetches the URL itself and the bytes never pass through here, and a
+ * non-secure context, which has no `crypto.subtle` (nor Cache Storage).
+ *
  * @example
  * ```ts
  * const pkg = await loadEdgePackage("/models/risk/");
@@ -229,15 +238,6 @@ export async function fetchEdgeManifest(
  * const { probabilities } = await pkg.predictor.predict([[41, 5200, 3, 0.82, 12]]);
  * console.log(pkg.explain(probabilities[0]!)); // [{ name: "approved", score: 0.91 }, ...]
  * ```
- *
- * The model bytes are checked against the `sha256` the manifest lists for
- * them before any runtime sees them. The cache is keyed by URL and read
- * cache-first, so a model republished in place under the same file name kept
- * answering from the old bytes next to the new manifest — new column order,
- * old weights, no error. A mismatch now refetches once from the network, and a
- * second mismatch throws. Two cases are not checked: `cache: false`, where the
- * runtime fetches the URL itself and the bytes never pass through here, and a
- * non-secure context, which has no `crypto.subtle` (nor Cache Storage).
  *
  * @param directoryUrl URL of the package directory.
  * @param options Predictor options plus caching.

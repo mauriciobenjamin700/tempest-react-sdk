@@ -64,7 +64,7 @@ Immutable copies and recursive merge. None of these functions mutate the input.
 | ------------------------ | --------------------------------------------------------- | --------------------------------------------------------------- |
 | `pick(obj, keys)`        | `<T, K extends keyof T>(obj: T, keys: K[]) => Pick<T, K>` | New object with only the requested keys (missing keys skipped). |
 | `omit(obj, keys)`        | `<T, K extends keyof T>(obj: T, keys: K[]) => Omit<T, K>` | New object without the listed keys.                             |
-| `deepMerge(target, src)` | `<T>(target: T, source: Partial<T>) => T`                 | Recursive merge of plain objects; arrays/instances replace.     |
+| `deepMerge(target, src)` | `<T>(target: T, source: DeepPartial<T>) => T`             | Recursive merge of plain objects; arrays/instances replace.     |
 | `isEmpty(value)`         | `(value: unknown) => boolean`                             | `true` for `null`, `""`, `[]`, `{}`, empty `Map`/`Set`.         |
 
 ```ts
@@ -83,7 +83,7 @@ interface Settings {
 
 const base: Settings = { a: 1, nested: { x: 1, y: 2 } };
 
-deepMerge(base, { nested: { x: 1, y: 20, z: 30 } });
+deepMerge(base, { nested: { y: 20, z: 30 } });
 // { a: 1, nested: { x: 1, y: 20, z: 30 } }
 
 isEmpty(0); // false — numbers are never "empty"

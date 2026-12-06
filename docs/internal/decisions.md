@@ -46,6 +46,13 @@ Propor o oposto sem isso é refazer uma conversa que já aconteceu.
   falar uma língua; trocá-los por chave quebraria quem exibe a mensagem direto. Os presets usam
   `createAuthSchemas(messages)` com o catálogo; o teste fixa que as frases pt-BR do módulo são as
   da tabela `tempest.auth.*`.
+- **Tabela de texto de componente só tem string** (#878). Frase montada a partir de valor é
+  template com `{espaço}` preenchido por `fill`; frase que conta é o par `_one`/`_other` lido
+  por `countSentence`; grupo é objeto aninhado. Função na tabela (`(n) => "…"`) é
+  invisível para o catálogo — foi o que deixou 129 literais de `Chat`, `AIChat`, `FilterBar`,
+  `Transfer`, `Tour` e `CodeBlock` fora dele até o #878. Função pública que recebe frase como
+  função (`receiptLabel`) continua aceitando função; o componente monta o adaptador a partir do
+  template.
 
 ## Estilo e tema
 

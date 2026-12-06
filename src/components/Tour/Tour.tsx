@@ -21,7 +21,7 @@ import { cn } from "@/utils/cn";
 
 import { backdropRects, placeCard, type TourPlacement, type TourRect } from "./tour-position";
 import styles from "./Tour.module.css";
-import { useTempestStrings } from "@/i18n/use-tempest-text";
+import { fill, useTempestStrings } from "@/i18n/use-tempest-text";
 
 /** One stop of the tour. */
 export interface TourStep {
@@ -48,7 +48,8 @@ interface TourStrings {
     finish: string;
     skip: string;
     close: string;
-    progress: (current: number, total: number) => string;
+    /** `{current}` and `{total}` filled with the step number and the step count. */
+    progress: string;
 }
 
 const PT_BR: TourStrings = {
@@ -57,7 +58,7 @@ const PT_BR: TourStrings = {
     finish: "Concluir",
     skip: "Pular",
     close: "Fechar tour",
-    progress: (current, total) => `Passo ${current} de ${total}`,
+    progress: "Passo {current} de {total}",
 };
 
 const EN: TourStrings = {
@@ -66,7 +67,7 @@ const EN: TourStrings = {
     finish: "Done",
     skip: "Skip",
     close: "Close tour",
-    progress: (current, total) => `Step ${current} of ${total}`,
+    progress: "Step {current} of {total}",
 };
 
 /** Both tables, for `useTempestStrings`. */
@@ -292,7 +293,7 @@ export function Tour({
             >
                 <div className={styles.header}>
                     <span className={styles.progress}>
-                        {strings.progress(current + 1, steps.length)}
+                        {fill(strings.progress, { current: current + 1, total: steps.length })}
                     </span>
                     <button
                         type="button"

@@ -8,23 +8,27 @@
 import { Fragment, useMemo } from "react";
 import type { HTMLAttributes, ReactNode } from "react";
 
-import { useTempestLocale } from "@/i18n/use-tempest-text";
+import { fill, useTempestStrings } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 
 import { CopyButton } from "../CopyButton";
 import { resolveLanguage, tokenizeLines } from "./tokenize";
 import styles from "./CodeBlock.module.css";
 
-/** Accessible names of the code region, per locale. */
+/**
+ * Accessible names of the code region, per locale. Read through the catalog
+ * as `tempest.codeBlock.<name>`; `{filename}` and `{language}` are filled here.
+ */
 const STRINGS = {
     "pt-BR": {
-        file: (filename: string) => `Código: ${filename}`,
-        block: (language: string | null) =>
-            language ? `Bloco de código em ${language}` : "Bloco de código",
+        file: "Código: {filename}",
+        block: "Bloco de código",
+        blockIn: "Bloco de código em {language}",
     },
     en: {
-        file: (filename: string) => `Code: ${filename}`,
-        block: (language: string | null) => (language ? `${language} code block` : "Code block"),
+        file: "Code: {filename}",
+        block: "Code block",
+        blockIn: "{language} code block",
     },
 } as const;
 
@@ -95,12 +99,14 @@ export function CodeBlock({
     const resolved = resolveLanguage(language);
     const marked = useMemo(() => new Set(highlightLines ?? []), [highlightLines]);
 
-    const strings = STRINGS[useTempestLocale(locale)];
+    const { strings } = useTempestStrings(locale, STRINGS, "tempest.codeBlock");
     const name =
         label ??
         (filename && typeof filename === "string"
-            ? strings.file(filename)
-            : strings.block(resolved === "plain" ? null : resolved));
+            ? fill(strings.file, { filename })
+            : resolved === "plain"
+              ? strings.block
+              : fill(strings.blockIn, { language: resolved }));
 
     const hasHeader = Boolean(filename) || copyable;
 

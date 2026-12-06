@@ -208,6 +208,7 @@ export function Filtros() {
 - **`withAllOption(options, label = "Todos")`** — a entrada `"all"` ("não filtra"). Ela precisa ser uma opção de verdade, não o `placeholder`: placeholder lê como "nada escolhido", e ninguém sabe se a coluna está filtrada. Compare com `ALL_OPTION_VALUE`, não com a string.
 - **`withEmptyOption(options, label = "— Não definido —")`** — a entrada `""` de um campo anulável.
 - Nenhuma das duas muta a lista recebida.
+- **`useOptionLabels()`** — os dois rótulos (`{ all, empty }`) no idioma do `I18nProvider`: inglês com `en`/`en-*`, as chaves `tempest.select.all`/`tempest.select.empty` do catálogo, pt-BR sem provider. As funções rodam fora do React e não enxergam o provider, então é a tela que passa o rótulo: `withAllOption(options, useOptionLabels().all)`. Exemplo completo em [i18n](../i18n.md#fora-de-componente-select-e-schemas-de-auth).
 
 !!! danger "Sem entrada vazia, salvar o formulário grava um valor que ninguém escolheu"
     Medido no jsdom (que implementa o algoritmo de seleção do HTML): um `<select>` controlado com `value=""` e sem opção vazia devolve **a primeira opção** (`select.value === "a"`). Abrir um formulário de edição e salvar grava esse valor. Campo anulável usa `withEmptyOption` — ou, quando o vazio é só "não escolhido", `placeholder` com [`clearable`](#select-placeholder).

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { countSentence } from "@/i18n/use-tempest-text";
+
 import {
     defaultOperator,
     describeFilter,
@@ -239,12 +241,12 @@ describe("filtersFromSearchParams", () => {
 
 describe("filterStrings", () => {
     it("counts one active filter in the singular, in both locales", () => {
-        expect(filterStrings("pt-BR").active(1)).toBe("1 filtro ativo");
-        expect(filterStrings("en").active(1)).toBe("1 active filter");
+        expect(countSentence(filterStrings("pt-BR"), "active", 1)).toBe("1 filtro ativo");
+        expect(countSentence(filterStrings("en"), "active", 1)).toBe("1 active filter");
     });
 
     it("counts more than one in the plural, in both locales", () => {
-        expect(filterStrings("pt-BR").active(3)).toBe("3 filtros ativos");
-        expect(filterStrings("en").active(3)).toBe("3 active filters");
+        expect(countSentence(filterStrings("pt-BR"), "active", 3)).toBe("3 filtros ativos");
+        expect(countSentence(filterStrings("en"), "active", 3)).toBe("3 active filters");
     });
 });

@@ -563,6 +563,8 @@ export function Orders() {
 
 **Exported helpers**: `applyFilters`, `filtersToQueryParams`, `filtersToSearchParams`, `filtersFromSearchParams`, `describeFilter`, `operatorsFor`.
 
+`describeFilter(filter, fields, locale?, words?)` builds the chip's sentence (`"Status is Paid"`). `words` (`FilterWords = { operators, and }`) swaps the operator names and the joiner of `between` — the default is the `locale`'s built-in table. `FilterBar` passes the words it read from the catalog (`tempest.filterBar.operators.*`, `tempest.filterBar.and`; see [i18n](../i18n.md#components-with-a-locale-prop)).
+
 #### Applying the filters
 
 `FilterBar` **produces** `Filter[]`; evaluating them is yours. The SDK ships both ends, and you pick one by list size, not by taste.

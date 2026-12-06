@@ -122,8 +122,12 @@ interface TransferStrings {
     allToSource: string;
     empty: string;
     noMatches: string;
-    selected: (n: number, total: number) => string;
-    moved: (n: number, side: string) => string;
+    /** `{count}` checked of `{total}` in one pane. */
+    selected: string;
+    /** Announcement after a move of one item, `{side}` being the pane's title. */
+    moved_one: string;
+    /** Announcement after a move of `{count}` items. */
+    moved_other: string;
 }
 
 const PT_BR: TransferStrings = {
@@ -136,8 +140,9 @@ const PT_BR: TransferStrings = {
     allToSource: "Mover todos para a esquerda",
     empty: "Nada aqui",
     noMatches: "Nenhum resultado",
-    selected: (n, total) => `${n} de ${total} marcados`,
-    moved: (n, side) => `${n} ${n === 1 ? "item movido" : "itens movidos"} para ${side}`,
+    selected: "{count} de {total} marcados",
+    moved_one: "{count} item movido para {side}",
+    moved_other: "{count} itens movidos para {side}",
 };
 
 const EN: TransferStrings = {
@@ -150,8 +155,9 @@ const EN: TransferStrings = {
     allToSource: "Move all to the left",
     empty: "Nothing here",
     noMatches: "No matches",
-    selected: (n, total) => `${n} of ${total} checked`,
-    moved: (n, side) => `${n} ${n === 1 ? "item moved" : "items moved"} to ${side}`,
+    selected: "{count} of {total} checked",
+    moved_one: "{count} item moved to {side}",
+    moved_other: "{count} items moved to {side}",
 };
 
 /** Locale strings for the dual list. */

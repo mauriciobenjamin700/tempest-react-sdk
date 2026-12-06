@@ -13,7 +13,7 @@ import type { BarcodeDetectorLike, BarcodeFormat, BarcodeScanResult } from "@/ca
 import { cn } from "@/utils/cn";
 
 import styles from "./BarcodeScanner.module.css";
-import { useTempestStrings } from "@/i18n/use-tempest-text";
+import { fill, useTempestStrings } from "@/i18n/use-tempest-text";
 
 /** DOM attributes this component redefines. */
 type OverriddenDomProps = "children" | "onError";
@@ -60,7 +60,7 @@ const STRINGS = {
         paused: "Leitura pausada",
         opening: "Abrindo a câmera…",
         hint: "Aponte a câmera para o código.",
-        found: (value: string) => `Código lido: ${value}`,
+        found: "Código lido: {value}",
         torchOn: "Desligar lanterna",
         torchOff: "Ligar lanterna",
         unsupported: "Este navegador não decodifica códigos de barras.",
@@ -81,7 +81,7 @@ const STRINGS = {
         paused: "Scanning paused",
         opening: "Opening the camera…",
         hint: "Point the camera at the code.",
-        found: (value: string) => `Code read: ${value}`,
+        found: "Code read: {value}",
         torchOn: "Turn torch off",
         torchOff: "Turn torch on",
         unsupported: "This browser cannot decode barcodes.",
@@ -166,7 +166,7 @@ export function BarcodeScanner({
     }
 
     const message = result
-        ? strings.found(result.rawValue)
+        ? fill(strings.found, { value: result.rawValue })
         : paused
           ? strings.paused
           : scanning

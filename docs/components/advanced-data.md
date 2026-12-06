@@ -566,6 +566,8 @@ export function Pedidos() {
 
 **Helpers exportados**: `applyFilters`, `filtersToQueryParams`, `filtersToSearchParams`, `filtersFromSearchParams`, `describeFilter`, `operatorsFor`.
 
+`describeFilter(filter, fields, locale?, words?)` monta a frase do chip (`"Status é Pago"`). `words` (`FilterWords = { operators, and }`) troca os nomes dos operadores e a junção do `entre` — o padrão é a tabela embutida do `locale`. O `FilterBar` passa as palavras que leu do catálogo (`tempest.filterBar.operators.*`, `tempest.filterBar.and`; ver [i18n](../i18n.md#componentes-com-prop-locale)).
+
 #### Aplicando os filtros
 
 O `FilterBar` **produz** `Filter[]`; quem avalia é você. O SDK dá as duas saídas, e você escolhe uma pelo tamanho da lista, não pelo gosto.

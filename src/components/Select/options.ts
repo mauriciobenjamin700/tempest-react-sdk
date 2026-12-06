@@ -1,3 +1,5 @@
+import { SELECT_MESSAGES } from "@/i18n/messages/select";
+
 /**
  * The shape every option list in the SDK shares: `Select`, `MultiSelect` and
  * `Combobox` all accept an array of it.
@@ -21,9 +23,9 @@ export interface OptionEntry {
  */
 export const ALL_OPTION_VALUE = "all";
 
-const DEFAULT_ALL_OPTION_LABEL = "Todos";
+const DEFAULT_ALL_OPTION_LABEL: string = SELECT_MESSAGES["pt-BR"]["tempest.select.all"];
 
-const DEFAULT_EMPTY_OPTION_LABEL = "— Não definido —";
+const DEFAULT_EMPTY_OPTION_LABEL: string = SELECT_MESSAGES["pt-BR"]["tempest.select.empty"];
 
 /** The minimum an option needs for the helpers to prepend to its list. */
 type OptionLike = { value: string | number; label: string };
@@ -71,7 +73,9 @@ export function toOptions(
  * the column is filtered. The entry uses {@link ALL_OPTION_VALUE}.
  *
  * @param options - The list to extend. It is not mutated.
- * @param label - The entry's label. Defaults to `"Todos"`.
+ * @param label - The entry's label. Defaults to `"Todos"`: this function runs
+ *   outside React and cannot see the `I18nProvider`, so a screen in another
+ *   language passes `useOptionLabels().all`.
  * @returns A new array with the entry first.
  */
 export function withAllOption<T extends OptionLike>(
@@ -93,7 +97,8 @@ export function withAllOption<T extends OptionLike>(
  * helper is for an empty choice with a name of its own ("Particular").
  *
  * @param options - The list to extend. It is not mutated.
- * @param label - The entry's label. Defaults to `"— Não definido —"`.
+ * @param label - The entry's label. Defaults to `"— Não definido —"`; in
+ *   another language pass `useOptionLabels().empty`.
  * @returns A new array with the entry first.
  */
 export function withEmptyOption<T extends OptionLike>(

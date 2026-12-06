@@ -12,9 +12,9 @@ import {
 
 import { cn } from "@/utils/cn";
 
-import { chatStrings } from "./chat-groups";
+import { CHAT_STRINGS } from "./chat-groups";
 import styles from "./Chat.module.css";
-import { useTempestLocale } from "@/i18n/use-tempest-text";
+import { useTempestStrings } from "@/i18n/use-tempest-text";
 
 /** DOM attributes the composer redefines. */
 type OverriddenDomProps = "onSubmit" | "value" | "defaultValue" | "rows";
@@ -83,8 +83,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
     },
     ref,
 ) {
-    const locale = useTempestLocale(localeProp);
-    const strings = chatStrings(locale);
+    const { strings } = useTempestStrings(localeProp, CHAT_STRINGS, "tempest.chat");
     const textarea = useRef<HTMLTextAreaElement | null>(null);
     const [value, setValue] = useState("");
     const [busy, setBusy] = useState(false);

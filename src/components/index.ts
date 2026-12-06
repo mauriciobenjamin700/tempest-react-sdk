@@ -269,9 +269,17 @@ export type {
 export { SegmentedControl } from "./SegmentedControl";
 export type { SegmentedControlOption, SegmentedControlProps } from "./SegmentedControl";
 
-export { ALL_OPTION_VALUE, Select, toOptions, withAllOption, withEmptyOption } from "./Select";
+export {
+    ALL_OPTION_VALUE,
+    Select,
+    toOptions,
+    useOptionLabels,
+    withAllOption,
+    withEmptyOption,
+} from "./Select";
 export type {
     OptionEntry,
+    OptionLabels,
     SelectBareProps,
     SelectBaseProps,
     SelectChipProps,
@@ -590,6 +598,7 @@ export type {
     FilterFieldType,
     FilterOperator,
     FiltersToQueryParamsOptions,
+    FilterWords,
 } from "./FilterBar";
 export {
     applyFilters,

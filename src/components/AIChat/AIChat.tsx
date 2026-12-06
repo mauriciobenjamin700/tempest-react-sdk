@@ -26,7 +26,7 @@ import { cn } from "@/utils/cn";
 
 import { EmptyState } from "../EmptyState";
 import {
-    aiChatStrings,
+    AI_CHAT_STRINGS,
     isGenerating,
     lastAssistantId,
     tailSignature,
@@ -37,7 +37,7 @@ import {
 import { AIChatComposer, type AIChatComposerHandle } from "./AIChatComposer";
 import { AIChatTurn } from "./AIChatTurn";
 import styles from "./AIChat.module.css";
-import { useTempestLocale } from "@/i18n/use-tempest-text";
+import { useTempestStrings } from "@/i18n/use-tempest-text";
 
 /** DOM attributes this component redefines. */
 type OverriddenDomProps = "children" | "onSubmit";
@@ -173,8 +173,7 @@ export function AIChat({
     className,
     ...rest
 }: AIChatProps) {
-    const locale = useTempestLocale(localeProp);
-    const strings = aiChatStrings(locale);
+    const { strings } = useTempestStrings(localeProp, AI_CHAT_STRINGS, "tempest.aiChat");
     const turns = visibleTurns({ messages, showSystem });
     const generating = pending || isGenerating(messages);
     const newestAssistant = lastAssistantId(messages);
@@ -271,7 +270,7 @@ export function AIChat({
                               <AIChatTurn
                                   key={message.id}
                                   message={message}
-                                  locale={locale}
+                                  locale={localeProp}
                                   canRegenerate={
                                       message.id === newestAssistant && message.streaming !== true
                                   }
@@ -335,7 +334,7 @@ export function AIChat({
                     onSend={onSend}
                     onStop={onStop}
                     generating={generating}
-                    locale={locale}
+                    locale={localeProp}
                     placeholder={placeholder}
                     actions={composerActions}
                     footer={composerFooter}

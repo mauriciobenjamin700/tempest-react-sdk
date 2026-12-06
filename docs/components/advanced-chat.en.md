@@ -151,7 +151,7 @@ The component is **presentational and controlled**, like the rest of the SDK: it
 
 #### `ChatBubble`
 
-Exported separately for the same reason `ChatComposer` is: an app that builds its own thread (a virtualised list, a two-column layout) reuses the whole bubble — quote, attachments, reactions, ticks, actions menu and tombstone — instead of rebuilding it. It takes `message`, `own`, `locale` and the same handlers `<Chat>` does.
+Exported separately for the same reason `ChatComposer` is: an app that builds its own thread (a virtualised list, a two-column layout) reuses the whole bubble — quote, attachments, reactions, ticks, actions menu and tombstone — instead of rebuilding it. It takes `message`, `own` and the same handlers `<Chat>` does; `locale` is optional and, when omitted, follows the `I18nProvider` and the `tempest.chat.*` keys of the [catalog](../i18n.md#components-with-a-locale-prop).
 
 For ticks outside a bubble, the two pure functions it uses are exported as well: `resolveReceiptState(message)` returns `"sending" | "sent" | "delivered" | "read" | "failed"`, and `receiptLabel(receipt, strings)` returns the sentence ("Read by 4 of 9") that goes in the `title` and to the screen reader.
 

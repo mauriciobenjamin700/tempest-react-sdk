@@ -20,9 +20,9 @@ import {
 
 import { cn } from "@/utils/cn";
 
-import { aiChatStrings } from "./ai-chat-turns";
+import { AI_CHAT_STRINGS } from "./ai-chat-turns";
 import styles from "./AIChat.module.css";
-import { useTempestLocale } from "@/i18n/use-tempest-text";
+import { useTempestStrings } from "@/i18n/use-tempest-text";
 
 /** DOM attributes the composer redefines. */
 type OverriddenDomProps = "onSubmit" | "value" | "defaultValue" | "rows";
@@ -116,8 +116,7 @@ export const AIChatComposer = forwardRef<AIChatComposerHandle, AIChatComposerPro
         },
         ref,
     ) {
-        const locale = useTempestLocale(localeProp);
-        const strings = aiChatStrings(locale);
+        const { strings } = useTempestStrings(localeProp, AI_CHAT_STRINGS, "tempest.aiChat");
         const textarea = useRef<HTMLTextAreaElement | null>(null);
         const [value, setValue] = useState("");
         const [busy, setBusy] = useState(false);

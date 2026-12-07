@@ -745,7 +745,7 @@ export async function enviarAvatar(arquivo: File): Promise<string | null> {
 }
 ```
 
-Trate o `SessionSupersededError` como um abort: descarte o resultado e não mostre nada. Upload que saiu **sem** token não diz nada sobre conta nenhuma e continua resolvendo; um refresh do token durante o upload não muda a sessão e também resolve.
+O `SessionSupersededError` é um abort, não uma falha: `isAbortLikeError` o reconhece, `describeApiError` devolve `""` para ele e os componentes do SDK não mostram nada — veja [Abort não é erro](#abort-nao-e-erro-isabortlikeerror). Upload que saiu **sem** token não diz nada sobre conta nenhuma e continua resolvendo; um refresh do token durante o upload não muda a sessão e também resolve.
 
 Medido em `src/http/upload-with-progress.session.test.ts` (`npx vitest run src/http/upload-with-progress.session.test.ts`): na `main` b3b9337, 10 dos 16 casos falhavam — nos dois transportes (XHR e `redirect: "error"`), a resposta de A depois da troca resolvia com `{ url: "/files/of-A" }` ou rejeitava com o envelope de A.
 
@@ -1085,11 +1085,58 @@ try {
 
 A ordem do funil:
 
+0. **Abort** — `AbortError`, `SessionSupersededError`, `ResumableUploadSupersededError` → `""`, ou seja, **não mostre nada**. Veja [Abort não é erro](#abort-nao-e-erro-isabortlikeerror).
 1. **`codes[error.code]`** — a frase que **você** escreveu pra aquele caso do backend. Ganha de todo o resto: nada que o funil deduz bate uma frase escrita por quem conhecia o contrato e a tela.
 2. **Requisição que não chegou** — `status === 0`, ou um erro qualquer com o browser se declarando offline → frase de offline.
 3. **Erro que nomeia campos** — `error.fields` preenchido → frase de validação, **não** o `detail`. É o 422 do FastAPI, cujo `detail` é técnico. A exceção é a rejeição que nomeia **um único** campo cuja mensagem é o próprio `detail`: ali o `detail` é devolvido, porque é a mesma string que `fields` carrega. As mensagens por campo continuam em `fields` nos dois casos.
 4. **`detail` do backend** — o texto mais específico disponível, e já escrito para uma pessoa.
 5. **`fallback`**, com `(HTTP <status>)` anexado quando há status — o print no chamado de suporte carrega o único dado que o dev precisa.
+
+### Abort não é erro — `isAbortLikeError`
+
+Três erros do SDK não são falha de nada que a pessoa fez: o `AbortError` (o app cancelou a request — `AbortController`, query cancelada), o `SessionSupersededError` (a sessão que começou a operação acabou antes de ela terminar — `auth.api`, [`withSession`](./auth.md#amarrar-uma-promise-a-sessao-withsession), `uploadWithProgress`) e o `ResumableUploadSupersededError` (a conta trocou no meio de um [upload resumível](./resumable-upload.md)). Nos três, ou a pessoa pediu a parada, ou ela não é mais a pessoa para quem a operação era. Não há o que mostrar.
+
+Até o #895 o funil não sabia disso: os três caíam no `fallback` — e, com o navegador offline, na frase de offline. Medido com `npx vitest run src/http/abort-like-error.test.tsx` na `main` anterior: `describeApiError(erro, "Falhou")` devolvia `"Falhou"` para os três (e para o `AbortSignal.abort().reason`), e cada app precisava lembrar do filtro. Agora o funil devolve `""` para eles, antes de qualquer outro passo:
+
+```ts
+import { SessionSupersededError, describeApiError, isAbortLikeError } from "tempest-react-sdk";
+
+describeApiError(new SessionSupersededError(), "Falhou"); // ""
+describeApiError(new DOMException("Aborted", "AbortError"), "Falhou"); // ""
+describeApiError(new DOMException("t", "TimeoutError"), "Falhou"); // "Falhou"
+isAbortLikeError(new SessionSupersededError()); // true
+```
+
+O retorno continua `string`, então nenhum chamador deixa de compilar — e `""` já é "não mostre nada" nos destinos de sempre:
+
+| Destino | Com um abort |
+| --- | --- |
+| `toast.error(describe(error, …))` do `useToast()` | toast sem título, texto nem ícone não aparece |
+| `{mensagem && <Alert description={mensagem} />}` | `""` é falso, nada renderiza |
+| `<ErrorState error={query.error} description={describe(query.error, …)} />` | com `error`, o `ErrorState` não renderiza nada |
+| `AuthForm` | sem `Alert`; o `onError` ainda recebe o erro |
+| `DataTable` com `onCellChange` | a célula volta ao valor anterior, sem mensagem |
+| `useErrorHandler()` | o abort não sobe para o `ErrorBoundary` |
+
+Quando a decisão precisa vir **antes** do funil — pular um `setState`, não registrar no Sentry —, use `isAbortLikeError(error)`:
+
+```ts
+import { createApiClient, describeApiError, isAbortLikeError } from "tempest-react-sdk";
+
+const api = createApiClient({ baseURL: "https://api.exemplo.com" });
+
+export async function salvar(pedido: { id: string }, avisar: (frase: string) => void): Promise<void> {
+  try {
+    await api.post("/pedidos", { body: pedido });
+  } catch (error) {
+    if (isAbortLikeError(error)) return;
+    avisar(describeApiError(error, "Não foi possível salvar o pedido"));
+  }
+}
+```
+
+!!! note "`TimeoutError` não é abort"
+    Uma request abandonada por `AbortSignal.timeout()` **falhou**, e a pessoa precisa saber. O `timeout` do próprio cliente já rejeita com `TempestApiError` de `status: 0`, que vira a frase de offline. O reconhecimento é pelo `name` do erro, não por `instanceof`: uma segunda cópia do SDK no bundle (ESM ao lado de CJS) e um `DOMException` de outro realm também são reconhecidos.
 
 ### `codes` — o `switch` que todo app reescrevia
 
@@ -1195,6 +1242,7 @@ const { mutate } = useMutation({
 - Id dinâmico no path sempre passa por `encodeIdSegment(id)`: um `../` ou `?` no id não leva a requisição autenticada para outro endpoint.
 - `csrf: true` ecoa o cookie `csrf_token` em `X-CSRF-Token` em toda escrita, nunca em leitura, nunca para outra origem, inclusive em `skipAuth` — o par que a sessão em cookie (`withCredentials`) exige. Os defaults são os do `CSRFMiddleware` do `tempest-fastapi-sdk`.
 - `describeApiError(error, fallback)` (puro) e `useDescribeApiError()` (com i18n) transformam o erro tipado na frase da tela, tratando `status === 0` como offline em vez de "erro 0" e o erro com **vários** campos como frase de validação em vez do `detail`. A rejeição de **um** campo cuja mensagem é o próprio `detail` mostra o `detail` — é a frase que o servidor escreveu para aquele campo. `useDetail: false` recusa.
+- Abort não é erro: `AbortError`, `SessionSupersededError` e `ResumableUploadSupersededError` saem do funil como `""`, e `isAbortLikeError(error)` decide antes dele. `useToast()`, `ErrorState` com `error`, `AuthForm`, `DataTable` e `useErrorHandler` não mostram nada para eles.
 - `error.fields` indexa as mensagens por campo — da lista do 422 do FastAPI ou das chaves `detail.field` / `field` / `details.field` que um backend `tempest-fastapi-sdk` manda. É o que vai direto pro `setError` do formulário.
 
 ## Veja também

@@ -997,6 +997,7 @@ export default function Patients(): ReactNode {
     } else if (patients.error) {
         body = (
             <ErrorState
+                error={patients.error}
                 description={describe(patients.error, "Não foi possível carregar os pacientes.")}
                 onRetry={patients.refetch}
             />

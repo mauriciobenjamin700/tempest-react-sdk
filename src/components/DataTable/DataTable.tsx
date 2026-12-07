@@ -23,6 +23,7 @@ import type { HTMLAttributes, ReactNode } from "react";
 import { DATA_TABLE_MESSAGES } from "@/i18n/messages/data-table";
 import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
+import { isAbortLikeError } from "@/http/errors";
 import { compareValues } from "@/utils/compare-values";
 import { foldText } from "@/utils/fold-text";
 import { usePagination } from "@/hooks";
@@ -680,6 +681,11 @@ export function DataTable<T>({
     /**
      * Run the caller's `onCellChange` behind the optimistic update.
      *
+     * A rejection that is an abort ({@link isAbortLikeError} — a
+     * `SessionSupersededError` from `auth.api` or `withSession`, an
+     * `AbortError`) reverts the cell and shows no message: it is not a failure
+     * of the edit, and its `message` is not a sentence for this person (#895).
+     *
      * Only the *success* is announced. The failure already renders as a
      * `role="alert"` inside the cell, which screen readers read on insertion —
      * announcing it again from the shared region would read it twice and put the
@@ -697,6 +703,7 @@ export function DataTable<T>({
                     delete next[id];
                     return next;
                 });
+                if (isAbortLikeError(error)) return;
                 const message =
                     error instanceof Error && error.message
                         ? error.message

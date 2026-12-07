@@ -3,7 +3,7 @@ import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { TempestApiError } from "@/http/errors";
+import { SessionSupersededError, TempestApiError } from "@/http/errors";
 import { findA11yViolations, formatA11yViolations } from "../../../test/a11y";
 import { AuthForm } from "./AuthForm";
 import type { AuthField } from "./types";
@@ -212,6 +212,25 @@ describe("AuthForm", () => {
         fillLogin();
         fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
         expect(await screen.findByText("Falhou.")).toBeInTheDocument();
+    });
+
+    it("shows no alert when the submit was superseded by a session change (#895)", async () => {
+        const onError = vi.fn();
+        renderInRouter(
+            <AuthForm
+                schema={loginSchema}
+                fields={LOGIN}
+                labels={{ error: "Falhou." }}
+                onSubmit={() => Promise.reject(new SessionSupersededError())}
+                onError={onError}
+            />,
+        );
+        fillLogin();
+        fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+        await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+        expect(onError.mock.calls[0][0]).toBeInstanceOf(SessionSupersededError);
+        expect(screen.queryByText("Falhou.")).not.toBeInTheDocument();
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
     it("clears the alert when the next submit succeeds", async () => {

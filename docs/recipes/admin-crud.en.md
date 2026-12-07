@@ -787,6 +787,7 @@ export function ProductsPage() {
       {products.isError && !products.data ? (
         <ErrorState
           title="Não foi possível carregar os produtos"
+          error={products.error}
           description={describe(products.error, "Tente de novo em instantes.")}
           onRetry={() => void products.refetch()}
         />

@@ -826,6 +826,7 @@ export function PassengerTripPage(): ReactElement {
     return (
       <ErrorState
         title="Não foi possível abrir a viagem"
+        error={query.error}
         description={describeApiError(query.error, "Tente de novo em instantes.")}
         onRetry={() => void query.refetch()}
         retryLabel="Tentar de novo"
@@ -990,6 +991,7 @@ export function DriverTripPage(): ReactElement {
     return (
       <ErrorState
         title="Não foi possível abrir a viagem"
+        error={query.error}
         description={describeApiError(query.error, "Tente de novo em instantes.")}
         onRetry={() => void query.refetch()}
       />

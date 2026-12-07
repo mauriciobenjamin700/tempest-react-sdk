@@ -355,7 +355,7 @@ Vale também para a resposta **de sucesso**: uma request que saiu com o token de
 
 Antes da 0.77.0, um refresh em voo durante o `logout()` reinstalava os tokens antigos e voltava `isAuthenticated` para `true`; com `logout()` + `login(B)` no meio, trocava o token de B pelo de A — a tela mostrava B, e toda request saía como A.
 
-Trate o erro como uma request abortada: descarte o resultado e não mostre nada.
+O erro é um abort, não uma falha, e o SDK já o trata assim: `isAbortLikeError(error)` o reconhece, `describeApiError` devolve `""` para ele, e `useToast()`, `ErrorState` com `error`, `AuthForm`, `DataTable` e `useErrorHandler` não mostram nada (#895) — veja [HTTP → Abort não é erro](./http.md#abort-nao-e-erro-isabortlikeerror). Onde o seu código precisa descartar o resultado, o teste é um só:
 
 ```ts
 import { SessionSupersededError, createTempestAuth } from "tempest-react-sdk";
@@ -486,7 +486,7 @@ O `auth.api` já recusa a resposta de uma sessão que acabou. Uma promise **sua*
 
 ```ts
 import { QueryClient } from "@tanstack/react-query";
-import { SessionSupersededError, createTempestAuth, withSession } from "tempest-react-sdk";
+import { createTempestAuth, isAbortLikeError, withSession } from "tempest-react-sdk";
 
 interface User {
   id: string;
@@ -505,7 +505,7 @@ export async function abrirRascunho(id: string): Promise<void> {
     const rascunho = await carregarRascunho(id);
     queryClient.setQueryData(["rascunho", id], rascunho);
   } catch (error) {
-    if (error instanceof SessionSupersededError) return;
+    if (isAbortLikeError(error)) return;
     throw error;
   }
 }
@@ -522,7 +522,7 @@ As regras são as do `auth.api`:
 - **Começou deslogado, entrega.** Operação iniciada sem ninguém logado não carrega dado de conta nenhuma: o catálogo público da tela de login continua funcionando se alguém entrar antes de ele chegar.
 - **Erro também é descartado.** Um 403 da sessão de A não é de B; a função rejeita com `SessionSupersededError` no lugar dele.
 
-Os argumentos passam direto, então a função serve como `queryFn` e `mutationFn` sem adaptador: `queryFn: withSession(auth, buscarPedidos)`. Trate o `SessionSupersededError` como request abortada — descarte, não mostre nada.
+Os argumentos passam direto, então a função serve como `queryFn` e `mutationFn` sem adaptador: `queryFn: withSession(auth, buscarPedidos)`. Na tela, o `SessionSupersededError` é um abort: o funil (`describeApiError`/`useDescribeApiError`) devolve `""` para ele e os componentes do SDK que mostram erro não renderizam nada — sem filtro no app. Para o código que decide antes do funil, `isAbortLikeError(error)`.
 
 !!! tip "Uma `queryFn` iniciada em A não precisa disso"
     O `clear({ resetClient: true })` do fim da sessão **cancela** a query em voo: ela rejeita com `CancelledError` e o dado de A não entra no client (medido em `src/query/offline-persistence.signed-in-write.test.ts`). O `withSession` é para a promise que não é uma query — a que termina num `setQueryData` ou num `setState`.
@@ -725,7 +725,7 @@ O fluxo: o login chama `setSession`, persistindo `user` + `token`. O `ProtectedL
 - **`lazyWithRetry`** — sobrevive a chunks stale pós-deploy com backoff + reload.
 - **`createRefreshQueue`** — N refreshes concorrentes viram 1.
 - **`onSessionEnd`** — teardown por usuário no `logout()` **e** na expiração automática, com `session.api` ainda autenticado.
-- **`SessionSupersededError`** — refresh ou request de uma sessão que já acabou; descarte, não deslogue.
+- **`SessionSupersededError`** — refresh ou request de uma sessão que já acabou; descarte, não deslogue. É um abort: `isAbortLikeError` o reconhece e o funil de erro não mostra nada para ele.
 - **Várias abas** — com `storage: "local"` a sessão é da origem: logout, troca de conta e renovação numa aba chegam nas outras, com `elsewhere: true` no hook.
 - **`logoutPath`** — revoga o refresh token (ou o cookie) no servidor no `logout()`; restaure a sessão no boot com `auth.refresh()`.
 - **`auth.sessionKey()`** — a sessão como chave: muda no `login()`, não muda na rotação; `auth.api` e `auth.getToken` a carregam para o SSE e o upload resumível.

@@ -51,13 +51,16 @@ export class TempestApiError extends Error implements ApiError {
  * This is deliberately not an unauthorized outcome. The client does **not** call
  * `onUnauthorized` for it: that callback ends the session, and the current
  * session — possibly a different account that just signed in — did nothing
- * wrong. Treat it like an aborted request: drop the result, show nothing.
+ * wrong. It is an abort, not a failure: {@link isAbortLikeError} recognises
+ * it, {@link describeApiError} returns `""` for it, and the SDK's error sinks
+ * (`ErrorState` with `error`, `AuthForm`, `DataTable` cell edits, an empty
+ * `useToast()` message, `useErrorHandler`) render nothing (#895).
  *
  * @example
  * try {
  *     await api.get("/api/orders");
  * } catch (err) {
- *     if (err instanceof SessionSupersededError) return;
+ *     if (isAbortLikeError(err)) return;
  *     throw err;
  * }
  */
@@ -66,6 +69,63 @@ export class SessionSupersededError extends Error {
         super("A sessão mudou antes de a operação terminar.");
         this.name = "SessionSupersededError";
     }
+}
+
+/**
+ * The `name` of every error that means "the operation was called off", not
+ * "the operation failed": the platform's `AbortError`, and the SDK's two
+ * session-change stops. Matched by name rather than `instanceof`, so a second
+ * copy of the SDK in the bundle (ESM next to CJS) and a `DOMException` from
+ * another realm are recognised too — and so this module does not import the
+ * resumable upload just to name its error.
+ */
+const ABORT_LIKE_NAMES: ReadonlySet<string> = new Set([
+    "AbortError",
+    "SessionSupersededError",
+    "ResumableUploadSupersededError",
+]);
+
+/**
+ * Whether a caught value is an abort rather than a failure — something to drop
+ * silently instead of showing to the person.
+ *
+ * Three cases qualify:
+ *
+ * - an `AbortError` (`DOMException` or any error with that `name`): the app
+ *   aborted the request itself, through an `AbortController`, a query
+ *   cancellation or `retry`/`uploadWithProgress` honouring a signal;
+ * - {@link SessionSupersededError}: the session that started the operation
+ *   ended before it settled (`auth.api`, `withSession`, `uploadWithProgress`);
+ * - `ResumableUploadSupersededError`: the account changed, or the records were
+ *   cleared, under a resumable upload.
+ *
+ * In every one the person either asked for the stop or is no longer the person
+ * the operation was for, so an error message would be about nothing they did.
+ * Before #895 each app had to remember this filter: `describeApiError` fell
+ * through to the fallback ("Não foi possível salvar") for all three, and to the
+ * offline sentence when the browser was offline.
+ *
+ * A `TimeoutError` does **not** qualify: a request abandoned by
+ * `AbortSignal.timeout()` failed, and the person should hear about it. The
+ * client's own `timeout` already rejects with a `TempestApiError` of status
+ * `0`, which reads as the offline sentence.
+ *
+ * @example
+ * try {
+ *     await api.post("/orders", order);
+ * } catch (error) {
+ *     if (isAbortLikeError(error)) return;
+ *     toast.error(describeApiError(error, "Não foi possível salvar o pedido"));
+ * }
+ *
+ * @param error - The caught value, of any shape.
+ * @returns `true` when `error` is an object whose `name` is `AbortError`,
+ *     `SessionSupersededError` or `ResumableUploadSupersededError`.
+ */
+export function isAbortLikeError(error: unknown): boolean {
+    if (typeof error !== "object" || error === null) return false;
+    const name: unknown = (error as { name?: unknown }).name;
+    return typeof name === "string" && ABORT_LIKE_NAMES.has(name);
 }
 
 /**

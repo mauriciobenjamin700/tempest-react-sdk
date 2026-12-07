@@ -51,7 +51,10 @@ function initialValues(
  * handler is an unhandled rejection with nowhere to go. A `TempestApiError` whose
  * `fields` name fields of this form marks them; anything else, and any field
  * message that matched no declared field, goes to an `Alert` above the fields,
- * worded by `describeApiError`. Pass `onError` to log.
+ * worded by `describeApiError`. An abort (`isAbortLikeError` — a
+ * `SessionSupersededError` from a `login()` whose session moved, an
+ * `AbortError`) shows no `Alert`: the funnel returns `""` for it (#895).
+ * `onError` still receives it. Pass `onError` to log.
  *
  * @example
  * const schema = z.object({ email: z.email("E-mail inválido") });
@@ -99,7 +102,7 @@ export function AuthForm<TSchema extends z.ZodTypeAny>({
                 fields: fields.map((field) => field.name),
             });
             const leftover = Object.values(unmatched);
-            if (marked.length === 0) setFailure(describe(error, text.error, errorOptions));
+            if (marked.length === 0) setFailure(describe(error, text.error, errorOptions) || null);
             else if (leftover.length > 0) setFailure(leftover.join(" "));
             onError?.(error);
         }

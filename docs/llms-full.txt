@@ -1889,7 +1889,7 @@ Vale também para a resposta **de sucesso**: uma request que saiu com o token de
 
 Antes da 0.77.0, um refresh em voo durante o `logout()` reinstalava os tokens antigos e voltava `isAuthenticated` para `true`; com `logout()` + `login(B)` no meio, trocava o token de B pelo de A — a tela mostrava B, e toda request saía como A.
 
-Trate o erro como uma request abortada: descarte o resultado e não mostre nada.
+O erro é um abort, não uma falha, e o SDK já o trata assim: `isAbortLikeError(error)` o reconhece, `describeApiError` devolve `""` para ele, e `useToast()`, `ErrorState` com `error`, `AuthForm`, `DataTable` e `useErrorHandler` não mostram nada (#895) — veja [HTTP → Abort não é erro](./http.md#abort-nao-e-erro-isabortlikeerror). Onde o seu código precisa descartar o resultado, o teste é um só:
 
 ```ts
 import { SessionSupersededError, createTempestAuth } from "tempest-react-sdk";
@@ -2020,7 +2020,7 @@ O `auth.api` já recusa a resposta de uma sessão que acabou. Uma promise **sua*
 
 ```ts
 import { QueryClient } from "@tanstack/react-query";
-import { SessionSupersededError, createTempestAuth, withSession } from "tempest-react-sdk";
+import { createTempestAuth, isAbortLikeError, withSession } from "tempest-react-sdk";
 
 interface User {
   id: string;
@@ -2039,7 +2039,7 @@ export async function abrirRascunho(id: string): Promise<void> {
     const rascunho = await carregarRascunho(id);
     queryClient.setQueryData(["rascunho", id], rascunho);
   } catch (error) {
-    if (error instanceof SessionSupersededError) return;
+    if (isAbortLikeError(error)) return;
     throw error;
   }
 }
@@ -2056,7 +2056,7 @@ As regras são as do `auth.api`:
 - **Começou deslogado, entrega.** Operação iniciada sem ninguém logado não carrega dado de conta nenhuma: o catálogo público da tela de login continua funcionando se alguém entrar antes de ele chegar.
 - **Erro também é descartado.** Um 403 da sessão de A não é de B; a função rejeita com `SessionSupersededError` no lugar dele.
 
-Os argumentos passam direto, então a função serve como `queryFn` e `mutationFn` sem adaptador: `queryFn: withSession(auth, buscarPedidos)`. Trate o `SessionSupersededError` como request abortada — descarte, não mostre nada.
+Os argumentos passam direto, então a função serve como `queryFn` e `mutationFn` sem adaptador: `queryFn: withSession(auth, buscarPedidos)`. Na tela, o `SessionSupersededError` é um abort: o funil (`describeApiError`/`useDescribeApiError`) devolve `""` para ele e os componentes do SDK que mostram erro não renderizam nada — sem filtro no app. Para o código que decide antes do funil, `isAbortLikeError(error)`.
 
 !!! tip "Uma `queryFn` iniciada em A não precisa disso"
     O `clear({ resetClient: true })` do fim da sessão **cancela** a query em voo: ela rejeita com `CancelledError` e o dado de A não entra no client (medido em `src/query/offline-persistence.signed-in-write.test.ts`). O `withSession` é para a promise que não é uma query — a que termina num `setQueryData` ou num `setState`.
@@ -2259,7 +2259,7 @@ O fluxo: o login chama `setSession`, persistindo `user` + `token`. O `ProtectedL
 - **`lazyWithRetry`** — sobrevive a chunks stale pós-deploy com backoff + reload.
 - **`createRefreshQueue`** — N refreshes concorrentes viram 1.
 - **`onSessionEnd`** — teardown por usuário no `logout()` **e** na expiração automática, com `session.api` ainda autenticado.
-- **`SessionSupersededError`** — refresh ou request de uma sessão que já acabou; descarte, não deslogue.
+- **`SessionSupersededError`** — refresh ou request de uma sessão que já acabou; descarte, não deslogue. É um abort: `isAbortLikeError` o reconhece e o funil de erro não mostra nada para ele.
 - **Várias abas** — com `storage: "local"` a sessão é da origem: logout, troca de conta e renovação numa aba chegam nas outras, com `elsewhere: true` no hook.
 - **`logoutPath`** — revoga o refresh token (ou o cookie) no servidor no `logout()`; restaure a sessão no boot com `auth.refresh()`.
 - **`auth.sessionKey()`** — a sessão como chave: muda no `login()`, não muda na rotação; `auth.api` e `auth.getToken` a carregam para o SSE e o upload resumível.
@@ -12122,6 +12122,9 @@ export function Feed({ items, refetch }: { items: FeedItem[]; refetch: () => Pro
 
 Notificações transientes. Setup via `ToastProvider` + uso via `useToast()`.
 
+!!! check "Toast sem texto não aparece"
+    `toast.error("")` — sem `title`, sem texto e sem `icon` — não mostra nada (#895). É o que `toast.error(describeApiError(error, …))` passa para um abort, já que o funil devolve `""` para ele; antes, aparecia uma caixa vermelha vazia só com o botão de fechar.
+
 !!! warning "Toast não é para erros críticos"
     Toasts somem em poucos segundos — se o usuário precisar **agir** sobre a mensagem (corrigir um campo, tentar de novo), ela tem que persistir. Use `Toast` só para feedback descartável; erros acionáveis vão em `Alert`/`ErrorState`.
 
@@ -12290,6 +12293,33 @@ Sem `title`, `description` ou `retryLabel`, os textos padrão vêm do
 [i18n](../i18n.md#textos-padrao-dos-componentes) (`tempest.errorState.*`): em
 inglês com locale `en`, em pt-BR sem provider. `description={null}` some com a
 descrição.
+
+Passe o erro em `error` quando ele vem de uma request: para um abort — `AbortError`,
+`SessionSupersededError`, `ResumableUploadSupersededError` — o `ErrorState` não
+renderiza **nada** (#895). A pessoa cancelou, ou a request era de uma sessão que já
+acabou; "Algo deu errado" seria sobre nada que ela fez. O texto continua vindo de
+`title`/`description`; `error` só decide se há falha. Veja
+[HTTP → Abort não é erro](../http.md#abort-nao-e-erro-isabortlikeerror).
+
+```tsx
+import { useQuery } from "@tanstack/react-query";
+import { ErrorState, useDescribeApiError } from "tempest-react-sdk";
+
+export function Pedidos({ carregar }: { carregar: () => Promise<string[]> }) {
+    const describe = useDescribeApiError();
+    const pedidos = useQuery({ queryKey: ["pedidos"], queryFn: carregar });
+    if (pedidos.isError) {
+        return (
+            <ErrorState
+                error={pedidos.error}
+                description={describe(pedidos.error, "Não foi possível carregar os pedidos.")}
+                onRetry={() => void pedidos.refetch()}
+            />
+        );
+    }
+    return <p>{pedidos.data?.length ?? 0} pedidos</p>;
+}
+```
 
 ## `OfflineIndicator`
 
@@ -20803,6 +20833,9 @@ export function LiveFeed({ socket }: { socket: WebSocket }) {
 !!! note "Aceita qualquer valor"
     `throwError` recebe `unknown` e normaliza para `Error`: se você passar algo que não é `Error` (uma string, um objeto), ele embrulha em `new Error(String(value))` antes de propagar.
 
+!!! check "Abort não derruba a tela"
+    Um `AbortError`, um `SessionSupersededError` ou um `ResumableUploadSupersededError` passado ao `throwError` é **descartado**, não propagado (#895): a request que a pessoa cancelou, ou que era de uma sessão que já acabou, não é um crash, e subir com ela trocaria a tela pelo fallback do boundary. A regra é a do [`isAbortLikeError`](./http.md#abort-nao-e-erro-isabortlikeerror).
+
 ## Como o AppProviders monta o boundary
 
 `AppProviders` já posiciona o `ErrorBoundary` como **a camada mais externa** (acima de Query, Theme e i18n), de modo que um erro de qualquer provider ou da própria UI cai no fallback. Ele é opt-in: o boundary só monta se você passar `errorBoundary` com um `fallback`.
@@ -20833,7 +20866,7 @@ A ordem interna é `ErrorBoundary → QueryProvider → ThemeProvider → I18nPr
 - `ErrorBoundary` captura erros de **render**; `fallback` é nó estático ou render-prop `({ error, reset })`.
 - `onError(error, info)` encaminha para telemetria; `info.componentStack` localiza a falha.
 - `resetKeys` reseta o boundary quando qualquer valor (por `Object.is`) muda — ótimo com `location.pathname`.
-- `useErrorHandler()` cobre erros **assíncronos** re-lançando no render; aceita `unknown` e normaliza para `Error`.
+- `useErrorHandler()` cobre erros **assíncronos** re-lançando no render; aceita `unknown` e normaliza para `Error`; descarta abort (`isAbortLikeError`).
 - `AppProviders` monta o boundary como camada mais externa quando você passa `errorBoundary={{ fallback }}`.
 - Combine um boundary global com boundaries locais ao redor de widgets opcionais.
 
@@ -24935,7 +24968,7 @@ export async function enviarAvatar(arquivo: File): Promise<string | null> {
 }
 ```
 
-Trate o `SessionSupersededError` como um abort: descarte o resultado e não mostre nada. Upload que saiu **sem** token não diz nada sobre conta nenhuma e continua resolvendo; um refresh do token durante o upload não muda a sessão e também resolve.
+O `SessionSupersededError` é um abort, não uma falha: `isAbortLikeError` o reconhece, `describeApiError` devolve `""` para ele e os componentes do SDK não mostram nada — veja [Abort não é erro](#abort-nao-e-erro-isabortlikeerror). Upload que saiu **sem** token não diz nada sobre conta nenhuma e continua resolvendo; um refresh do token durante o upload não muda a sessão e também resolve.
 
 Medido em `src/http/upload-with-progress.session.test.ts` (`npx vitest run src/http/upload-with-progress.session.test.ts`): na `main` b3b9337, 10 dos 16 casos falhavam — nos dois transportes (XHR e `redirect: "error"`), a resposta de A depois da troca resolvia com `{ url: "/files/of-A" }` ou rejeitava com o envelope de A.
 
@@ -25275,11 +25308,58 @@ try {
 
 A ordem do funil:
 
+0. **Abort** — `AbortError`, `SessionSupersededError`, `ResumableUploadSupersededError` → `""`, ou seja, **não mostre nada**. Veja [Abort não é erro](#abort-nao-e-erro-isabortlikeerror).
 1. **`codes[error.code]`** — a frase que **você** escreveu pra aquele caso do backend. Ganha de todo o resto: nada que o funil deduz bate uma frase escrita por quem conhecia o contrato e a tela.
 2. **Requisição que não chegou** — `status === 0`, ou um erro qualquer com o browser se declarando offline → frase de offline.
 3. **Erro que nomeia campos** — `error.fields` preenchido → frase de validação, **não** o `detail`. É o 422 do FastAPI, cujo `detail` é técnico. A exceção é a rejeição que nomeia **um único** campo cuja mensagem é o próprio `detail`: ali o `detail` é devolvido, porque é a mesma string que `fields` carrega. As mensagens por campo continuam em `fields` nos dois casos.
 4. **`detail` do backend** — o texto mais específico disponível, e já escrito para uma pessoa.
 5. **`fallback`**, com `(HTTP <status>)` anexado quando há status — o print no chamado de suporte carrega o único dado que o dev precisa.
+
+### Abort não é erro — `isAbortLikeError`
+
+Três erros do SDK não são falha de nada que a pessoa fez: o `AbortError` (o app cancelou a request — `AbortController`, query cancelada), o `SessionSupersededError` (a sessão que começou a operação acabou antes de ela terminar — `auth.api`, [`withSession`](./auth.md#amarrar-uma-promise-a-sessao-withsession), `uploadWithProgress`) e o `ResumableUploadSupersededError` (a conta trocou no meio de um [upload resumível](./resumable-upload.md)). Nos três, ou a pessoa pediu a parada, ou ela não é mais a pessoa para quem a operação era. Não há o que mostrar.
+
+Até o #895 o funil não sabia disso: os três caíam no `fallback` — e, com o navegador offline, na frase de offline. Medido com `npx vitest run src/http/abort-like-error.test.tsx` na `main` anterior: `describeApiError(erro, "Falhou")` devolvia `"Falhou"` para os três (e para o `AbortSignal.abort().reason`), e cada app precisava lembrar do filtro. Agora o funil devolve `""` para eles, antes de qualquer outro passo:
+
+```ts
+import { SessionSupersededError, describeApiError, isAbortLikeError } from "tempest-react-sdk";
+
+describeApiError(new SessionSupersededError(), "Falhou"); // ""
+describeApiError(new DOMException("Aborted", "AbortError"), "Falhou"); // ""
+describeApiError(new DOMException("t", "TimeoutError"), "Falhou"); // "Falhou"
+isAbortLikeError(new SessionSupersededError()); // true
+```
+
+O retorno continua `string`, então nenhum chamador deixa de compilar — e `""` já é "não mostre nada" nos destinos de sempre:
+
+| Destino | Com um abort |
+| --- | --- |
+| `toast.error(describe(error, …))` do `useToast()` | toast sem título, texto nem ícone não aparece |
+| `{mensagem && <Alert description={mensagem} />}` | `""` é falso, nada renderiza |
+| `<ErrorState error={query.error} description={describe(query.error, …)} />` | com `error`, o `ErrorState` não renderiza nada |
+| `AuthForm` | sem `Alert`; o `onError` ainda recebe o erro |
+| `DataTable` com `onCellChange` | a célula volta ao valor anterior, sem mensagem |
+| `useErrorHandler()` | o abort não sobe para o `ErrorBoundary` |
+
+Quando a decisão precisa vir **antes** do funil — pular um `setState`, não registrar no Sentry —, use `isAbortLikeError(error)`:
+
+```ts
+import { createApiClient, describeApiError, isAbortLikeError } from "tempest-react-sdk";
+
+const api = createApiClient({ baseURL: "https://api.exemplo.com" });
+
+export async function salvar(pedido: { id: string }, avisar: (frase: string) => void): Promise<void> {
+  try {
+    await api.post("/pedidos", { body: pedido });
+  } catch (error) {
+    if (isAbortLikeError(error)) return;
+    avisar(describeApiError(error, "Não foi possível salvar o pedido"));
+  }
+}
+```
+
+!!! note "`TimeoutError` não é abort"
+    Uma request abandonada por `AbortSignal.timeout()` **falhou**, e a pessoa precisa saber. O `timeout` do próprio cliente já rejeita com `TempestApiError` de `status: 0`, que vira a frase de offline. O reconhecimento é pelo `name` do erro, não por `instanceof`: uma segunda cópia do SDK no bundle (ESM ao lado de CJS) e um `DOMException` de outro realm também são reconhecidos.
 
 ### `codes` — o `switch` que todo app reescrevia
 
@@ -25385,6 +25465,7 @@ const { mutate } = useMutation({
 - Id dinâmico no path sempre passa por `encodeIdSegment(id)`: um `../` ou `?` no id não leva a requisição autenticada para outro endpoint.
 - `csrf: true` ecoa o cookie `csrf_token` em `X-CSRF-Token` em toda escrita, nunca em leitura, nunca para outra origem, inclusive em `skipAuth` — o par que a sessão em cookie (`withCredentials`) exige. Os defaults são os do `CSRFMiddleware` do `tempest-fastapi-sdk`.
 - `describeApiError(error, fallback)` (puro) e `useDescribeApiError()` (com i18n) transformam o erro tipado na frase da tela, tratando `status === 0` como offline em vez de "erro 0" e o erro com **vários** campos como frase de validação em vez do `detail`. A rejeição de **um** campo cuja mensagem é o próprio `detail` mostra o `detail` — é a frase que o servidor escreveu para aquele campo. `useDetail: false` recusa.
+- Abort não é erro: `AbortError`, `SessionSupersededError` e `ResumableUploadSupersededError` saem do funil como `""`, e `isAbortLikeError(error)` decide antes dele. `useToast()`, `ErrorState` com `error`, `AuthForm`, `DataTable` e `useErrorHandler` não mostram nada para eles.
 - `error.fields` indexa as mensagens por campo — da lista do 422 do FastAPI ou das chaves `detail.field` / `field` / `details.field` que um backend `tempest-fastapi-sdk` manda. É o que vai direto pro `setError` do formulário.
 
 ## Veja também
@@ -33302,6 +33383,7 @@ export function ProductsPage() {
       {products.isError && !products.data ? (
         <ErrorState
           title="Não foi possível carregar os produtos"
+          error={products.error}
           description={describe(products.error, "Tente de novo em instantes.")}
           onRetry={() => void products.refetch()}
         />
@@ -36848,6 +36930,7 @@ export default function Patients(): ReactNode {
     } else if (patients.error) {
         body = (
             <ErrorState
+                error={patients.error}
                 description={describe(patients.error, "Não foi possível carregar os pacientes.")}
                 onRetry={patients.refetch}
             />
@@ -39833,6 +39916,7 @@ export function PassengerTripPage(): ReactElement {
     return (
       <ErrorState
         title="Não foi possível abrir a viagem"
+        error={query.error}
         description={describeApiError(query.error, "Tente de novo em instantes.")}
         onRetry={() => void query.refetch()}
         retryLabel="Tentar de novo"
@@ -39997,6 +40081,7 @@ export function DriverTripPage(): ReactElement {
     return (
       <ErrorState
         title="Não foi possível abrir a viagem"
+        error={query.error}
         description={describeApiError(query.error, "Tente de novo em instantes.")}
         onRetry={() => void query.refetch()}
       />
@@ -41039,6 +41124,7 @@ export function ConversationList({
         return (
             <ErrorState
                 title="Não deu para carregar as conversas"
+                error={query.error}
                 description={describeApiError(query.error, "Verifique sua conexão.")}
                 onRetry={() => void query.refetch()}
             />
@@ -41269,6 +41355,7 @@ export function ConversationView({ conversation, me, inbox, onBack }: Conversati
                 {header}
                 <ErrorState
                     title="Não deu para abrir esta conversa"
+                    error={history.error}
                     description={describeApiError(history.error, "Tente de novo em instantes.")}
                     onRetry={history.refetch}
                 />

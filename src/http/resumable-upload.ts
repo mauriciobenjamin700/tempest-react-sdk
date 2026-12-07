@@ -46,6 +46,10 @@ export const DEFAULT_CHUNK_SIZE = 5 * 1024 * 1024;
  * with its error envelope — rejects with this error instead of reaching the
  * new account's continuation, and on `"principal"` the previous owner's record
  * is deleted (#642).
+ *
+ * For the screen it is an abort, not a failure: the person the upload was for
+ * is gone. `isAbortLikeError` recognises it, `describeApiError` returns `""`
+ * for it, and the SDK's error sinks render nothing (#895).
  */
 export class ResumableUploadSupersededError extends Error {
     /** Why the run stopped. */

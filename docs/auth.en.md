@@ -479,6 +479,57 @@ A session persisted **before** lineages existed has no lineage in storage; its k
 !!! info "Up to 0.82.0: one key for every session without a lineage (#561)"
     Both sessions above answered the same constant, `"unlineaged"`, whatever the account. Account A, restored from the cookie, left an upload half-done with `getToken: auth.getToken` and signed out; account B, restored the same way, had the **same** key: B's upload sent `HEAD`/`PATCH` to A's upload URL with B's Bearer and reused A's `Idempotency-Key`. Reproduced in `src/auth/create-tempest-auth.restore.test.ts` and `src/http/resumable-upload.session.test.ts` (`npx vitest run src/auth/create-tempest-auth.restore.test.ts src/http/resumable-upload.session.test.ts`).
 
+### Binding a promise to its session — `withSession`
+
+`auth.api` already refuses a response of a session that ended. A promise of **yours** — a plain `fetch`, an IndexedDB read, a third-party SDK — does not go through it: if it starts in A's session and resolves after `logout()` + `login(B)`, whoever consumes it gets A's data as if it were B's. The `.then(() => queryClient.setQueryData(...))` puts that data on B's screen, and the [offline cache](./query.md#with-createtempestauth-pass-auth) writes it to B's snapshot. Resetting the `QueryClient` does not reach that data, because it arrives **after** the reset.
+
+`withSession(auth, fn)` binds the function to the session it is called in (#892):
+
+```ts
+import { QueryClient } from "@tanstack/react-query";
+import { SessionSupersededError, createTempestAuth, withSession } from "tempest-react-sdk";
+
+interface User {
+  id: string;
+}
+
+const auth = createTempestAuth<User>({ baseURL: "https://api.example.com" });
+const queryClient = new QueryClient();
+
+const loadDraft = withSession(auth, async (id: string): Promise<string[]> => {
+  const response = await fetch(`https://api.example.com/drafts/${id}`);
+  return (await response.json()) as string[];
+});
+
+export async function openDraft(id: string): Promise<void> {
+  try {
+    const draft = await loadDraft(id);
+    queryClient.setQueryData(["draft", id], draft);
+  } catch (error) {
+    if (error instanceof SessionSupersededError) return;
+    throw error;
+  }
+}
+```
+
+1. On every call, `loadDraft` reads `auth.sessionKey()` before running the function.
+2. When it settles, it reads it again. If another session — or nobody — is installed, it rejects with `SessionSupersededError` instead of handing over the result.
+3. The `setQueryData` comes **after** the `await`: it only runs when the result belongs to the current session.
+
+The rules are `auth.api`'s:
+
+- **A rotation is not a switch.** The key is the lineage, not the token: a refresh in the middle keeps the result.
+- **A new login into the same account is a switch.** Every `login()` creates a new session.
+- **Started signed out, delivered.** An operation started with nobody signed in carries no account's data: the public catalog of the sign-in screen keeps working if someone signs in before it arrives.
+- **An error is dropped too.** A 403 of A's session is not B's; the function rejects with `SessionSupersededError` instead.
+
+Arguments pass through, so the function works as a `queryFn` and a `mutationFn` with no adapter: `queryFn: withSession(auth, fetchOrders)`. Treat `SessionSupersededError` like an aborted request — drop it, show nothing.
+
+!!! tip "A `queryFn` started in A does not need it"
+    The `clear({ resetClient: true })` at the end of the session **cancels** the query in flight: it rejects with `CancelledError` and A's data never enters the client (measured in `src/query/offline-persistence.signed-in-write.test.ts`). `withSession` is for the promise that is not a query — the one that ends in a `setQueryData` or a `setState`.
+
+What no primitive covers: an **app** store still holding A's data when a read **starts** in B's session. As far as anything can tell, that read is B's. Clear such stores in `onSessionEnd`.
+
 ### Sign-in outside `login()` — `auth.restore()`
 
 The refresh cookie belongs to the **browser**, not to the session the store holds. It changes hands without going through `login()`: an OAuth or magic-link callback writes the cookie of the account that just signed in, and with `storage: "session"` another tab signing in as B swaps the cookie under the tab still showing A. That tab's next `refresh()` redeems **B's** cookie with **A's** session still installed.
@@ -679,6 +730,7 @@ The flow: login calls `setSession`, persisting `user` + `token`. `ProtectedLayou
 - **Several tabs** — with `storage: "local"` the session belongs to the origin: logout, account switch and refresh in one tab reach the others, with `elsewhere: true` in the hook.
 - **`logoutPath`** — revokes the refresh token (or cookie) on the server on `logout()`; restore the session at boot with `auth.refresh()`.
 - **`auth.sessionKey()`** — the session as a key: changes on `login()`, not on rotation; `auth.api` and `auth.getToken` carry it to SSE and the resumable upload.
+- **`withSession(auth, fn)`** — binds a promise of yours to the session it started in: rejects with `SessionSupersededError` if the session changed by the time it resolves.
 - **`auth.restore()`** — a sign-in outside `login()` (an OAuth callback): the refresh credential becomes a new session. With JWTs, a `refresh()` that redeems another account (another `sub`) already switches on its own.
 
 ### See also

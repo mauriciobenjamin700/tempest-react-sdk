@@ -43,6 +43,8 @@ export type {
     UsePasskeySignInResult,
 } from "./use-passkey";
 export { createTempestAuth } from "./create-tempest-auth";
+export { withSession } from "./with-session";
+export type { SessionScope } from "./with-session";
 export type {
     TempestAuth,
     TempestTokenResponse,

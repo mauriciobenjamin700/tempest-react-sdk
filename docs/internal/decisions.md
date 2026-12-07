@@ -327,9 +327,19 @@ Propor o oposto sem isso é refazer uma conversa que já aconteceu.
   completa. Letras são 344 code points (71 fora de NFKD + remoção de marca); em vez de carregá-las,
   qualquer caractere não-ASCII antes de `:` é drive, porque toda tabela mapeia ASCII para ele
   mesmo. Como reproduzir: `node scripts/gen-zip-best-fit.mjs` (baixa e confere os hashes, imprime
-  as contagens por tabela). **Limite conhecido:** as páginas OEM (437, 850, 860) não são
-  publicadas pela Unicode; a regra de drive as cobre, a tabela de `.`/`/`/`\`/`:` não. Reabre com
-  uma fonte das tabelas OEM ou com um extrator medido que as use com best-fit.
+  as contagens por tabela).
+- **As páginas OEM vêm do próprio Windows (#901).** A Unicode não publica 437/850/860 e cia.; os
+  `C_<cp>.NLS` de `%SystemRoot%\System32` têm a tabela WC→MB. As 17 OEM (437, 720, 737, 775, 850,
+  852, 855, 857, 858, 860–866, 869) entram fixadas por SHA-256 e lidas por parser estrito; não são
+  commitadas nem baixadas (binário da Microsoft), e o gerador pede `--nls DIR`. Somam 4 code points
+  à tabela (`Š` → `\` na 860; `ˊ` e U+0301 → `/` na 860/861/865; `…` → `:` na 855/866/869) e um
+  segundo valor ao `∖` (`/` na 850). Medido com
+  `node scripts/gen-zip-best-fit.mjs --nls /mnt/c/Windows/System32` (Windows 11 build 26100).
+- **Um code point com dois alvos vira duas checagens, não um conflito.** `…` é `.` na 437 e `:` na
+  866; dentro de uma página cada code point tem um alvo só, então o nome é dobrado uma vez por
+  alternativa, mais uma vez com a sósia intacta (a página que não a mapeia: lá U+0301 cai pelo
+  `WC_DISCARDNS` em vez de virar `/`). Escolher um alvo só perderia `……/x` (`..` na 437) ou `C…x`
+  (`C:` na 866).
 - **Marca combinante sai antes da checagem.** `..́` tem 3 code points em NFC e NFKC e
   nenhuma tabela mapeia marca para caractere de caminho, mas `WC_DISCARDNS` a descarta. Removê-la
   só recusa segmento que vira `..`/pontos e espaços ou drive; `..́x` (o exemplo do #885) vira

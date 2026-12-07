@@ -5247,6 +5247,12 @@
 <p class="admonition-title">Construído sobre os componentes existentes</p>
 <p><code>open</code> renderiza um <code>Modal</code> e <code>confirm</code> renderiza um <code>ConfirmDialog</code> — você herda focus trap, scroll lock, Esc e backdrop sem configurar nada. O <code>onConfirm</code> pode ser <code>async</code>: o dialog mostra <code>loading</code> até a promise resolver e fecha sozinho ao terminar.</p>
 </div>
+<div class="admonition tip">
+<p class="admonition-title">Aviso de um botão só com <code>confirm</code></p>
+<p><code>confirm({ message, confirmLabel: "Entendi", hideCancel: true })</code> empilha o
+<code>ConfirmDialog</code> informativo: um botão só, com o foco inicial, que fecha o aviso.
+<code>Esc</code> e backdrop continuam chamando <code>onCancel</code>.</p>
+</div>
 <div class="admonition warning">
 <p class="admonition-title">Precisa do <code>&lt;ModalsProvider&gt;</code> acima</p>
 <p><code>useModals()</code> lança um erro se chamado fora de um <code>&lt;ModalsProvider&gt;</code>. Monte o provider uma única vez perto da raiz do app.</p>

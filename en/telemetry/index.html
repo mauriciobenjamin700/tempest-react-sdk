@@ -5338,7 +5338,7 @@ and control characters are out. What does not pass is <strong>omitted</strong>, 
 <p>The Client Hints version (<code>platformVersion</code>) goes through the same rule: dotted numbers only
 (<code>14.0.0</code>, <code>15.0.0</code>, <code>14.2.1</code>). Audit run-16 saw <code>"14 user=alice"</code> become
 <code>os_version: "Android 14 user=alice"</code>; since #657 a version without that shape is ignored, and
-the user agent's stays. Since #684 the shape is that of real versions: up to three groups of up to three digits, with no leading zero (<code>10.15.7</code>, <code>0.3.0</code>) — <code>12345</code> or <code>1.2.3.4</code> are left out too.</p>
+the user agent's stays. Since #684 the shape is that of real versions: up to three groups of up to three digits, with no leading zero (<code>10.15.7</code>, <code>0.3.0</code>) — <code>12345</code> or <code>1.2.3.4</code> are left out too. Since #782 the version read from the user agent itself (<code>Android 14;</code>, <code>OS 17_2_1</code>, the desktop-mode iPad's <code>Version/17.2</code>) goes through the same shape; one that does not becomes the bare family (<code>"Android"</code>, <code>"iOS"</code>).</p>
 </div>
 <div class="admonition check">
 <p class="admonition-title"><code>device_id</code> does not give away an anonymous report</p>

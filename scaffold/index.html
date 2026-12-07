@@ -5453,7 +5453,15 @@ npx<span class="w"> </span>create-tempest-app<span class="w"> </span>.
 <ul>
 <li><strong>Arquivos existentes são preservados</strong> — a CLI pula cada um que já existe e <strong>reporta</strong> o que foi pulado, sem sobrescrever nada seu.</li>
 <li><strong>Symlink no destino nunca é atravessado</strong> — um <code>src -&gt; ../outro-lugar</code> (comum em monorepo ou repositório clonado) é pulado e reportado inteiro, assim como um <code>package.json</code> que seja link: a CLI não escreve fora da pasta do projeto.</li>
-<li>Um <code>package.json</code> existente tem os scripts e deps da Tempest <strong>mesclados</strong>: seu <code>name</code>/<code>version</code> e os scripts/deps que já estavam lá são mantidos, e o <code>tempest-react-sdk</code> é fixado na <strong>própria versão do SDK</strong> que está rodando o scaffold. Os <code>overrides</code> do template entram junto (um override que você já declara para o mesmo pacote vence): são eles que mantêm o <code>npm audit</code> limpo enquanto uma dependência de ferramenta ainda não publicou a correção.</li>
+<li>Um <code>package.json</code> existente tem os scripts e deps da Tempest <strong>mesclados</strong>: seu <code>name</code>/<code>version</code> e os <code>scripts</code>/<code>dependencies</code> que já estavam lá são mantidos, e o <code>tempest-react-sdk</code> é fixado na <strong>própria versão do SDK</strong> que está rodando o scaffold. Os <code>overrides</code> do template entram junto (um override que você já declara para o mesmo pacote vence): são eles que mantêm o <code>npm audit</code> limpo enquanto uma dependência de ferramenta ainda não publicou a correção.</li>
+<li>
+<p>As <strong><code>devDependencies</code> vão no sentido contrário: a faixa do template vence</strong> a sua. O <code>eslint.config.js</code>, o <code>.prettierrc.json</code> e o <code>tsconfig.json</code> gerados são escritos para a toolchain que o template declara (ESLint 10 flat config, o piso do <code>typescript-eslint</code> que limpa o <code>npm audit</code>, TypeScript <code>~6.0</code>); manter uma faixa mais velha deixaria o <code>npm run lint</code> e o <code>npm audit</code> reprovando num app que passa nos dois quando nasce do zero. A CLI <strong>lista cada faixa substituída</strong>, com o antes e o depois:</p>
+<div class="highlight"><pre><span></span><code>Replaced 2 devDependency range(s) with the template's:
+  · eslint: ^9.0.0 → ^10.15.0
+  · typescript: ^5.4.0 → ~6.0.3
+</code></pre></div>
+<p>Se você precisa da sua versão, devolva a faixa no <code>package.json</code> depois do scaffold — e ajuste a config gerada para ela.</p>
+</li>
 </ul>
 <div class="admonition info">
 <p class="admonition-title">O <code>.env</code></p>
@@ -5487,17 +5495,26 @@ npx<span class="w"> </span>create-tempest-app<span class="w"> </span>.
 </tr>
 <tr>
 <td><code>npm run lint</code></td>
-<td><code>eslint .</code> — ESLint 9 flat config (react-hooks + refresh)</td>
+<td><code>eslint .</code> — ESLint 10 flat config (react-hooks + refresh, imports ordenados)</td>
 </tr>
 <tr>
 <td><code>npm run lint:fix</code></td>
 <td><code>eslint . --fix</code> — autocorrige o que dá</td>
 </tr>
+<tr>
+<td><code>npm run format</code></td>
+<td><code>prettier --write .</code> — formata com o <code>.prettierrc.json</code> gerado (4 espaços; 2 em <code>.md</code>/<code>.json</code>)</td>
+</tr>
+<tr>
+<td><code>npm run format:check</code></td>
+<td><code>prettier --check .</code> — só confere a formatação</td>
+</tr>
 </tbody>
 </table>
+<p>O app nasce <strong>verde</strong> nas próprias ferramentas: <code>npm run lint</code> e <code>npm run format:check</code> passam sem nenhum ajuste, com e sem <code>--pwa</code>. O <code>test/scaffold-lint.test.ts</code> do SDK roda os dois sobre um scaffold novo a cada <code>make check</code>.</p>
 <h3 id="dependencias-que-o-app-importa-direto">Dependências que o app importa direto</h3>
-<p>Além dos peers (<code>react</code>, <code>react-dom</code>, <code>react-router</code>), o <code>package.json</code> gerado declara <code>@tanstack/react-query</code>, <code>react-hook-form</code> e <code>zod</code>. Os três já vêm com o SDK, mas a documentação importa deles no código do app (<code>useQuery</code>, <code>useForm</code>, <code>z.object</code>), e importar o que não se declara só funciona por acaso: no npm e no yarn resolve pela cópia que o SDK deixa na raiz do <code>node_modules</code>; no <strong>pnpm</strong>, que só expõe o que o app declara, o <code>tsc</code> reprova com <code>Cannot find module</code>. A faixa declarada é <strong>a mesma do SDK</strong>, então qualquer gerenciador instala uma cópia só — o que importa para <code>@tanstack/react-query</code> e <code>react-hook-form</code>, que carregam contexto React. Ao atualizar o SDK, rode <code>npx tempest doctor</code>: ele avisa quando uma faixa do app ficou para trás e o npm aninhou uma segunda cópia.</p>
-<p>O <code>lucide-react</code> fica de fora de propósito — veja <a href="../icons/#nao-instale-lucide-react-voce-mesmo">Ícones</a>.</p>
+<p>Além dos peers (<code>react</code>, <code>react-dom</code>, <code>react-router</code>), o <code>package.json</code> gerado declara <code>@tanstack/react-query</code>, <code>lucide-react</code>, <code>react-hook-form</code> e <code>zod</code>. Todos já vêm com o SDK, mas a documentação importa deles no código do app (<code>useQuery</code>, <code>import { Save } from "lucide-react"</code>, <code>useForm</code>, <code>z.object</code>), e importar o que não se declara só funciona por acaso: no npm e no yarn resolve pela cópia que o SDK deixa na raiz do <code>node_modules</code>; no <strong>pnpm</strong>, que só expõe o que o app declara, o <code>tsc</code> reprova com <code>Cannot find module</code>. A faixa declarada é <strong>a mesma do SDK</strong>, então qualquer gerenciador instala uma cópia só — o que importa para <code>@tanstack/react-query</code> e <code>react-hook-form</code>, que carregam contexto React. Ao atualizar o SDK, rode <code>npx tempest doctor</code>: ele avisa quando uma faixa do app ficou para trás e o npm aninhou uma segunda cópia.</p>
+<p>Para o <code>lucide-react</code>, a faixa igual à do SDK é também o que mantém uma cópia só das tabelas de ícone — veja <a href="../icons/#lucide-react-uma-copia-so-na-faixa-do-sdk">Ícones</a>.</p>
 <h2 id="tour-pelo-que-foi-gerado">Tour pelo que foi gerado</h2>
 <p>O projeto gerado é enxuto de propósito: cada arquivo existe pra <strong>demonstrar um recurso do SDK</strong> que você vai reaproveitar. Esta é a estrutura completa:</p>
 <div class="highlight"><pre><span></span><code>my-app/

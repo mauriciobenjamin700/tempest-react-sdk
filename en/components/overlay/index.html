@@ -5261,6 +5261,12 @@ focus trap, scroll lock, Esc and backdrop with zero setup. <code>onConfirm</code
 <code>async</code>: the dialog shows <code>loading</code> until the promise resolves and closes
 itself when it's done.</p>
 </div>
+<div class="admonition tip">
+<p class="admonition-title">Single-button notice with <code>confirm</code></p>
+<p><code>confirm({ message, confirmLabel: "Got it", hideCancel: true })</code> pushes the
+informative <code>ConfirmDialog</code>: one button, with the initial focus, that closes the
+notice. <code>Esc</code> and the backdrop still call <code>onCancel</code>.</p>
+</div>
 <div class="admonition warning">
 <p class="admonition-title">Needs <code>&lt;ModalsProvider&gt;</code> above</p>
 <p><code>useModals()</code> throws if called outside a <code>&lt;ModalsProvider&gt;</code>. Mount the provider

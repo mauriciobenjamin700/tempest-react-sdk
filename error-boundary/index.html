@@ -4888,6 +4888,10 @@
 <p class="admonition-title">Aceita qualquer valor</p>
 <p><code>throwError</code> recebe <code>unknown</code> e normaliza para <code>Error</code>: se você passar algo que não é <code>Error</code> (uma string, um objeto), ele embrulha em <code>new Error(String(value))</code> antes de propagar.</p>
 </div>
+<div class="admonition check">
+<p class="admonition-title">Abort não derruba a tela</p>
+<p>Um <code>AbortError</code>, um <code>SessionSupersededError</code> ou um <code>ResumableUploadSupersededError</code> passado ao <code>throwError</code> é <strong>descartado</strong>, não propagado (#895): a request que a pessoa cancelou, ou que era de uma sessão que já acabou, não é um crash, e subir com ela trocaria a tela pelo fallback do boundary. A regra é a do <a href="../http/#abort-nao-e-erro-isabortlikeerror"><code>isAbortLikeError</code></a>.</p>
+</div>
 <h2 id="como-o-appproviders-monta-o-boundary">Como o AppProviders monta o boundary</h2>
 <p><code>AppProviders</code> já posiciona o <code>ErrorBoundary</code> como <strong>a camada mais externa</strong> (acima de Query, Theme e i18n), de modo que um erro de qualquer provider ou da própria UI cai no fallback. Ele é opt-in: o boundary só monta se você passar <code>errorBoundary</code> com um <code>fallback</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">AppProviders</span><span class="p">,</span><span class="w"> </span><span class="nx">ErrorState</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
@@ -4913,7 +4917,7 @@
 <li><code>ErrorBoundary</code> captura erros de <strong>render</strong>; <code>fallback</code> é nó estático ou render-prop <code>({ error, reset })</code>.</li>
 <li><code>onError(error, info)</code> encaminha para telemetria; <code>info.componentStack</code> localiza a falha.</li>
 <li><code>resetKeys</code> reseta o boundary quando qualquer valor (por <code>Object.is</code>) muda — ótimo com <code>location.pathname</code>.</li>
-<li><code>useErrorHandler()</code> cobre erros <strong>assíncronos</strong> re-lançando no render; aceita <code>unknown</code> e normaliza para <code>Error</code>.</li>
+<li><code>useErrorHandler()</code> cobre erros <strong>assíncronos</strong> re-lançando no render; aceita <code>unknown</code> e normaliza para <code>Error</code>; descarta abort (<code>isAbortLikeError</code>).</li>
 <li><code>AppProviders</code> monta o boundary como camada mais externa quando você passa <code>errorBoundary={{ fallback }}</code>.</li>
 <li>Combine um boundary global com boundaries locais ao redor de widgets opcionais.</li>
 </ul>

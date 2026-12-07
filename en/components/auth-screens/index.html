@@ -2352,6 +2352,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#in-another-language" class="md-nav__link">
+    <span class="md-ellipsis">
+      In another language
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#link-destinations" class="md-nav__link">
     <span class="md-ellipsis">
       Link destinations
@@ -4969,6 +4978,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#in-another-language" class="md-nav__link">
+    <span class="md-ellipsis">
+      In another language
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#link-destinations" class="md-nav__link">
     <span class="md-ellipsis">
       Link destinations
@@ -5594,6 +5612,19 @@ uses <code>path: ["confirmPassword"]</code>.</p>
 it in <code>onSubmit</code>, where it also decides what an expired token looks like. <code>hints</code>
 becomes a list above the button — the copy is yours, because only the backend
 knows its rules.</p>
+<h2 id="in-another-language">In another language</h2>
+<p>Labels, buttons, links and the zod schema messages of the four presets are the <code>tempest.auth.*</code> keys of the <a href="../../i18n/#component-default-texts">catalog</a>: pt-BR with no provider, English with <code>I18nProvider locale="en"</code>, and any other language by copying the keys. zod writes the message into the schema when it is built, so the exported schemas (<code>loginSchema</code>, <code>signUpSchema</code>…) and lists (<code>LOGIN_FIELDS</code>…) stay pt-BR; with no <code>schema</code>/<code>fields</code>, a preset builds its own in the active language. For a schema in a language outside a form, use <code>createAuthSchemas</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">createAuthSchemas</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">login</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">createAuthSchemas</span><span class="p">({</span>
+<span class="w">    </span><span class="nx">emailRequired</span><span class="o">:</span><span class="w"> </span><span class="s2">"Enter your email"</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">emailInvalid</span><span class="o">:</span><span class="w"> </span><span class="s2">"Enter a valid email"</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">passwordMin</span><span class="o">:</span><span class="w"> </span><span class="s2">"At least 8 characters"</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">nameRequired</span><span class="o">:</span><span class="w"> </span><span class="s2">"Enter your full name"</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">confirmPassword</span><span class="o">:</span><span class="w"> </span><span class="s2">"Confirm the new password"</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">passwordMismatch</span><span class="o">:</span><span class="w"> </span><span class="s2">"The passwords don't match"</span><span class="p">,</span>
+<span class="p">});</span>
+</code></pre></div>
 <h2 id="link-destinations">Link destinations</h2>
 <p>The presets' <code>links</code> (<code>forgotPassword</code>, <code>signUp</code>, <code>signIn</code>) and <code>AuthPage</code>'s <code>back</code> go to react-router's <code>Link</code>, which writes the string to <code>href</code>. Both pass through <code>safeLinkUrl</code>'s list first (<code>http:</code>, <code>https:</code>, <code>mailto:</code>, <code>tel:</code>, <code>sms:</code> and relative URLs):</p>
 <table>

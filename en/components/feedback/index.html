@@ -5817,6 +5817,10 @@ explicit "Refresh" button as a fallback.</p>
 ("Saved", "Item removed") — it needs no attention and dismisses itself. For
 errors the user must resolve, prefer <code>Alert</code>/<code>Banner</code> (which stay).</p>
 <p>Transient notifications. Set up via <code>ToastProvider</code> + use via <code>useToast()</code>.</p>
+<div class="admonition check">
+<p class="admonition-title">A toast with no text is not shown</p>
+<p><code>toast.error("")</code> — no <code>title</code>, no text and no <code>icon</code> — shows nothing (#895). That is what <code>toast.error(describeApiError(error, …))</code> passes for an abort, since the funnel returns <code>""</code> for one; before, an empty red box with only a close button appeared.</p>
+</div>
 <div class="admonition warning">
 <p class="admonition-title">Toast is not for critical errors</p>
 <p>Toasts disappear in a few seconds — if the user must <strong>act</strong> on the message
@@ -6039,6 +6043,30 @@ the user can retry. Unlike <code>EmptyState</code>, which represents success wit
 <a href="../../i18n/#component-default-texts">i18n</a> (<code>tempest.errorState.*</code>): English
 under an <code>en</code> locale, pt-BR with no provider. <code>description={null}</code> drops the
 description.</p>
+<p>Pass the error as <code>error</code> when it comes from a request: for an abort — <code>AbortError</code>,
+<code>SessionSupersededError</code>, <code>ResumableUploadSupersededError</code> — <code>ErrorState</code> renders
+<strong>nothing</strong> (#895). The person called it off, or the request belonged to a session
+that already ended; "Something went wrong" would be about nothing they did. The text
+still comes from <code>title</code>/<code>description</code>; <code>error</code> only decides whether there is a
+failure. See <a href="../../http/#an-abort-is-not-an-error-isabortlikeerror">HTTP → An abort is not an error</a>.</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">useQuery</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"@tanstack/react-query"</span><span class="p">;</span>
+<span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">ErrorState</span><span class="p">,</span><span class="w"> </span><span class="nx">useDescribeApiError</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">Orders</span><span class="p">({</span><span class="w"> </span><span class="nx">load</span><span class="w"> </span><span class="p">}</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">load</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nb">Promise</span><span class="p">&lt;</span><span class="nt">string</span><span class="err">[]</span><span class="p">&gt;</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">describe</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">useDescribeApiError</span><span class="p">();</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">orders</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">useQuery</span><span class="p">({</span><span class="w"> </span><span class="nx">queryKey</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"orders"</span><span class="p">],</span><span class="w"> </span><span class="nx">queryFn</span><span class="o">:</span><span class="w"> </span><span class="kt">load</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">orders</span><span class="p">.</span><span class="nx">isError</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">            </span><span class="p">&lt;</span><span class="nt">ErrorState</span>
+<span class="w">                </span><span class="na">error</span><span class="o">=</span><span class="p">{</span><span class="nx">orders</span><span class="p">.</span><span class="nx">error</span><span class="p">}</span>
+<span class="w">                </span><span class="na">description</span><span class="o">=</span><span class="p">{</span><span class="nx">describe</span><span class="p">(</span><span class="nx">orders</span><span class="p">.</span><span class="nx">error</span><span class="p">,</span><span class="w"> </span><span class="s2">"Could not load the orders."</span><span class="p">)}</span>
+<span class="w">                </span><span class="na">onRetry</span><span class="o">=</span><span class="p">{()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="ow">void</span><span class="w"> </span><span class="nx">orders</span><span class="p">.</span><span class="nx">refetch</span><span class="p">()}</span>
+<span class="w">            </span><span class="p">/&gt;</span>
+<span class="w">        </span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;{</span><span class="nx">orders</span><span class="p">.</span><span class="nx">data</span><span class="o">?</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="mf">0</span><span class="p">}</span><span class="w"> </span><span class="nx">orders</span><span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;;</span>
+<span class="p">}</span>
+</code></pre></div>
 <h2 id="offlineindicator"><code>OfflineIndicator</code></h2>
 <p><strong>When to use:</strong> warn that the app is offline and confirm when the connection returns. Driven by <code>useOnline</code> — renders nothing while online, so mount it at the root without an <code>if</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">OfflineIndicator</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
@@ -6152,7 +6180,7 @@ description.</p>
 <tr>
 <td><code>labels</code></td>
 <td><code>Partial&lt;StorageUsageLabels&gt;</code></td>
-<td>PT-BR</td>
+<td><code>tempest.storage.*</code> keys (pt-BR with no provider)</td>
 </tr>
 </tbody>
 </table>
@@ -6213,11 +6241,11 @@ description.</p>
 <tr>
 <td><code>labels</code></td>
 <td><code>Partial&lt;PerfHudLabels&gt;</code></td>
-<td>PT-BR</td>
+<td><code>tempest.perfHud.*</code> keys (pt-BR with no provider)</td>
 </tr>
 </tbody>
 </table>
-<p>A source the browser does not expose (battery and pressure on Safari/Firefox) reads "unavailable", never zero; a supported source that has not answered yet reads "…". <code>"inline"</code> drops the <code>position: fixed</code>, for a debug page. Default texts are PT-BR; pass <code>labels</code> for English.</p>
+<p>A source the browser does not expose (battery and pressure on Safari/Firefox) reads "unavailable", never zero; a supported source that has not answered yet reads "…". <code>"inline"</code> drops the <code>position: fixed</code>, for a debug page. Default texts are the <code>tempest.perfHud.*</code> keys: pt-BR with no provider, English under an <code>en</code> <code>I18nProvider</code>.</p>
 <p><strong>A11y:</strong> an <code>&lt;aside&gt;</code> named by the title — the only landmark; the blocks inside are not <code>region</code>s, and a second HUD on the same page takes its own <code>aria-label</code> — with the content inside a native <code>&lt;details&gt;</code> — it opens and closes from the keyboard without script. Bars are decorative (<code>aria-hidden</code>): each has its number written next to it.</p>
 <h2 id="updateprompt"><code>UpdatePrompt</code></h2>
 <p><strong>When to use:</strong> announce a new app version (service worker) and let the user reload. Pairs with <code>useServiceWorkerUpdate</code>.</p>

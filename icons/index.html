@@ -2016,9 +2016,9 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#nao-instale-lucide-react-voce-mesmo" class="md-nav__link">
+  <a href="#lucide-react-uma-copia-so-na-faixa-do-sdk" class="md-nav__link">
     <span class="md-ellipsis">
-      Não instale lucide-react você mesmo
+      lucide-react: uma cópia só, na faixa do SDK
     </span>
   </a>
   
@@ -4927,9 +4927,9 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#nao-instale-lucide-react-voce-mesmo" class="md-nav__link">
+  <a href="#lucide-react-uma-copia-so-na-faixa-do-sdk" class="md-nav__link">
     <span class="md-ellipsis">
-      Não instale lucide-react você mesmo
+      lucide-react: uma cópia só, na faixa do SDK
     </span>
   </a>
   
@@ -5233,11 +5233,9 @@ assim, incluindo nome que só existe em runtime:</p>
 <code>"trash-2"</code>, não <code>"Trash2"</code>. Em dev, um nome errado sai no console com essa
 dica.</p>
 </div>
-<h2 id="nao-instale-lucide-react-voce-mesmo">Não instale <code>lucide-react</code> você mesmo</h2>
-<p>O <code>lucide-react</code> é <strong>dependência direta do SDK</strong> — instalar ele no seu app é o que
-cria problema, não o que resolve.</p>
-<div class="highlight"><pre><span></span><code>npm<span class="w"> </span>uninstall<span class="w"> </span>lucide-react
-</code></pre></div>
+<h2 id="lucide-react-uma-copia-so-na-faixa-do-sdk"><code>lucide-react</code>: uma cópia só, na faixa do SDK</h2>
+<p>O <code>lucide-react</code> é <strong>dependência direta do SDK</strong>. O que importa não é se o seu app
+declara ou não — é que exista <strong>uma cópia só</strong>, na faixa que o SDK declara.</p>
 <div class="admonition danger">
 <p class="admonition-title">Duas cópias de lucide = bytes duplicados e tabela de slug quebrada</p>
 <p>Se o seu <code>package.json</code> declara <code>lucide-react</code> numa faixa diferente da do SDK,
@@ -5252,21 +5250,23 @@ grave:</p>
    como <code>X is not exported by lucide-react</code> — apontando pra dentro do SDK, o
    que torna a causa difícil de achar.</li>
 </ol>
-<p>A regra: <strong>uma cópia só</strong>, a que o SDK trouxe.</p>
+<p>A regra: <strong>uma cópia só</strong>, na faixa do SDK.</p>
 </div>
 <div class="admonition info">
-<p class="admonition-title">Se você importa componentes do lucide direto</p>
+<p class="admonition-title">O scaffold declara, na mesma faixa</p>
 <p>Usando só <code>&lt;Icon name="…" /&gt;</code>, não precisa declarar lucide em lugar nenhum.</p>
-<p>Se você também escreve <code>import { Save } from "lucide-react"</code> no seu código, o
-que acontece depende do gerenciador:</p>
+<p>Mas as receitas escrevem <code>import { Save } from "lucide-react"</code> no código do app,
+e importar o que não se declara só funciona por acaso:</p>
 <ul>
 <li><strong>npm / yarn</strong> — hoisting deixa a cópia do SDK visível na raiz do seu
-  <code>node_modules</code>, então o import resolve sem você declarar nada. É o caminho
-  recomendado.</li>
-<li><strong>pnpm</strong> (isolamento estrito) — o app não vê dependência que não declarou,
-  então você <strong>precisa</strong> declarar. Nesse caso use <strong>a mesma faixa do SDK</strong>
-  (<code>"lucide-react": "^1.77.0"</code>) pra continuar existindo uma cópia só.</li>
+  <code>node_modules</code>, então o import resolve mesmo sem declaração.</li>
+<li><strong>pnpm</strong> (isolamento estrito) — o app não vê dependência que não declarou, e o
+  <code>tsc</code> reprova com <code>Cannot find module 'lucide-react'</code>.</li>
 </ul>
+<p>Por isso o <code>package.json</code> que o <code>create-tempest-app</code> gera declara
+<code>"lucide-react": "^1.77.0"</code> — <strong>a mesma faixa do SDK</strong>, que um teste do repo
+mantém em dia. Faixa igual nos dois lados resolve para uma cópia só em qualquer
+gerenciador; o <code>tempest doctor</code> mostra isso como <code>info</code>, não como aviso.</p>
 </div>
 <div class="admonition tip">
 <p class="admonition-title">Confirme que sobrou uma</p>
@@ -5274,7 +5274,7 @@ que acontece depende do gerenciador:</p>
 </code></pre></div>
 Mais de uma linha na saída (ou uma cópia aninhada em
 <code>node_modules/tempest-react-sdk/node_modules/</code>) significa duas instâncias —
-rode <code>npm dedupe</code>, e se persistir, remova a declaração do seu <code>package.json</code>.</p>
+rode <code>npm dedupe</code>, e se persistir, alinhe a faixa do seu <code>package.json</code> com a do SDK.</p>
 </div>
 <h2 id="por-que-nao-dynamicicon-do-lucide">Por que não <code>DynamicIcon</code> do lucide</h2>
 <p>O <code>lucide-react</code> traz um <code>DynamicIcon</code> que parece resolver o mesmo problema. Ele

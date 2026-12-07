@@ -5380,26 +5380,26 @@
 <tr>
 <td><code>nextLabel</code></td>
 <td><code>string</code></td>
-<td><code>"Next"</code></td>
-<td>Advance button label.</td>
+<td><code>"Avançar"</code></td>
+<td>Advance button label (<code>tempest.wizard.next</code>; "Next" for <code>en</code>).</td>
 </tr>
 <tr>
 <td><code>backLabel</code></td>
 <td><code>string</code></td>
-<td><code>"Back"</code></td>
-<td>Back button label.</td>
+<td><code>"Voltar"</code></td>
+<td>Back button label (<code>tempest.wizard.back</code>; "Back" for <code>en</code>).</td>
 </tr>
 <tr>
 <td><code>finishLabel</code></td>
 <td><code>string</code></td>
-<td><code>"Finish"</code></td>
-<td>Label on the last step.</td>
+<td><code>"Concluir"</code></td>
+<td>Label on the last step (<code>tempest.wizard.finish</code>; "Finish" for <code>en</code>).</td>
 </tr>
 <tr>
 <td><code>optionalLabel</code></td>
 <td><code>string</code></td>
-<td><code>"(optional)"</code></td>
-<td>Suffix for an optional step in the indicator — override to localize.</td>
+<td><code>"(opcional)"</code></td>
+<td>Suffix for an optional step in the indicator (<code>tempest.wizard.optional</code>).</td>
 </tr>
 <tr>
 <td><code>clickableSteps</code></td>
@@ -5926,6 +5926,7 @@
 <p><code>FilterField = { name, label, type, options?, operators?, placeholder? }</code> · <code>type</code> ∈ <code>"text" | "number" | "date" | "select" | "boolean"</code>
 <code>Filter = { field, operator, value? }</code> · <code>operator</code> ∈ <code>eq · ne · contains · gt · gte · lt · lte · between · in · empty · notEmpty</code></p>
 <p><strong>Exported helpers</strong>: <code>applyFilters</code>, <code>filtersToQueryParams</code>, <code>filtersToSearchParams</code>, <code>filtersFromSearchParams</code>, <code>describeFilter</code>, <code>operatorsFor</code>.</p>
+<p><code>describeFilter(filter, fields, locale?, words?)</code> builds the chip's sentence (<code>"Status is Paid"</code>). <code>words</code> (<code>FilterWords = { operators, and }</code>) swaps the operator names and the joiner of <code>between</code> — the default is the <code>locale</code>'s built-in table. <code>FilterBar</code> passes the words it read from the catalog (<code>tempest.filterBar.operators.*</code>, <code>tempest.filterBar.and</code>; see <a href="../../i18n/#components-with-a-locale-prop">i18n</a>).</p>
 <h4 id="applying-the-filters">Applying the filters</h4>
 <p><code>FilterBar</code> <strong>produces</strong> <code>Filter[]</code>; evaluating them is yours. The SDK ships both ends, and you pick one by list size, not by taste.</p>
 <p><strong>Whole list in memory</strong> — <code>applyFilters</code> runs the eleven operators:</p>

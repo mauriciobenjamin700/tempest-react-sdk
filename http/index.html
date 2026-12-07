@@ -3106,6 +3106,15 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#abort-nao-e-erro-isabortlikeerror" class="md-nav__link">
+    <span class="md-ellipsis">
+      Abort não é erro — isAbortLikeError
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#codes-o-switch-que-todo-app-reescrevia" class="md-nav__link">
     <span class="md-ellipsis">
       codes — o switch que todo app reescrevia
@@ -5320,6 +5329,15 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#abort-nao-e-erro-isabortlikeerror" class="md-nav__link">
+    <span class="md-ellipsis">
+      Abort não é erro — isAbortLikeError
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#codes-o-switch-que-todo-app-reescrevia" class="md-nav__link">
     <span class="md-ellipsis">
       codes — o switch que todo app reescrevia
@@ -6130,7 +6148,7 @@ recebe e a requisição é cancelada em unmount e em refetch.</p>
 <span class="w">  </span><span class="p">}</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>Trate o <code>SessionSupersededError</code> como um abort: descarte o resultado e não mostre nada. Upload que saiu <strong>sem</strong> token não diz nada sobre conta nenhuma e continua resolvendo; um refresh do token durante o upload não muda a sessão e também resolve.</p>
+<p>O <code>SessionSupersededError</code> é um abort, não uma falha: <code>isAbortLikeError</code> o reconhece, <code>describeApiError</code> devolve <code>""</code> para ele e os componentes do SDK não mostram nada — veja <a href="#abort-nao-e-erro-isabortlikeerror">Abort não é erro</a>. Upload que saiu <strong>sem</strong> token não diz nada sobre conta nenhuma e continua resolvendo; um refresh do token durante o upload não muda a sessão e também resolve.</p>
 <p>Medido em <code>src/http/upload-with-progress.session.test.ts</code> (<code>npx vitest run src/http/upload-with-progress.session.test.ts</code>): na <code>main</code> b3b9337, 10 dos 16 casos falhavam — nos dois transportes (XHR e <code>redirect: "error"</code>), a resposta de A depois da troca resolvia com <code>{ url: "/files/of-A" }</code> ou rejeitava com o envelope de A.</p>
 <h3 id="redirect-no-uploadwithprogress-0830">Redirect no <code>uploadWithProgress</code> (0.83.0)</h3>
 <p>Um <code>XMLHttpRequest</code> segue todo redirect, e não existe opção para impedir. Medido no Chrome 150 (#570) com o <code>uploadWithProgress</code> empacotado por esbuild: página e <code>url</code> em <code>127.0.0.1:5470</code>, que responde <code>301</code>/<code>302</code>/<code>303</code>/<code>307</code>/<code>308</code> para <code>localhost:5471</code>, que ecoa os headers com CORS. Nos cinco códigos o outro host recebeu o <code>X-Api-Key</code> dos <code>headers</code> e o <code>X-CSRF-Token</code> do SDK — e, no <code>307</code>/<code>308</code>, o corpo inteiro (2048 B). Só o <code>Authorization</code> o navegador tirou. E o upload <strong>resolvia</strong> com a resposta do outro host, como se fosse a da sua API.</p>
@@ -6540,12 +6558,76 @@ mesmo <code>425 Too Early</code> era retentado por um caminho e não pelo outro.
 </code></pre></div>
 <p>A ordem do funil:</p>
 <ol>
+<li><strong>Abort</strong> — <code>AbortError</code>, <code>SessionSupersededError</code>, <code>ResumableUploadSupersededError</code> → <code>""</code>, ou seja, <strong>não mostre nada</strong>. Veja <a href="#abort-nao-e-erro-isabortlikeerror">Abort não é erro</a>.</li>
 <li><strong><code>codes[error.code]</code></strong> — a frase que <strong>você</strong> escreveu pra aquele caso do backend. Ganha de todo o resto: nada que o funil deduz bate uma frase escrita por quem conhecia o contrato e a tela.</li>
 <li><strong>Requisição que não chegou</strong> — <code>status === 0</code>, ou um erro qualquer com o browser se declarando offline → frase de offline.</li>
 <li><strong>Erro que nomeia campos</strong> — <code>error.fields</code> preenchido → frase de validação, <strong>não</strong> o <code>detail</code>. É o 422 do FastAPI, cujo <code>detail</code> é técnico. A exceção é a rejeição que nomeia <strong>um único</strong> campo cuja mensagem é o próprio <code>detail</code>: ali o <code>detail</code> é devolvido, porque é a mesma string que <code>fields</code> carrega. As mensagens por campo continuam em <code>fields</code> nos dois casos.</li>
 <li><strong><code>detail</code> do backend</strong> — o texto mais específico disponível, e já escrito para uma pessoa.</li>
 <li><strong><code>fallback</code></strong>, com <code>(HTTP &lt;status&gt;)</code> anexado quando há status — o print no chamado de suporte carrega o único dado que o dev precisa.</li>
 </ol>
+<h3 id="abort-nao-e-erro-isabortlikeerror">Abort não é erro — <code>isAbortLikeError</code></h3>
+<p>Três erros do SDK não são falha de nada que a pessoa fez: o <code>AbortError</code> (o app cancelou a request — <code>AbortController</code>, query cancelada), o <code>SessionSupersededError</code> (a sessão que começou a operação acabou antes de ela terminar — <code>auth.api</code>, <a href="../auth/#amarrar-uma-promise-a-sessao-withsession"><code>withSession</code></a>, <code>uploadWithProgress</code>) e o <code>ResumableUploadSupersededError</code> (a conta trocou no meio de um <a href="../resumable-upload/">upload resumível</a>). Nos três, ou a pessoa pediu a parada, ou ela não é mais a pessoa para quem a operação era. Não há o que mostrar.</p>
+<p>Até o #895 o funil não sabia disso: os três caíam no <code>fallback</code> — e, com o navegador offline, na frase de offline. Medido com <code>npx vitest run src/http/abort-like-error.test.tsx</code> na <code>main</code> anterior: <code>describeApiError(erro, "Falhou")</code> devolvia <code>"Falhou"</code> para os três (e para o <code>AbortSignal.abort().reason</code>), e cada app precisava lembrar do filtro. Agora o funil devolve <code>""</code> para eles, antes de qualquer outro passo:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">SessionSupersededError</span><span class="p">,</span><span class="w"> </span><span class="nx">describeApiError</span><span class="p">,</span><span class="w"> </span><span class="nx">isAbortLikeError</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="nx">describeApiError</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="nx">SessionSupersededError</span><span class="p">(),</span><span class="w"> </span><span class="s2">"Falhou"</span><span class="p">);</span><span class="w"> </span><span class="c1">// ""</span>
+<span class="nx">describeApiError</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="nx">DOMException</span><span class="p">(</span><span class="s2">"Aborted"</span><span class="p">,</span><span class="w"> </span><span class="s2">"AbortError"</span><span class="p">),</span><span class="w"> </span><span class="s2">"Falhou"</span><span class="p">);</span><span class="w"> </span><span class="c1">// ""</span>
+<span class="nx">describeApiError</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="nx">DOMException</span><span class="p">(</span><span class="s2">"t"</span><span class="p">,</span><span class="w"> </span><span class="s2">"TimeoutError"</span><span class="p">),</span><span class="w"> </span><span class="s2">"Falhou"</span><span class="p">);</span><span class="w"> </span><span class="c1">// "Falhou"</span>
+<span class="nx">isAbortLikeError</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="nx">SessionSupersededError</span><span class="p">());</span><span class="w"> </span><span class="c1">// true</span>
+</code></pre></div>
+<p>O retorno continua <code>string</code>, então nenhum chamador deixa de compilar — e <code>""</code> já é "não mostre nada" nos destinos de sempre:</p>
+<table>
+<thead>
+<tr>
+<th>Destino</th>
+<th>Com um abort</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>toast.error(describe(error, …))</code> do <code>useToast()</code></td>
+<td>toast sem título, texto nem ícone não aparece</td>
+</tr>
+<tr>
+<td><code>{mensagem &amp;&amp; &lt;Alert description={mensagem} /&gt;}</code></td>
+<td><code>""</code> é falso, nada renderiza</td>
+</tr>
+<tr>
+<td><code>&lt;ErrorState error={query.error} description={describe(query.error, …)} /&gt;</code></td>
+<td>com <code>error</code>, o <code>ErrorState</code> não renderiza nada</td>
+</tr>
+<tr>
+<td><code>AuthForm</code></td>
+<td>sem <code>Alert</code>; o <code>onError</code> ainda recebe o erro</td>
+</tr>
+<tr>
+<td><code>DataTable</code> com <code>onCellChange</code></td>
+<td>a célula volta ao valor anterior, sem mensagem</td>
+</tr>
+<tr>
+<td><code>useErrorHandler()</code></td>
+<td>o abort não sobe para o <code>ErrorBoundary</code></td>
+</tr>
+</tbody>
+</table>
+<p>Quando a decisão precisa vir <strong>antes</strong> do funil — pular um <code>setState</code>, não registrar no Sentry —, use <code>isAbortLikeError(error)</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">createApiClient</span><span class="p">,</span><span class="w"> </span><span class="nx">describeApiError</span><span class="p">,</span><span class="w"> </span><span class="nx">isAbortLikeError</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">api</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">createApiClient</span><span class="p">({</span><span class="w"> </span><span class="nx">baseURL</span><span class="o">:</span><span class="w"> </span><span class="s2">"https://api.exemplo.com"</span><span class="w"> </span><span class="p">});</span>
+
+<span class="k">export</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">salvar</span><span class="p">(</span><span class="nx">pedido</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">id</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nx">avisar</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">frase</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="ow">void</span><span class="p">)</span><span class="o">:</span><span class="w"> </span><span class="nb">Promise</span><span class="o">&lt;</span><span class="ow">void</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">try</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">await</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">post</span><span class="p">(</span><span class="s2">"/pedidos"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">body</span><span class="o">:</span><span class="w"> </span><span class="kt">pedido</span><span class="w"> </span><span class="p">});</span>
+<span class="w">  </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="nx">error</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">isAbortLikeError</span><span class="p">(</span><span class="nx">error</span><span class="p">))</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">avisar</span><span class="p">(</span><span class="nx">describeApiError</span><span class="p">(</span><span class="nx">error</span><span class="p">,</span><span class="w"> </span><span class="s2">"Não foi possível salvar o pedido"</span><span class="p">));</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<div class="admonition note">
+<p class="admonition-title"><code>TimeoutError</code> não é abort</p>
+<p>Uma request abandonada por <code>AbortSignal.timeout()</code> <strong>falhou</strong>, e a pessoa precisa saber. O <code>timeout</code> do próprio cliente já rejeita com <code>TempestApiError</code> de <code>status: 0</code>, que vira a frase de offline. O reconhecimento é pelo <code>name</code> do erro, não por <code>instanceof</code>: uma segunda cópia do SDK no bundle (ESM ao lado de CJS) e um <code>DOMException</code> de outro realm também são reconhecidos.</p>
+</div>
 <h3 id="codes-o-switch-que-todo-app-reescrevia"><code>codes</code> — o <code>switch</code> que todo app reescrevia</h3>
 <p>O cliente já entrega o <code>code</code> do backend no <code>ApiError</code>, mas sem um lugar pra ele cada app escreve o mesmo <code>switch</code> pra virar frase no idioma dele:</p>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">describeApiError</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
@@ -6625,7 +6707,7 @@ mesmo <code>425 Too Early</code> era retentado por um caminho e não pelo outro.
 </div>
 <div class="admonition check">
 <p class="admonition-title">Funciona sem <code>I18nProvider</code>, e sem a chave no catálogo</p>
-<p>i18n é opt-in no SDK. Sem provider, ou com um catálogo que nunca definiu <code>tempest.error.offline</code>, a frase cai no default em pt-BR — em vez de estourar ou de imprimir a chave crua na cara do usuário (que é o que <code>t</code> devolve quando não encontra).</p>
+<p>i18n é opt-in no SDK. Sem provider, ou com um catálogo que nunca definiu <code>tempest.error.offline</code>, a frase cai na tabela embutida — inglês para <code>en</code>/<code>en-*</code>, pt-BR para qualquer outro locale e sem provider — em vez de estourar ou de imprimir a chave crua na cara do usuário (que é o que <code>t</code> devolve quando não encontra). O <code>detail</code> dos erros que o próprio SDK lança (limite do pre-signed, upload expirado, redirect recusado) também é relido no idioma ativo — veja <a href="../i18n/#mensagens-de-erro-dos-hooks">Mensagens de erro dos hooks</a>.</p>
 </div>
 <div class="admonition note">
 <p class="admonition-title">As constantes que acompanham</p>
@@ -6655,6 +6737,7 @@ procura no catálogo; defina-as no seu <code>messages</code> para traduzir cada 
 <li>Id dinâmico no path sempre passa por <code>encodeIdSegment(id)</code>: um <code>../</code> ou <code>?</code> no id não leva a requisição autenticada para outro endpoint.</li>
 <li><code>csrf: true</code> ecoa o cookie <code>csrf_token</code> em <code>X-CSRF-Token</code> em toda escrita, nunca em leitura, nunca para outra origem, inclusive em <code>skipAuth</code> — o par que a sessão em cookie (<code>withCredentials</code>) exige. Os defaults são os do <code>CSRFMiddleware</code> do <code>tempest-fastapi-sdk</code>.</li>
 <li><code>describeApiError(error, fallback)</code> (puro) e <code>useDescribeApiError()</code> (com i18n) transformam o erro tipado na frase da tela, tratando <code>status === 0</code> como offline em vez de "erro 0" e o erro com <strong>vários</strong> campos como frase de validação em vez do <code>detail</code>. A rejeição de <strong>um</strong> campo cuja mensagem é o próprio <code>detail</code> mostra o <code>detail</code> — é a frase que o servidor escreveu para aquele campo. <code>useDetail: false</code> recusa.</li>
+<li>Abort não é erro: <code>AbortError</code>, <code>SessionSupersededError</code> e <code>ResumableUploadSupersededError</code> saem do funil como <code>""</code>, e <code>isAbortLikeError(error)</code> decide antes dele. <code>useToast()</code>, <code>ErrorState</code> com <code>error</code>, <code>AuthForm</code>, <code>DataTable</code> e <code>useErrorHandler</code> não mostram nada para eles.</li>
 <li><code>error.fields</code> indexa as mensagens por campo — da lista do 422 do FastAPI ou das chaves <code>detail.field</code> / <code>field</code> / <code>details.field</code> que um backend <code>tempest-fastapi-sdk</code> manda. É o que vai direto pro <code>setError</code> do formulário.</li>
 </ul>
 <h2 id="veja-tambem">Veja também</h2>

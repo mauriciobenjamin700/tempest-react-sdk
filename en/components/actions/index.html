@@ -2169,6 +2169,15 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#informative-notice-a-single-button" class="md-nav__link">
+    <span class="md-ellipsis">
+      Informative notice: a single button
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -5002,6 +5011,15 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#informative-notice-a-single-button" class="md-nav__link">
+    <span class="md-ellipsis">
+      Informative notice: a single button
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -5784,7 +5802,7 @@ follows the trigger, and <code>Shift+Tab</code> walks back the same way.</p>
 <blockquote>
 <p><strong>When to use</strong>: the last barrier before an irreversible or costly action (delete, overwrite, cancel). Always with <code>variant="danger"</code> when destructive.</p>
 </blockquote>
-<p>A pre-built destructive prompt on top of <a href="../overlay/"><code>Modal</code></a> (text + 2 buttons).</p>
+<p>A pre-built destructive prompt on top of <a href="../overlay/"><code>Modal</code></a> (text + 2 buttons, or 1 with <code>hideCancel</code>).</p>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">useState</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"react"</span><span class="p">;</span>
 <span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">ConfirmDialog</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
 
@@ -5868,6 +5886,11 @@ follows the trigger, and <code>Shift+Tab</code> walks back the same way.</p>
 <td><code>false</code></td>
 </tr>
 <tr>
+<td><code>hideCancel</code></td>
+<td><code>boolean</code> (a single button, with initial focus — see below)</td>
+<td><code>false</code></td>
+</tr>
+<tr>
 <td><code>onConfirm</code></td>
 <td><code>() =&gt; void \| Promise&lt;void&gt;</code></td>
 <td>—</td>
@@ -5921,6 +5944,44 @@ follows the trigger, and <code>Shift+Tab</code> walks back the same way.</p>
 <div class="admonition info">
 <p class="admonition-title">Default labels are Portuguese</p>
 <p><code>confirmLabel</code>/<code>cancelLabel</code> default to <code>"Confirmar"</code>/<code>"Cancelar"</code>. Pass explicit English strings in EN-locale apps.</p>
+</div>
+<h3 id="informative-notice-a-single-button">Informative notice: a single button</h3>
+<p>When there is no choice to make — "this medicine is in use and cannot be
+deleted" —, two buttons that both just close read as a question that is not
+there ("Close" next to "Got it"). With <code>hideCancel</code>, the footer shows the confirm
+button only, and it receives the focus on open: <code>Enter</code> already closes the
+notice. <code>Esc</code>, a backdrop click and the × still call <code>onCancel</code>, so pass the same
+close handler to both.</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">useState</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"react"</span><span class="p">;</span>
+<span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Button</span><span class="p">,</span><span class="w"> </span><span class="nx">ConfirmDialog</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">DeleteMedicine</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="p">[</span><span class="nx">notice</span><span class="p">,</span><span class="w"> </span><span class="nx">setNotice</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">useState</span><span class="p">(</span><span class="kc">false</span><span class="p">);</span>
+
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">        </span><span class="p">&lt;&gt;</span>
+<span class="w">            </span><span class="p">&lt;</span><span class="nt">Button</span><span class="w"> </span><span class="na">variant</span><span class="o">=</span><span class="s">"secondary"</span><span class="w"> </span><span class="na">onClick</span><span class="o">=</span><span class="p">{()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">setNotice</span><span class="p">(</span><span class="kc">true</span><span class="p">)}&gt;</span>
+<span class="w">                </span><span class="nx">Delete</span><span class="w"> </span><span class="nx">medicine</span>
+<span class="w">            </span><span class="p">&lt;/</span><span class="nt">Button</span><span class="p">&gt;</span>
+<span class="w">            </span><span class="p">&lt;</span><span class="nt">ConfirmDialog</span>
+<span class="w">                </span><span class="na">open</span><span class="o">=</span><span class="p">{</span><span class="nx">notice</span><span class="p">}</span>
+<span class="w">                </span><span class="na">hideCancel</span>
+<span class="w">                </span><span class="na">title</span><span class="o">=</span><span class="s">"Cannot delete"</span>
+<span class="w">                </span><span class="na">description</span><span class="o">=</span><span class="s">"This medicine is used by a vaccination. Remove the vaccination first."</span>
+<span class="w">                </span><span class="na">confirmLabel</span><span class="o">=</span><span class="s">"Got it"</span>
+<span class="w">                </span><span class="na">onConfirm</span><span class="o">=</span><span class="p">{()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">setNotice</span><span class="p">(</span><span class="kc">false</span><span class="p">)}</span>
+<span class="w">                </span><span class="na">onCancel</span><span class="o">=</span><span class="p">{()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">setNotice</span><span class="p">(</span><span class="kc">false</span><span class="p">)}</span>
+<span class="w">            </span><span class="p">/&gt;</span>
+<span class="w">        </span><span class="p">&lt;/&gt;</span>
+<span class="w">    </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<div class="admonition note">
+<p class="admonition-title">Initial focus changes only with <code>hideCancel</code></p>
+<p>The two-button dialog still opens with focus on the first tab stop, the
+header ×: focusing the confirm button of a destructive question would let a
+distracted <code>Enter</code> delete. In the notice, the only button is the only answer,
+and focus goes to it.</p>
 </div>
 <h2 id="installbutton"><code>InstallButton</code></h2>
 <!-- gallery:pwa -->

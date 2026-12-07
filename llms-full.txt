@@ -1212,8 +1212,10 @@ A ordem importa: um `mediaDevices` ausente é quase nunca "este navegador não f
 
 #### Mensagens na língua do app: `messages`
 
-O `error.message` vem em **inglês** por padrão. Para mostrar o erro em outra língua sem
-embrulhar o hook, passe `messages` — um texto por `kind`:
+O `error.message` vem em **inglês** sem `I18nProvider`; com um provider ele segue o
+idioma ativo (pt-BR, ou inglês para `en`/`en-*`), e o seu catálogo pode trocá-lo pela
+chave `tempest.microphone.<kind>` — veja [Mensagens de erro dos hooks](./i18n.md#mensagens-de-erro-dos-hooks).
+Para trocar a frase sem provider, ou acima do catálogo, passe `messages` — um texto por `kind`:
 
 ```tsx
 import { useMicrophone } from "tempest-react-sdk";
@@ -1887,7 +1889,7 @@ Vale também para a resposta **de sucesso**: uma request que saiu com o token de
 
 Antes da 0.77.0, um refresh em voo durante o `logout()` reinstalava os tokens antigos e voltava `isAuthenticated` para `true`; com `logout()` + `login(B)` no meio, trocava o token de B pelo de A — a tela mostrava B, e toda request saía como A.
 
-Trate o erro como uma request abortada: descarte o resultado e não mostre nada.
+O erro é um abort, não uma falha, e o SDK já o trata assim: `isAbortLikeError(error)` o reconhece, `describeApiError` devolve `""` para ele, e `useToast()`, `ErrorState` com `error`, `AuthForm`, `DataTable` e `useErrorHandler` não mostram nada (#895) — veja [HTTP → Abort não é erro](./http.md#abort-nao-e-erro-isabortlikeerror). Onde o seu código precisa descartar o resultado, o teste é um só:
 
 ```ts
 import { SessionSupersededError, createTempestAuth } from "tempest-react-sdk";
@@ -2009,6 +2011,57 @@ Uma sessão gravada **antes** da linhagem existir não tem linhagem no storage; 
 
 !!! info "Até a 0.82.0: uma chave só para toda sessão sem linhagem (#561)"
     As duas sessões acima respondiam a mesma constante, `"unlineaged"`, qualquer que fosse a conta. A conta A restaurada do cookie deixava um upload pela metade com `getToken: auth.getToken`, saía, e a conta B restaurada do mesmo jeito tinha a **mesma** chave: o upload de B mandava `HEAD`/`PATCH` para a URL do upload de A com o Bearer de B e reaproveitava a `Idempotency-Key` de A. Reproduzido em `src/auth/create-tempest-auth.restore.test.ts` e `src/http/resumable-upload.session.test.ts` (`npx vitest run src/auth/create-tempest-auth.restore.test.ts src/http/resumable-upload.session.test.ts`).
+
+### Amarrar uma promise à sessão — `withSession`
+
+O `auth.api` já recusa a resposta de uma sessão que acabou. Uma promise **sua** — um `fetch` direto, uma leitura do IndexedDB, um SDK de terceiro — não passa por ele: se ela começa na sessão de A e resolve depois de `logout()` + `login(B)`, quem a consome recebe os dados de A como se fossem de B. O `.then(() => queryClient.setQueryData(...))` põe esses dados na tela de B, e o [cache offline](./query.md#com-createtempestauth-passe-auth) os grava no snapshot de B. Zerar o `QueryClient` não alcança esse dado, porque ele chega **depois** do reset.
+
+`withSession(auth, fn)` amarra a função à sessão em que ela é chamada (#892):
+
+```ts
+import { QueryClient } from "@tanstack/react-query";
+import { createTempestAuth, isAbortLikeError, withSession } from "tempest-react-sdk";
+
+interface User {
+  id: string;
+}
+
+const auth = createTempestAuth<User>({ baseURL: "https://api.exemplo.com" });
+const queryClient = new QueryClient();
+
+const carregarRascunho = withSession(auth, async (id: string): Promise<string[]> => {
+  const resposta = await fetch(`https://api.exemplo.com/rascunhos/${id}`);
+  return (await resposta.json()) as string[];
+});
+
+export async function abrirRascunho(id: string): Promise<void> {
+  try {
+    const rascunho = await carregarRascunho(id);
+    queryClient.setQueryData(["rascunho", id], rascunho);
+  } catch (error) {
+    if (isAbortLikeError(error)) return;
+    throw error;
+  }
+}
+```
+
+1. A cada chamada, `carregarRascunho` lê `auth.sessionKey()` antes de rodar a função.
+2. Quando ela termina, lê de novo. Se outra sessão — ou ninguém — estiver instalada, rejeita com `SessionSupersededError` em vez de entregar o resultado.
+3. O `setQueryData` fica **depois** do `await`: ele só roda quando o resultado é da sessão atual.
+
+As regras são as do `auth.api`:
+
+- **Rotação não é troca.** A chave é a linhagem, não o token: um refresh no meio mantém o resultado.
+- **Novo login da mesma conta é troca.** Cada `login()` cria uma sessão nova.
+- **Começou deslogado, entrega.** Operação iniciada sem ninguém logado não carrega dado de conta nenhuma: o catálogo público da tela de login continua funcionando se alguém entrar antes de ele chegar.
+- **Erro também é descartado.** Um 403 da sessão de A não é de B; a função rejeita com `SessionSupersededError` no lugar dele.
+
+Os argumentos passam direto, então a função serve como `queryFn` e `mutationFn` sem adaptador: `queryFn: withSession(auth, buscarPedidos)`. Na tela, o `SessionSupersededError` é um abort: o funil (`describeApiError`/`useDescribeApiError`) devolve `""` para ele e os componentes do SDK que mostram erro não renderizam nada — sem filtro no app. Para o código que decide antes do funil, `isAbortLikeError(error)`.
+
+!!! tip "Uma `queryFn` iniciada em A não precisa disso"
+    O `clear({ resetClient: true })` do fim da sessão **cancela** a query em voo: ela rejeita com `CancelledError` e o dado de A não entra no client (medido em `src/query/offline-persistence.signed-in-write.test.ts`). O `withSession` é para a promise que não é uma query — a que termina num `setQueryData` ou num `setState`.
+
+O que nenhuma primitiva cobre: um store **do app** que ainda guarda dados de A quando uma leitura **começa** na sessão de B. Para tudo o que existe, essa leitura é de B. Limpe esses stores no `onSessionEnd`.
 
 ### Login fora do `login()` — `auth.restore()`
 
@@ -2206,10 +2259,11 @@ O fluxo: o login chama `setSession`, persistindo `user` + `token`. O `ProtectedL
 - **`lazyWithRetry`** — sobrevive a chunks stale pós-deploy com backoff + reload.
 - **`createRefreshQueue`** — N refreshes concorrentes viram 1.
 - **`onSessionEnd`** — teardown por usuário no `logout()` **e** na expiração automática, com `session.api` ainda autenticado.
-- **`SessionSupersededError`** — refresh ou request de uma sessão que já acabou; descarte, não deslogue.
+- **`SessionSupersededError`** — refresh ou request de uma sessão que já acabou; descarte, não deslogue. É um abort: `isAbortLikeError` o reconhece e o funil de erro não mostra nada para ele.
 - **Várias abas** — com `storage: "local"` a sessão é da origem: logout, troca de conta e renovação numa aba chegam nas outras, com `elsewhere: true` no hook.
 - **`logoutPath`** — revoga o refresh token (ou o cookie) no servidor no `logout()`; restaure a sessão no boot com `auth.refresh()`.
 - **`auth.sessionKey()`** — a sessão como chave: muda no `login()`, não muda na rotação; `auth.api` e `auth.getToken` a carregam para o SSE e o upload resumível.
+- **`withSession(auth, fn)`** — amarra uma promise sua à sessão em que ela começou: rejeita com `SessionSupersededError` se a sessão mudou quando ela resolve.
 - **`auth.restore()`** — login fora do `login()` (callback de OAuth): o refresh credential vira sessão nova. Com JWT, o `refresh()` que resgata outra conta (outro `sub`) já troca sozinho.
 
 ### Veja também
@@ -3695,6 +3749,13 @@ pelo barrel inteiro:
 Medir o barrel diria só "o pacote cresceu", que cresce com toda feature e não
 informa nada sobre o que **você** paga. O barrel continua tendo um teto, mas como
 teto explícito de entrada inteira — não como orçamento de consumidor.
+
+Esse teto é medido em **bytes minificados**, não em brotli. Sobre os ~630 kB do
+barrel, o brotli responde a uma letra trocada numa mensagem com centenas de bytes
+para cima ou para baixo, e um teto que oscila assim sobe em todo PR sem que código
+nenhum tenha entrado. Em bytes minificados, o teto só se move quando o código muda,
+e na exata medida da mudança. As fatias continuam em brotli, que é o que o seu app
+transfere.
 
 !!! tip "Import dinâmico é o outro lado da moeda"
 
@@ -6067,12 +6128,61 @@ const palette = resolveChartColors();
 
 `useChartColors` observa o atributo `data-tempest-theme` e re-resolve na troca de
 tema; passar um array explícito curto-circuita o hook (nenhum observer é criado).
-Precisa da cor do grid/eixo? `resolveChartChrome("grid" | "axis")`.
+Precisa da cor do grid/eixo fora do React? `resolveChartChrome("grid" | "axis")`.
 
 !!! tip "Tema escopado numa seção"
     Os dois aceitam um elemento: `useChartColors(undefined, sectionRef.current)`
     resolve os tokens **daquela** subárvore, então uma seção com tema próprio
     pinta seus gráficos com a paleta dela.
+
+### Eixo, grid e tooltip
+
+O texto dos eixos, as linhas de eixo e o grid saem de `--tempest-chart-axis` e
+`--tempest-chart-grid`; o tooltip sai de `--tempest-surface`, `--tempest-border`
+e `--tempest-text`; o texto da legenda, de `--tempest-text-muted`. Nos dois temas,
+sem prop nenhuma. ✅
+
+| Peça | Token | Claro | Escuro |
+| --- | --- | --- | --- |
+| texto e linha do eixo | `--tempest-chart-axis` → `--tempest-text-subtle` | 4,97:1 no `bg` | 5,19:1 no `bg` |
+| grid | `--tempest-chart-grid` → `--tempest-border` | linha fina | linha fina |
+| caixa do tooltip | `--tempest-surface` + `--tempest-border` | | |
+| texto do tooltip | `--tempest-text` | 16,85:1 | 16,14:1 |
+| texto da legenda | `--tempest-text-muted` (o ícone fica na cor da série) | 7,69:1 | 9,11:1 |
+
+Contraste medido na 0.101.0 + #766, Chromium headless sobre a gallery buildada
+(seção `#ex-chart-labels-axis`, `transition` desligada, 1280 e 390 px), lendo
+`getComputedStyle` do texto e do fundo efetivo.
+
+!!! info "Por que o tooltip não pinta cada linha com a cor da série"
+    O padrão do recharts escreve cada linha do tooltip na cor da série. Como
+    texto, a cor de série não passa: a paleta é calibrada para marca (3:1), não
+    para texto (4,5:1). A linha continua nomeando a série; a cor fica no ícone
+    da legenda e no próprio gráfico.
+
+Montando um gráfico recharts à mão? Use as mesmas peças:
+
+```tsx
+import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts";
+import { CHART_TOOLTIP_STYLES, useChartChrome } from "tempest-react-sdk/charts";
+
+export function GraficoProprio({ data }: { data: Array<{ mes: string; total: number }> }) {
+  const chrome = useChartChrome();
+  return (
+    <LineChart width={480} height={240} data={data}>
+      <CartesianGrid strokeDasharray="3 3" stroke={chrome.grid} />
+      <XAxis dataKey="mes" stroke={chrome.axis} tick={{ fill: chrome.axis }} />
+      <YAxis stroke={chrome.axis} tick={{ fill: chrome.axis }} />
+      <Tooltip {...CHART_TOOLTIP_STYLES} cursor={{ stroke: chrome.axis }} />
+      <Line dataKey="total" />
+    </LineChart>
+  );
+}
+```
+
+`useChartChrome` re-resolve na troca de tema, como `useChartColors`, e aceita o
+mesmo elemento de escopo. `CHART_TOOLTIP_STYLES` usa `var()` direto: o tooltip é
+HTML, não SVG, então o token resolve ali.
 
 ## Escala contínua: magnitude e polaridade
 
@@ -6199,6 +6309,9 @@ você passa `width`:
   `donut` opcional.
 - `RadarChart` reusa `CartesianChartProps` (`index` = eixo angular); ignora
   `showGrid`/`stack`.
+- Eixo, grid e tooltip seguem o tema (`--tempest-chart-axis`, `--tempest-chart-grid`,
+  `--tempest-surface`); num gráfico recharts próprio, use `useChartChrome` e
+  `CHART_TOOLTIP_STYLES`.
 - `DEFAULT_CHART_COLORS` é a paleta padrão (6 cores); sobrescreva via a prop
   `colors`, cicladas por série/fatia.
 - Sem `width`, o gráfico é **responsivo** (estica no pai via
@@ -7386,7 +7499,7 @@ export function Filtros() {
 
 > **Quando usar**: a última barreira antes de uma ação irreversível ou cara (excluir, sobrescrever, cancelar). Sempre com `variant="danger"` quando destrutiva.
 
-Prompt destrutivo pré-montado em cima do [`Modal`](./overlay.md) (texto + 2 botões).
+Prompt destrutivo pré-montado em cima do [`Modal`](./overlay.md) (texto + 2 botões, ou 1 com `hideCancel`).
 
 ```tsx
 import { useState } from "react";
@@ -7433,6 +7546,7 @@ export function ExcluirUsuario({
 | `variant`      | `"primary" \| "danger"`                                      | `"primary"`   |
 | `confirmIcon`  | `ReactNode` (vira o `leftIcon` do botão de confirmar)        | —             |
 | `loading`      | `boolean` (spinner no confirmar + trava o diálogo, ver abaixo) | `false`     |
+| `hideCancel`   | `boolean` (um botão só, com o foco inicial — ver abaixo)      | `false`     |
 | `onConfirm`    | `() => void \| Promise<void>`                                | —             |
 | `onCancel`     | `() => void`                                                 | —             |
 
@@ -7477,6 +7591,47 @@ export function SairDaConta({ signOut }: { signOut: () => Promise<void> }) {
     );
 }
 ```
+
+### Aviso informativo: um botão só
+
+Quando não há escolha a fazer — "este medicamento está em uso e não pode ser
+excluído" —, dois botões que só fecham parecem uma pergunta que não existe
+("Fechar" ao lado de "Entendi"). Com `hideCancel`, o rodapé mostra só o botão de
+confirmar, e é ele que recebe o foco ao abrir: `Enter` já fecha o aviso. `Esc`,
+clique no backdrop e o × continuam chamando `onCancel`, então passe o mesmo
+fechamento para os dois.
+
+```tsx
+import { useState } from "react";
+import { Button, ConfirmDialog } from "tempest-react-sdk";
+
+export function ExcluirMedicamento() {
+    const [aviso, setAviso] = useState(false);
+
+    return (
+        <>
+            <Button variant="secondary" onClick={() => setAviso(true)}>
+                Excluir medicamento
+            </Button>
+            <ConfirmDialog
+                open={aviso}
+                hideCancel
+                title="Não é possível excluir"
+                description="Este medicamento está em uso por uma vacinação. Remova a vacinação antes."
+                confirmLabel="Entendi"
+                onConfirm={() => setAviso(false)}
+                onCancel={() => setAviso(false)}
+            />
+        </>
+    );
+}
+```
+
+!!! note "O foco inicial muda só com `hideCancel`"
+    O diálogo de dois botões continua abrindo com o foco no primeiro tab stop, o
+    × do header — focar o confirmar de uma pergunta destrutiva deixaria um `Enter`
+    distraído excluir. No aviso, o único botão é a única resposta, e o foco vai
+    para ele.
 
 ## `InstallButton`
 
@@ -7943,7 +8098,7 @@ O componente é **apresentacional e controlado**, como o resto do SDK: recebe a 
 
 #### `ChatBubble`
 
-Exportado à parte pelo mesmo motivo do `ChatComposer`: quem monta a própria thread (lista virtualizada, layout de duas colunas) reaproveita a bolha inteira — citação, anexos, reações, ticks, menu de ações e tombstone — em vez de recriá-la. Recebe `message`, `own`, `locale` e os mesmos handlers do `<Chat>`.
+Exportado à parte pelo mesmo motivo do `ChatComposer`: quem monta a própria thread (lista virtualizada, layout de duas colunas) reaproveita a bolha inteira — citação, anexos, reações, ticks, menu de ações e tombstone — em vez de recriá-la. Recebe `message`, `own` e os mesmos handlers do `<Chat>`; `locale` é opcional e, omitido, segue o `I18nProvider` e as chaves `tempest.chat.*` do [catálogo](../i18n.md#componentes-com-prop-locale).
 
 Para os ticks fora da bolha existem as duas funções puras que ela usa: `resolveReceiptState(message)` devolve `"sending" | "sent" | "delivered" | "read" | "failed"`, e `receiptLabel(receipt, strings)` devolve a frase ("Lida por 4 de 9") que vai no `title` e no leitor de tela.
 
@@ -8615,10 +8770,10 @@ export function CadastroEmEtapas() {
 | `defaultActiveIndex` | `number`                                      | `0`        | Índice inicial (não controlado).                             |
 | `onStepChange`       | `(index, step) => void`                       | —          | Chamado a cada troca de passo.                               |
 | `onComplete`         | `() => void \| Promise<void>`                 | —          | Chamado quando o último passo passa na validação.            |
-| `nextLabel`          | `string`                                      | `"Next"`   | Rótulo do botão de avanço.                                   |
-| `backLabel`          | `string`                                      | `"Back"`   | Rótulo do botão de voltar.                                   |
-| `finishLabel`        | `string`                                      | `"Finish"` | Rótulo no último passo.                                      |
-| `optionalLabel`      | `string`                                      | `"(optional)"` | Sufixo do passo opcional no indicador — troque para localizar.  |
+| `nextLabel`          | `string`                                      | `"Avançar"` | Rótulo do botão de avanço (`tempest.wizard.next`).          |
+| `backLabel`          | `string`                                      | `"Voltar"` | Rótulo do botão de voltar (`tempest.wizard.back`).           |
+| `finishLabel`        | `string`                                      | `"Concluir"` | Rótulo no último passo (`tempest.wizard.finish`).          |
+| `optionalLabel`      | `string`                                      | `"(opcional)"` | Sufixo do passo opcional no indicador (`tempest.wizard.optional`). |
 | `clickableSteps`     | `boolean`                                     | `false`    | Permite pular clicando no indicador.                         |
 | `renderActions`      | `(controls: WizardControls) => ReactNode`     | —          | Substitui a linha de botões padrão.                          |
 
@@ -8933,6 +9088,8 @@ export function Pedidos() {
 `Filter = { field, operator, value? }` · `operator` ∈ `eq · ne · contains · gt · gte · lt · lte · between · in · empty · notEmpty`
 
 **Helpers exportados**: `applyFilters`, `filtersToQueryParams`, `filtersToSearchParams`, `filtersFromSearchParams`, `describeFilter`, `operatorsFor`.
+
+`describeFilter(filter, fields, locale?, words?)` monta a frase do chip (`"Status é Pago"`). `words` (`FilterWords = { operators, and }`) troca os nomes dos operadores e a junção do `entre` — o padrão é a tabela embutida do `locale`. O `FilterBar` passa as palavras que leu do catálogo (`tempest.filterBar.operators.*`, `tempest.filterBar.and`; ver [i18n](../i18n.md#componentes-com-prop-locale)).
 
 #### Aplicando os filtros
 
@@ -9613,6 +9770,7 @@ const [date, setDate] = useState<Date>();
 | `minDate`       | `Date`                  | —       | Data mínima selecionável (inclusiva)              |
 | `maxDate`       | `Date`                  | —       | Data máxima selecionável (inclusiva)              |
 | `weekStartsOn`  | `0 \| 1`                | `0`     | Primeira coluna — `0` domingo, `1` segunda        |
+| `locale`        | `string` (BCP 47)       | o do `I18nProvider`, ou `"pt-BR"` | Língua dos nomes de dia e mês (via `Intl`) e dos botões de navegação |
 
 !!! tip "Teclado"
     Setas movem o foco por dia (←/→) ou por semana (↑/↓); Enter/Espaço seleciona o dia focado.
@@ -10324,6 +10482,23 @@ export function ResetPasswordScreen() {
 O token de redefinição fica fora dos campos: ele vem da URL, e o app o junta no
 `onSubmit`, onde também decide como fica um token expirado. `hints` vira uma lista
 acima do botão — o texto é seu, porque só o backend sabe as regras dele.
+
+## Em outro idioma
+
+Rótulos, botões, links e as mensagens do schema zod dos quatro presets são as chaves `tempest.auth.*` do [catálogo](../i18n.md#textos-padrao-dos-componentes): pt-BR sem provider, inglês com `I18nProvider locale="en"`, e qualquer outro idioma copiando as chaves. O zod grava a mensagem no schema quando ele é criado, então os schemas exportados (`loginSchema`, `signUpSchema`…) e as listas (`LOGIN_FIELDS`…) continuam em pt-BR; sem `schema`/`fields`, o preset monta os dele no idioma ativo. Para o schema num idioma fora de um formulário, use `createAuthSchemas`:
+
+```tsx
+import { createAuthSchemas } from "tempest-react-sdk";
+
+export const { login } = createAuthSchemas({
+    emailRequired: "Enter your email",
+    emailInvalid: "Enter a valid email",
+    passwordMin: "At least 8 characters",
+    nameRequired: "Enter your full name",
+    confirmPassword: "Confirm the new password",
+    passwordMismatch: "The passwords don't match",
+});
+```
 
 ## Destinos dos links
 
@@ -11947,6 +12122,9 @@ export function Feed({ items, refetch }: { items: FeedItem[]; refetch: () => Pro
 
 Notificações transientes. Setup via `ToastProvider` + uso via `useToast()`.
 
+!!! check "Toast sem texto não aparece"
+    `toast.error("")` — sem `title`, sem texto e sem `icon` — não mostra nada (#895). É o que `toast.error(describeApiError(error, …))` passa para um abort, já que o funil devolve `""` para ele; antes, aparecia uma caixa vermelha vazia só com o botão de fechar.
+
 !!! warning "Toast não é para erros críticos"
     Toasts somem em poucos segundos — se o usuário precisar **agir** sobre a mensagem (corrigir um campo, tentar de novo), ela tem que persistir. Use `Toast` só para feedback descartável; erros acionáveis vão em `Alert`/`ErrorState`.
 
@@ -12116,6 +12294,33 @@ Sem `title`, `description` ou `retryLabel`, os textos padrão vêm do
 inglês com locale `en`, em pt-BR sem provider. `description={null}` some com a
 descrição.
 
+Passe o erro em `error` quando ele vem de uma request: para um abort — `AbortError`,
+`SessionSupersededError`, `ResumableUploadSupersededError` — o `ErrorState` não
+renderiza **nada** (#895). A pessoa cancelou, ou a request era de uma sessão que já
+acabou; "Algo deu errado" seria sobre nada que ela fez. O texto continua vindo de
+`title`/`description`; `error` só decide se há falha. Veja
+[HTTP → Abort não é erro](../http.md#abort-nao-e-erro-isabortlikeerror).
+
+```tsx
+import { useQuery } from "@tanstack/react-query";
+import { ErrorState, useDescribeApiError } from "tempest-react-sdk";
+
+export function Pedidos({ carregar }: { carregar: () => Promise<string[]> }) {
+    const describe = useDescribeApiError();
+    const pedidos = useQuery({ queryKey: ["pedidos"], queryFn: carregar });
+    if (pedidos.isError) {
+        return (
+            <ErrorState
+                error={pedidos.error}
+                description={describe(pedidos.error, "Não foi possível carregar os pedidos.")}
+                onRetry={() => void pedidos.refetch()}
+            />
+        );
+    }
+    return <p>{pedidos.data?.length ?? 0} pedidos</p>;
+}
+```
+
 ## `OfflineIndicator`
 
 **Quando usar:** avisar que o app está offline e confirmar quando a conexão volta. Guiado por `useOnline` — não renderiza nada online, então monte na raiz sem `if`.
@@ -12202,7 +12407,7 @@ Com `persisted === false` e `onRequestPersist`, aparece o botão "Tornar armazen
 | `persisted`        | `boolean \| null`               | —       |
 | `warnAt`           | `number` (razão em `[0, 1]`)    | `0.8`   |
 | `onRequestPersist` | `() => unknown`                 | —       |
-| `labels`           | `Partial<StorageUsageLabels>`   | PT-BR   |
+| `labels`           | `Partial<StorageUsageLabels>`   | chaves `tempest.storage.*` (pt-BR sem provider) |
 
 `null` é "o navegador não informa": com `usage` ou `quota` `null` (ou `quota` `0`) a barra dá lugar a uma frase, em vez de uma barra vazia que leria 0%. `pendingBytes` omitido esconde a linha de pendências; `persisted` `null` não mostra aviso nem botão.
 
@@ -12242,7 +12447,7 @@ Fechado, ocupa uma linha no canto ("Desempenho 82% · CPU normal · checkout 410
 | `position`    | `"bottom-right" \| "bottom-left" \| "top-right" \| "top-left" \| "inline"` | `"bottom-right"` |
 | `maxReports`  | `number`                                                                 | `5`              |
 | `defaultOpen` | `boolean`                                                                | `false`          |
-| `labels`      | `Partial<PerfHudLabels>`                                                 | PT-BR            |
+| `labels`      | `Partial<PerfHudLabels>`                                                 | chaves `tempest.perfHud.*` (pt-BR sem provider) |
 
 Fonte que o navegador não expõe (bateria e pressão no Safari/Firefox) aparece como "indisponível neste navegador", nunca como zero; fonte suportada que ainda não respondeu aparece como "…". `"inline"` tira o `position: fixed`, para uma página de debug.
 
@@ -12389,10 +12594,10 @@ export function Cards({ navigate }: { navigate: (to: string) => void }) {
 | Prop          | Tipo                                                  | Default     |
 | ------------- | ----------------------------------------------------- | ----------- |
 | `title`       | `ReactNode`                                           | —           |
-| `actions`     | `ReactNode` (slot direito do header)                  | —           |
+| `actions`     | `ReactNode` (slot direito do header, na linha do título) | —        |
 | `footer`      | `ReactNode`                                           | —           |
 | `elevation`   | `"flat" \| "default" \| "raised" \| "elevated"`       | `"default"` |
-| `interactive` | `boolean` (cursor pointer + hover ring)               | `false`     |
+| `interactive` | `boolean` (o card vira botão: `role`, Tab, Enter/Espaço) | `false`  |
 | `flush`       | `boolean` (zero padding interno — pra hospedar Table) | `false`     |
 
 !!! tip "Use `flush` para hospedar tabelas e listas"
@@ -12406,7 +12611,55 @@ export function Cards({ navigate }: { navigate: (to: string) => void }) {
     própria margem, os blocos encostavam (#710).
 
 !!! note "`interactive` torna o card inteiro um botão"
-    Com `interactive`, o card recebe `role="button"`, `tabIndex={0}` e handler de teclado (Enter/Space). Evite colocar outros elementos clicáveis dentro de um card interativo — clicks aninhados disputam o mesmo gesto e confundem a navegação por teclado.
+    Com `interactive`, o card recebe `role="button"`, `tabIndex={0}` e responde ao
+    teclado como um `<button>` nativo: `Enter` aciona no keydown e `Espaço` no keyup
+    (sem rolar a página). O acionamento chama `element.click()`, então o seu
+    `onClick` recebe o mesmo evento de um clique. `role` ou `tabIndex` passados por
+    você prevalecem; tecla vinda de um controle dentro do card não aciona o card; e
+    um `onKeyDown`/`onKeyUp` seu que chama `preventDefault()` cancela o
+    acionamento. Até a 0.101.0 a doc prometia isso e o componente só aplicava o
+    `tabIndex`: o card era focável por Tab, mas não era anunciado como botão nem
+    respondia a Enter/Espaço (#772). Não coloque outros clicáveis dentro de um card
+    interativo — um botão não pode conter botões.
+
+### Header com ação
+
+O título ocupa a largura livre e quebra o próprio texto; as `actions` ficam na
+primeira linha, alinhadas à direita, com o tamanho delas. Só um conjunto de ações
+largo demais para deixar ao título o piso de `8rem` desce para baixo dele — ainda
+alinhado à direita, quebrando entre si —, em vez de empurrar a página para o lado.
+
+```tsx
+import { Button, Card } from "tempest-react-sdk";
+
+export function SecoesDoAnimal() {
+    return (
+        <>
+            <Card title="Ocorrências clínicas (1)" actions={<Button size="sm">Adicionar</Button>}>
+                Nenhuma ocorrência aberta.
+            </Card>
+            <Card
+                title="Pesagens e escore de condição corporal (12)"
+                actions={<Button size="sm">Adicionar</Button>}
+            >
+                Última pesagem: 42 kg.
+            </Card>
+        </>
+    );
+}
+```
+
+Medido na gallery (`examples/gallery`, seção `data-display`) com Playwright no
+Chromium, card de 308 px em viewport de 390 px: antes, o título de uma linha
+"Ocorrências clínicas (1)" (203 px) já mandava o botão "Adicionar" (86 px) para a
+linha de baixo, encostado à **esquerda**. O header também perdia 40 px: o padding do
+`.card` somava ao do header, e o divisor parava antes das bordas. Agora o padding
+fica só no header, no corpo e no rodapé.
+
+!!! tip "Ajuste o piso do título com `--tempest-card-title-min`"
+    O piso de `8rem` é o que decide quando as ações descem. Um app com ações mais
+    largas e títulos curtos pode baixá-lo; um com títulos que não podem ficar
+    estreitos, subi-lo: `<Card style={{ "--tempest-card-title-min": "12rem" }} …>`.
 
 ## `Kbd`
 
@@ -12507,7 +12760,7 @@ export function Participantes() {
 Pontos-chave de acessibilidade:
 
 - `Avatar.alt` descreve o usuário (nome), não a mídia; as iniciais vêm de `name`.
-- `Card` com `interactive` aplica `role="button"` + teclado (Enter/Space) — não aninhe outros clicáveis.
+- `Card` com `interactive` aplica `role="button"`, tab stop e teclado (Enter/Espaço) — não aninhe outros clicáveis.
 - `Kbd`: repita um por tecla em combinações.
 
 Relacionados: [actions](./actions.md) (`Button` dentro de `Card.actions`) · [data](./data.md) (`Card flush` hospedando `Table`) · [layout](./layout.md) (organizar cards em grid/stack).
@@ -12726,6 +12979,7 @@ export function Filtros() {
 - **`withAllOption(options, label = "Todos")`** — a entrada `"all"` ("não filtra"). Ela precisa ser uma opção de verdade, não o `placeholder`: placeholder lê como "nada escolhido", e ninguém sabe se a coluna está filtrada. Compare com `ALL_OPTION_VALUE`, não com a string.
 - **`withEmptyOption(options, label = "— Não definido —")`** — a entrada `""` de um campo anulável.
 - Nenhuma das duas muta a lista recebida.
+- **`useOptionLabels()`** — os dois rótulos (`{ all, empty }`) no idioma do `I18nProvider`: inglês com `en`/`en-*`, as chaves `tempest.select.all`/`tempest.select.empty` do catálogo, pt-BR sem provider. As funções rodam fora do React e não enxergam o provider, então é a tela que passa o rótulo: `withAllOption(options, useOptionLabels().all)`. Exemplo completo em [i18n](../i18n.md#fora-de-componente-select-e-schemas-de-auth).
 
 !!! danger "Sem entrada vazia, salvar o formulário grava um valor que ninguém escolheu"
     Medido no jsdom (que implementa o algoritmo de seleção do HTML): um `<select>` controlado com `value=""` e sem opção vazia devolve **a primeira opção** (`select.value === "a"`). Abrir um formulário de edição e salvar grava esse valor. Campo anulável usa `withEmptyOption` — ou, quando o vazio é só "não escolhido", `placeholder` com [`clearable`](#select-placeholder).
@@ -12831,6 +13085,11 @@ export function Ordenacao() {
 
 Select com busca + filtro. Keyboard nav (↑↓ Enter Esc).
 
+A busca padrão ignora maiúsculas **e acentos**: "sao" acha "São Paulo", "joao" acha
+"João" e "Pará" acha "Para de Minas" — a mesma regra do `Command`, do `DataTable` e do
+`useClientFilter`. Passe `filter` só quando o critério for outro (casar por `value`,
+por prefixo, por sinônimo).
+
 ```tsx
 import { useState } from "react";
 import { Combobox } from "tempest-react-sdk";
@@ -12850,9 +13109,6 @@ export function Cidade() {
             options={CIDADES}
             value={city}
             onChange={setCity}
-            filter={(option, query) =>
-                String(option.label).toLowerCase().includes(query.toLowerCase())
-            }
         />
     );
 }
@@ -12874,7 +13130,7 @@ export function Cidade() {
 
 **Quando usar:** várias opções entre muitas, com busca e chips removíveis. Para uma única opção use `Combobox`; para poucas opções booleanas use `Checkbox`.
 
-Multi-select filtrável com chips removíveis. Keyboard nav (↑↓ navega, Enter alterna, Esc fecha, Backspace com query vazia remove o último chip).
+Multi-select filtrável com chips removíveis. Keyboard nav (↑↓ navega, Enter alterna, Esc fecha, Backspace com query vazia remove o último chip). A busca padrão ignora maiúsculas e acentos, como a do `Combobox`: "sao" acha "São Paulo".
 
 ```tsx
 import { MultiSelect, type MultiSelectOption } from "tempest-react-sdk";
@@ -12902,7 +13158,7 @@ function Example() {
 | `error`        | `string`                                         | —                             |
 | `disabled`     | `boolean`                                         | `false`                       |
 | `maxItems`     | `number`                                          | —                             |
-| `filter`       | `(option, query) => boolean`                     | —                             |
+| `filter`       | `(option, query) => boolean`                     | busca sem caixa e sem acento  |
 | `emptyMessage` | `string`                                          | `"Nenhuma opção encontrada"`  |
 | `portal`       | `boolean` (lista em `document.body`)             | `true`                        |
 | `className`    | `string`                                         | —                             |
@@ -13085,6 +13341,7 @@ function Example() {
 | `minDate`        | `Date`                            | —                           |
 | `maxDate`        | `Date`                            | —                           |
 | `weekStartsOn`   | `0 \| 1`                          | `0`                         |
+| `locale`         | `string` (BCP 47)                 | o do `I18nProvider`, ou `"pt-BR"` |
 | `className`      | `string`                          | —                           |
 
 `DateRange` é `{ start: Date | null; end: Date | null }`.
@@ -13251,8 +13508,16 @@ Para um campo pronto com label, lista de arquivos e estilo de formulário, use
 `FileUpload`.
 
 Área drag-and-drop com input de arquivo escondido — clicável e focável por
-teclado. Filtra por `maxSize` antes de chamar `onDrop`; rejeitados vão em
-`onReject`.
+teclado. Filtra por `accept` e por `maxSize` antes de chamar `onDrop`; rejeitados vão em
+`onReject`, com o motivo de cada um.
+
+!!! info "`accept` vale para o drop e para o seletor"
+    O atributo `accept` do `<input>` é só uma dica para o seletor: o arrasto não
+    passa por ele, e a opção "Todos os arquivos" do seletor também não. Por isso o
+    `Dropzone` confere cada arquivo contra `accept` — com a mesma regra do
+    `FileUpload` (`.ext` pelo nome, `tipo/*` pelo prefixo do MIME, o resto pelo MIME
+    exato) — e um PDF solto numa área `accept="image/*"` vai para `onReject` com
+    motivo `"type"`, nunca para `onDrop`. O tipo é conferido antes do tamanho.
 
 ```tsx
 import { useState } from "react";
@@ -13267,7 +13532,11 @@ function Uploader() {
         multiple
         maxSize={5 * 1024 * 1024}
         onDrop={(accepted) => setFiles(accepted)}
-        onReject={(rejected) => alert(`${rejected.length} arquivo(s) acima de 5 MB`)}
+        onReject={(_rejected, reasons) => {
+          const wrongType = reasons.filter((r) => r.reason === "type").length;
+          const tooLarge = reasons.filter((r) => r.reason === "size").length;
+          alert(`${wrongType} fora do tipo, ${tooLarge} acima de 5 MB`);
+        }}
       >
         Arraste imagens aqui ou clique para selecionar
       </Dropzone>
@@ -13284,14 +13553,16 @@ function Uploader() {
 | Prop        | Tipo                       | Default |
 | ----------- | -------------------------- | ------- |
 | `onDrop`    | `(files: File[]) => void`  | —       |
-| `accept`    | `string`                   | —       |
+| `accept`    | `string` (conferido em todo arquivo) | —       |
 | `multiple`  | `boolean`                  | `true`  |
 | `capture`   | `boolean \| "user" \| "environment"` | — ([abre a câmera](#abrir-a-camera-do-celular-capture)) |
 | `maxSize`   | `number` (bytes)           | —       |
-| `onReject`  | `(files: File[]) => void`  | —       |
+| `onReject`  | `(files: File[], rejections: DropzoneRejection[]) => void` | —       |
 | `disabled`  | `boolean`                  | `false` |
 | `children`  | `ReactNode`                | prompt padrão |
 | `className` | `string`                   | —       |
+
+`DropzoneRejection` é `{ file: File; reason: "type" | "size" }`.
 
 **A11y**: `role="button"` + `tabIndex` (Enter/Espaço abrem o seletor); `aria-disabled` quando `disabled`.
 
@@ -13596,11 +13867,13 @@ export function AssinaturaDaEntrega({ entregaId }: { entregaId: string }) {
 | `penColor`      | `string`                    | cor computada | Cor do traço. O default segue `--tempest-text`.               |
 | `penWidth`      | `number`                    | `2`           | Espessura do traço.                                           |
 | `disabled`      | `boolean`                   | `false`       | Bloqueia o desenho e esmaece a superfície.                    |
-| `label`         | `string`                    | `"Signature"` | Nome acessível do canvas.                                     |
+| `label`         | `string`                    | `"Assinatura"` | Nome acessível do canvas (`tempest.signaturePad.label`).     |
 | `onBegin`       | `() => void`                | —             | Chamado no início de cada traço.                              |
 | `onEnd`         | `(dataUrl: string) => void` | —             | Chamado ao fim de cada traço, com a imagem atual.             |
 | `onEmptyChange` | `(isEmpty: boolean) => void`| —             | Chamado quando a vacuidade muda — ligue no botão de submit.    |
 | `showActions`   | `boolean`                   | `true`        | Renderiza os botões Desfazer/Limpar.                          |
+| `clearLabel`    | `string`                    | `"Limpar"`    | Botão limpar (`tempest.signaturePad.clear`).                  |
+| `undoLabel`     | `string`                    | `"Desfazer"`  | Botão desfazer (`tempest.signaturePad.undo`).                 |
 
 **Handle imperativo** (`ref`): `clear()`, `undo()`, `isEmpty()`, `toDataURL(type?, quality?)`, `toBlob(type?, quality?)`.
 
@@ -15085,7 +15358,22 @@ nome do landmark vem de `tempest.bottomNavigation.label` no catálogo do
 
 **Quando usar:** alternar entre painéis de conteúdo **dentro de uma mesma tela** (visão geral / detalhes / logs). Não use para navegar entre rotas.
 
-Tabs controlled/uncontrolled. Fade-edge mask em overflow horizontal. Variantes visuais via `variant` (`"underline"` default ou `"pill"`).
+Tabs controlled/uncontrolled. Variantes visuais via `variant` (`"underline"` default ou `"pill"`).
+
+Quando as abas não cabem (cinco abas em PT-BR num celular de 390 px), a lista rola
+por dentro e:
+
+- a aba ativa entra na área visível **na montagem** (deep link como `?tab=medicines`) e
+  **sempre que o id ativo muda**, inclusive por um `activeId` vindo de outra parte da
+  UI — só na horizontal: a página não rola;
+- um fade marca o lado que tem mais abas, e só ele. Lista que cabe não tem fade;
+- dentro de um pai flex ou grid, o `Tabs` encolhe até a largura do pai (`min-width: 0`)
+  em vez de esticar até a largura das abas e ser cortado por um ancestral.
+
+!!! tip "Teste em 390 px"
+    Na gallery (seção `navigation`, exemplo "Tabs com transbordo") a lista de cinco
+    abas passa 214 px da largura em 390 px: monta rolada até "Medicamentos" e volta
+    para "Animais" quando o botão troca o `activeId`.
 
 ```tsx
 import { useState } from "react";
@@ -15112,9 +15400,59 @@ export function Abas() {
 | -------------- | ----------------------- | ------- |
 | `items`        | `TabItem[]`             | —       |
 | `activeId`     | `string` (controlado)   | —       |
-| `defaultId`    | `string` (não-controlado) | —     |
-| `defaultValue` | `string` (uncontrolled) | —       |
-| `onChange`     | `(key: string) => void` | —       |
+| `defaultId`    | `string` (não-controlado) | primeiro item habilitado |
+| `onChange`     | `(id: string) => void`  | —       |
+| `variant`      | `"underline" \| "pill"` | `"underline"` |
+| `activation`   | `"automatic" \| "manual"` | `"automatic"` |
+| `className`    | `string`                | —       |
+
+### Teclado
+
+O `Tabs` segue o [padrão de abas do WAI-ARIA](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/):
+a lista inteira é **uma parada** na ordem do `Tab` (`tabIndex` móvel: `0` numa aba,
+`-1` nas outras), e dentro dela:
+
+| Tecla      | O que faz |
+| ---------- | --------- |
+| `→` / `←`  | próxima / anterior aba habilitada, pulando as desabilitadas e dando a volta nas pontas |
+| `Home`     | primeira aba habilitada |
+| `End`      | última aba habilitada |
+| `Enter` / `Espaço` | ativa a aba focada (só faz diferença em `activation="manual"`) |
+
+Ao sair da lista, a parada volta para a aba ativa: `Shift+Tab` de volta cai nela,
+não na última que teve foco. Tecla com `Alt`/`Ctrl`/`Meta`/`Shift` fica com o
+browser (`Alt+←` continua sendo "voltar").
+
+Com `activation="automatic"` (o default) a aba que recebe o foco é ativada na hora,
+então cada tecla chama `onChange`. É o que o WAI-ARIA recomenda quando o painel
+aparece sem espera — e aqui o `content` de cada aba já é um nó renderizado.
+
+!!! tip "Aba presa na URL? Use `activation=\"manual\"`"
+    Quando `onChange` escreve na URL (`?aba=consultas`) ou dispara um fetch, a
+    ativação automática faz **uma navegação por tecla**: atravessar cinco abas com
+    `→` empilha quatro entradas no histórico. Com `"manual"`, as setas só movem o
+    foco, e `Enter`/`Espaço` ativa.
+
+    ```tsx
+    import { Tabs, useUrlState } from "tempest-react-sdk";
+
+    export function AbasDoPaciente() {
+        const { state, set } = useUrlState({ aba: "visao-geral" });
+
+        return (
+            <Tabs
+                activation="manual"
+                activeId={state.aba}
+                onChange={(aba) => set({ aba })}
+                items={[
+                    { id: "visao-geral", label: "Visão geral", content: <p>Visão geral</p> },
+                    { id: "consultas", label: "Consultas", content: <p>Consultas</p> },
+                    { id: "exames", label: "Exames", content: <p>Exames</p> },
+                ]}
+            />
+        );
+    }
+    ```
 
 ## `Stepper`
 
@@ -15282,7 +15620,7 @@ export function Visao() {
 
 - Navbar: use `<nav>` (já incluso); marque ativos com `aria-current="page"`.
 - Sidebar/BottomNavigation: keyboard accessible — Tab cycle entre items.
-- Tabs: setas ←→ trocam tab quando focada.
+- Tabs: `role="tablist"`/`tab`/`tabpanel` com `aria-selected` e `aria-controls`; a lista é uma parada só na ordem do Tab (`tabIndex` móvel); ←→ pulam as desabilitadas com volta circular, `Home`/`End` vão às pontas ([Teclado](#teclado)).
 - Breadcrumbs: separador (`/`) é decorativo (aria-hidden).
 
 !!! warning "Marque o item ativo com `aria-current`"
@@ -15523,6 +15861,11 @@ function DeleteButton({ id }: { id: string }) {
 
 !!! info "Construído sobre os componentes existentes"
     `open` renderiza um `Modal` e `confirm` renderiza um `ConfirmDialog` — você herda focus trap, scroll lock, Esc e backdrop sem configurar nada. O `onConfirm` pode ser `async`: o dialog mostra `loading` até a promise resolver e fecha sozinho ao terminar.
+
+!!! tip "Aviso de um botão só com `confirm`"
+    `confirm({ message, confirmLabel: "Entendi", hideCancel: true })` empilha o
+    `ConfirmDialog` informativo: um botão só, com o foco inicial, que fecha o aviso.
+    `Esc` e backdrop continuam chamando `onCancel`.
 
 !!! warning "Precisa do `<ModalsProvider>` acima"
     `useModals()` lança um erro se chamado fora de um `<ModalsProvider>`. Monte o provider uma única vez perto da raiz do app.
@@ -20020,8 +20363,11 @@ Três estados decidem se isso parece certo, e dois deles são fáceis de perder:
 
 ### Mensagens na língua do app: `messages`
 
-O `error.message` vem em **inglês** por padrão. Para mostrar o erro em outra língua sem
-embrulhar o hook, passe `messages` — um texto por `kind`, o mesmo contrato do
+O `error.message` vem em **inglês** sem `I18nProvider`; com um provider ele segue o
+idioma ativo, e o catálogo troca pela chave `tempest.screen.<kind>` (`tempest.camera.*`
+no `useCameraStream`, `tempest.speechRecognition.*` no `useSpeechRecognition`) — veja
+[Mensagens de erro dos hooks](./i18n.md#mensagens-de-erro-dos-hooks). Para mostrar o
+erro em outra língua sem embrulhar o hook, passe `messages` — um texto por `kind`, o mesmo contrato do
 `useMicrophone` e do `useCameraStream`:
 
 ```tsx
@@ -20214,6 +20560,8 @@ export function ChatComDitado({ messages, onSend }: ChatProps) {
   sobrepõe, `formats` resolvidos pela interseção com o motor.
 - `useCameraStream` — a câmera crua, na raiz: abre, classifica o erro e libera no unmount,
   sem exigir o `onnxruntime-web`.
+- `computeImageLuminance`, `isLuminanceAcceptable`, `LowLuminanceError` e `useLiveLuminance`
+  — o brilho do frame, também na raiz e também sem o `onnxruntime-web`.
 - `useTorch` — a lanterna é constraint de track viva, não dispositivo; `supported` só vale
   depois do stream.
 - `useVideoRecorder` — mesmo motor do áudio: relógio que desconta pausa, `stop()` com todos
@@ -20228,8 +20576,8 @@ export function ChatComDitado({ messages, onSend }: ChatProps) {
 
 - [Áudio](./audio.md) — microfone, gravação de voz, WAV, saída de som
 - [Componentes utilitários](./components/utility.md) — o `QRCode`, que codifica
-- [Vision (ONNX)](./vision.md#usecamerastream-abrir-a-camera) — o `useCameraStream`, exportado
-  na raiz por este módulo e documentado junto da luminância
+- [Vision (ONNX)](./vision.md#usecamerastream-abrir-a-camera) — o `useCameraStream` e a luminância,
+  exportados na raiz por este módulo e documentados lá
 
 ---
 
@@ -20485,6 +20833,9 @@ export function LiveFeed({ socket }: { socket: WebSocket }) {
 !!! note "Aceita qualquer valor"
     `throwError` recebe `unknown` e normaliza para `Error`: se você passar algo que não é `Error` (uma string, um objeto), ele embrulha em `new Error(String(value))` antes de propagar.
 
+!!! check "Abort não derruba a tela"
+    Um `AbortError`, um `SessionSupersededError` ou um `ResumableUploadSupersededError` passado ao `throwError` é **descartado**, não propagado (#895): a request que a pessoa cancelou, ou que era de uma sessão que já acabou, não é um crash, e subir com ela trocaria a tela pelo fallback do boundary. A regra é a do [`isAbortLikeError`](./http.md#abort-nao-e-erro-isabortlikeerror).
+
 ## Como o AppProviders monta o boundary
 
 `AppProviders` já posiciona o `ErrorBoundary` como **a camada mais externa** (acima de Query, Theme e i18n), de modo que um erro de qualquer provider ou da própria UI cai no fallback. Ele é opt-in: o boundary só monta se você passar `errorBoundary` com um `fallback`.
@@ -20515,7 +20866,7 @@ A ordem interna é `ErrorBoundary → QueryProvider → ThemeProvider → I18nPr
 - `ErrorBoundary` captura erros de **render**; `fallback` é nó estático ou render-prop `({ error, reset })`.
 - `onError(error, info)` encaminha para telemetria; `info.componentStack` localiza a falha.
 - `resetKeys` reseta o boundary quando qualquer valor (por `Object.is`) muda — ótimo com `location.pathname`.
-- `useErrorHandler()` cobre erros **assíncronos** re-lançando no render; aceita `unknown` e normaliza para `Error`.
+- `useErrorHandler()` cobre erros **assíncronos** re-lançando no render; aceita `unknown` e normaliza para `Error`; descarta abort (`isAbortLikeError`).
 - `AppProviders` monta o boundary como camada mais externa quando você passa `errorBoundary={{ fallback }}`.
 - Combine um boundary global com boundaries locais ao redor de widgets opcionais.
 
@@ -21076,7 +21427,7 @@ function CPFField() {
 - `validateCPF` / `validateCNPJ` rodam o **algoritmo de dígito verificador** completo e rejeitam sequências repetidas — são funções puras reaproveitáveis no client e no servidor.
 - Os inputs mascarados são **controlados** e chamam `onChange(string)` (não um evento); `MoneyInput` trabalha em **centavos inteiros**.
 - `unmask` tira a máscara antes de enviar pro backend.
-- `useViaCEP` resolve `null` em qualquer falha (formato inválido ou CEP inexistente) — sempre cheque o retorno; dispare no `onBlur`.
+- `useViaCEP` resolve `null` em qualquer falha (formato inválido ou CEP inexistente) — sempre cheque o retorno; dispare no `onBlur`. O `error` segue o `I18nProvider` (chaves `tempest.viaCep.*`, pt-BR sem provider) e `useViaCEP({ messages })` troca a frase por código — veja [Mensagens de erro dos hooks](./i18n.md#mensagens-de-erro-dos-hooks).
 - Plugue os validadores no zod via `.refine()` e ligue os inputs com `<Controller>` ou `<FormField>`.
 
 ## Veja também
@@ -24617,7 +24968,7 @@ export async function enviarAvatar(arquivo: File): Promise<string | null> {
 }
 ```
 
-Trate o `SessionSupersededError` como um abort: descarte o resultado e não mostre nada. Upload que saiu **sem** token não diz nada sobre conta nenhuma e continua resolvendo; um refresh do token durante o upload não muda a sessão e também resolve.
+O `SessionSupersededError` é um abort, não uma falha: `isAbortLikeError` o reconhece, `describeApiError` devolve `""` para ele e os componentes do SDK não mostram nada — veja [Abort não é erro](#abort-nao-e-erro-isabortlikeerror). Upload que saiu **sem** token não diz nada sobre conta nenhuma e continua resolvendo; um refresh do token durante o upload não muda a sessão e também resolve.
 
 Medido em `src/http/upload-with-progress.session.test.ts` (`npx vitest run src/http/upload-with-progress.session.test.ts`): na `main` b3b9337, 10 dos 16 casos falhavam — nos dois transportes (XHR e `redirect: "error"`), a resposta de A depois da troca resolvia com `{ url: "/files/of-A" }` ou rejeitava com o envelope de A.
 
@@ -24957,11 +25308,58 @@ try {
 
 A ordem do funil:
 
+0. **Abort** — `AbortError`, `SessionSupersededError`, `ResumableUploadSupersededError` → `""`, ou seja, **não mostre nada**. Veja [Abort não é erro](#abort-nao-e-erro-isabortlikeerror).
 1. **`codes[error.code]`** — a frase que **você** escreveu pra aquele caso do backend. Ganha de todo o resto: nada que o funil deduz bate uma frase escrita por quem conhecia o contrato e a tela.
 2. **Requisição que não chegou** — `status === 0`, ou um erro qualquer com o browser se declarando offline → frase de offline.
 3. **Erro que nomeia campos** — `error.fields` preenchido → frase de validação, **não** o `detail`. É o 422 do FastAPI, cujo `detail` é técnico. A exceção é a rejeição que nomeia **um único** campo cuja mensagem é o próprio `detail`: ali o `detail` é devolvido, porque é a mesma string que `fields` carrega. As mensagens por campo continuam em `fields` nos dois casos.
 4. **`detail` do backend** — o texto mais específico disponível, e já escrito para uma pessoa.
 5. **`fallback`**, com `(HTTP <status>)` anexado quando há status — o print no chamado de suporte carrega o único dado que o dev precisa.
+
+### Abort não é erro — `isAbortLikeError`
+
+Três erros do SDK não são falha de nada que a pessoa fez: o `AbortError` (o app cancelou a request — `AbortController`, query cancelada), o `SessionSupersededError` (a sessão que começou a operação acabou antes de ela terminar — `auth.api`, [`withSession`](./auth.md#amarrar-uma-promise-a-sessao-withsession), `uploadWithProgress`) e o `ResumableUploadSupersededError` (a conta trocou no meio de um [upload resumível](./resumable-upload.md)). Nos três, ou a pessoa pediu a parada, ou ela não é mais a pessoa para quem a operação era. Não há o que mostrar.
+
+Até o #895 o funil não sabia disso: os três caíam no `fallback` — e, com o navegador offline, na frase de offline. Medido com `npx vitest run src/http/abort-like-error.test.tsx` na `main` anterior: `describeApiError(erro, "Falhou")` devolvia `"Falhou"` para os três (e para o `AbortSignal.abort().reason`), e cada app precisava lembrar do filtro. Agora o funil devolve `""` para eles, antes de qualquer outro passo:
+
+```ts
+import { SessionSupersededError, describeApiError, isAbortLikeError } from "tempest-react-sdk";
+
+describeApiError(new SessionSupersededError(), "Falhou"); // ""
+describeApiError(new DOMException("Aborted", "AbortError"), "Falhou"); // ""
+describeApiError(new DOMException("t", "TimeoutError"), "Falhou"); // "Falhou"
+isAbortLikeError(new SessionSupersededError()); // true
+```
+
+O retorno continua `string`, então nenhum chamador deixa de compilar — e `""` já é "não mostre nada" nos destinos de sempre:
+
+| Destino | Com um abort |
+| --- | --- |
+| `toast.error(describe(error, …))` do `useToast()` | toast sem título, texto nem ícone não aparece |
+| `{mensagem && <Alert description={mensagem} />}` | `""` é falso, nada renderiza |
+| `<ErrorState error={query.error} description={describe(query.error, …)} />` | com `error`, o `ErrorState` não renderiza nada |
+| `AuthForm` | sem `Alert`; o `onError` ainda recebe o erro |
+| `DataTable` com `onCellChange` | a célula volta ao valor anterior, sem mensagem |
+| `useErrorHandler()` | o abort não sobe para o `ErrorBoundary` |
+
+Quando a decisão precisa vir **antes** do funil — pular um `setState`, não registrar no Sentry —, use `isAbortLikeError(error)`:
+
+```ts
+import { createApiClient, describeApiError, isAbortLikeError } from "tempest-react-sdk";
+
+const api = createApiClient({ baseURL: "https://api.exemplo.com" });
+
+export async function salvar(pedido: { id: string }, avisar: (frase: string) => void): Promise<void> {
+  try {
+    await api.post("/pedidos", { body: pedido });
+  } catch (error) {
+    if (isAbortLikeError(error)) return;
+    avisar(describeApiError(error, "Não foi possível salvar o pedido"));
+  }
+}
+```
+
+!!! note "`TimeoutError` não é abort"
+    Uma request abandonada por `AbortSignal.timeout()` **falhou**, e a pessoa precisa saber. O `timeout` do próprio cliente já rejeita com `TempestApiError` de `status: 0`, que vira a frase de offline. O reconhecimento é pelo `name` do erro, não por `instanceof`: uma segunda cópia do SDK no bundle (ESM ao lado de CJS) e um `DOMException` de outro realm também são reconhecidos.
 
 ### `codes` — o `switch` que todo app reescrevia
 
@@ -25039,7 +25437,7 @@ const { mutate } = useMutation({
     `useDescribeApiError` chama a função pura. Existir nos dois formatos é sobre **onde** o código roda: contexto React não é alcançável de um interceptor, e passar tradução na mão em todo componente é o que o hook evita.
 
 !!! check "Funciona sem `I18nProvider`, e sem a chave no catálogo"
-    i18n é opt-in no SDK. Sem provider, ou com um catálogo que nunca definiu `tempest.error.offline`, a frase cai no default em pt-BR — em vez de estourar ou de imprimir a chave crua na cara do usuário (que é o que `t` devolve quando não encontra).
+    i18n é opt-in no SDK. Sem provider, ou com um catálogo que nunca definiu `tempest.error.offline`, a frase cai na tabela embutida — inglês para `en`/`en-*`, pt-BR para qualquer outro locale e sem provider — em vez de estourar ou de imprimir a chave crua na cara do usuário (que é o que `t` devolve quando não encontra). O `detail` dos erros que o próprio SDK lança (limite do pre-signed, upload expirado, redirect recusado) também é relido no idioma ativo — veja [Mensagens de erro dos hooks](./i18n.md#mensagens-de-erro-dos-hooks).
 
 !!! note "As constantes que acompanham"
     `DEFAULT_API_ERROR_STRINGS` traz as frases pt-BR usadas quando nada mais responde
@@ -25067,6 +25465,7 @@ const { mutate } = useMutation({
 - Id dinâmico no path sempre passa por `encodeIdSegment(id)`: um `../` ou `?` no id não leva a requisição autenticada para outro endpoint.
 - `csrf: true` ecoa o cookie `csrf_token` em `X-CSRF-Token` em toda escrita, nunca em leitura, nunca para outra origem, inclusive em `skipAuth` — o par que a sessão em cookie (`withCredentials`) exige. Os defaults são os do `CSRFMiddleware` do `tempest-fastapi-sdk`.
 - `describeApiError(error, fallback)` (puro) e `useDescribeApiError()` (com i18n) transformam o erro tipado na frase da tela, tratando `status === 0` como offline em vez de "erro 0" e o erro com **vários** campos como frase de validação em vez do `detail`. A rejeição de **um** campo cuja mensagem é o próprio `detail` mostra o `detail` — é a frase que o servidor escreveu para aquele campo. `useDetail: false` recusa.
+- Abort não é erro: `AbortError`, `SessionSupersededError` e `ResumableUploadSupersededError` saem do funil como `""`, e `isAbortLikeError(error)` decide antes dele. `useToast()`, `ErrorState` com `error`, `AuthForm`, `DataTable` e `useErrorHandler` não mostram nada para eles.
 - `error.fields` indexa as mensagens por campo — da lista do 422 do FastAPI ou das chaves `detail.field` / `field` / `details.field` que um backend `tempest-fastapi-sdk` manda. É o que vai direto pro `setError` do formulário.
 
 ## Veja também
@@ -25292,13 +25691,380 @@ As chaves, com o padrão em pt-BR / en:
 | `tempest.share.copied`               | Link copiado                                   | Link copied                          | `ShareActions`                                 |
 | `tempest.share.manual`               | Toque e segure o link para copiar.             | Press and hold the link to copy it.  | `ShareActions`                                 |
 | `tempest.share.field`                | Link para compartilhar                         | Link to share                        | `ShareActions`                                 |
+| `tempest.table.empty` | Nenhum registro encontrado. | No records found. | `Table`, `VirtualTable`, `DataTable` |
+| `tempest.table.scroll` | Tabela rolável horizontalmente | Horizontally scrollable table | `Table`, `DataTable` |
+| `tempest.dataTable.search` | Buscar na tabela | Search the table | `DataTable` |
+| `tempest.dataTable.actions` | Ações | Actions | `DataTable` |
+| `tempest.dataTable.selectAll` | Selecionar todas as linhas desta página | Select every row on this page | `DataTable` |
+| `tempest.dataTable.selectRow` | Selecionar linha {row} | Select row {row} | `DataTable` |
+| `tempest.dataTable.sortBy` | Ordenar por {column} | Sort by {column} | `DataTable` |
+| `tempest.dataTable.editCell` | Editar {column}: | Edit {column}: | `DataTable` |
+| `tempest.dataTable.editor` | {column}, linha {row} | {column}, row {row} | `DataTable` |
+| `tempest.dataTable.saved` | {column} salvo | {column} saved | `DataTable` |
+| `tempest.dataTable.saveFailed` | Não foi possível salvar {column}. | Couldn't save {column}. | `DataTable` |
+| `tempest.picker.placeholder` | Selecione | Select | `Combobox`, `MultiSelect` |
+| `tempest.picker.empty` | Nenhuma opção encontrada | No options found | `Combobox`, `MultiSelect` |
+| `tempest.picker.remove` | Remover {label} | Remove {label} | `Combobox`, `MultiSelect` |
+| `tempest.command.placeholder` | Digite um comando… | Type a command… | `Command` |
+| `tempest.command.empty` | Nenhum resultado | No results | `Command` |
+| `tempest.command.label` | Paleta de comandos | Command palette | `Command` |
+| `tempest.upload.prompt` | Arraste arquivos aqui ou clique para selecionar | Drag files here or click to select | `Dropzone`, `FileUpload` |
+| `tempest.upload.remove` | Remover {name} | Remove {name} | `Dropzone`, `FileUpload` |
+| `tempest.chipInput.placeholder` | Adicionar e pressionar Enter… | Add and press Enter… | `ChipInput` |
+| `tempest.chipInput.remove` | Remover {chip} | Remove {chip} | `ChipInput` |
+| `tempest.password.show` | Mostrar senha | Show password | `PasswordInput` |
+| `tempest.password.hide` | Esconder senha | Hide password | `PasswordInput` |
+| `tempest.password.strength0` | Muito fraca | Very weak | `PasswordInput` |
+| `tempest.password.strength1` | Fraca | Weak | `PasswordInput` |
+| `tempest.password.strength2` | Razoável | Fair | `PasswordInput` |
+| `tempest.password.strength3` | Forte | Strong | `PasswordInput` |
+| `tempest.password.strength4` | Excelente | Excellent | `PasswordInput` |
+| `tempest.stepper.decrement` | Diminuir | Decrease | `StepperInput` |
+| `tempest.stepper.increment` | Aumentar | Increase | `StepperInput` |
+| `tempest.toast.close` | Fechar notificação | Close notification | `ToastProvider` |
+| `tempest.notifications.title` | Notificações | Notifications | `NotificationCenter` |
+| `tempest.notifications.unread` | {count} não lidas | {count} unread | `NotificationCenter` |
+| `tempest.notifications.markAllRead` | Marcar todas como lidas | Mark all as read | `NotificationCenter` |
+| `tempest.notifications.empty` | Nenhuma notificação | No notifications | `NotificationCenter` |
+| `tempest.notifications.dismiss` | Descartar: {title} | Dismiss: {title} | `NotificationCenter` |
+| `tempest.offline.offline` | Você está offline. As alterações serão sincronizadas ao reconectar. | You're offline. Changes will sync when you reconnect. | `OfflineIndicator` |
+| `tempest.offline.online` | Conexão restabelecida. | Connection restored. | `OfflineIndicator` |
+| `tempest.update.message` | Uma nova versão está disponível. | A new version is available. | `UpdatePrompt` |
+| `tempest.update.action` | Atualizar | Update | `UpdatePrompt` |
+| `tempest.update.dismiss` | Dispensar | Dismiss | `UpdatePrompt` |
+| `tempest.sync.idle` | Sincronizado | Synced | `SyncStatusBadge` |
+| `tempest.sync.syncing` | Sincronizando… | Syncing… | `SyncStatusBadge` |
+| `tempest.sync.pending` | Pendente | Pending | `SyncStatusBadge` |
+| `tempest.sync.offline` | Offline | Offline | `SyncStatusBadge` |
+| `tempest.sync.error` | Erro | Error | `SyncStatusBadge` |
+| `tempest.bottomSheet.handle` | Arrastar para fechar | Drag to close | `BottomSheet` |
+| `tempest.scheduler.grid` | Grade de horários | Time grid | `Scheduler` |
+| `tempest.scheduler.agenda` | Agenda | Schedule | `Scheduler` |
+| `tempest.auth.submit` | Enviar | Submit | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.divider` | ou | or | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.error` | Não foi possível concluir agora. Tente de novo. | We couldn't finish that now. Try again. | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.email` | E-mail | Email | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.emailPlaceholder` | voce@exemplo.com | you@example.com | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.password` | Senha | Password | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.name` | Nome | Name | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.forgotHelper` | Enviaremos um link para você criar uma nova senha. | We'll send you a link to create a new password. | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.newPassword` | Nova senha | New password | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.confirmPassword` | Confirme a nova senha | Confirm the new password | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.signIn` | Entrar | Sign in | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.signUp` | Cadastre-se | Sign up | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.createAccount` | Criar conta | Create account | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.resetPassword` | Redefinir senha | Reset password | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.sendLink` | Enviar link | Send link | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.forgotPassword` | Esqueceu a senha? | Forgot your password? | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.signUpPrompt` | Não tem uma conta? | Don't have an account? | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.signInPrompt` | Já tem uma conta? | Already have an account? | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.rememberedPrompt` | Lembrou a senha? | Remembered your password? | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.hints` | Requisitos da senha | Password requirements | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.back` | Voltar | Back | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.emailRequired` | Informe seu e-mail | Enter your email | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.emailInvalid` | Informe um e-mail válido | Enter a valid email | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.passwordMin` | A senha deve ter no mínimo 8 caracteres | The password must have at least 8 characters | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.nameRequired` | Informe seu nome completo | Enter your full name | `AuthForm`, presets, `AuthPage` |
+| `tempest.auth.passwordMismatch` | As senhas não coincidem | The passwords don't match | `AuthForm`, presets, `AuthPage` |
+| `tempest.avatarGroup.more` | Mais {count} | {count} more | `AvatarGroup` |
+| `tempest.calendar.previous` | Mês anterior | Previous month | `Calendar`, `DateRangePicker` |
+| `tempest.calendar.next` | Próximo mês | Next month | `Calendar`, `DateRangePicker` |
+| `tempest.carousel.previous` | Slide anterior | Previous slide | `Carousel` |
+| `tempest.carousel.next` | Próximo slide | Next slide | `Carousel` |
+| `tempest.carousel.slides` | Slides | Slides | `Carousel` |
+| `tempest.carousel.goTo` | Ir para o slide {index} | Go to slide {index} | `Carousel` |
+| `tempest.carousel.position` | {index} de {count} | {index} of {count} | `Carousel` |
+| `tempest.imageCropper.label` | Área de recorte | Crop area | `ImageCropper` |
+| `tempest.imageCropper.zoom` | Zoom | Zoom | `ImageCropper` |
+| `tempest.imageCropper.reset` | Centralizar | Center | `ImageCropper` |
+| `tempest.imageCropper.hint` | Arraste para reposicionar. Setas movem, {zoomIn} e {zoomOut} dão zoom, {reset} centraliza. | Drag to reposition. Arrows move, {zoomIn} and {zoomOut} zoom, {reset} centers. | `ImageCropper` |
+| `tempest.install.install` | Instalar | Install | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.installApp` | Instalar app | Install app | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.how` | Como instalar | How to install | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.title` | Instale o app | Install the app | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.dismiss` | Dispensar | Dismiss | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.ios` | Toque em {share} e escolha {addToHome}. | Tap {share} and choose {addToHome}. | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.share` | Compartilhar | Share | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.addToHome` | Adicionar à Tela de Início | Add to Home Screen | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.inAppBrowser` | O navegador deste app não instala aplicativos. | This app's browser cannot install apps. | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.openInChrome` | {link} para instalar. | {link} to install. | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.openInChromeLink` | Abra no Chrome | Open in Chrome | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.openInSafari` | Toque em {menu} e escolha {safari} (ou {browser}). Se não achar, copie o link e cole no Safari. | Tap {menu} and choose {safari} (or {browser}). If it isn't there, copy the link and paste it in Safari. | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.safari` | Abrir no Safari | Open in Safari | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.browser` | Abrir no navegador | Open in browser | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.manual` | Abra o menu do navegador ({menu}) e escolha {installApp}. | Open the browser menu ({menu}) and choose {installApp}. | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.manualChrome` | Se não houver essa opção, {link}. | If that option is missing, {link}. | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.manualChromeLink` | abra no Chrome | open in Chrome | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.copy` | Copiar link | Copy link | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.copied` | Link copiado | Link copied | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.copyManual` | Toque e segure o link para copiar. | Press and hold the link to copy it. | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.install.copyField` | Link da página | Page link | `InstallButton`, `InstallBanner`, `InstallCopyLink` |
+| `tempest.kanban.empty` | Nenhum card | No cards | `Kanban` |
+| `tempest.kanban.card` | Card do quadro — Espaço pega, setas movem, Espaço solta | Board card — Space picks up, arrows move, Space drops | `Kanban` |
+| `tempest.kanban.label` | Quadro | Board | `Kanban` |
+| `tempest.lightbox.previous` | Imagem anterior | Previous image | `Lightbox` |
+| `tempest.lightbox.next` | Próxima imagem | Next image | `Lightbox` |
+| `tempest.navigationRail.label` | Navegação lateral | Side navigation | `NavigationRail` |
+| `tempest.perfHud.title` | Desempenho | Performance | `PerfHud` |
+| `tempest.perfHud.battery` | Bateria | Battery | `PerfHud` |
+| `tempest.perfHud.charging` | carregando | charging | `PerfHud` |
+| `tempest.perfHud.discharging` | na bateria | on battery | `PerfHud` |
+| `tempest.perfHud.drain` | {rate} %/h | {rate} %/h | `PerfHud` |
+| `tempest.perfHud.drainPending` | medindo consumo… | measuring drain… | `PerfHud` |
+| `tempest.perfHud.cpu` | CPU | CPU | `PerfHud` |
+| `tempest.perfHud.nominal` | normal | nominal | `PerfHud` |
+| `tempest.perfHud.fair` | moderada | fair | `PerfHud` |
+| `tempest.perfHud.serious` | alta | serious | `PerfHud` |
+| `tempest.perfHud.critical` | crítica | critical | `PerfHud` |
+| `tempest.perfHud.lastInput` | Último toque | Last input | `PerfHud` |
+| `tempest.perfHud.inputDelay` | espera | delay | `PerfHud` |
+| `tempest.perfHud.processing` | handler | handler | `PerfHud` |
+| `tempest.perfHud.presentation` | pintura | paint | `PerfHud` |
+| `tempest.perfHud.interactions` | Interações | Interactions | `PerfHud` |
+| `tempest.perfHud.longFrames` | {duration} travado em {count} frame(s) longo(s) | {duration} blocked in {count} long frame(s) | `PerfHud` |
+| `tempest.perfHud.failed` | falhou | failed | `PerfHud` |
+| `tempest.perfHud.unavailable` | indisponível neste navegador | unavailable in this browser | `PerfHud` |
+| `tempest.perfHud.empty` | Nenhuma interação medida ainda. | No interaction measured yet. | `PerfHud` |
+| `tempest.pinInput.digit` | Dígito {index} | Digit {index} | `PinInput` |
+| `tempest.postInstall.title` | App instalado | App installed | `PostInstallPrompt` |
+| `tempest.postInstall.description` | Ele já está na tela inicial (ou na lista de apps) do seu dispositivo. Abra por lá para usar em tela cheia. | It is already on your device's home screen (or app list). Open it from there to use it full screen. | `PostInstallPrompt` |
+| `tempest.postInstall.close` | Fechar esta aba | Close this tab | `PostInstallPrompt` |
+| `tempest.postInstall.continue` | Continuar no navegador | Keep using the browser | `PostInstallPrompt` |
+| `tempest.postInstall.closeBlocked` | Este navegador não deixa a página fechar a própria aba: feche-a você e abra o app pelo ícone. | This browser does not let the page close its own tab: close it yourself and open the app from its icon. | `PostInstallPrompt` |
+| `tempest.rangeSlider.min` | Mínimo | Minimum | `RangeSlider` |
+| `tempest.rangeSlider.max` | Máximo | Maximum | `RangeSlider` |
+| `tempest.rangeSlider.namedMin` | {name} (mínimo) | {name} (minimum) | `RangeSlider` |
+| `tempest.rangeSlider.namedMax` | {name} (máximo) | {name} (maximum) | `RangeSlider` |
+| `tempest.rating.label` | Avaliação | Rating | `RatingStars` |
+| `tempest.rating.star_one` | {count} estrela | {count} star | `RatingStars` |
+| `tempest.rating.star_other` | {count} estrelas | {count} stars | `RatingStars` |
+| `tempest.refresh.label` | Atualizando | Refreshing | `RefreshIndicator` |
+| `tempest.scrollArea.label` | Área rolável | Scrollable area | `ScrollArea` |
+| `tempest.select.all` | Todos | All | `useOptionLabels` (`withAllOption`) |
+| `tempest.select.empty` | — Não definido — | — Not set — | `useOptionLabels` (`withEmptyOption`) |
+| `tempest.signaturePad.label` | Assinatura | Signature | `SignaturePad` |
+| `tempest.signaturePad.clear` | Limpar | Clear | `SignaturePad` |
+| `tempest.signaturePad.undo` | Desfazer | Undo | `SignaturePad` |
+| `tempest.sparkline.empty` | Sem dados | No data | `Sparkline` |
+| `tempest.sparkline.single` | Valor único: {value} | Single value: {value} | `Sparkline` |
+| `tempest.sparkline.summary` | {count} pontos, {direction}. Início {first}, fim {last}. Mínimo {min}, máximo {max}. | {count} points, {direction}. Start {first}, end {last}. Minimum {min}, maximum {max}. | `Sparkline` |
+| `tempest.sparkline.up` | subindo | rising | `Sparkline` |
+| `tempest.sparkline.down` | descendo | falling | `Sparkline` |
+| `tempest.sparkline.flat` | estável | flat | `Sparkline` |
+| `tempest.storage.title` | Armazenamento | Storage | `StorageUsage` |
+| `tempest.storage.used` | {usage} de {quota} usados | {usage} of {quota} used | `StorageUsage` |
+| `tempest.storage.pending` | {pending} pendentes de envio | {pending} waiting to upload | `StorageUsage` |
+| `tempest.storage.nothingPending` | Nada pendente de envio | Nothing waiting to upload | `StorageUsage` |
+| `tempest.storage.unsupported` | Este navegador não informa o uso de armazenamento. | This browser does not report storage usage. | `StorageUsage` |
+| `tempest.storage.overLimit` | Armazenamento quase cheio. Sincronize antes de registrar mais dados. | Storage is almost full. Sync before recording more data. | `StorageUsage` |
+| `tempest.storage.notPersisted` | O armazenamento não é permanente: o navegador pode apagar os dados ainda não enviados. | Storage is not persistent: the browser may delete data that was not uploaded yet. | `StorageUsage` |
+| `tempest.storage.persist` | Tornar armazenamento permanente | Make storage persistent | `StorageUsage` |
+| `tempest.timePicker.hours` | Horas | Hours | `TimePicker` |
+| `tempest.timePicker.minutes` | Minutos | Minutes | `TimePicker` |
+| `tempest.timePicker.period` | Período | Period | `TimePicker` |
+| `tempest.wizard.next` | Avançar | Next | `Wizard` |
+| `tempest.wizard.back` | Voltar | Back | `Wizard` |
+| `tempest.wizard.finish` | Concluir | Finish | `Wizard` |
+| `tempest.wizard.optional` | (opcional) | (optional) | `Wizard` |
 
-!!! note "Ainda fora do catálogo"
-    `DataTable`, `Table`, `Command`, `Chat`, `FilterBar`, as telas de auth, os
-    componentes de captura e de PWA, entre outros, ainda têm o texto padrão fixo em
-    pt-BR — passe as props de texto deles. A migração continua no #746. As mensagens
-    do [`useDescribeApiError`](./http.md) já passavam pelo catálogo
-    (`tempest.error.offline`, `tempest.error.validation`), mas sem tabela em inglês.
+### Componentes que antes falavam inglês
+
+`Calendar`, `DateRangePicker`, `Carousel`, `Lightbox`, `SignaturePad`, `Wizard` e
+`AvatarGroup` nasciam em **inglês**, com ou sem provider. Desde o #878 eles seguem a
+mesma regra do resto do SDK: pt-BR sem provider, inglês com `en`/`en-*`, prop
+explícita sempre vence. Os nomes de dia e mês do `Calendar` e do `DateRangePicker`
+saem do `Intl` no locale ativo — ou da prop `locale` nova, uma tag BCP 47 —, então
+um terceiro idioma já vem certo sem catálogo nenhum:
+
+```tsx
+import { Calendar, I18nProvider } from "tempest-react-sdk";
+
+export function Agenda() {
+    return (
+        <I18nProvider locale="es" messages={{ es: {} }}>
+            <Calendar month={new Date(2026, 0, 1)} />
+        </I18nProvider>
+    );
+}
+```
+
+O título sai "enero de 2026"; sem o provider, "janeiro de 2026".
+
+!!! warning "Quem dependia do inglês sem provider"
+    Um app sem `I18nProvider` que mostrava esses sete componentes passa a vê-los em
+    pt-BR. Para manter o inglês, monte `<I18nProvider locale="en">` ou passe as
+    props de texto (`nextLabel`, `closeLabel`, `label`…) ou `locale="en"` no
+    `Calendar`/`DateRangePicker`.
+
+### Componentes com prop `locale`
+
+`Chat`, `ChatComposer`, `AIChat`, `AIChatComposer`, `AIChatTurn`, `FilterBar`,
+`FilterPanel`, `Transfer`, `Tour`, `VideoPlayer`, `AudioPlayer`, `AudioRecorder`,
+`BarcodeScanner`, `NotificationCenter`, `CopyButton`, `CodeBlock` e `Markdown`
+trazem as próprias tabelas em pt-BR e en e escolhem pela prop `locale`. Sem a
+prop, quem decide é o `I18nProvider`: `en`/`en-*` lê inglês, qualquer outro
+locale lê pt-BR. Sem provider nenhum, fica o padrão de antes — pt-BR, e inglês no
+`CopyButton`, que sempre nasceu em inglês. O `Scheduler` recebe o locale do
+provider direto no `Intl` (`locale` dele é uma tag BCP 47).
+
+Para um terceiro idioma, todos eles leem o catálogo (o `NotificationCenter` pelas
+chaves `tempest.notificationCenter.*` da tabela acima): cada frase da tabela embutida
+é a chave `tempest.<componente>.<nome>`, com o nome igual ao da prop de texto
+(`labels`, `strings`) do componente. Toda frase tem uma destas formas:
+
+- **Frase fixa:** `tempest.tour.next`.
+- **Frase montada a partir de valor:** o texto traz `{espaços}` que o componente
+  preenche — `"tempest.tour.progress": "Paso {current} de {total}"`.
+- **Frase que conta:** um par `_one`/`_other`, os mesmos sufixos do
+  [`plural`](#plurais) — `tempest.filterBar.active_one` e `tempest.filterBar.active_other`,
+  com `{count}`.
+- **Grupo:** um ponto a mais no caminho — `tempest.filterBar.operators.eq`,
+  `tempest.chat.quoteKind.image`, `tempest.audioRecorder.microphone.permission-denied`.
+
+| Prefixo | Componente | Chaves |
+| --- | --- | --- |
+| `tempest.filterPanel` | `FilterPanel` | `title`, `clear`, `apply` |
+| `tempest.filterBar` | `FilterBar` | `add`, `apply`, `cancel`, `clear`, `field`, `operator`, `value`, `from`, `to`, `yes`, `no`, `empty`, `remove` (`{description}`), `active_one`/`active_other` (`{count}`), `and` (junção do `entre`), `operators.<operador>` (`eq`, `ne`, `contains`, `gt`, `gte`, `lt`, `lte`, `between`, `in`, `empty`, `notEmpty`) |
+| `tempest.transfer` | `Transfer` | `sourceTitle`, `targetTitle`, `search`, `toTarget`, `toSource`, `allToTarget`, `allToSource`, `empty`, `noMatches`, `selected` (`{count}`, `{total}`), `moved_one`/`moved_other` (`{count}`, `{side}`) |
+| `tempest.tour` | `Tour` | `next`, `back`, `finish`, `skip`, `close`, `progress` (`{current}`, `{total}`) |
+| `tempest.videoPlayer` | `VideoPlayer` | `play`, `pause`, `seek`, `mute`, `unmute`, `volume`, `rate`, `enterFullscreen`, `exitFullscreen` |
+| `tempest.audioPlayer` | `AudioPlayer` | `play`, `pause`, `seek` |
+| `tempest.audioRecorder` | `AudioRecorder` | `record`, `stop`, `pause`, `resume`, `retake`, `level`, `asking`, `denied`, `unsupported`, `idleHint`, `recording`, `paused`, `converting`, `microphone.<tipo>` (`unsupported`, `insecure`, `permission-denied`, `not-found`, `in-use`, `unknown`) |
+| `tempest.barcodeScanner` | `BarcodeScanner` | `viewport`, `scanning`, `paused`, `opening`, `hint`, `found` (`{value}`), `torchOn`, `torchOff`, `unsupported`, `retry`, `camera.<tipo>` (`unsupported`, `insecure`, `permission-denied`, `no-camera`, `in-use`, `unknown`) |
+| `tempest.copyButton` | `CopyButton` | `copy`, `copied` |
+| `tempest.markdown` | `Markdown` | `table` (nome da tabela rolável) |
+| `tempest.codeBlock` | `CodeBlock` | `file` (`{filename}`), `block`, `blockIn` (`{language}`) |
+| `tempest.chat` | `Chat`, `ChatBubble`, `ChatComposer` | `thread`, `today`, `yesterday`, `you`, `typingOne` (`{name}`), `typingTwo` (`{first}`, `{second}`), `typingMany` (`{count}`), `sending`, `sent`, `read`, `failed`, `retry`, `empty`, `placeholder`, `send`, `deleted`, `edited`, `replyingTo` (`{name}`), `quoteRevoked`, `quoteKind.<tipo>` (`image`, `video`, `audio`, `voice`, `file`), `reactions`, `react_one`/`react_other` (`{emoji}`, `{count}`), `deliveredAll`, `deliveredSome` (`{delivered}`, `{total}`), `readAll`, `readSome` (`{read}`, `{total}`), `messageActions`, `voiceNote`, `download` |
+| `tempest.aiChat` | `AIChat`, `AIChatTurn`, `AIChatComposer` | `thread`, `empty`, `emptyHint`, `placeholder`, `send`, `stop`, `regenerate`, `copy`, `copied`, `edit`, `save`, `cancel`, `editing`, `good`, `bad`, `reasoning`, `thinking`, `generating`, `done`, `stopped`, `you`, `assistant`, `system`, `retry`, `jumpToLatest`, `attachment`, `turnActions` |
+
+```tsx
+import { FilterPanel, I18nProvider } from "tempest-react-sdk";
+
+const messages = {
+    es: {
+        "tempest.filterPanel.title": "Filtros",
+        "tempest.filterPanel.apply": "Aplicar",
+    },
+};
+
+export function Filtros({ onApply }: { onApply: () => void }) {
+    return (
+        <I18nProvider locale="es" messages={messages}>
+            <FilterPanel onApply={onApply}>
+                <span>campos</span>
+            </FilterPanel>
+        </I18nProvider>
+    );
+}
+```
+
+O botão sai "Aplicar"; chave que falta no catálogo cai na tabela embutida (pt-BR,
+porque `es` não é inglês). `locale="pt-BR"` ou `locale="en"` explícito pula o
+catálogo e usa a tabela do SDK naquele idioma.
+
+As mensagens de erro de câmera e microfone em inglês (`locale="en"` ou provider
+`en`) são as do próprio hook (`useMicrophone`, `useCameraStream`), que nascem em
+inglês; num terceiro idioma, as chaves `microphone.*`/`camera.*` acima as traduzem.
+Dentro de um componente que monta outro (`AIChatTurn` → `Markdown` → `CopyButton`),
+com provider o filho também lê o catálogo; sem provider, ele fala o idioma do pai.
+
+### Fora de componente: `Select` e schemas de auth
+
+Duas frases padrão saem de **funções puras**, que rodam fora do React e não enxergam
+o provider — então continuam em pt-BR por padrão, e o idioma entra por parâmetro:
+
+- **"Todos" e "— Não definido —"** de `withAllOption` e `withEmptyOption`: o hook
+  `useOptionLabels()` devolve os dois rótulos no idioma ativo (chaves
+  `tempest.select.all` e `tempest.select.empty`), e a tela os passa como `label`.
+- **As mensagens dos schemas zod exportados** (`loginSchema`, `signUpSchema`…): o zod
+  grava a mensagem quando o schema é criado. Os presets de auth já montam o schema no
+  idioma ativo; fora deles, use [`createAuthSchemas(messages)`](./components/auth-screens.md).
+
+```tsx
+import { I18nProvider, Select, toOptions, useOptionLabels, withAllOption } from "tempest-react-sdk";
+
+const STATUS = { active: "Activo", paused: "Pausado" };
+
+function StatusFilter() {
+    const labels = useOptionLabels();
+    return <Select aria-label="Estado" options={withAllOption(toOptions(STATUS), labels.all)} />;
+}
+
+export function App() {
+    return (
+        <I18nProvider locale="es" messages={{ es: { "tempest.select.all": "Todos (es)" } }}>
+            <StatusFilter />
+        </I18nProvider>
+    );
+}
+```
+
+A primeira opção sai "Todos (es)"; com `locale="en"` e sem a chave, "All"; sem
+provider, "Todos".
+
+### Mensagens de erro dos hooks
+
+Os hooks que devolvem uma frase de erro para a tela seguem a mesma regra dos
+componentes (#888): `options.messages` (quando o hook aceita) vence, depois o seu
+catálogo pela chave `tempest.*`, depois a tabela embutida — inglês para `en`/`en-*`,
+pt-BR para qualquer outro locale.
+
+| Hook | Chaves | Sem provider |
+| --- | --- | --- |
+| [`useDescribeApiError`](./http.md) | `tempest.error.*` | pt-BR |
+| [`useViaCEP`](./forms-br.md) | `tempest.viaCep.invalid`, `.notFound`, `.unavailable` | pt-BR |
+| [`useMicrophone`](./audio.md) | `tempest.microphone.<kind>` | inglês |
+| [`useCameraStream`](./device-capture.md) | `tempest.camera.<kind>` (`not-found` para `no-camera`) | inglês |
+| [`useScreenCapture`](./device-capture.md) | `tempest.screen.<kind>` | inglês |
+| [`useSpeechRecognition`](./device-capture.md) | `tempest.speechRecognition.<kind>` | inglês |
+
+A coluna "Sem provider" é o que cada hook já mostrava antes: quem não monta
+`I18nProvider` não vê mudança nenhuma. Por isso os hooks de captura continuam em
+inglês sem provider — eles nasceram assim, e trocar a língua de quem não pediu
+quebraria a tela de alguém. Com um provider `pt-BR`, passam a falar português.
+
+```tsx
+import { I18nProvider, useViaCEP } from "tempest-react-sdk";
+
+function CepField() {
+    const viaCEP = useViaCEP();
+    return (
+        <>
+            <input aria-label="CEP" onBlur={(event) => void viaCEP.lookup(event.target.value)} />
+            {viaCEP.error && <p role="alert">{viaCEP.error}</p>}
+        </>
+    );
+}
+
+export function App() {
+    return (
+        <I18nProvider
+            locale="es"
+            messages={{ es: { "tempest.viaCep.notFound": "Código postal no encontrado." } }}
+        >
+            <CepField />
+        </I18nProvider>
+    );
+}
+```
+
+Com `locale="es"` e um CEP inexistente, o alerta diz "Código postal no
+encontrado."; com `locale="en"` e sem a chave, "CEP not found."; sem provider, "CEP
+não encontrado.".
+
+!!! info "E o `detail` dos erros que o próprio SDK lança?"
+    `uploadPresignedPost`, `createResumableUpload`, `uploadWithProgress` e
+    `createApiClient` são funções puras — rodam fora da árvore React — e escrevem o
+    `detail` em pt-BR, como sempre. O `useDescribeApiError` reconhece esses erros
+    (só os que o SDK montou, nunca um `detail` vindo do servidor) e relê a frase no
+    idioma ativo, com os mesmos valores: "Arquivo de 150 bytes excede o limite de
+    100 bytes." vira "The 150-byte file exceeds the 100-byte limit." com `en`.
+    `error.detail` e o `describeApiError` puro continuam em pt-BR.
+
+!!! note "`unknown` fica com o texto do navegador"
+    Nos hooks de captura, o erro `unknown` carrega a mensagem do próprio navegador,
+    o único lugar onde está a causa crua — o catálogo não a substitui. Para trocá-la,
+    passe `messages.unknown`.
 
 ## Plurais
 
@@ -25413,14 +26179,10 @@ assim, incluindo nome que só existe em runtime:
     `"trash-2"`, não `"Trash2"`. Em dev, um nome errado sai no console com essa
     dica.
 
-## Não instale `lucide-react` você mesmo
+## `lucide-react`: uma cópia só, na faixa do SDK
 
-O `lucide-react` é **dependência direta do SDK** — instalar ele no seu app é o que
-cria problema, não o que resolve.
-
-```bash
-npm uninstall lucide-react
-```
+O `lucide-react` é **dependência direta do SDK**. O que importa não é se o seu app
+declara ou não — é que exista **uma cópia só**, na faixa que o SDK declara.
 
 !!! danger "Duas cópias de lucide = bytes duplicados e tabela de slug quebrada"
     Se o seu `package.json` declara `lucide-react` numa faixa diferente da do SDK,
@@ -25435,20 +26197,23 @@ npm uninstall lucide-react
        como `X is not exported by lucide-react` — apontando pra dentro do SDK, o
        que torna a causa difícil de achar.
 
-    A regra: **uma cópia só**, a que o SDK trouxe.
+    A regra: **uma cópia só**, na faixa do SDK.
 
-!!! info "Se você importa componentes do lucide direto"
+!!! info "O scaffold declara, na mesma faixa"
     Usando só `<Icon name="…" />`, não precisa declarar lucide em lugar nenhum.
 
-    Se você também escreve `import { Save } from "lucide-react"` no seu código, o
-    que acontece depende do gerenciador:
+    Mas as receitas escrevem `import { Save } from "lucide-react"` no código do app,
+    e importar o que não se declara só funciona por acaso:
 
     - **npm / yarn** — hoisting deixa a cópia do SDK visível na raiz do seu
-      `node_modules`, então o import resolve sem você declarar nada. É o caminho
-      recomendado.
-    - **pnpm** (isolamento estrito) — o app não vê dependência que não declarou,
-      então você **precisa** declarar. Nesse caso use **a mesma faixa do SDK**
-      (`"lucide-react": "^1.77.0"`) pra continuar existindo uma cópia só.
+      `node_modules`, então o import resolve mesmo sem declaração.
+    - **pnpm** (isolamento estrito) — o app não vê dependência que não declarou, e o
+      `tsc` reprova com `Cannot find module 'lucide-react'`.
+
+    Por isso o `package.json` que o `create-tempest-app` gera declara
+    `"lucide-react": "^1.77.0"` — **a mesma faixa do SDK**, que um teste do repo
+    mantém em dia. Faixa igual nos dois lados resolve para uma cópia só em qualquer
+    gerenciador; o `tempest doctor` mostra isso como `info`, não como aviso.
 
 !!! tip "Confirme que sobrou uma"
     ```bash
@@ -25456,7 +26221,7 @@ npm uninstall lucide-react
     ```
     Mais de uma linha na saída (ou uma cópia aninhada em
     `node_modules/tempest-react-sdk/node_modules/`) significa duas instâncias —
-    rode `npm dedupe`, e se persistir, remova a declaração do seu `package.json`.
+    rode `npm dedupe`, e se persistir, alinhe a faixa do seu `package.json` com a do SDK.
 
 ## Por que não `DynamicIcon` do lucide
 
@@ -27897,6 +28662,7 @@ sync.clearOutbox();
     await sync.enqueue("update", "v1", { text: "vistoria do Carlos" });
     technicianId = "ana";
     console.log((await sync.flush()).held); // 1 — fica na fila, não sai com a sessão da Ana
+    console.log(sync.getState().pending, sync.getState().held); // 0 1 — o badge da Ana fica em dia
     technicianId = "carlos";
     console.log((await sync.flush()).succeeded); // 1 — sai quando o Carlos volta
     ```
@@ -27904,7 +28670,7 @@ sync.clearOutbox();
     Em nenhuma das duas políticas a entrada sai com a sessão de outra pessoa. O que muda:
 
     - **A ordem por registro continua valendo.** Uma entrada segurada segura também as seguintes **do mesmo registro** (`summary.deferred`), como uma falha: se a edição mais nova da Ana saísse antes, a do Carlos, mais velha, a sobrescreveria quando ele voltasse. Vale também no padrão: uma edição feita deslogado não passa mais na frente da edição segurada do dono.
-    - **`pendingCount()` e o `pending` do `useOfflineSync` contam as entradas seguradas** — o badge da Ana mostra que há trabalho do Carlos no aparelho. `clearOutbox()` continua sendo o que esvazia a fila.
+    - **`pending` é de quem está logado; a entrada segurada conta em `held`.** `SyncState.pending`, `pendingCount()` e `listPending()` descrevem o que a sessão atual vai entregar; as entradas de outra pessoa (ou feitas deslogado, quando alguém está logado) contam em `SyncState.held` e não aparecem no `listPending()` — o payload é trabalho do Carlos, não da Ana. Até a 0.101.0 o `pending` contava a fila inteira, e o `<SyncStatusBadge>` da Ana mostrava "3 pendentes" que nenhum sync dela baixava (#770). `pending + held` é o tamanho da fila; `clearOutbox()` continua sendo o que esvazia a fila, de todos os donos.
     - Com `"hold"`, entrada enfileirada **deslogado** também fica segurada (no padrão, é apagada), e só sai de novo com ninguém logado.
 
 !!! danger "A ordem por registro é preservada na falha — e antes não era"
@@ -28283,7 +29049,7 @@ export function startSync(): void {
 
 ## UI reativa e flush automático
 
-Não fie o estado de sincronização na mão: `useOfflineSync(sync, opts)` inscreve o componente no motor (via `subscribe`/`getState`) e expõe `{ phase, pending, syncing, lastSummary, lastError, uploadedBytes, totalBytes, pendingBytes, persisted, flush, enqueue }`, com flush opcional no mount, no evento `online` e num intervalo. `useSyncStatus(sync)` devolve um `{ tone, pending, syncing }` pronto pro `<SyncStatusBadge>`. Para a barra offline e o prompt de atualização do SW, veja **[PWA & Offline-First](./pwa.md)**.
+Não fie o estado de sincronização na mão: `useOfflineSync(sync, opts)` inscreve o componente no motor (via `subscribe`/`getState`) e expõe `{ phase, pending, held, syncing, lastSummary, lastError, uploadedBytes, totalBytes, pendingBytes, persisted, flush, enqueue }`, com flush opcional no mount, no evento `online` e num intervalo. `useSyncStatus(sync)` devolve um `{ tone, pending, held, syncing }` pronto pro `<SyncStatusBadge>`. Para a barra offline e o prompt de atualização do SW, veja **[PWA & Offline-First](./pwa.md)**.
 
 ```tsx
 import { useOfflineSync, SyncStatusBadge, useSyncStatus } from "tempest-react-sdk";
@@ -28431,6 +29197,69 @@ await notificationsStore.clear(userId); // não afeta outros usuários
 !!! tip "Sem `ownerField`, o store vira global"
     Se você não configurar `ownerField`, os métodos ignoram o argumento `owner` e operam sobre a tabela inteira. Use o store global pra dados não associados a um usuário (catálogo de cidades, por exemplo).
 
+### Owner ausente rejeita: `ALL_OWNERS`
+
+Com `ownerField`, os métodos com escopo de dono — `list`, `listBy`, `count`, `countBy`, `clear`, `clearBy` e `updateMany` — **rejeitam com `TypeError`** quando o `owner` falta (`undefined`, `null` ou `""`). Até a 0.101.0, owner ausente significava "todos os donos": num tablet compartilhado, `list(session?.userId)` lido com ninguém logado devolvia os registros de todos os técnicos, e `clear(session?.userId)` no logout apagava o trabalho não sincronizado de todos (#780). Agir sobre todos os donos agora se escreve de propósito, com `ALL_OWNERS`:
+
+```ts
+import { ALL_OWNERS, createOfflineStore } from "tempest-react-sdk";
+
+interface Draft {
+  id: string;
+  owner_id: string;
+  text: string;
+}
+
+const drafts = createOfflineStore<Draft, string>({
+  databaseName: "Rascunhos",
+  version: 1,
+  tableName: "drafts",
+  indexes: "&id, owner_id",
+  ownerField: "owner_id",
+});
+
+export async function rascunhosDe(userId: string | null): Promise<Draft[]> {
+  if (!userId) return [];
+  return drafts.list(userId);
+}
+
+export async function limparAparelho(): Promise<void> {
+  await drafts.clear(ALL_OWNERS);
+}
+```
+
+`update` e `delete` endereçam um registro pela chave primária e não têm escopo de dono. `put`/`bulkPut` sem `owner` gravam o registro com o dono que ele já traz. O `get` tem as duas formas — a seguir.
+
+### `get` com dono
+
+`get(key)` lê pela chave, seja quem for o dono do registro. Na tela que mostra um registro ao usuário logado, passe o dono: `get(key, userId)` devolve `undefined` para o registro de outro dono, como se ele não estivesse no aparelho.
+
+```ts
+import { createOfflineStore } from "tempest-react-sdk";
+
+interface Visit {
+  id: string;
+  technician_id: string;
+  farm_name: string;
+}
+
+const visits = createOfflineStore<Visit, string>({
+  databaseName: "Visitas",
+  version: 1,
+  tableName: "visits",
+  indexes: "&id, technician_id",
+  ownerField: "technician_id",
+});
+
+export async function abrirVisita(id: string, technicianId: string | null): Promise<Visit | null> {
+  return (await visits.get(id, technicianId)) ?? null;
+}
+```
+
+Sem o dono, num tablet compartilhado, o técnico B que abria pelo histórico do navegador a rota de uma visita do técnico A via a visita de A (#896, reproduzido com a receita [App de campo offline](./recipes/field-app-offline.md)). Passar o segundo argumento liga a regra dos métodos com escopo: owner ausente (`undefined`, `null`, `""`) rejeita com `TypeError`, então `abrirVisita(id, null)` com ninguém logado não cai na leitura sem dono. `ALL_OWNERS` lê pela chave, e store sem `ownerField` ignora o dono.
+
+`get(key)` sem dono continua sendo o certo onde quem chama já decidiu quem pode ver o registro: o motor de sync entregando uma entrada da outbox, ou a conferência de que um `id` já existe no aparelho antes de gravar.
+
 ## CRUD completo
 
 ```ts
@@ -28495,7 +29324,37 @@ Os dois atalhos que ele substitui erram cada um de um jeito:
 | `raw.where("visit_id").equals(id)` | sim | **não** — devolve foto de outro técnico |
 | `listBy("visit_id", id, owner)` | sim | sim |
 
-Medido no teste `create-offline-store.list-by.test.ts` (`npx vitest run src/offline/create-offline-store.list-by.test.ts`): dois donos, 20 fotos cada, 4 por visita — o `filter` do `list` é chamado 20 vezes para achar 4; o do `listBy` só vê as 4 que o índice e o dono já separaram. O índice precisa estar declarado em `indexes`; um campo não indexado rejeita com o `SchemaError` do Dexie em vez de varrer a tabela. Sem `owner` (ou sem `ownerField`), volta o resultado de todos os donos, como no `list`.
+Medido no teste `create-offline-store.list-by.test.ts` (`npx vitest run src/offline/create-offline-store.list-by.test.ts`): dois donos, 20 fotos cada, 4 por visita — o `filter` do `list` é chamado 20 vezes para achar 4; o do `listBy` só vê as 4 que o índice e o dono já separaram. O índice precisa estar declarado em `indexes`; um campo não indexado rejeita com o `SchemaError` do Dexie em vez de varrer a tabela. Como no `list`, owner ausente rejeita com `TypeError`; o resultado de todos os donos vem com `ALL_OWNERS` (ou num store sem `ownerField`).
+
+### Contar e apagar por outro índice: `countBy` e `clearBy`
+
+Mesma regra de dono do `listBy`, pelo mesmo índice. `countBy(índice, valor, owner)` devolve quantos registros casam; `clearBy(índice, valor, owner)` apaga os que casam e devolve quantos saíram — por exemplo, as fotos de uma visita que já subiram, sem tocar nas fotos de outro técnico na mesma visita:
+
+```ts
+import { createOfflineStore } from "tempest-react-sdk";
+
+interface VisitPhoto {
+  id: string;
+  technician_id: string;
+  visit_id: string;
+}
+
+const photos = createOfflineStore<VisitPhoto, string>({
+  databaseName: "CampoFotos",
+  version: 1,
+  tableName: "photos",
+  indexes: "&id, technician_id, visit_id",
+  ownerField: "technician_id",
+});
+
+export async function aposSincronizar(visitId: string, technicianId: string): Promise<number> {
+  const antes = await photos.countBy("visit_id", visitId, technicianId);
+  const apagadas = await photos.clearBy("visit_id", visitId, technicianId);
+  return antes - apagadas;
+}
+```
+
+`raw.where("visit_id").equals(id).count()` e `.delete()` também usam o índice, mas **perdem o dono** — contam e apagam as fotos do outro técnico. `clearBy` rejeita com `StorageFullError` como as outras escritas.
 
 `raw` (a `Table` do Dexie) e `db` (a instância Dexie) ficam expostos pra queries avançadas — transações multi-tabela, `where().and()` complexos:
 
@@ -28668,8 +29527,10 @@ notificationsStore.db.version(2).upgrade(async (tx) => {
 
 - `createOfflineStore({ databaseName, version, tableName, indexes, keyPath, ownerField })` devolve um CRUD tipado sobre IndexedDB via Dexie (dependência direta do SDK).
 - `ownerField` ativa scoping multi-tenant: `put`/`list`/`count`/`clear`/`updateMany` respeitam o `owner` e isolam dados por usuário.
+- Com `ownerField`, owner ausente (`undefined`/`null`/`""`) rejeita com `TypeError`; todos os donos é `ALL_OWNERS`, escrito de propósito.
+- `get(key, owner)` devolve `undefined` para o registro de outro dono; `get(key)` lê pela chave, sem dono.
 - CRUD: `put`/`bulkPut`, `get`/`list` (com `orderBy`/`reverse`/`limit`/`offset`/`filter`), `update`/`updateMany`, `delete`/`clear`, `count`.
-- `listBy(índice, valor, owner)` lista por outro campo indexado pelo índice, sem perder o dono.
+- `listBy`, `countBy` e `clearBy(índice, valor, owner)` listam, contam e apagam por outro campo indexado pelo índice, sem perder o dono.
 - Escrita recusada por falta de espaço rejeita com `StorageFullError` (original em `cause`); em `raw`/`db`, use `isQuotaExceededError`.
 - `raw` e `db` abrem a porta pra queries Dexie avançadas.
 - Bump `version` ao mudar `indexes`; use `db.version(N).upgrade(...)` pra migrações de dados.
@@ -30200,15 +31061,31 @@ registerServiceWorker({
   url: "/sw.js",
   onUpdate: (waiting) => {
     if (confirm("Nova versão disponível. Recarregar?")) {
+      navigator.serviceWorker.addEventListener("controllerchange", () => window.location.reload(), {
+        once: true,
+      });
       skipWaiting(waiting);
-      window.location.reload();
     }
   },
 });
 ```
 
+O reload vai no `controllerchange`, não logo depois do `skipWaiting`: o `skipWaiting` só **envia uma mensagem** ao worker em espera. Recarregar antes de ele assumir é uma corrida — se a navegação sai antes de o worker processar a mensagem, a página volta controlada pelo worker antigo e mostra o mesmo build. Em React, `useServiceWorkerUpdate().applyUpdate` já faz isso por você (veja [PWA](./pwa.md#1-registrar-o-service-worker-e-atualizar-com-consentimento)).
+
 !!! tip "Atualização automática (sem `vite-plugin-pwa`)"
-    Se você prefere que cada deploy chegue sozinho ao usuário — sem prompt de "recarregar?" — ligue `autoUpdate`. O helper passa a chamar `registration.update()` num intervalo (`updateIntervalMs`, padrão 1h) e recarrega a página assim que um novo worker assume o controle (`controllerchange`), com guarda contra loop de reload. É o comportamento auto-update do `vite-plugin-pwa`, mas implementado direto sobre `navigator.serviceWorker`, sem depender dele:
+    Ligue `autoUpdate` para o helper chamar `registration.update()` num intervalo (`updateIntervalMs`, padrão 1h) e recarregar a página assim que um novo worker assume o controle (`controllerchange`), com guarda contra loop de reload. É o comportamento auto-update do `vite-plugin-pwa`, implementado direto sobre `navigator.serviceWorker`.
+
+    O `autoUpdate` **não ativa** o worker novo: ele recarrega quando o worker assume. Quem decide quando o worker assume é o próprio worker (`self.skipWaiting()`) ou o `activateWaiting`:
+
+    | Worker (`installPrecache`) | `autoUpdate` | `activateWaiting` | O que acontece no deploy |
+    | -- | -- | -- | -- |
+    | `skipWaiting: true` (padrão) | ligado | — | ativa sozinho, a página recarrega no `controllerchange` |
+    | `skipWaiting: true` (padrão) | desligado | — | ativa sozinho; a página segue com o JS antigo até a próxima navegação |
+    | `skipWaiting: false` | ligado | omitido | **fica em `waiting`** até toda janela do app fechar — num PWA instalado, pode ser nunca |
+    | `skipWaiting: false` | ligado | `() => boolean` | ativa quando a função disser `true`, e a página recarrega |
+    | `skipWaiting: false` | desligado | — | `onUpdate` avisa; o app pergunta e chama `skipWaiting` (exemplo acima) |
+
+    A linha do meio foi medida no Chromium 159 (05/12/2026, poll de 1 s): depois de 5 polls o worker novo seguia `installed` e a página no worker antigo.
 
     ```ts
     import { registerServiceWorker } from "tempest-react-sdk";
@@ -30217,9 +31094,11 @@ registerServiceWorker({
       url: "/sw.js",
       autoUpdate: true, // poll + reload no controllerchange
       updateIntervalMs: 60 * 60 * 1000, // 1h (padrão)
-      reloadOnActivate: true, // padrão; use `false` para só fazer o poll
+      activateWaiting: () => document.visibilityState === "hidden",
     });
     ```
+
+    O `activateWaiting` é consultado quando o worker é encontrado em espera, depois de cada poll e a cada mudança de visibilidade da página, até responder `true`; exceção conta como `false`. Com a resposta acima, o deploy entra quando a pessoa troca de aba ou minimiza o app — nunca no meio de um formulário na tela. O worker precisa tratar a mensagem `SKIP_WAITING` (`installSkipWaitingListener` ou `installPushHandler`).
 
     Deixe `reloadOnActivate: false` quando quiser continuar o poll mas controlar o reload você mesmo (ex.: exibir um toast antes).
 
@@ -30965,6 +31844,11 @@ Quando um worker novo termina de instalar, `updateAvailable` vira `true`; `apply
 !!! tip "Deixe `autoUpdate` desligado aqui"
     `useServiceWorkerUpdate` existe para dar a decisão de recarregar ao usuário. Se você quer recarga silenciosa, use `registerServiceWorker({ url, autoUpdate: true })` direto, sem o hook.
 
+    O `autoUpdate` recarrega quando o worker novo **assume**, e não o ativa. Com `installPrecache({ skipWaiting: false })` o worker fica em `waiting` até toda janela fechar — passe `activateWaiting` para dizer quando ele pode assumir. A matriz completa está em [Web Push → Registrar o SW](./push.md#registrar-o-sw).
+
+!!! note "O worker que instalou antes de a página registrar"
+    Além do `waiting` lido no registro e do `updatefound`, `registerServiceWorker` acompanha o worker que ainda está `installing` quando o `register()` resolve, e relê `registration.waiting` depois de cada poll do `autoUpdate`. No Chromium 159 essa janela não abriu: o `register()` entra na fila atrás da atualização em curso e só resolve com o worker já em `waiting` (medido com instalação de 3 s e `register()` atrasado de 0 a 3,5 s, 05/12/2026). As duas leituras não dependem disso, e o hook herda as duas.
+
 ## 2. Precache + cache runtime + navigation preload
 
 Dentro do seu `sw.ts`, registre as rotas específicas **antes** do precache (para vencerem o catch-all):
@@ -31052,6 +31936,8 @@ A revalidação que continua depois da resposta — o refresh do `stale-while-re
 ## 3. Background sync + periodic sync
 
 `installBackgroundSync` enfileira mutações (`POST`/`PUT`/`PATCH`/`DELETE`) que falham offline e as reenvia quando a rede volta — via Background Sync API, com fallback oportunista para navegadores sem ela (Safari).
+
+Upload tus (toda requisição com `Tus-Resumable`, como as do `createResumableUpload`) **nunca** entra na fila, com ou sem `match`: o cliente de upload retoma sozinho, relendo o offset com `HEAD`. Até a 0.101.0, um chunk de 5 MiB que falhava as 5 tentativas offline deixava 6 entradas e 26 214 400 bytes no IndexedDB, e o replay dava `409` em cada `PATCH` e abria um segundo upload com o `POST`.
 
 ```ts
 import { installBackgroundSync } from "tempest-react-sdk/sw";
@@ -31695,8 +32581,9 @@ export async function boot(): Promise<void> {
 - **A anotação é do `QueryClient`, não do handle.** Um handle novo sobre o mesmo client continua apagando até o client ser zerado, e só duas coisas zeram: `clear({ resetClient: true })` do handle anterior (a anotação sai depois do `queryClient.clear()`, quando nada da sessão encerrada fica em memória — **desde que ninguém esteja logado** nessa hora) ou um handle criado com o client vazio (`queryClient.clear()` ou `removeQueries()` de tudo antes). O `clear()` **sem** `resetClient` não zera: o client ainda guarda as respostas da sessão, então a anotação fica marcada como encerrada, e isso vale também para o handle de outra `key` sobre o mesmo client. Antes da 0.85.0, esse `clear()` apagava a anotação, e o handle novo criado no login carimbava as respostas de A com a impressão de B — e o `restore()` do próximo boot de B as hidratava (auditoria run-13, C1). Sem isso, seguir o conselho "crie um handle novo depois do login" carimbava as respostas de A, ainda em memória, como de B. O custo é deliberado: depois de uma sessão que acaba sem `clear()` — inclusive a sessão salva que venceu no boot —, a próxima não persiste naquele carregamento até o client ser zerado ou a página recarregar. Para não pagar, chame `clear({ resetClient: true })` no fim de toda sessão e crie o handle de novo.
 - **O reset vai no `onSessionEnd` ou depois do `logout()`**, não antes. Um `clear({ resetClient: true })` com a sessão de A ainda instalada não apaga a anotação: o handle encerrado já não observa a sessão, e uma query de A que caísse no intervalo (refetch, intervalo, foco, prefetch) chegava ao handle de B como dado anônimo e era gravada com a impressão de B — o próximo boot de B hidratava as respostas de A (auditoria run-14, C1, #609). Agora a anotação fica marcada como encerrada até um handle ser criado com o client vazio; se nada de A entrou no intervalo, o handle do login de B persiste normalmente.
 - **A resposta de uma sessão que acabou não chega ao cache.** O `auth.api` recusa, com `SessionSupersededError`, a resposta de uma request que saiu com o token de uma sessão encerrada antes de ela chegar — inclusive a `mutation` iniciada antes do `logout()`, cujo `onSuccess` fazia `setQueryData` com os dados de A já na sessão de B (na tela e no snapshot). Veja [Auth → Refresh em voo e troca de conta](./auth.md#refresh-em-voo-e-troca-de-conta-sessionsupersedederror). Um `fetch` seu, fora do `auth.api`, continua sendo responsabilidade do app.
-- **O `setQueryData` feito deslogado depois de uma sessão não vai para o snapshot** (#653). Uma promise do app iniciada na sessão de A — um `onSuccess` que faz `await` de algo seu e depois `setQueryData` — pode gravar dados de A **depois** do `logout()` e do `clear({ resetClient: true })`, quando nenhum handle observa o client: o de A já acabou, o de B ainda não existe. Antes, o handle criado no login de B começava uma anotação nova sobre esse client e gravava os dados de A com a impressão de B (medido na 0.90.0: a linha saía com o dono de B e `a-late: ["private-of-A"]`; com o handle novo criado logo após o logout, o snapshot anônimo do intervalo já os levava). Agora o client inteiro é observado desde o primeiro handle com `auth` ou `getPrincipal`, e a query escrita por `setQueryData` com ninguém logado, depois que alguém esteve, fica **fora de todo snapshot** até um fetch substituir o dado. Só ela: o resto do cache e a persistência de B continuam. Uma query buscada (fetch) no intervalo — o catálogo público da tela de login — é gravada normalmente, e o `setQueryData` de visitante antes de qualquer login na aba também. O custo: um `setQueryData` legítimo de visitante depois de um logout (carrinho anônimo, rascunho público) não persiste até a query ser buscada de novo; na tela e em memória nada muda. Reproduzido em `src/query/offline-persistence.signed-out-write.test.ts` (`npx vitest run src/query/offline-persistence.signed-out-write.test.ts`).
+- **O `setQueryData` feito deslogado depois de uma sessão não vai para o snapshot** (#653). Uma promise do app iniciada na sessão de A — um `onSuccess` que faz `await` de algo seu e depois `setQueryData` — pode gravar dados de A **depois** do `logout()` e do `clear({ resetClient: true })`, quando nenhum handle observa o client: o de A já acabou, o de B ainda não existe. Antes, o handle criado no login de B começava uma anotação nova sobre esse client e gravava os dados de A com a impressão de B (medido na 0.90.0: a linha saía com o dono de B e `a-late: ["private-of-A"]`; com o handle novo criado logo após o logout, o snapshot anônimo do intervalo já os levava). Agora o client inteiro é observado desde o primeiro handle com `auth` ou `getPrincipal`, e a query escrita por `setQueryData` com ninguém logado, depois que alguém esteve, fica **fora de todo snapshot** até um fetch substituir o dado. Só ela: o resto do cache e a persistência de B continuam. Uma query buscada (fetch) no intervalo — o catálogo público da tela de login — é gravada normalmente, e o `setQueryData` de visitante antes de qualquer login na aba também. O custo: um `setQueryData` legítimo de visitante depois de um logout (carrinho anônimo, rascunho público) não persiste até a query ser buscada de novo; na tela e em memória nada muda. Reproduzido em `src/query/offline-persistence.signed-out-write.test.ts` (`npx vitest run src/query/offline-persistence.signed-out-write.test.ts`). A observação lê a sessão de **cada handle vivo** no client, não só a do primeiro: até a 0.101.0 ela guardava a fonte de sessão do primeiro handle criado e nunca tirava o listener que pôs no preset, então um handle posterior sobre outra sessão não era observado pela sua, e um `setQueryData` depois do logout dela era gravado com a próxima conta; e cada client que teve um handle deixava um listener no preset para sempre (auditoria run-17, #684). Agora uma escrita só conta como logada quando **todas** as sessões dos handles vivos dizem que há alguém (falha fechada), o listener no preset existe só enquanto o handle vive e nenhuma sessão foi vista ainda, e, sem handle vivo, a sessão do último descartado continua sendo lida nas mudanças do cache — o intervalo do #653 segue observado. Reproduzido em `src/query/offline-persistence.watcher.test.ts` (`npx vitest run src/query/offline-persistence.watcher.test.ts`).
 - **O que fica de fora**: com um objeto de sessão seu em `auth` (não o preset), não há aviso de instalação — a sessão só é lida em mudança de cache, gravação e restore, e uma sessão instalada e encerrada entre duas delas passa despercebida. O handle só anota as sessões enquanto as observa: depois de `unsubscribe()`, o `flush()` não grava nada, e um handle criado sobre um client que **já** guarda respostas não tem como saber de qual sessão elas vieram — crie o handle no boot, antes da primeira query. E um backend que autentica por cookie sem bearer (`withCredentials`) não instala sessão nenhuma no SDK: o que ele responde é gravado como anônimo, como em qualquer app sem login.
+- **Dado de A que entra no client já na sessão de B é gravado como de B — a menos que a promise esteja amarrada à sessão** (#684, #892). Uma promise do app iniciada na sessão de A que só resolve **depois** do `login(B)` e faz `setQueryData`, ou uma `queryFn` que lê um store do próprio app ainda com os dados de A, são, dentro do client, idênticas à escrita e ao fetch de B — o navegador não tem contexto assíncrono que diga em que sessão a promise nasceu. Zerar o `QueryClient` não resolve: medido com o reset no logout de A **e** no login de B, a linha sai com `a-late: ["private-of-A"]` sob o dono de B, porque o dado chega depois do reset (`npx vitest run src/query/offline-persistence.signed-in-write.test.ts`). Amarre a promise à sessão em que ela começou com [`withSession(auth, fn)`](./auth.md#amarrar-uma-promise-a-sessao-withsession) (#892): se a sessão mudou quando ela resolve, ela rejeita com `SessionSupersededError` e o `setQueryData` depois do `await` não roda — medido no mesmo teste, a linha sai sem `a-late`. Uma `queryFn` iniciada em A não precisa disso: o reset a cancela. O que fica com o app: um store **seu** que ainda guarda dados de A quando uma leitura começa na sessão de B — limpe-o no `onSessionEnd`, junto com o `clear({ resetClient: true })`.
 - **Quer o id do usuário como dono?** Passe `getPrincipal` junto com `auth`. Aí o principal também precisa estar carregado: com sessão instalada e `getPrincipal` respondendo ninguém (o perfil ainda não veio), conta como desconhecido — não como anônimo.
 - Chame o `restore()` **depois** do `refresh()` do boot. Antes dele, a sessão ainda não existe, e o `restore()` só hidrata o que é de ninguém.
 
@@ -32527,6 +33414,7 @@ export function ProductsPage() {
       {products.isError && !products.data ? (
         <ErrorState
           title="Não foi possível carregar os produtos"
+          error={products.error}
           description={describe(products.error, "Tente de novo em instantes.")}
           onRetry={() => void products.refetch()}
         />
@@ -32890,13 +33778,17 @@ export const routes = defineRoutes([
       {
         path: "dashboard",
         lazy: () => import("@/pages/Dashboard"),
-        guard: () => useAuth.use.isAuthenticated(),
+        guard: function useSignedIn() {
+          return useAuth.use.isAuthenticated();
+        },
         redirectTo: "/login",
       },
       {
         path: "produtos",
         lazy: () => import("@/pages/Products"),
-        guard: () => useAuth.use.isAuthenticated(),
+        guard: function useSignedIn() {
+          return useAuth.use.isAuthenticated();
+        },
         redirectTo: "/login",
         preserveFrom: true,
       },
@@ -33200,7 +34092,9 @@ export const routes = defineRoutes([
   { path: "login", element: <Login /> },
   {
     element: <PrivateLayout />,
-    guard: () => useAuth.use.isAuthenticated(),
+    guard: function useSignedIn() {
+      return useAuth.use.isAuthenticated();
+    },
     redirectTo: "/login",
     preserveFrom: true,
     children: [
@@ -33275,7 +34169,7 @@ chamada** e só grava a sessão quando tem as duas coisas. Assim o store nunca f
 
 ### O guard é reativo
 
-`guard: () => useAuth.use.isAuthenticated()` roda **dentro do render** da rota, então
+`guard: function useSignedIn() { … }` roda **dentro do render** da rota, então
 pode chamar hook. Isso faz o guard reagir: quando um 401 chama `logout()`, o
 `isAuthenticated` vira `false`, a rota re-renderiza e o redirect para `/login`
 acontece sozinho, de qualquer tela privada.
@@ -33286,6 +34180,16 @@ de uma vez: `/`, `/pedidos` e qualquer tela que você acrescentar ali.
 `preserveFrom: true` faz o redirect levar `state: { from: "/pedidos?status=pago" }`.
 Do outro lado, `useReturnTo("/pedidos")` lê esse valor e **só aceita caminho da mesma
 origem**. Sem ele, um `from` forjado viraria um open redirect.
+
+!!! note "Por que a função se chama `useSignedIn`"
+    Ela chama hook, então leva nome de hook. O ESLint **não** cobra isso aqui:
+    o `react-hooks/rules-of-hooks` só reconhece como hook um nome que começa com
+    `use`, e em `useAuth.use.isAuthenticated()` quem é chamado é `isAuthenticated`.
+    A arrow `() => useAuth.use.isAuthenticated()` passa no lint, mas no dia em que o
+    guard ganhar um hook que o ESLint reconhece (`useCan`, um `useSession` seu) a
+    mesma arrow reprova com `React Hook "useCan" is called in function "guard"`.
+    Com o nome `use…`, ela continua passando — é a forma do template e de
+    [Rotas](../routing.md).
 
 !!! warning "Leia o store por hook no guard, não por `getState()`"
     `guard: () => useAuth.getState().isAuthenticated` também compila, mas lê o valor
@@ -36057,6 +36961,7 @@ export default function Patients(): ReactNode {
     } else if (patients.error) {
         body = (
             <ErrorState
+                error={patients.error}
                 description={describe(patients.error, "Não foi possível carregar os pacientes.")}
                 onRetry={patients.refetch}
             />
@@ -36655,7 +37560,7 @@ Três coisas para notar:
 
 ```ts
 // src/lib/auth.ts
-import { createTempestAuth, requestPersistentStorage } from "tempest-react-sdk";
+import { createQueryClient, createTempestAuth, requestPersistentStorage } from "tempest-react-sdk";
 
 export interface Technician {
   id: string;
@@ -36663,10 +37568,15 @@ export interface Technician {
   email: string;
 }
 
+export const queryClient = createQueryClient();
+
 export const auth = createTempestAuth<Technician>({
   baseURL: import.meta.env.VITE_API_URL,
   prefix: "/api",
   mePath: "/auth/me",
+  onSessionEnd: () => {
+    queryClient.clear();
+  },
 });
 
 export function currentTechnicianId(): string | null {
@@ -36682,6 +37592,12 @@ export async function signIn(email: string, password: string): Promise<void> {
 O [`createTempestAuth`](../integration-fastapi.md#5-autenticacao-turn-key-createtempestauth)
 monta login, refresh e o `auth.api` já autenticado. O `currentTechnicianId` é lido fora do
 React — pelo motor de sync e pelo banco — por isso é uma função, não um hook.
+
+O `queryClient` nasce aqui, fora do React, porque o `onSessionEnd` precisa alcançá-lo: ele
+roda no **Sair**, na sessão que expira e na troca de conta, e apaga o cache de queries do
+técnico que saiu. Sem isso, o técnico que entra depois abre a rota de uma visita pelo
+histórico do navegador e vê a visita do anterior, servida pelo cache como fresca (#896). O
+`App` entrega este mesmo client ao `QueryProvider`.
 
 O `signIn` pede **armazenamento persistente** logo depois do login. Sem ele, o navegador
 pode apagar o IndexedDB sob pressão de disco — e no Safari fora da tela inicial, depois de
@@ -36720,7 +37636,11 @@ Visitas e fotos moram **na mesma base**, com o
 Elas pertencem uma à outra: você lê, apaga e migra as duas juntas.
 
 O `ownerField: "technician_id"` faz cada `put`/`list` respeitar o dono. Quando dois técnicos
-dividem o mesmo tablet da cooperativa, um não vê as visitas do outro.
+dividem o mesmo tablet da cooperativa, um não vê as visitas do outro. O `get` por chave só
+respeita o dono quando recebe um: `visits.get(id)` devolve a visita de qualquer técnico — é o
+que o motor de sync quer —, e `visits.get(id, technicianId)` devolve `undefined` para a visita
+de outro. A tela usa a segunda forma (seção 6). Detalhes em
+[Offline › `get` com dono](../offline.md#get-com-dono).
 
 !!! tip "Subiu um índice? Suba a `version`"
     Mudar `indexes` sem subir `version` quebra a abertura do banco. Detalhes em
@@ -36840,6 +37760,9 @@ export async function saveVisit(visit: Visit): Promise<void> {
   if (owner === null) throw new Error("Sua sessão expirou. Entre de novo para salvar.");
 
   const existing = await visits.get(visit.id);
+  if (existing !== undefined && existing.technician_id !== owner) {
+    throw new Error("Esta visita é de outro técnico. Ela fica no aparelho até ele entrar.");
+  }
   const record: Visit = {
     ...visit,
     technician_id: owner,
@@ -36869,6 +37792,11 @@ Vamos por partes. 🔍
 `saveVisit` grava no IndexedDB, coloca a visita na **outbox** e pede um `flush`. Nenhuma
 dessas três coisas precisa de rede. Sem sinal, o `flush` é pulado sozinho (`summary.skipped`)
 e a entrada fica esperando — a tela já respondeu.
+
+O `visits.get(visit.id)` daqui é **sem** dono, de propósito: ele procura o `id` no aparelho
+inteiro. Se a visita é de outro técnico, salvar recusa. Sem essa conferência, a Ana que abre
+pelo histórico a rota de uma visita do Carlos vê o formulário em branco (o `get` da tela não
+a acha para ela) e, ao salvar, grava por cima da visita dele com o dono trocado.
 
 O `create`/`update` é só rótulo: como a rota é upsert, os dois viram o mesmo `PUT`.
 
@@ -37050,7 +37978,9 @@ export function listPhotos(visitId: string): Promise<VisitPhoto[]> {
 O [`listBy`](../offline.md#listar-por-outro-indice-listby) vai pelo índice `visit_id` e
 continua preso ao dono: o `photos.raw.where("visit_id")` direto no Dexie também usava o
 índice, mas devolvia a foto de outro técnico com a mesma visita. Sem ninguém logado, a
-função lança em vez de chamar `listBy` sem dono — que listaria as fotos de todos.
+função lança uma mensagem que o técnico entende; `listBy` sem dono também rejeitaria
+(desde a 0.102.0 owner ausente é `TypeError`, não mais "as fotos de todos"), mas com um
+erro escrito para o desenvolvedor.
 
 A foto entra no banco com `upload_url: null`. Quem a manda para o servidor é o motor de
 sync, antes do `deliver`, na próxima vez que a visita sincronizar.
@@ -37078,21 +38008,33 @@ export function useVisitList(): UseQueryResult<Visit[], Error> {
 }
 
 export function useVisit(visitId: string): UseQueryResult<Visit | null, Error> {
+  const technicianId: string | null = auth.useAuthStore((state) => state.user?.id ?? null);
+
   return useQuery({
-    queryKey: ["visits", "one", visitId],
+    queryKey: ["visits", "one", technicianId, visitId],
+    enabled: technicianId !== null,
     networkMode: "always",
-    queryFn: async () => (await visits.get(visitId)) ?? null,
+    queryFn: async () => (await visits.get(visitId, technicianId)) ?? null,
   });
 }
 
 export function useVisitPhotos(visitId: string): UseQueryResult<VisitPhoto[], Error> {
+  const technicianId: string | null = auth.useAuthStore((state) => state.user?.id ?? null);
+
   return useQuery({
-    queryKey: ["visits", "photos", visitId],
+    queryKey: ["visits", "photos", technicianId, visitId],
+    enabled: technicianId !== null,
     networkMode: "always",
     queryFn: () => listPhotos(visitId),
   });
 }
 ```
+
+As três queries levam o técnico na chave e leem com o técnico: `list(technicianId)`,
+`get(visitId, technicianId)` e `listPhotos`, que lê o técnico da sessão. A chave com o técnico
+impede que a entrada de cache de um sirva ao outro; o `get` com dono impede que a leitura do
+banco sirva. O `enabled` segura a query enquanto ninguém está logado, e o `get` com dono
+`null` rejeitaria de qualquer forma, em vez de cair na leitura sem dono.
 
 !!! danger "Sem `networkMode: \"always\"`, a lista fica carregando para sempre no pasto"
     O TanStack Query **pausa** queries quando o navegador está offline — o padrão é
@@ -37194,6 +38136,10 @@ Ana vê que há trabalho do Carlos esperando no tablet.
 O `pendingBytes` soma as fotos que ainda não subiram, e `uploadedBytes`/`totalBytes`
 acompanham a que está subindo agora — o técnico vê a barra andar no 2G, em vez de um
 "enviando" parado.
+Nesta receita ele conta só as fotos de quem está logado: o `list` dos anexos lê pelo técnico
+da sessão, então as fotos de uma entrada segurada de outro técnico ficam fora da soma. Ler
+por `ALL_OWNERS` para incluí-las tiraria a proteção que impede subir a foto de outro técnico
+com o token da sessão.
 
 O `lastError` mostra o motivo da última falha. "Failed to fetch" no pasto é rotina; o que
 você quer ver é um `401` ou um `413` que não vai passar sozinho.
@@ -37203,6 +38149,10 @@ você quer ver é um `401` ou um `413` que não vai passar sozinho.
     trabalho de quem saiu sem sinal. Com `getPrincipal` + `foreignEntries: "hold"`, as
     entradas do técnico ficam **seguras** até ele voltar, mesmo que outro técnico entre e
     sincronize antes — por isso o botão de sair não precisa perguntar nada.
+
+O cache de queries, ao contrário da outbox, **é** apagado: o `auth.logout()` dispara o
+`onSessionEnd` da seção 2, que chama `queryClient.clear()`. O que está no cache já está no
+IndexedDB, então nada se perde.
 
 ### 8. A câmera
 
@@ -37953,6 +38903,7 @@ import {
   useServiceWorkerUpdate,
   useStorageEstimate,
 } from "tempest-react-sdk";
+import { queryClient } from "@/lib/auth";
 import { VisitFormPage } from "@/pages/VisitFormPage";
 import { VisitListPage } from "@/pages/VisitListPage";
 import { visitSync } from "@/visits/sync";
@@ -38007,7 +38958,7 @@ function ServiceWorkerGate() {
 
 export function App() {
   return (
-    <QueryProvider>
+    <QueryProvider client={queryClient}>
       <ToastProvider position="top-center">
         <BrowserRouter>
           <OfflineIndicator position="top" />
@@ -39036,6 +39987,7 @@ export function PassengerTripPage(): ReactElement {
     return (
       <ErrorState
         title="Não foi possível abrir a viagem"
+        error={query.error}
         description={describeApiError(query.error, "Tente de novo em instantes.")}
         onRetry={() => void query.refetch()}
         retryLabel="Tentar de novo"
@@ -39200,6 +40152,7 @@ export function DriverTripPage(): ReactElement {
     return (
       <ErrorState
         title="Não foi possível abrir a viagem"
+        error={query.error}
         description={describeApiError(query.error, "Tente de novo em instantes.")}
         onRetry={() => void query.refetch()}
       />
@@ -40242,6 +41195,7 @@ export function ConversationList({
         return (
             <ErrorState
                 title="Não deu para carregar as conversas"
+                error={query.error}
                 description={describeApiError(query.error, "Verifique sua conexão.")}
                 onRetry={() => void query.refetch()}
             />
@@ -40472,6 +41426,7 @@ export function ConversationView({ conversation, me, inbox, onBack }: Conversati
                 {header}
                 <ErrorState
                     title="Não deu para abrir esta conversa"
+                    error={history.error}
                     description={describeApiError(history.error, "Tente de novo em instantes.")}
                     onRetry={history.refetch}
                 />
@@ -42596,6 +43551,8 @@ O preço é que token **gira**. O carimbo é refeito a cada gravação do regist
 
 Com um getter qualquer, o handle não distingue um refresh de um login de outra conta — os dois são só um token novo. Por isso o `abort()` encerra também a exceção do registro próprio: um `start()`/`resume()` depois dele se comporta como um handle novo, que só retoma o registro se o dono atual o carimbou e, senão, cria outro upload com `Idempotency-Key` nova. Até a 0.82.0, o `resume()` depois do `abort()` que esta página manda chamar no `onSessionEnd` continuava "o próprio upload" com o token de quem estivesse logado — o de B, na URL de A, com a `Idempotency-Key` de A (#561). Sem `abort()`, a linha acima continua valendo: troque o getter por `auth.getToken` ou passe `getPrincipal`.
 
+O que a troca não leva mais é o **registro** de B. Desde a **0.102.0**, o run só regrava e só apaga (ao terminar) o registro que ainda carrega a **própria** `Idempotency-Key` (#782). Até a 0.101.0, depois que o upload de B do mesmo arquivo gravava o registro dele, o próximo chunk de A punha a URL de A de volta sob a chave, carimbada com o token de **B** — e o próximo handle de B adotava o upload de A —, e o fim do upload de A apagava o registro de B. Um registro que não é do run (ou que alguém esqueceu) deixa de ser escrito: o upload segue, só não grava mais ponto de retomada. Num `storage` próprio, `get` precisa devolver o que o `set` gravou.
+
 #### `getToken: auth.getToken` — o registro é da sessão
 
 Quando o `getToken` é o **próprio** getter que o `createTempestAuth` devolveu, o upload lê dele a sessão do preset ([`auth.sessionKey()`](./auth.md#a-sessao-como-chave-authsessionkey)) e a usa como `getPrincipal`. A sessão não gira no refresh, então o reload depois de uma rotação retoma; e ela muda no `login()` de outra conta, então o run para antes de o token novo chegar à URL do upload anterior:
@@ -43385,7 +44342,16 @@ Nesse modo "diretório atual":
 
 - **Arquivos existentes são preservados** — a CLI pula cada um que já existe e **reporta** o que foi pulado, sem sobrescrever nada seu.
 - **Symlink no destino nunca é atravessado** — um `src -> ../outro-lugar` (comum em monorepo ou repositório clonado) é pulado e reportado inteiro, assim como um `package.json` que seja link: a CLI não escreve fora da pasta do projeto.
-- Um `package.json` existente tem os scripts e deps da Tempest **mesclados**: seu `name`/`version` e os scripts/deps que já estavam lá são mantidos, e o `tempest-react-sdk` é fixado na **própria versão do SDK** que está rodando o scaffold. Os `overrides` do template entram junto (um override que você já declara para o mesmo pacote vence): são eles que mantêm o `npm audit` limpo enquanto uma dependência de ferramenta ainda não publicou a correção.
+- Um `package.json` existente tem os scripts e deps da Tempest **mesclados**: seu `name`/`version` e os `scripts`/`dependencies` que já estavam lá são mantidos, e o `tempest-react-sdk` é fixado na **própria versão do SDK** que está rodando o scaffold. Os `overrides` do template entram junto (um override que você já declara para o mesmo pacote vence): são eles que mantêm o `npm audit` limpo enquanto uma dependência de ferramenta ainda não publicou a correção.
+- As **`devDependencies` vão no sentido contrário: a faixa do template vence** a sua. O `eslint.config.js`, o `.prettierrc.json` e o `tsconfig.json` gerados são escritos para a toolchain que o template declara (ESLint 10 flat config, o piso do `typescript-eslint` que limpa o `npm audit`, TypeScript `~6.0`); manter uma faixa mais velha deixaria o `npm run lint` e o `npm audit` reprovando num app que passa nos dois quando nasce do zero. A CLI **lista cada faixa substituída**, com o antes e o depois:
+
+    ```text
+    Replaced 2 devDependency range(s) with the template's:
+      · eslint: ^9.0.0 → ^10.15.0
+      · typescript: ^5.4.0 → ~6.0.3
+    ```
+
+    Se você precisa da sua versão, devolva a faixa no `package.json` depois do scaffold — e ajuste a config gerada para ela.
 
 !!! info "O `.env`"
     O `.env.example` declara `VITE_API_URL`, a base usada pelo cliente HTTP em `src/lib/api.ts`. Copie pra `.env` e ajuste pra apontar pro seu backend.
@@ -43400,14 +44366,18 @@ O `package.json` gerado vem com estes scripts:
 | `npm run build`     | `tsc --noEmit && vite build` — checa tipos e empacota     |
 | `npm run preview`   | `vite preview` — serve o build de produção                |
 | `npm run typecheck` | `tsc --noEmit` — só checagem de tipos                     |
-| `npm run lint`      | `eslint .` — ESLint 9 flat config (react-hooks + refresh) |
+| `npm run lint`      | `eslint .` — ESLint 10 flat config (react-hooks + refresh, imports ordenados) |
 | `npm run lint:fix`  | `eslint . --fix` — autocorrige o que dá                   |
+| `npm run format`    | `prettier --write .` — formata com o `.prettierrc.json` gerado (4 espaços; 2 em `.md`/`.json`) |
+| `npm run format:check` | `prettier --check .` — só confere a formatação         |
+
+O app nasce **verde** nas próprias ferramentas: `npm run lint` e `npm run format:check` passam sem nenhum ajuste, com e sem `--pwa`. O `test/scaffold-lint.test.ts` do SDK roda os dois sobre um scaffold novo a cada `make check`.
 
 ### Dependências que o app importa direto
 
-Além dos peers (`react`, `react-dom`, `react-router`), o `package.json` gerado declara `@tanstack/react-query`, `react-hook-form` e `zod`. Os três já vêm com o SDK, mas a documentação importa deles no código do app (`useQuery`, `useForm`, `z.object`), e importar o que não se declara só funciona por acaso: no npm e no yarn resolve pela cópia que o SDK deixa na raiz do `node_modules`; no **pnpm**, que só expõe o que o app declara, o `tsc` reprova com `Cannot find module`. A faixa declarada é **a mesma do SDK**, então qualquer gerenciador instala uma cópia só — o que importa para `@tanstack/react-query` e `react-hook-form`, que carregam contexto React. Ao atualizar o SDK, rode `npx tempest doctor`: ele avisa quando uma faixa do app ficou para trás e o npm aninhou uma segunda cópia.
+Além dos peers (`react`, `react-dom`, `react-router`), o `package.json` gerado declara `@tanstack/react-query`, `lucide-react`, `react-hook-form` e `zod`. Todos já vêm com o SDK, mas a documentação importa deles no código do app (`useQuery`, `import { Save } from "lucide-react"`, `useForm`, `z.object`), e importar o que não se declara só funciona por acaso: no npm e no yarn resolve pela cópia que o SDK deixa na raiz do `node_modules`; no **pnpm**, que só expõe o que o app declara, o `tsc` reprova com `Cannot find module`. A faixa declarada é **a mesma do SDK**, então qualquer gerenciador instala uma cópia só — o que importa para `@tanstack/react-query` e `react-hook-form`, que carregam contexto React. Ao atualizar o SDK, rode `npx tempest doctor`: ele avisa quando uma faixa do app ficou para trás e o npm aninhou uma segunda cópia.
 
-O `lucide-react` fica de fora de propósito — veja [Ícones](icons.md#nao-instale-lucide-react-voce-mesmo).
+Para o `lucide-react`, a faixa igual à do SDK é também o que mantém uma cópia só das tabelas de ícone — veja [Ícones](icons.md#lucide-react-uma-copia-so-na-faixa-do-sdk).
 
 ## Tour pelo que foi gerado
 
@@ -48027,7 +48997,7 @@ O que ele lê, e o que ele **não** manda:
     A versão das Client Hints (`platformVersion`) passa pela mesma regra: só número com ponto
     (`14.0.0`, `15.0.0`, `14.2.1`). A auditoria run-16 viu `"14 user=alice"` virar
     `os_version: "Android 14 user=alice"`; desde o #657 uma versão sem esse formato é ignorada, e
-    fica a do user agent. Desde o #684 o formato é o das versões reais: até três grupos de até três dígitos, sem zero à esquerda (`10.15.7`, `0.3.0`) — `12345` ou `1.2.3.4` também ficam de fora.
+    fica a do user agent. Desde o #684 o formato é o das versões reais: até três grupos de até três dígitos, sem zero à esquerda (`10.15.7`, `0.3.0`) — `12345` ou `1.2.3.4` também ficam de fora. Desde o #782 a versão lida do próprio user agent (`Android 14;`, `OS 17_2_1`, `Version/17.2` do iPad em modo desktop) passa pelo mesmo formato; a que não passa vira a família sem versão (`"Android"`, `"iOS"`).
 
 !!! check "`device_id` não denuncia relato anônimo"
     O id do aparelho sobrevive ao logout. Se fosse junto num relato anônimo — antes do login, depois
@@ -50189,6 +51159,9 @@ foque em **como** o guard lê o estado.
     `useAuth.getState().isAuthenticated` lê o valor uma vez e não assina — depois de
     um logout, a tela continuaria aberta até a próxima navegação. O nome
     `useSignedIn` não é enfeite: o ESLint só aceita hook dentro de função `use…`.
+    Ele não reconhece `useAuth.use.isAuthenticated()` como hook (quem é chamado é
+    `isAuthenticated`), então uma arrow anônima passaria hoje — e reprovaria no dia
+    em que o guard ganhasse um `useCan()`.
 
 ## Navegação programática
 
@@ -50662,7 +51635,7 @@ Cópias imutáveis e merge recursivo. Nenhuma dessas funções altera a entrada.
 | ------------------------ | --------------------------------------------------------- | ------------------------------------------------------------------- |
 | `pick(obj, keys)`        | `<T, K extends keyof T>(obj: T, keys: K[]) => Pick<T, K>` | Novo objeto só com as chaves pedidas (chaves ausentes são puladas). |
 | `omit(obj, keys)`        | `<T, K extends keyof T>(obj: T, keys: K[]) => Omit<T, K>` | Novo objeto sem as chaves indicadas.                                |
-| `deepMerge(target, src)` | `<T>(target: T, source: Partial<T>) => T`                 | Merge recursivo de objetos planos; arrays/instâncias substituem.    |
+| `deepMerge(target, src)` | `<T>(target: T, source: DeepPartial<T>) => T`             | Merge recursivo de objetos planos; arrays/instâncias substituem.    |
 | `isEmpty(value)`         | `(value: unknown) => boolean`                             | `true` pra `null`, `""`, `[]`, `{}`, `Map`/`Set` vazios.            |
 
 ```ts
@@ -50681,7 +51654,7 @@ interface Settings {
 
 const base: Settings = { a: 1, nested: { x: 1, y: 2 } };
 
-deepMerge(base, { nested: { x: 1, y: 20, z: 30 } });
+deepMerge(base, { nested: { y: 20, z: 30 } });
 // { a: 1, nested: { x: 1, y: 20, z: 30 } }
 
 isEmpty(0); // false — números nunca são "vazios"
@@ -51149,7 +52122,7 @@ export async function exportarHistorico(
 
 Pedaço por pedaço:
 
-- **`entries`** — `{ path, data, level? }` na ordem do arquivo. `data` aceita `Blob` (um `File` do `<input>`), `Uint8Array` ou `string` (gravada em UTF-8). `path` usa `/` e precisa ser único: caminho vazio ou repetido lança `TypeError` antes de ler qualquer byte. O mesmo vale para o nome que deixaria um extrator ingênuo escrever fora da pasta de destino (*zip-slip*): segmento `..`, caminho absoluto (`/x`), letra de drive (`C:/x`, `C:x`), barra invertida ou NUL. O mesmo formato escrito com sósia Unicode também é recusado (#657): `．．/x` (ponto de largura total), `..∕x` (barra de divisão), `‥/x`, `..¥x` — um extrator que aplica NFKC, ou que converte o nome para a página de código ANSI do Windows com *best-fit*, devolve o caractere ASCII e o nome escapa da pasta. Sósia que não forma escape (`recibo ¥1000.pdf`, `a．b.jpg`) passa como está. Segmento feito só de pontos e espaços (`...`, `.. `, ` `) também é recusado (#684): o Win32 apara ponto e espaço no fim do segmento, e se `.. ` volta a ser `..` depende do extrator — nenhum arquivo de verdade tem esse nome. O `.` sozinho (`./leia-me.txt`) segue valendo. O `createZip` recusa em vez de reescrever o nome — só você sabe qual era o caminho pretendido. Subpasta com `/` (`fotos/a.jpg`) segue valendo.
+- **`entries`** — `{ path, data, level? }` na ordem do arquivo. `data` aceita `Blob` (um `File` do `<input>`), `Uint8Array` ou `string` (gravada em UTF-8). `path` usa `/` e precisa ser único: caminho vazio ou repetido lança `TypeError` antes de ler qualquer byte. O mesmo vale para o nome que deixaria um extrator ingênuo escrever fora da pasta de destino (*zip-slip*): segmento `..`, caminho absoluto (`/x`), letra de drive (`C:/x`, `C:x`), barra invertida ou NUL. O mesmo formato escrito com sósia Unicode também é recusado (#657): `．．/x` (ponto de largura total), `..∕x` (barra de divisão), `‥/x`, `..¥x` — um extrator que aplica NFKC, ou que converte o nome para a página de código ANSI do Windows com *best-fit*, devolve o caractere ASCII e o nome escapa da pasta. Sósia que não forma escape (`recibo ¥1000.pdf`, `a．b.jpg`) passa como está. Segmento feito só de pontos e espaços (`...`, `.. `, ` `) também é recusado (#684): o Win32 apara ponto e espaço no fim do segmento, e se `.. ` volta a ser `..` depende do extrator — nenhum arquivo de verdade tem esse nome. O `.` sozinho (`./leia-me.txt`) segue valendo. Duas dobras vão além de uma tabela (#885): qualquer caractere não-ASCII antes de `:` conta como letra de drive (`Ĉ:evil.exe`, `Ā:/x.txt` — as tabelas *best-fit* do Windows levam 344 caracteres a uma letra ASCII, e o Windows não cria nome com `:` de qualquer forma), e marca combinante é descartada antes da checagem, como faz uma conversão com `WC_DISCARDNS` (`..\u0301/x` é segmento `..`; `..\u0301x` vira o nome comum `..x` e passa). A tabela de sósias sai de `node scripts/gen-zip-best-fit.mjs`, que lê as 15 tabelas que a Unicode publica em `WindowsBestFit` (as OEM 437/850/860 não estão lá). O `createZip` recusa em vez de reescrever o nome — só você sabe qual era o caminho pretendido. Subpasta com `/` (`fotos/a.jpg`) segue valendo.
 - **`onProgress({ loaded, total })`** — em bytes de **entrada**. O `total` é conhecido antes de começar (tamanho do `Blob`, bytes UTF-8 da string), então a porcentagem é real desde a primeira chamada; a última sempre traz `loaded === total`.
 - **`level`** — deflate de `0` (só guarda) a `9`. Padrão `6`.
 - **`signal`** — um `AbortSignal` cancela no meio; a promise rejeita com o `reason` do sinal.
@@ -52096,10 +53069,12 @@ preste. O subpath `/vision` traz três primitivas de navegador pra isso: abrir a
 câmera, medir o brilho ao vivo e rejeitar capturas escuras demais. Elas são
 genéricas (não dependem de nenhum modelo).
 
-!!! tip "Só quer a câmera? Importe o `useCameraStream` da raiz"
-    O `useCameraStream` mora no módulo de [captura](./device-capture.md) e sai na raiz
-    (`import { useCameraStream } from "tempest-react-sdk"`). O `/vision` reexporta a
-    mesma função, mas importa o `onnxruntime-web` estaticamente: sem o peer instalado,
+!!! tip "Só quer a câmera ou o brilho? Importe da raiz"
+    As três primitivas moram no módulo de [captura](./device-capture.md) e saem na raiz:
+    `useCameraStream`, `computeImageLuminance`, `isLuminanceAcceptable`,
+    `LowLuminanceError`, `LUMINANCE_SAMPLE_MAX_EDGE` e `useLiveLuminance`
+    (`import { useCameraStream, useLiveLuminance } from "tempest-react-sdk"`). O `/vision`
+    reexporta as mesmas funções, mas importa o `onnxruntime-web` estaticamente: sem o peer instalado,
     o esbuild falha com `Could not resolve "onnxruntime-web"`, e o Node cru e o Vitest do
     app com `ERR_MODULE_NOT_FOUND`. Pela raiz nada disso acontece — um guard do build
     reprova se a raiz alcançar um módulo que importa o ONNX Runtime.
@@ -52216,7 +53191,7 @@ import {
   computeImageLuminance,
   isLuminanceAcceptable,
   LowLuminanceError,
-} from "tempest-react-sdk/vision";
+} from "tempest-react-sdk";
 
 const luminance = computeImageLuminance(videoOrImageOrCanvas); // 0..255
 if (!isLuminanceAcceptable(luminance, 70)) {
@@ -52256,7 +53231,7 @@ câmera está aberta), `useLiveLuminance` amostra o `<video>` num laço de
 `requestAnimationFrame`, reaproveitando um único canvas offscreen:
 
 ```tsx
-import { useCameraStream, useLiveLuminance, isLuminanceAcceptable } from "tempest-react-sdk/vision";
+import { useCameraStream, useLiveLuminance, isLuminanceAcceptable } from "tempest-react-sdk";
 
 function BrightnessGuardedCamera() {
   const { status, videoRef } = useCameraStream();

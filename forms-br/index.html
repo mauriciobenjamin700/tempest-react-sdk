@@ -5275,7 +5275,7 @@ Veja o <a href="../forms/#exemplo-completo-schema-provider-fields-submit">exempl
 <li><code>validateCPF</code> / <code>validateCNPJ</code> rodam o <strong>algoritmo de dígito verificador</strong> completo e rejeitam sequências repetidas — são funções puras reaproveitáveis no client e no servidor.</li>
 <li>Os inputs mascarados são <strong>controlados</strong> e chamam <code>onChange(string)</code> (não um evento); <code>MoneyInput</code> trabalha em <strong>centavos inteiros</strong>.</li>
 <li><code>unmask</code> tira a máscara antes de enviar pro backend.</li>
-<li><code>useViaCEP</code> resolve <code>null</code> em qualquer falha (formato inválido ou CEP inexistente) — sempre cheque o retorno; dispare no <code>onBlur</code>.</li>
+<li><code>useViaCEP</code> resolve <code>null</code> em qualquer falha (formato inválido ou CEP inexistente) — sempre cheque o retorno; dispare no <code>onBlur</code>. O <code>error</code> segue o <code>I18nProvider</code> (chaves <code>tempest.viaCep.*</code>, pt-BR sem provider) e <code>useViaCEP({ messages })</code> troca a frase por código — veja <a href="../i18n/#mensagens-de-erro-dos-hooks">Mensagens de erro dos hooks</a>.</li>
 <li>Plugue os validadores no zod via <code>.refine()</code> e ligue os inputs com <code>&lt;Controller&gt;</code> ou <code>&lt;FormField&gt;</code>.</li>
 </ul>
 <h2 id="veja-tambem">Veja também</h2>

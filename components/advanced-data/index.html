@@ -5383,26 +5383,26 @@
 <tr>
 <td><code>nextLabel</code></td>
 <td><code>string</code></td>
-<td><code>"Next"</code></td>
-<td>Rótulo do botão de avanço.</td>
+<td><code>"Avançar"</code></td>
+<td>Rótulo do botão de avanço (<code>tempest.wizard.next</code>).</td>
 </tr>
 <tr>
 <td><code>backLabel</code></td>
 <td><code>string</code></td>
-<td><code>"Back"</code></td>
-<td>Rótulo do botão de voltar.</td>
+<td><code>"Voltar"</code></td>
+<td>Rótulo do botão de voltar (<code>tempest.wizard.back</code>).</td>
 </tr>
 <tr>
 <td><code>finishLabel</code></td>
 <td><code>string</code></td>
-<td><code>"Finish"</code></td>
-<td>Rótulo no último passo.</td>
+<td><code>"Concluir"</code></td>
+<td>Rótulo no último passo (<code>tempest.wizard.finish</code>).</td>
 </tr>
 <tr>
 <td><code>optionalLabel</code></td>
 <td><code>string</code></td>
-<td><code>"(optional)"</code></td>
-<td>Sufixo do passo opcional no indicador — troque para localizar.</td>
+<td><code>"(opcional)"</code></td>
+<td>Sufixo do passo opcional no indicador (<code>tempest.wizard.optional</code>).</td>
 </tr>
 <tr>
 <td><code>clickableSteps</code></td>
@@ -5929,6 +5929,7 @@
 <p><code>FilterField = { name, label, type, options?, operators?, placeholder? }</code> · <code>type</code> ∈ <code>"text" | "number" | "date" | "select" | "boolean"</code>
 <code>Filter = { field, operator, value? }</code> · <code>operator</code> ∈ <code>eq · ne · contains · gt · gte · lt · lte · between · in · empty · notEmpty</code></p>
 <p><strong>Helpers exportados</strong>: <code>applyFilters</code>, <code>filtersToQueryParams</code>, <code>filtersToSearchParams</code>, <code>filtersFromSearchParams</code>, <code>describeFilter</code>, <code>operatorsFor</code>.</p>
+<p><code>describeFilter(filter, fields, locale?, words?)</code> monta a frase do chip (<code>"Status é Pago"</code>). <code>words</code> (<code>FilterWords = { operators, and }</code>) troca os nomes dos operadores e a junção do <code>entre</code> — o padrão é a tabela embutida do <code>locale</code>. O <code>FilterBar</code> passa as palavras que leu do catálogo (<code>tempest.filterBar.operators.*</code>, <code>tempest.filterBar.and</code>; ver <a href="../../i18n/#componentes-com-prop-locale">i18n</a>).</p>
 <h4 id="aplicando-os-filtros">Aplicando os filtros</h4>
 <p>O <code>FilterBar</code> <strong>produz</strong> <code>Filter[]</code>; quem avalia é você. O SDK dá as duas saídas, e você escolhe uma pelo tamanho da lista, não pelo gosto.</p>
 <p><strong>Lista inteira na memória</strong> — <code>applyFilters</code> roda os onze operadores:</p>

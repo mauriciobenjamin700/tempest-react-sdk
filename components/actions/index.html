@@ -2169,6 +2169,15 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#aviso-informativo-um-botao-so" class="md-nav__link">
+    <span class="md-ellipsis">
+      Aviso informativo: um botão só
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -5002,6 +5011,15 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#aviso-informativo-um-botao-so" class="md-nav__link">
+    <span class="md-ellipsis">
+      Aviso informativo: um botão só
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -5782,7 +5800,7 @@ para o que vem depois do gatilho, e <code>Shift+Tab</code> faz o caminho inverso
 <blockquote>
 <p><strong>Quando usar</strong>: a última barreira antes de uma ação irreversível ou cara (excluir, sobrescrever, cancelar). Sempre com <code>variant="danger"</code> quando destrutiva.</p>
 </blockquote>
-<p>Prompt destrutivo pré-montado em cima do <a href="../overlay/"><code>Modal</code></a> (texto + 2 botões).</p>
+<p>Prompt destrutivo pré-montado em cima do <a href="../overlay/"><code>Modal</code></a> (texto + 2 botões, ou 1 com <code>hideCancel</code>).</p>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">useState</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"react"</span><span class="p">;</span>
 <span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">ConfirmDialog</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
 
@@ -5866,6 +5884,11 @@ para o que vem depois do gatilho, e <code>Shift+Tab</code> faz o caminho inverso
 <td><code>false</code></td>
 </tr>
 <tr>
+<td><code>hideCancel</code></td>
+<td><code>boolean</code> (um botão só, com o foco inicial — ver abaixo)</td>
+<td><code>false</code></td>
+</tr>
+<tr>
 <td><code>onConfirm</code></td>
 <td><code>() =&gt; void \| Promise&lt;void&gt;</code></td>
 <td>—</td>
@@ -5915,6 +5938,44 @@ para o que vem depois do gatilho, e <code>Shift+Tab</code> faz o caminho inverso
 <span class="w">    </span><span class="p">);</span>
 <span class="p">}</span>
 </code></pre></div>
+<h3 id="aviso-informativo-um-botao-so">Aviso informativo: um botão só</h3>
+<p>Quando não há escolha a fazer — "este medicamento está em uso e não pode ser
+excluído" —, dois botões que só fecham parecem uma pergunta que não existe
+("Fechar" ao lado de "Entendi"). Com <code>hideCancel</code>, o rodapé mostra só o botão de
+confirmar, e é ele que recebe o foco ao abrir: <code>Enter</code> já fecha o aviso. <code>Esc</code>,
+clique no backdrop e o × continuam chamando <code>onCancel</code>, então passe o mesmo
+fechamento para os dois.</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">useState</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"react"</span><span class="p">;</span>
+<span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Button</span><span class="p">,</span><span class="w"> </span><span class="nx">ConfirmDialog</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">ExcluirMedicamento</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="p">[</span><span class="nx">aviso</span><span class="p">,</span><span class="w"> </span><span class="nx">setAviso</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">useState</span><span class="p">(</span><span class="kc">false</span><span class="p">);</span>
+
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">        </span><span class="p">&lt;&gt;</span>
+<span class="w">            </span><span class="p">&lt;</span><span class="nt">Button</span><span class="w"> </span><span class="na">variant</span><span class="o">=</span><span class="s">"secondary"</span><span class="w"> </span><span class="na">onClick</span><span class="o">=</span><span class="p">{()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">setAviso</span><span class="p">(</span><span class="kc">true</span><span class="p">)}&gt;</span>
+<span class="w">                </span><span class="nx">Excluir</span><span class="w"> </span><span class="nx">medicamento</span>
+<span class="w">            </span><span class="p">&lt;/</span><span class="nt">Button</span><span class="p">&gt;</span>
+<span class="w">            </span><span class="p">&lt;</span><span class="nt">ConfirmDialog</span>
+<span class="w">                </span><span class="na">open</span><span class="o">=</span><span class="p">{</span><span class="nx">aviso</span><span class="p">}</span>
+<span class="w">                </span><span class="na">hideCancel</span>
+<span class="w">                </span><span class="na">title</span><span class="o">=</span><span class="s">"Não é possível excluir"</span>
+<span class="w">                </span><span class="na">description</span><span class="o">=</span><span class="s">"Este medicamento está em uso por uma vacinação. Remova a vacinação antes."</span>
+<span class="w">                </span><span class="na">confirmLabel</span><span class="o">=</span><span class="s">"Entendi"</span>
+<span class="w">                </span><span class="na">onConfirm</span><span class="o">=</span><span class="p">{()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">setAviso</span><span class="p">(</span><span class="kc">false</span><span class="p">)}</span>
+<span class="w">                </span><span class="na">onCancel</span><span class="o">=</span><span class="p">{()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">setAviso</span><span class="p">(</span><span class="kc">false</span><span class="p">)}</span>
+<span class="w">            </span><span class="p">/&gt;</span>
+<span class="w">        </span><span class="p">&lt;/&gt;</span>
+<span class="w">    </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<div class="admonition note">
+<p class="admonition-title">O foco inicial muda só com <code>hideCancel</code></p>
+<p>O diálogo de dois botões continua abrindo com o foco no primeiro tab stop, o
+× do header — focar o confirmar de uma pergunta destrutiva deixaria um <code>Enter</code>
+distraído excluir. No aviso, o único botão é a única resposta, e o foco vai
+para ele.</p>
+</div>
 <h2 id="installbutton"><code>InstallButton</code></h2>
 <!-- gallery:pwa -->
 <p><a href="../../gallery/"><img alt="PWA: Install · Push na gallery" src="../../assets/gallery/pwa.webp" /></a></p>

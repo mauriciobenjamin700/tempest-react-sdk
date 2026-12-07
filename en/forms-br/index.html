@@ -5278,7 +5278,7 @@ See the <a href="../forms/#end-to-end-example-schema-provider-fields-submit">end
 <li><code>validateCPF</code> / <code>validateCNPJ</code> run the full <strong>check-digit algorithm</strong> and reject repeated sequences — pure functions reusable on client and server.</li>
 <li>The masked inputs are <strong>controlled</strong> and call <code>onChange(string)</code> (not an event); <code>MoneyInput</code> works in <strong>integer cents</strong>.</li>
 <li><code>unmask</code> strips the mask before sending to the backend.</li>
-<li><code>useViaCEP</code> resolves <code>null</code> on any failure (invalid format or non-existent CEP) — always check the return; fire on <code>onBlur</code>.</li>
+<li><code>useViaCEP</code> resolves <code>null</code> on any failure (invalid format or non-existent CEP) — always check the return; fire on <code>onBlur</code>. <code>error</code> follows the <code>I18nProvider</code> (keys <code>tempest.viaCep.*</code>, pt-BR with no provider) and <code>useViaCEP({ messages })</code> replaces the sentence per code — see <a href="../i18n/#hook-error-messages">Hook error messages</a>.</li>
 <li>Plug the validators into zod via <code>.refine()</code> and wire the inputs with <code>&lt;Controller&gt;</code> or <code>&lt;FormField&gt;</code>.</li>
 </ul>
 <h2 id="see-also">See also</h2>

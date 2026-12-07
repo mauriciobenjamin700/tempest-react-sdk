@@ -5338,7 +5338,7 @@ e caractere de controle ficam de fora. O que não passa é <strong>omitido</stro
 <p>A versão das Client Hints (<code>platformVersion</code>) passa pela mesma regra: só número com ponto
 (<code>14.0.0</code>, <code>15.0.0</code>, <code>14.2.1</code>). A auditoria run-16 viu <code>"14 user=alice"</code> virar
 <code>os_version: "Android 14 user=alice"</code>; desde o #657 uma versão sem esse formato é ignorada, e
-fica a do user agent. Desde o #684 o formato é o das versões reais: até três grupos de até três dígitos, sem zero à esquerda (<code>10.15.7</code>, <code>0.3.0</code>) — <code>12345</code> ou <code>1.2.3.4</code> também ficam de fora.</p>
+fica a do user agent. Desde o #684 o formato é o das versões reais: até três grupos de até três dígitos, sem zero à esquerda (<code>10.15.7</code>, <code>0.3.0</code>) — <code>12345</code> ou <code>1.2.3.4</code> também ficam de fora. Desde o #782 a versão lida do próprio user agent (<code>Android 14;</code>, <code>OS 17_2_1</code>, <code>Version/17.2</code> do iPad em modo desktop) passa pelo mesmo formato; a que não passa vira a família sem versão (<code>"Android"</code>, <code>"iOS"</code>).</p>
 </div>
 <div class="admonition check">
 <p class="admonition-title"><code>device_id</code> não denuncia relato anônimo</p>

@@ -2208,6 +2208,21 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Tabs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#keyboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      Keyboard
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -5020,6 +5035,21 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Tabs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#keyboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      Keyboard
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -5972,8 +6002,26 @@ automatically.</p>
 <h2 id="tabs"><code>Tabs</code></h2>
 <p><strong>When to use:</strong> switch between content panels <strong>within a single screen</strong>
 (overview / details / logs). Don't use it to navigate between routes.</p>
-<p>Controlled/uncontrolled tabs. Fade-edge mask on horizontal overflow. Visual
-variants via <code>variant</code> (<code>"underline"</code> default or <code>"pill"</code>).</p>
+<p>Controlled/uncontrolled tabs. Visual variants via <code>variant</code> (<code>"underline"</code> default
+or <code>"pill"</code>).</p>
+<p>When the tabs do not fit (five PT-BR tabs on a 390 px phone), the list scrolls
+inside itself and:</p>
+<ul>
+<li>the active tab is scrolled into view <strong>on mount</strong> (a deep link like
+  <code>?tab=medicines</code>) and <strong>whenever the active id changes</strong>, including an <code>activeId</code>
+  set from elsewhere in the UI — horizontally only: the page does not scroll;</li>
+<li>an edge fade marks the side that has more tabs, and only that side. A list that
+  fits has no fade;</li>
+<li>inside a flex or grid parent, <code>Tabs</code> shrinks to the parent's width
+  (<code>min-width: 0</code>) instead of stretching to the tabs' width and being clipped by an
+  ancestor.</li>
+</ul>
+<div class="admonition tip">
+<p class="admonition-title">Try it at 390 px</p>
+<p>In the gallery (<code>navigation</code> section, "Tabs com transbordo" example) the
+five-tab list is 214 px wider than the list at 390 px: it mounts scrolled to
+"Medicamentos" and goes back to "Animais" when the button changes <code>activeId</code>.</p>
+</div>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">useState</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"react"</span><span class="p">;</span>
 <span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Tabs</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
 
@@ -6015,20 +6063,93 @@ variants via <code>variant</code> (<code>"underline"</code> default or <code>"pi
 <tr>
 <td><code>defaultId</code></td>
 <td><code>string</code> (uncontrolled)</td>
-<td>—</td>
-</tr>
-<tr>
-<td><code>defaultValue</code></td>
-<td><code>string</code> (uncontrolled)</td>
-<td>—</td>
+<td>first enabled item</td>
 </tr>
 <tr>
 <td><code>onChange</code></td>
-<td><code>(key: string) =&gt; void</code></td>
+<td><code>(id: string) =&gt; void</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>variant</code></td>
+<td><code>"underline" \| "pill"</code></td>
+<td><code>"underline"</code></td>
+</tr>
+<tr>
+<td><code>activation</code></td>
+<td><code>"automatic" \| "manual"</code></td>
+<td><code>"automatic"</code></td>
+</tr>
+<tr>
+<td><code>className</code></td>
+<td><code>string</code></td>
 <td>—</td>
 </tr>
 </tbody>
 </table>
+<h3 id="keyboard">Keyboard</h3>
+<p><code>Tabs</code> follows the <a href="https://www.w3.org/WAI/ARIA/apg/patterns/tabs/">WAI-ARIA tabs pattern</a>:
+the whole list is <strong>one stop</strong> in the <code>Tab</code> order (roving <code>tabIndex</code>: <code>0</code> on one
+tab, <code>-1</code> on the rest), and inside it:</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>→</code> / <code>←</code></td>
+<td>next / previous enabled tab, skipping disabled ones and wrapping at the ends</td>
+</tr>
+<tr>
+<td><code>Home</code></td>
+<td>first enabled tab</td>
+</tr>
+<tr>
+<td><code>End</code></td>
+<td>last enabled tab</td>
+</tr>
+<tr>
+<td><code>Enter</code> / <code>Space</code></td>
+<td>activates the focused tab (only matters with <code>activation="manual"</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>When focus leaves the list, the stop returns to the active tab: <code>Shift+Tab</code> back
+lands on it, not on the last tab that had focus. Keys pressed with
+<code>Alt</code>/<code>Ctrl</code>/<code>Meta</code>/<code>Shift</code> are left to the browser (<code>Alt+←</code> is still "back").</p>
+<p>With <code>activation="automatic"</code> (the default) the tab that receives focus is activated
+at once, so each key press calls <code>onChange</code>. That is what WAI-ARIA recommends when
+the panel shows without latency — and here every tab's <code>content</code> is already a
+rendered node.</p>
+<div class="admonition tip">
+<p class="admonition-title">Tab bound to the URL? Use <code>activation=\"manual\"</code></p>
+<p>When <code>onChange</code> writes to the URL (<code>?tab=appointments</code>) or starts a fetch,
+automatic activation makes <strong>one navigation per key press</strong>: crossing five tabs
+with <code>→</code> pushes four history entries. With <code>"manual"</code>, the arrows only move
+focus, and <code>Enter</code>/<code>Space</code> activates.</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Tabs</span><span class="p">,</span><span class="w"> </span><span class="nx">useUrlState</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">PatientTabs</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">state</span><span class="p">,</span><span class="w"> </span><span class="nx">set</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">useUrlState</span><span class="p">({</span><span class="w"> </span><span class="nx">tab</span><span class="o">:</span><span class="w"> </span><span class="s2">"overview"</span><span class="w"> </span><span class="p">});</span>
+
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">        </span><span class="p">&lt;</span><span class="nt">Tabs</span>
+<span class="w">            </span><span class="na">activation</span><span class="o">=</span><span class="s">"manual"</span>
+<span class="w">            </span><span class="na">activeId</span><span class="o">=</span><span class="p">{</span><span class="nx">state</span><span class="p">.</span><span class="nx">tab</span><span class="p">}</span>
+<span class="w">            </span><span class="na">onChange</span><span class="o">=</span><span class="p">{(</span><span class="nx">tab</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">set</span><span class="p">({</span><span class="w"> </span><span class="nx">tab</span><span class="w"> </span><span class="p">})}</span>
+<span class="w">            </span><span class="na">items</span><span class="o">=</span><span class="p">{[</span>
+<span class="w">                </span><span class="p">{</span><span class="w"> </span><span class="nx">id</span><span class="o">:</span><span class="w"> </span><span class="s2">"overview"</span><span class="p">,</span><span class="w"> </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s2">"Overview"</span><span class="p">,</span><span class="w"> </span><span class="nx">content</span><span class="o">:</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span><span class="nx">Overview</span><span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span><span class="w"> </span><span class="p">},</span>
+<span class="w">                </span><span class="p">{</span><span class="w"> </span><span class="nx">id</span><span class="o">:</span><span class="w"> </span><span class="s2">"appointments"</span><span class="p">,</span><span class="w"> </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s2">"Appointments"</span><span class="p">,</span><span class="w"> </span><span class="nx">content</span><span class="o">:</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span><span class="nx">Appointments</span><span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span><span class="w"> </span><span class="p">},</span>
+<span class="w">                </span><span class="p">{</span><span class="w"> </span><span class="nx">id</span><span class="o">:</span><span class="w"> </span><span class="s2">"exams"</span><span class="p">,</span><span class="w"> </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s2">"Exams"</span><span class="p">,</span><span class="w"> </span><span class="nx">content</span><span class="o">:</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span><span class="nx">Exams</span><span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span><span class="w"> </span><span class="p">},</span>
+<span class="w">            </span><span class="p">]}</span>
+<span class="w">        </span><span class="p">/&gt;</span>
+<span class="w">    </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+</div>
 <h2 id="stepper"><code>Stepper</code></h2>
 <!-- gallery:advanced -->
 <p><a href="../../gallery/"><img alt="Stepper · Progress · VirtualList in the gallery" src="../../../assets/gallery/advanced.webp" /></a></p>
@@ -6245,7 +6366,7 @@ panels — you swap the view manually via <code>value</code>.</p>
 <ul>
 <li>Navbar: uses <code>&lt;nav&gt;</code> (already included); mark active items with <code>aria-current="page"</code>.</li>
 <li>Sidebar/BottomNavigation: keyboard accessible — Tab cycles between items.</li>
-<li>Tabs: ←→ arrows switch tabs when focused.</li>
+<li>Tabs: <code>role="tablist"</code>/<code>tab</code>/<code>tabpanel</code> with <code>aria-selected</code> and <code>aria-controls</code>; the list is a single stop in Tab order (roving <code>tabIndex</code>); ←→ skip disabled tabs and wrap, <code>Home</code>/<code>End</code> go to the ends (<a href="#keyboard">Keyboard</a>).</li>
 <li>Breadcrumbs: the separator (<code>/</code>) is decorative (aria-hidden).</li>
 </ul>
 <div class="admonition warning">

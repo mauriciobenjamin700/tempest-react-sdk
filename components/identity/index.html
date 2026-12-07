@@ -2190,6 +2190,21 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Card">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#header-com-acao" class="md-nav__link">
+    <span class="md-ellipsis">
+      Header com ação
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -4732,6 +4747,21 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Card">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#header-com-acao" class="md-nav__link">
+    <span class="md-ellipsis">
+      Header com ação
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -4927,7 +4957,7 @@
 </tr>
 <tr>
 <td><code>actions</code></td>
-<td><code>ReactNode</code> (slot direito do header)</td>
+<td><code>ReactNode</code> (slot direito do header, na linha do título)</td>
 <td>—</td>
 </tr>
 <tr>
@@ -4942,7 +4972,7 @@
 </tr>
 <tr>
 <td><code>interactive</code></td>
-<td><code>boolean</code> (cursor pointer + hover ring)</td>
+<td><code>boolean</code> (o card vira botão: <code>role</code>, Tab, Enter/Espaço)</td>
 <td><code>false</code></td>
 </tr>
 <tr>
@@ -4966,7 +4996,51 @@ própria margem, os blocos encostavam (#710).</p>
 </div>
 <div class="admonition note">
 <p class="admonition-title"><code>interactive</code> torna o card inteiro um botão</p>
-<p>Com <code>interactive</code>, o card recebe <code>role="button"</code>, <code>tabIndex={0}</code> e handler de teclado (Enter/Space). Evite colocar outros elementos clicáveis dentro de um card interativo — clicks aninhados disputam o mesmo gesto e confundem a navegação por teclado.</p>
+<p>Com <code>interactive</code>, o card recebe <code>role="button"</code>, <code>tabIndex={0}</code> e responde ao
+teclado como um <code>&lt;button&gt;</code> nativo: <code>Enter</code> aciona no keydown e <code>Espaço</code> no keyup
+(sem rolar a página). O acionamento chama <code>element.click()</code>, então o seu
+<code>onClick</code> recebe o mesmo evento de um clique. <code>role</code> ou <code>tabIndex</code> passados por
+você prevalecem; tecla vinda de um controle dentro do card não aciona o card; e
+um <code>onKeyDown</code>/<code>onKeyUp</code> seu que chama <code>preventDefault()</code> cancela o
+acionamento. Até a 0.101.0 a doc prometia isso e o componente só aplicava o
+<code>tabIndex</code>: o card era focável por Tab, mas não era anunciado como botão nem
+respondia a Enter/Espaço (#772). Não coloque outros clicáveis dentro de um card
+interativo — um botão não pode conter botões.</p>
+</div>
+<h3 id="header-com-acao">Header com ação</h3>
+<p>O título ocupa a largura livre e quebra o próprio texto; as <code>actions</code> ficam na
+primeira linha, alinhadas à direita, com o tamanho delas. Só um conjunto de ações
+largo demais para deixar ao título o piso de <code>8rem</code> desce para baixo dele — ainda
+alinhado à direita, quebrando entre si —, em vez de empurrar a página para o lado.</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Button</span><span class="p">,</span><span class="w"> </span><span class="nx">Card</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">SecoesDoAnimal</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">        </span><span class="p">&lt;&gt;</span>
+<span class="w">            </span><span class="p">&lt;</span><span class="nt">Card</span><span class="w"> </span><span class="na">title</span><span class="o">=</span><span class="s">"Ocorrências clínicas (1)"</span><span class="w"> </span><span class="na">actions</span><span class="o">=</span><span class="p">{&lt;</span><span class="nt">Button</span><span class="w"> </span><span class="na">size</span><span class="o">=</span><span class="s">"sm"</span><span class="p">&gt;</span><span class="nx">Adicionar</span><span class="p">&lt;/</span><span class="nt">Button</span><span class="p">&gt;}&gt;</span>
+<span class="w">                </span><span class="nx">Nenhuma</span><span class="w"> </span><span class="nx">ocorrência</span><span class="w"> </span><span class="nx">aberta</span><span class="p">.</span>
+<span class="w">            </span><span class="p">&lt;/</span><span class="nt">Card</span><span class="p">&gt;</span>
+<span class="w">            </span><span class="p">&lt;</span><span class="nt">Card</span>
+<span class="w">                </span><span class="na">title</span><span class="o">=</span><span class="s">"Pesagens e escore de condição corporal (12)"</span>
+<span class="w">                </span><span class="na">actions</span><span class="o">=</span><span class="p">{&lt;</span><span class="nt">Button</span><span class="w"> </span><span class="na">size</span><span class="o">=</span><span class="s">"sm"</span><span class="p">&gt;</span><span class="nx">Adicionar</span><span class="p">&lt;/</span><span class="nt">Button</span><span class="p">&gt;}</span>
+<span class="w">            </span><span class="p">&gt;</span>
+<span class="w">                </span><span class="nx">Última</span><span class="w"> </span><span class="nx">pesagem</span><span class="o">:</span><span class="w"> </span><span class="kt">42</span><span class="w"> </span><span class="nx">kg</span><span class="p">.</span>
+<span class="w">            </span><span class="p">&lt;/</span><span class="nt">Card</span><span class="p">&gt;</span>
+<span class="w">        </span><span class="p">&lt;/&gt;</span>
+<span class="w">    </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Medido na gallery (<code>examples/gallery</code>, seção <code>data-display</code>) com Playwright no
+Chromium, card de 308 px em viewport de 390 px: antes, o título de uma linha
+"Ocorrências clínicas (1)" (203 px) já mandava o botão "Adicionar" (86 px) para a
+linha de baixo, encostado à <strong>esquerda</strong>. O header também perdia 40 px: o padding do
+<code>.card</code> somava ao do header, e o divisor parava antes das bordas. Agora o padding
+fica só no header, no corpo e no rodapé.</p>
+<div class="admonition tip">
+<p class="admonition-title">Ajuste o piso do título com <code>--tempest-card-title-min</code></p>
+<p>O piso de <code>8rem</code> é o que decide quando as ações descem. Um app com ações mais
+largas e títulos curtos pode baixá-lo; um com títulos que não podem ficar
+estreitos, subi-lo: <code>&lt;Card style={{ "--tempest-card-title-min": "12rem" }} …&gt;</code>.</p>
 </div>
 <h2 id="kbd"><code>Kbd</code></h2>
 <!-- gallery:inputs-extra -->
@@ -5123,7 +5197,7 @@ própria margem, os blocos encostavam (#710).</p>
 <p>Pontos-chave de acessibilidade:</p>
 <ul>
 <li><code>Avatar.alt</code> descreve o usuário (nome), não a mídia; as iniciais vêm de <code>name</code>.</li>
-<li><code>Card</code> com <code>interactive</code> aplica <code>role="button"</code> + teclado (Enter/Space) — não aninhe outros clicáveis.</li>
+<li><code>Card</code> com <code>interactive</code> aplica <code>role="button"</code>, tab stop e teclado (Enter/Espaço) — não aninhe outros clicáveis.</li>
 <li><code>Kbd</code>: repita um por tecla em combinações.</li>
 </ul>
 <p>Relacionados: <a href="../actions/">actions</a> (<code>Button</code> dentro de <code>Card.actions</code>) · <a href="../data/">data</a> (<code>Card flush</code> hospedando <code>Table</code>) · <a href="../layout/">layout</a> (organizar cards em grid/stack).</p>

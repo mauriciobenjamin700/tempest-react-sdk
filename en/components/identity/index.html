@@ -2190,6 +2190,21 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Card">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#header-with-an-action" class="md-nav__link">
+    <span class="md-ellipsis">
+      Header with an action
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -4732,6 +4747,21 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Card">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#header-with-an-action" class="md-nav__link">
+    <span class="md-ellipsis">
+      Header with an action
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -4927,7 +4957,7 @@
 </tr>
 <tr>
 <td><code>actions</code></td>
-<td><code>ReactNode</code> (right slot of the header)</td>
+<td><code>ReactNode</code> (right slot of the header, on the title's row)</td>
 <td>—</td>
 </tr>
 <tr>
@@ -4942,7 +4972,7 @@
 </tr>
 <tr>
 <td><code>interactive</code></td>
-<td><code>boolean</code> (cursor pointer + hover ring)</td>
+<td><code>boolean</code> (the card becomes a button: <code>role</code>, Tab, Enter/Space)</td>
 <td><code>false</code></td>
 </tr>
 <tr>
@@ -4966,7 +4996,51 @@ touched (#710).</p>
 </div>
 <div class="admonition note">
 <p class="admonition-title"><code>interactive</code> makes the whole card a button</p>
-<p>With <code>interactive</code>, the card gets <code>role="button"</code>, <code>tabIndex={0}</code>, and keyboard handling (Enter/Space). Avoid putting other clickable elements inside an interactive card — nested clicks compete for the same gesture and confuse keyboard navigation.</p>
+<p>With <code>interactive</code>, the card gets <code>role="button"</code>, <code>tabIndex={0}</code> and answers the
+keyboard like a native <code>&lt;button&gt;</code>: <code>Enter</code> activates on keydown and <code>Space</code> on
+keyup (without scrolling the page). Activation calls <code>element.click()</code>, so your
+<code>onClick</code> receives the same event a click would. A <code>role</code> or <code>tabIndex</code> you pass
+wins; a key from a control inside the card does not activate the card; and an
+<code>onKeyDown</code>/<code>onKeyUp</code> of yours that calls <code>preventDefault()</code> cancels the
+activation. Up to 0.101.0 the docs promised this and the component only applied
+the <code>tabIndex</code>: the card was focusable with Tab, but was not announced as a
+button and did not respond to Enter/Space (#772). Do not put other clickables
+inside an interactive card — a button cannot contain buttons.</p>
+</div>
+<h3 id="header-with-an-action">Header with an action</h3>
+<p>The title takes the free width and wraps its own text; the <code>actions</code> stay on the
+first line, right-aligned, at their own size. Only a set of actions too wide to
+leave the title its <code>8rem</code> floor moves under it — still right-aligned, wrapping
+among themselves — instead of pushing the page sideways.</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Button</span><span class="p">,</span><span class="w"> </span><span class="nx">Card</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">AnimalSections</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">        </span><span class="p">&lt;&gt;</span>
+<span class="w">            </span><span class="p">&lt;</span><span class="nt">Card</span><span class="w"> </span><span class="na">title</span><span class="o">=</span><span class="s">"Clinical events (1)"</span><span class="w"> </span><span class="na">actions</span><span class="o">=</span><span class="p">{&lt;</span><span class="nt">Button</span><span class="w"> </span><span class="na">size</span><span class="o">=</span><span class="s">"sm"</span><span class="p">&gt;</span><span class="nx">Add</span><span class="p">&lt;/</span><span class="nt">Button</span><span class="p">&gt;}&gt;</span>
+<span class="w">                </span><span class="nx">No</span><span class="w"> </span><span class="nx">open</span><span class="w"> </span><span class="nx">events</span><span class="p">.</span>
+<span class="w">            </span><span class="p">&lt;/</span><span class="nt">Card</span><span class="p">&gt;</span>
+<span class="w">            </span><span class="p">&lt;</span><span class="nt">Card</span>
+<span class="w">                </span><span class="na">title</span><span class="o">=</span><span class="s">"Weighings and body condition score (12)"</span>
+<span class="w">                </span><span class="na">actions</span><span class="o">=</span><span class="p">{&lt;</span><span class="nt">Button</span><span class="w"> </span><span class="na">size</span><span class="o">=</span><span class="s">"sm"</span><span class="p">&gt;</span><span class="nx">Add</span><span class="p">&lt;/</span><span class="nt">Button</span><span class="p">&gt;}</span>
+<span class="w">            </span><span class="p">&gt;</span>
+<span class="w">                </span><span class="nx">Last</span><span class="w"> </span><span class="nx">weighing</span><span class="o">:</span><span class="w"> </span><span class="kt">42</span><span class="w"> </span><span class="nx">kg</span><span class="p">.</span>
+<span class="w">            </span><span class="p">&lt;/</span><span class="nt">Card</span><span class="p">&gt;</span>
+<span class="w">        </span><span class="p">&lt;/&gt;</span>
+<span class="w">    </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Measured on the gallery (<code>examples/gallery</code>, section <code>data-display</code>) with
+Playwright on Chromium, a 308 px card in a 390 px viewport: before, the one-line
+title "Ocorrências clínicas (1)" (203 px) already sent the "Adicionar" button
+(86 px) to the next line, pinned to the <strong>left</strong>. The header also lost 40 px: the
+<code>.card</code> padding added up with the header's, and the divider stopped short of the
+edges. Now the padding lives only in the header, the body and the footer.</p>
+<div class="admonition tip">
+<p class="admonition-title">Tune the title floor with <code>--tempest-card-title-min</code></p>
+<p>The <code>8rem</code> floor decides when the actions move down. An app with wider actions
+and short titles can lower it; one whose titles must not get narrow can raise
+it: <code>&lt;Card style={{ "--tempest-card-title-min": "12rem" }} …&gt;</code>.</p>
 </div>
 <h2 id="kbd"><code>Kbd</code></h2>
 <!-- gallery:inputs-extra -->
@@ -5123,7 +5197,7 @@ touched (#710).</p>
 <p>Key accessibility points:</p>
 <ul>
 <li><code>Avatar.alt</code> describes the user (the name), not the media; initials come from <code>name</code>.</li>
-<li><code>Card</code> with <code>interactive</code> applies <code>role="button"</code> + keyboard (Enter/Space) — don't nest other clickables.</li>
+<li><code>Card</code> with <code>interactive</code> applies <code>role="button"</code>, a tab stop and keyboard (Enter/Space) — don't nest other clickables.</li>
 <li><code>Kbd</code>: repeat one per key in combinations.</li>
 </ul>
 <p>Related: <a href="../actions/">actions</a> (<code>Button</code> inside <code>Card.actions</code>) · <a href="../data/">data</a> (<code>Card flush</code> hosting a <code>Table</code>) · <a href="../layout/">layout</a> (arranging cards in a grid/stack).</p>

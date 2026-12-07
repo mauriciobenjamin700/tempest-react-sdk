@@ -4888,6 +4888,10 @@
 <p class="admonition-title">Accepts any value</p>
 <p><code>throwError</code> takes <code>unknown</code> and normalizes it to <code>Error</code>: if you pass something that is not an <code>Error</code> (a string, an object), it wraps it in <code>new Error(String(value))</code> before propagating.</p>
 </div>
+<div class="admonition check">
+<p class="admonition-title">An abort does not take the screen down</p>
+<p>An <code>AbortError</code>, a <code>SessionSupersededError</code> or a <code>ResumableUploadSupersededError</code> passed to <code>throwError</code> is <strong>dropped</strong>, not propagated (#895): a request the person called off, or one that belonged to a session that already ended, is not a crash, and escalating it would replace the screen with the boundary's fallback. The rule is <a href="../http/#an-abort-is-not-an-error-isabortlikeerror"><code>isAbortLikeError</code></a>'s.</p>
+</div>
 <h2 id="how-appproviders-mounts-the-boundary">How AppProviders mounts the boundary</h2>
 <p><code>AppProviders</code> already places the <code>ErrorBoundary</code> as <strong>the outermost layer</strong> (above Query, Theme and i18n), so an error from any provider or from the UI itself lands in the fallback. It is opt-in: the boundary only mounts if you pass <code>errorBoundary</code> with a <code>fallback</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">AppProviders</span><span class="p">,</span><span class="w"> </span><span class="nx">ErrorState</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
@@ -4913,7 +4917,7 @@
 <li><code>ErrorBoundary</code> catches <strong>render</strong> errors; <code>fallback</code> is a static node or a <code>({ error, reset })</code> render-prop.</li>
 <li><code>onError(error, info)</code> forwards to telemetry; <code>info.componentStack</code> locates the failure.</li>
 <li><code>resetKeys</code> resets the boundary when any value (by <code>Object.is</code>) changes — great with <code>location.pathname</code>.</li>
-<li><code>useErrorHandler()</code> covers <strong>async</strong> errors by re-throwing into render; it accepts <code>unknown</code> and normalizes to <code>Error</code>.</li>
+<li><code>useErrorHandler()</code> covers <strong>async</strong> errors by re-throwing into render; it accepts <code>unknown</code> and normalizes to <code>Error</code>; drops an abort (<code>isAbortLikeError</code>).</li>
 <li><code>AppProviders</code> mounts the boundary as the outermost layer when you pass <code>errorBoundary={{ fallback }}</code>.</li>
 <li>Combine a global boundary with local boundaries around optional widgets.</li>
 </ul>

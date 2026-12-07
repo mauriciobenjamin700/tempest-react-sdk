@@ -2208,6 +2208,21 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Tabs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#teclado" class="md-nav__link">
+    <span class="md-ellipsis">
+      Teclado
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -5020,6 +5035,21 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Tabs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#teclado" class="md-nav__link">
+    <span class="md-ellipsis">
+      Teclado
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -5943,7 +5973,23 @@ nome do landmark vem de <code>tempest.bottomNavigation.label</code> no catálogo
 <p><strong>Safe-area</strong>: aplica <code>padding-bottom: env(safe-area-inset-bottom)</code> automático.</p>
 <h2 id="tabs"><code>Tabs</code></h2>
 <p><strong>Quando usar:</strong> alternar entre painéis de conteúdo <strong>dentro de uma mesma tela</strong> (visão geral / detalhes / logs). Não use para navegar entre rotas.</p>
-<p>Tabs controlled/uncontrolled. Fade-edge mask em overflow horizontal. Variantes visuais via <code>variant</code> (<code>"underline"</code> default ou <code>"pill"</code>).</p>
+<p>Tabs controlled/uncontrolled. Variantes visuais via <code>variant</code> (<code>"underline"</code> default ou <code>"pill"</code>).</p>
+<p>Quando as abas não cabem (cinco abas em PT-BR num celular de 390 px), a lista rola
+por dentro e:</p>
+<ul>
+<li>a aba ativa entra na área visível <strong>na montagem</strong> (deep link como <code>?tab=medicines</code>) e
+  <strong>sempre que o id ativo muda</strong>, inclusive por um <code>activeId</code> vindo de outra parte da
+  UI — só na horizontal: a página não rola;</li>
+<li>um fade marca o lado que tem mais abas, e só ele. Lista que cabe não tem fade;</li>
+<li>dentro de um pai flex ou grid, o <code>Tabs</code> encolhe até a largura do pai (<code>min-width: 0</code>)
+  em vez de esticar até a largura das abas e ser cortado por um ancestral.</li>
+</ul>
+<div class="admonition tip">
+<p class="admonition-title">Teste em 390 px</p>
+<p>Na gallery (seção <code>navigation</code>, exemplo "Tabs com transbordo") a lista de cinco
+abas passa 214 px da largura em 390 px: monta rolada até "Medicamentos" e volta
+para "Animais" quando o botão troca o <code>activeId</code>.</p>
+</div>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">useState</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"react"</span><span class="p">;</span>
 <span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Tabs</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
 
@@ -5985,20 +6031,92 @@ nome do landmark vem de <code>tempest.bottomNavigation.label</code> no catálogo
 <tr>
 <td><code>defaultId</code></td>
 <td><code>string</code> (não-controlado)</td>
-<td>—</td>
-</tr>
-<tr>
-<td><code>defaultValue</code></td>
-<td><code>string</code> (uncontrolled)</td>
-<td>—</td>
+<td>primeiro item habilitado</td>
 </tr>
 <tr>
 <td><code>onChange</code></td>
-<td><code>(key: string) =&gt; void</code></td>
+<td><code>(id: string) =&gt; void</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>variant</code></td>
+<td><code>"underline" \| "pill"</code></td>
+<td><code>"underline"</code></td>
+</tr>
+<tr>
+<td><code>activation</code></td>
+<td><code>"automatic" \| "manual"</code></td>
+<td><code>"automatic"</code></td>
+</tr>
+<tr>
+<td><code>className</code></td>
+<td><code>string</code></td>
 <td>—</td>
 </tr>
 </tbody>
 </table>
+<h3 id="teclado">Teclado</h3>
+<p>O <code>Tabs</code> segue o <a href="https://www.w3.org/WAI/ARIA/apg/patterns/tabs/">padrão de abas do WAI-ARIA</a>:
+a lista inteira é <strong>uma parada</strong> na ordem do <code>Tab</code> (<code>tabIndex</code> móvel: <code>0</code> numa aba,
+<code>-1</code> nas outras), e dentro dela:</p>
+<table>
+<thead>
+<tr>
+<th>Tecla</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>→</code> / <code>←</code></td>
+<td>próxima / anterior aba habilitada, pulando as desabilitadas e dando a volta nas pontas</td>
+</tr>
+<tr>
+<td><code>Home</code></td>
+<td>primeira aba habilitada</td>
+</tr>
+<tr>
+<td><code>End</code></td>
+<td>última aba habilitada</td>
+</tr>
+<tr>
+<td><code>Enter</code> / <code>Espaço</code></td>
+<td>ativa a aba focada (só faz diferença em <code>activation="manual"</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>Ao sair da lista, a parada volta para a aba ativa: <code>Shift+Tab</code> de volta cai nela,
+não na última que teve foco. Tecla com <code>Alt</code>/<code>Ctrl</code>/<code>Meta</code>/<code>Shift</code> fica com o
+browser (<code>Alt+←</code> continua sendo "voltar").</p>
+<p>Com <code>activation="automatic"</code> (o default) a aba que recebe o foco é ativada na hora,
+então cada tecla chama <code>onChange</code>. É o que o WAI-ARIA recomenda quando o painel
+aparece sem espera — e aqui o <code>content</code> de cada aba já é um nó renderizado.</p>
+<div class="admonition tip">
+<p class="admonition-title">Aba presa na URL? Use <code>activation=\"manual\"</code></p>
+<p>Quando <code>onChange</code> escreve na URL (<code>?aba=consultas</code>) ou dispara um fetch, a
+ativação automática faz <strong>uma navegação por tecla</strong>: atravessar cinco abas com
+<code>→</code> empilha quatro entradas no histórico. Com <code>"manual"</code>, as setas só movem o
+foco, e <code>Enter</code>/<code>Espaço</code> ativa.</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Tabs</span><span class="p">,</span><span class="w"> </span><span class="nx">useUrlState</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">AbasDoPaciente</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">state</span><span class="p">,</span><span class="w"> </span><span class="nx">set</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">useUrlState</span><span class="p">({</span><span class="w"> </span><span class="nx">aba</span><span class="o">:</span><span class="w"> </span><span class="s2">"visao-geral"</span><span class="w"> </span><span class="p">});</span>
+
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">        </span><span class="p">&lt;</span><span class="nt">Tabs</span>
+<span class="w">            </span><span class="na">activation</span><span class="o">=</span><span class="s">"manual"</span>
+<span class="w">            </span><span class="na">activeId</span><span class="o">=</span><span class="p">{</span><span class="nx">state</span><span class="p">.</span><span class="nx">aba</span><span class="p">}</span>
+<span class="w">            </span><span class="na">onChange</span><span class="o">=</span><span class="p">{(</span><span class="nx">aba</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">set</span><span class="p">({</span><span class="w"> </span><span class="nx">aba</span><span class="w"> </span><span class="p">})}</span>
+<span class="w">            </span><span class="na">items</span><span class="o">=</span><span class="p">{[</span>
+<span class="w">                </span><span class="p">{</span><span class="w"> </span><span class="nx">id</span><span class="o">:</span><span class="w"> </span><span class="s2">"visao-geral"</span><span class="p">,</span><span class="w"> </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s2">"Visão geral"</span><span class="p">,</span><span class="w"> </span><span class="nx">content</span><span class="o">:</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span><span class="nx">Visão</span><span class="w"> </span><span class="nx">geral</span><span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span><span class="w"> </span><span class="p">},</span>
+<span class="w">                </span><span class="p">{</span><span class="w"> </span><span class="nx">id</span><span class="o">:</span><span class="w"> </span><span class="s2">"consultas"</span><span class="p">,</span><span class="w"> </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s2">"Consultas"</span><span class="p">,</span><span class="w"> </span><span class="nx">content</span><span class="o">:</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span><span class="nx">Consultas</span><span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span><span class="w"> </span><span class="p">},</span>
+<span class="w">                </span><span class="p">{</span><span class="w"> </span><span class="nx">id</span><span class="o">:</span><span class="w"> </span><span class="s2">"exames"</span><span class="p">,</span><span class="w"> </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s2">"Exames"</span><span class="p">,</span><span class="w"> </span><span class="nx">content</span><span class="o">:</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span><span class="nx">Exames</span><span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span><span class="w"> </span><span class="p">},</span>
+<span class="w">            </span><span class="p">]}</span>
+<span class="w">        </span><span class="p">/&gt;</span>
+<span class="w">    </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+</div>
 <h2 id="stepper"><code>Stepper</code></h2>
 <!-- gallery:advanced -->
 <p><a href="../../gallery/"><img alt="Stepper · Progress · VirtualList na gallery" src="../../assets/gallery/advanced.webp" /></a></p>
@@ -6208,7 +6326,7 @@ nome do landmark vem de <code>tempest.bottomNavigation.label</code> no catálogo
 <ul>
 <li>Navbar: use <code>&lt;nav&gt;</code> (já incluso); marque ativos com <code>aria-current="page"</code>.</li>
 <li>Sidebar/BottomNavigation: keyboard accessible — Tab cycle entre items.</li>
-<li>Tabs: setas ←→ trocam tab quando focada.</li>
+<li>Tabs: <code>role="tablist"</code>/<code>tab</code>/<code>tabpanel</code> com <code>aria-selected</code> e <code>aria-controls</code>; a lista é uma parada só na ordem do Tab (<code>tabIndex</code> móvel); ←→ pulam as desabilitadas com volta circular, <code>Home</code>/<code>End</code> vão às pontas (<a href="#teclado">Teclado</a>).</li>
 <li>Breadcrumbs: separador (<code>/</code>) é decorativo (aria-hidden).</li>
 </ul>
 <div class="admonition warning">

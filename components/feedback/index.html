@@ -5785,6 +5785,10 @@ esqueleto existia para resolver.</p>
 <h2 id="toast"><code>Toast</code></h2>
 <p><strong>Quando usar:</strong> confirmação transiente de uma ação que já terminou ("Salvo", "Item removido") — não exige atenção e some sozinho. Para erros que o usuário precisa resolver, prefira <code>Alert</code>/<code>Banner</code> (que ficam).</p>
 <p>Notificações transientes. Setup via <code>ToastProvider</code> + uso via <code>useToast()</code>.</p>
+<div class="admonition check">
+<p class="admonition-title">Toast sem texto não aparece</p>
+<p><code>toast.error("")</code> — sem <code>title</code>, sem texto e sem <code>icon</code> — não mostra nada (#895). É o que <code>toast.error(describeApiError(error, …))</code> passa para um abort, já que o funil devolve <code>""</code> para ele; antes, aparecia uma caixa vermelha vazia só com o botão de fechar.</p>
+</div>
 <div class="admonition warning">
 <p class="admonition-title">Toast não é para erros críticos</p>
 <p>Toasts somem em poucos segundos — se o usuário precisar <strong>agir</strong> sobre a mensagem (corrigir um campo, tentar de novo), ela tem que persistir. Use <code>Toast</code> só para feedback descartável; erros acionáveis vão em <code>Alert</code>/<code>ErrorState</code>.</p>
@@ -5984,6 +5988,30 @@ duplicado quando o que caiu foi a rede.</p>
 <a href="../../i18n/#textos-padrao-dos-componentes">i18n</a> (<code>tempest.errorState.*</code>): em
 inglês com locale <code>en</code>, em pt-BR sem provider. <code>description={null}</code> some com a
 descrição.</p>
+<p>Passe o erro em <code>error</code> quando ele vem de uma request: para um abort — <code>AbortError</code>,
+<code>SessionSupersededError</code>, <code>ResumableUploadSupersededError</code> — o <code>ErrorState</code> não
+renderiza <strong>nada</strong> (#895). A pessoa cancelou, ou a request era de uma sessão que já
+acabou; "Algo deu errado" seria sobre nada que ela fez. O texto continua vindo de
+<code>title</code>/<code>description</code>; <code>error</code> só decide se há falha. Veja
+<a href="../../http/#abort-nao-e-erro-isabortlikeerror">HTTP → Abort não é erro</a>.</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">useQuery</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"@tanstack/react-query"</span><span class="p">;</span>
+<span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">ErrorState</span><span class="p">,</span><span class="w"> </span><span class="nx">useDescribeApiError</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">Pedidos</span><span class="p">({</span><span class="w"> </span><span class="nx">carregar</span><span class="w"> </span><span class="p">}</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">carregar</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nb">Promise</span><span class="p">&lt;</span><span class="nt">string</span><span class="err">[]</span><span class="p">&gt;</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">describe</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">useDescribeApiError</span><span class="p">();</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">pedidos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">useQuery</span><span class="p">({</span><span class="w"> </span><span class="nx">queryKey</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"pedidos"</span><span class="p">],</span><span class="w"> </span><span class="nx">queryFn</span><span class="o">:</span><span class="w"> </span><span class="kt">carregar</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">pedidos</span><span class="p">.</span><span class="nx">isError</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">            </span><span class="p">&lt;</span><span class="nt">ErrorState</span>
+<span class="w">                </span><span class="na">error</span><span class="o">=</span><span class="p">{</span><span class="nx">pedidos</span><span class="p">.</span><span class="nx">error</span><span class="p">}</span>
+<span class="w">                </span><span class="na">description</span><span class="o">=</span><span class="p">{</span><span class="nx">describe</span><span class="p">(</span><span class="nx">pedidos</span><span class="p">.</span><span class="nx">error</span><span class="p">,</span><span class="w"> </span><span class="s2">"Não foi possível carregar os pedidos."</span><span class="p">)}</span>
+<span class="w">                </span><span class="na">onRetry</span><span class="o">=</span><span class="p">{()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="ow">void</span><span class="w"> </span><span class="nx">pedidos</span><span class="p">.</span><span class="nx">refetch</span><span class="p">()}</span>
+<span class="w">            </span><span class="p">/&gt;</span>
+<span class="w">        </span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;{</span><span class="nx">pedidos</span><span class="p">.</span><span class="nx">data</span><span class="o">?</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="mf">0</span><span class="p">}</span><span class="w"> </span><span class="nx">pedidos</span><span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;;</span>
+<span class="p">}</span>
+</code></pre></div>
 <h2 id="offlineindicator"><code>OfflineIndicator</code></h2>
 <p><strong>Quando usar:</strong> avisar que o app está offline e confirmar quando a conexão volta. Guiado por <code>useOnline</code> — não renderiza nada online, então monte na raiz sem <code>if</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">OfflineIndicator</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
@@ -6087,7 +6115,7 @@ descrição.</p>
 <tr>
 <td><code>labels</code></td>
 <td><code>Partial&lt;StorageUsageLabels&gt;</code></td>
-<td>PT-BR</td>
+<td>chaves <code>tempest.storage.*</code> (pt-BR sem provider)</td>
 </tr>
 </tbody>
 </table>
@@ -6148,7 +6176,7 @@ descrição.</p>
 <tr>
 <td><code>labels</code></td>
 <td><code>Partial&lt;PerfHudLabels&gt;</code></td>
-<td>PT-BR</td>
+<td>chaves <code>tempest.perfHud.*</code> (pt-BR sem provider)</td>
 </tr>
 </tbody>
 </table>

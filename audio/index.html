@@ -6146,8 +6146,10 @@ valor até o metadado real chegar.</p>
 </table>
 <p>A ordem importa: um <code>mediaDevices</code> ausente é quase nunca "este navegador não faz áudio" — é uma página em HTTP, onde a API inteira simplesmente não existe. Reportar <code>unsupported</code> ali manda o dev procurar polyfill pra um problema que um <code>https://</code> resolve.</p>
 <h4 id="mensagens-na-lingua-do-app-messages">Mensagens na língua do app: <code>messages</code></h4>
-<p>O <code>error.message</code> vem em <strong>inglês</strong> por padrão. Para mostrar o erro em outra língua sem
-embrulhar o hook, passe <code>messages</code> — um texto por <code>kind</code>:</p>
+<p>O <code>error.message</code> vem em <strong>inglês</strong> sem <code>I18nProvider</code>; com um provider ele segue o
+idioma ativo (pt-BR, ou inglês para <code>en</code>/<code>en-*</code>), e o seu catálogo pode trocá-lo pela
+chave <code>tempest.microphone.&lt;kind&gt;</code> — veja <a href="../i18n/#mensagens-de-erro-dos-hooks">Mensagens de erro dos hooks</a>.
+Para trocar a frase sem provider, ou acima do catálogo, passe <code>messages</code> — um texto por <code>kind</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">useMicrophone</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
 
 <span class="kd">const</span><span class="w"> </span><span class="nx">MENSAGENS_DO_MICROFONE</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>

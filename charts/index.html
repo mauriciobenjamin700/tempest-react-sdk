@@ -3622,6 +3622,15 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#eixo-grid-e-tooltip" class="md-nav__link">
+    <span class="md-ellipsis">
+      Eixo, grid e tooltip
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -5025,6 +5034,15 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#eixo-grid-e-tooltip" class="md-nav__link">
+    <span class="md-ellipsis">
+      Eixo, grid e tooltip
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -5650,13 +5668,90 @@ ou numa página que removeu os tokens.</p>
 </code></pre></div>
 <p><code>useChartColors</code> observa o atributo <code>data-tempest-theme</code> e re-resolve na troca de
 tema; passar um array explícito curto-circuita o hook (nenhum observer é criado).
-Precisa da cor do grid/eixo? <code>resolveChartChrome("grid" | "axis")</code>.</p>
+Precisa da cor do grid/eixo fora do React? <code>resolveChartChrome("grid" | "axis")</code>.</p>
 <div class="admonition tip">
 <p class="admonition-title">Tema escopado numa seção</p>
 <p>Os dois aceitam um elemento: <code>useChartColors(undefined, sectionRef.current)</code>
 resolve os tokens <strong>daquela</strong> subárvore, então uma seção com tema próprio
 pinta seus gráficos com a paleta dela.</p>
 </div>
+<h3 id="eixo-grid-e-tooltip">Eixo, grid e tooltip</h3>
+<p>O texto dos eixos, as linhas de eixo e o grid saem de <code>--tempest-chart-axis</code> e
+<code>--tempest-chart-grid</code>; o tooltip sai de <code>--tempest-surface</code>, <code>--tempest-border</code>
+e <code>--tempest-text</code>; o texto da legenda, de <code>--tempest-text-muted</code>. Nos dois temas,
+sem prop nenhuma. ✅</p>
+<table>
+<thead>
+<tr>
+<th>Peça</th>
+<th>Token</th>
+<th>Claro</th>
+<th>Escuro</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>texto e linha do eixo</td>
+<td><code>--tempest-chart-axis</code> → <code>--tempest-text-subtle</code></td>
+<td>4,97:1 no <code>bg</code></td>
+<td>5,19:1 no <code>bg</code></td>
+</tr>
+<tr>
+<td>grid</td>
+<td><code>--tempest-chart-grid</code> → <code>--tempest-border</code></td>
+<td>linha fina</td>
+<td>linha fina</td>
+</tr>
+<tr>
+<td>caixa do tooltip</td>
+<td><code>--tempest-surface</code> + <code>--tempest-border</code></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>texto do tooltip</td>
+<td><code>--tempest-text</code></td>
+<td>16,85:1</td>
+<td>16,14:1</td>
+</tr>
+<tr>
+<td>texto da legenda</td>
+<td><code>--tempest-text-muted</code> (o ícone fica na cor da série)</td>
+<td>7,69:1</td>
+<td>9,11:1</td>
+</tr>
+</tbody>
+</table>
+<p>Contraste medido na 0.101.0 + #766, Chromium headless sobre a gallery buildada
+(seção <code>#ex-chart-labels-axis</code>, <code>transition</code> desligada, 1280 e 390 px), lendo
+<code>getComputedStyle</code> do texto e do fundo efetivo.</p>
+<div class="admonition info">
+<p class="admonition-title">Por que o tooltip não pinta cada linha com a cor da série</p>
+<p>O padrão do recharts escreve cada linha do tooltip na cor da série. Como
+texto, a cor de série não passa: a paleta é calibrada para marca (3:1), não
+para texto (4,5:1). A linha continua nomeando a série; a cor fica no ícone
+da legenda e no próprio gráfico.</p>
+</div>
+<p>Montando um gráfico recharts à mão? Use as mesmas peças:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">CartesianGrid</span><span class="p">,</span><span class="w"> </span><span class="nx">Line</span><span class="p">,</span><span class="w"> </span><span class="nx">LineChart</span><span class="p">,</span><span class="w"> </span><span class="nx">Tooltip</span><span class="p">,</span><span class="w"> </span><span class="nx">XAxis</span><span class="p">,</span><span class="w"> </span><span class="nx">YAxis</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"recharts"</span><span class="p">;</span>
+<span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">CHART_TOOLTIP_STYLES</span><span class="p">,</span><span class="w"> </span><span class="nx">useChartChrome</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk/charts"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">GraficoProprio</span><span class="p">({</span><span class="w"> </span><span class="nx">data</span><span class="w"> </span><span class="p">}</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">data</span><span class="o">:</span><span class="w"> </span><span class="kt">Array</span><span class="o">&lt;</span><span class="p">{</span><span class="w"> </span><span class="nx">mes</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">;</span><span class="w"> </span><span class="nx">total</span><span class="o">:</span><span class="w"> </span><span class="kt">number</span><span class="w"> </span><span class="p">}</span><span class="o">&gt;</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">chrome</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">useChartChrome</span><span class="p">();</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">    </span><span class="p">&lt;</span><span class="nt">LineChart</span><span class="w"> </span><span class="na">width</span><span class="o">=</span><span class="p">{</span><span class="mf">480</span><span class="p">}</span><span class="w"> </span><span class="na">height</span><span class="o">=</span><span class="p">{</span><span class="mf">240</span><span class="p">}</span><span class="w"> </span><span class="na">data</span><span class="o">=</span><span class="p">{</span><span class="nx">data</span><span class="p">}&gt;</span>
+<span class="w">      </span><span class="p">&lt;</span><span class="nt">CartesianGrid</span><span class="w"> </span><span class="na">strokeDasharray</span><span class="o">=</span><span class="s">"3 3"</span><span class="w"> </span><span class="na">stroke</span><span class="o">=</span><span class="p">{</span><span class="nx">chrome</span><span class="p">.</span><span class="nx">grid</span><span class="p">}</span><span class="w"> </span><span class="p">/&gt;</span>
+<span class="w">      </span><span class="p">&lt;</span><span class="nt">XAxis</span><span class="w"> </span><span class="na">dataKey</span><span class="o">=</span><span class="s">"mes"</span><span class="w"> </span><span class="na">stroke</span><span class="o">=</span><span class="p">{</span><span class="nx">chrome</span><span class="p">.</span><span class="nx">axis</span><span class="p">}</span><span class="w"> </span><span class="na">tick</span><span class="o">=</span><span class="p">{{</span><span class="w"> </span><span class="nx">fill</span><span class="o">:</span><span class="w"> </span><span class="kt">chrome.axis</span><span class="w"> </span><span class="p">}}</span><span class="w"> </span><span class="p">/&gt;</span>
+<span class="w">      </span><span class="p">&lt;</span><span class="nt">YAxis</span><span class="w"> </span><span class="na">stroke</span><span class="o">=</span><span class="p">{</span><span class="nx">chrome</span><span class="p">.</span><span class="nx">axis</span><span class="p">}</span><span class="w"> </span><span class="na">tick</span><span class="o">=</span><span class="p">{{</span><span class="w"> </span><span class="nx">fill</span><span class="o">:</span><span class="w"> </span><span class="kt">chrome.axis</span><span class="w"> </span><span class="p">}}</span><span class="w"> </span><span class="p">/&gt;</span>
+<span class="w">      </span><span class="p">&lt;</span><span class="nt">Tooltip</span><span class="w"> </span><span class="p">{</span><span class="na">...CHART_TOOLTIP_STYLES</span><span class="p">}</span><span class="w"> </span><span class="na">cursor</span><span class="o">=</span><span class="p">{{</span><span class="w"> </span><span class="nx">stroke</span><span class="o">:</span><span class="w"> </span><span class="kt">chrome.axis</span><span class="w"> </span><span class="p">}}</span><span class="w"> </span><span class="p">/&gt;</span>
+<span class="w">      </span><span class="p">&lt;</span><span class="nt">Line</span><span class="w"> </span><span class="na">dataKey</span><span class="o">=</span><span class="s">"total"</span><span class="w"> </span><span class="p">/&gt;</span>
+<span class="w">    </span><span class="p">&lt;/</span><span class="nt">LineChart</span><span class="p">&gt;</span>
+<span class="w">  </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p><code>useChartChrome</code> re-resolve na troca de tema, como <code>useChartColors</code>, e aceita o
+mesmo elemento de escopo. <code>CHART_TOOLTIP_STYLES</code> usa <code>var()</code> direto: o tooltip é
+HTML, não SVG, então o token resolve ali.</p>
 <h2 id="escala-continua-magnitude-e-polaridade">Escala contínua: magnitude e polaridade</h2>
 <p>As 8 cores de série codificam <strong>identidade</strong> — qual série é qual. Um heatmap ou um
 choropleth codifica <strong>quanto</strong>, e isso é outro trabalho: precisa de <em>um</em> hue
@@ -5796,6 +5891,9 @@ onde não há layout calculado. Para uma página normal no navegador, <strong>om
   <code>donut</code> opcional.</li>
 <li><code>RadarChart</code> reusa <code>CartesianChartProps</code> (<code>index</code> = eixo angular); ignora
   <code>showGrid</code>/<code>stack</code>.</li>
+<li>Eixo, grid e tooltip seguem o tema (<code>--tempest-chart-axis</code>, <code>--tempest-chart-grid</code>,
+  <code>--tempest-surface</code>); num gráfico recharts próprio, use <code>useChartChrome</code> e
+  <code>CHART_TOOLTIP_STYLES</code>.</li>
 <li><code>DEFAULT_CHART_COLORS</code> é a paleta padrão (6 cores); sobrescreva via a prop
   <code>colors</code>, cicladas por série/fatia.</li>
 <li>Sem <code>width</code>, o gráfico é <strong>responsivo</strong> (estica no pai via

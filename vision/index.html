@@ -6162,10 +6162,12 @@ preste. O subpath <code>/vision</code> traz três primitivas de navegador pra is
 câmera, medir o brilho ao vivo e rejeitar capturas escuras demais. Elas são
 genéricas (não dependem de nenhum modelo).</p>
 <div class="admonition tip">
-<p class="admonition-title">Só quer a câmera? Importe o <code>useCameraStream</code> da raiz</p>
-<p>O <code>useCameraStream</code> mora no módulo de <a href="../device-capture/">captura</a> e sai na raiz
-(<code>import { useCameraStream } from "tempest-react-sdk"</code>). O <code>/vision</code> reexporta a
-mesma função, mas importa o <code>onnxruntime-web</code> estaticamente: sem o peer instalado,
+<p class="admonition-title">Só quer a câmera ou o brilho? Importe da raiz</p>
+<p>As três primitivas moram no módulo de <a href="../device-capture/">captura</a> e saem na raiz:
+<code>useCameraStream</code>, <code>computeImageLuminance</code>, <code>isLuminanceAcceptable</code>,
+<code>LowLuminanceError</code>, <code>LUMINANCE_SAMPLE_MAX_EDGE</code> e <code>useLiveLuminance</code>
+(<code>import { useCameraStream, useLiveLuminance } from "tempest-react-sdk"</code>). O <code>/vision</code>
+reexporta as mesmas funções, mas importa o <code>onnxruntime-web</code> estaticamente: sem o peer instalado,
 o esbuild falha com <code>Could not resolve "onnxruntime-web"</code>, e o Node cru e o Vitest do
 app com <code>ERR_MODULE_NOT_FOUND</code>. Pela raiz nada disso acontece — um guard do build
 reprova se a raiz alcançar um módulo que importa o ONNX Runtime.</p>
@@ -6294,7 +6296,7 @@ ordens de magnitude mais rápido que ler o frame inteiro.</p>
 <span class="w">  </span><span class="nx">computeImageLuminance</span><span class="p">,</span>
 <span class="w">  </span><span class="nx">isLuminanceAcceptable</span><span class="p">,</span>
 <span class="w">  </span><span class="nx">LowLuminanceError</span><span class="p">,</span>
-<span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk/vision"</span><span class="p">;</span>
+<span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
 
 <span class="kd">const</span><span class="w"> </span><span class="nx">luminance</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">computeImageLuminance</span><span class="p">(</span><span class="nx">videoOrImageOrCanvas</span><span class="p">);</span><span class="w"> </span><span class="c1">// 0..255</span>
 <span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">isLuminanceAcceptable</span><span class="p">(</span><span class="nx">luminance</span><span class="p">,</span><span class="w"> </span><span class="mf">70</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
@@ -6330,7 +6332,7 @@ escala se você persiste coordenadas na resolução original. E <code>close()</c
 <p>Pra feedback <strong>ao vivo</strong> (barra de brilho, borda que muda de cor enquanto a
 câmera está aberta), <code>useLiveLuminance</code> amostra o <code>&lt;video&gt;</code> num laço de
 <code>requestAnimationFrame</code>, reaproveitando um único canvas offscreen:</p>
-<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">useCameraStream</span><span class="p">,</span><span class="w"> </span><span class="nx">useLiveLuminance</span><span class="p">,</span><span class="w"> </span><span class="nx">isLuminanceAcceptable</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk/vision"</span><span class="p">;</span>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">useCameraStream</span><span class="p">,</span><span class="w"> </span><span class="nx">useLiveLuminance</span><span class="p">,</span><span class="w"> </span><span class="nx">isLuminanceAcceptable</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
 
 <span class="kd">function</span><span class="w"> </span><span class="nx">BrightnessGuardedCamera</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">status</span><span class="p">,</span><span class="w"> </span><span class="nx">videoRef</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">useCameraStream</span><span class="p">();</span>

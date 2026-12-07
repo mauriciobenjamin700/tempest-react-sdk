@@ -5113,7 +5113,9 @@ ends, it re-renders and sends you to <code>/login</code>, from any protected scr
 <code>useAuth.getState().isAuthenticated</code> reads the value once and does not subscribe
 — after a logout, the screen would stay up until the next navigation. The name
 <code>useSignedIn</code> is not decoration: ESLint only accepts a hook inside a <code>use…</code>
-function.</p>
+function. It does not recognize <code>useAuth.use.isAuthenticated()</code> as a hook (the
+function called is <code>isAuthenticated</code>), so an anonymous arrow would pass today —
+and fail the day the guard gained a <code>useCan()</code>.</p>
 </div>
 <h2 id="programmatic-navigation">Programmatic navigation</h2>
 <p>Sometimes you navigate from code — for example, after a successful login. Use

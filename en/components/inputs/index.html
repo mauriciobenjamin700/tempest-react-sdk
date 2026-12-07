@@ -5619,6 +5619,7 @@ this page.</p>
 <li><strong><code>withAllOption(options, label = "Todos")</code></strong> — the <code>"all"</code> ("no filter") entry. It has to be a real option, not the <code>placeholder</code>: a placeholder reads as "nothing chosen", and nobody can tell whether the column is filtered. Compare against <code>ALL_OPTION_VALUE</code>, not the string.</li>
 <li><strong><code>withEmptyOption(options, label = "— Não definido —")</code></strong> — the <code>""</code> entry of a nullable field.</li>
 <li>Neither mutates the list it receives.</li>
+<li><strong><code>useOptionLabels()</code></strong> — both labels (<code>{ all, empty }</code>) in the <code>I18nProvider</code>'s language: English with <code>en</code>/<code>en-*</code>, the catalog's <code>tempest.select.all</code>/<code>tempest.select.empty</code> keys, pt-BR with no provider. The functions run outside React and cannot see the provider, so the screen passes the label: <code>withAllOption(options, useOptionLabels().all)</code>. Full example in <a href="../../i18n/#outside-a-component-select-and-the-auth-schemas">i18n</a>.</li>
 </ul>
 <div class="admonition danger">
 <p class="admonition-title">Without an empty entry, saving the form writes a value nobody chose</p>
@@ -5738,6 +5739,10 @@ this page.</p>
 <p><strong>When to use:</strong> one option out of many (dozens+), where the user needs to type
 to filter. For a few options use <code>Select</code>.</p>
 <p>Select with search + filter. Keyboard nav (↑↓ Enter Esc).</p>
+<p>The default search ignores case <strong>and accents</strong>: "sao" finds "São Paulo", "joao"
+finds "João" and "Pará" finds "Para de Minas" — the same rule as <code>Command</code>,
+<code>DataTable</code> and <code>useClientFilter</code>. Pass <code>filter</code> only when the criterion is something
+else (matching on <code>value</code>, by prefix, by synonym).</p>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">useState</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"react"</span><span class="p">;</span>
 <span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Combobox</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
 
@@ -5756,9 +5761,6 @@ to filter. For a few options use <code>Select</code>.</p>
 <span class="w">            </span><span class="na">options</span><span class="o">=</span><span class="p">{</span><span class="nx">CIDADES</span><span class="p">}</span>
 <span class="w">            </span><span class="na">value</span><span class="o">=</span><span class="p">{</span><span class="nx">city</span><span class="p">}</span>
 <span class="w">            </span><span class="na">onChange</span><span class="o">=</span><span class="p">{</span><span class="nx">setCity</span><span class="p">}</span>
-<span class="w">            </span><span class="na">filter</span><span class="o">=</span><span class="p">{(</span><span class="nx">option</span><span class="p">,</span><span class="w"> </span><span class="nx">query</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span>
-<span class="w">                </span><span class="nb">String</span><span class="p">(</span><span class="nx">option</span><span class="p">.</span><span class="nx">label</span><span class="p">).</span><span class="nx">toLowerCase</span><span class="p">().</span><span class="nx">includes</span><span class="p">(</span><span class="nx">query</span><span class="p">.</span><span class="nx">toLowerCase</span><span class="p">())</span>
-<span class="w">            </span><span class="p">}</span>
 <span class="w">        </span><span class="p">/&gt;</span>
 <span class="w">    </span><span class="p">);</span>
 <span class="p">}</span>
@@ -5778,7 +5780,8 @@ whole list. <code>portal={false}</code> brings back the in-flow list.</p>
 
 <p><strong>When to use:</strong> several options out of many, with search and removable chips.
 For a single option use <code>Combobox</code>; for a few boolean options use <code>Checkbox</code>.</p>
-<p>Filterable multi-select with removable chips. Keyboard nav (↑↓ moves, Enter
+<p>Filterable multi-select with removable chips; the default search ignores case and
+accents, like <code>Combobox</code>'s ("sao" finds "São Paulo"). Keyboard nav (↑↓ moves, Enter
 toggles, Esc closes, Backspace on an empty query removes the last chip).</p>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">MultiSelect</span><span class="p">,</span><span class="w"> </span><span class="kr">type</span><span class="w"> </span><span class="nx">MultiSelectOption</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
 <span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">useState</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"react"</span><span class="p">;</span>
@@ -5850,7 +5853,7 @@ toggles, Esc closes, Backspace on an empty query removes the last chip).</p>
 <tr>
 <td><code>filter</code></td>
 <td><code>(option, query) =&gt; boolean</code></td>
-<td>—</td>
+<td>case- and accent-insensitive</td>
 </tr>
 <tr>
 <td><code>emptyMessage</code></td>
@@ -6058,6 +6061,11 @@ Pure <code>Date</code> math, no dependencies.</p>
 <td><code>weekStartsOn</code></td>
 <td><code>0 \| 1</code></td>
 <td><code>0</code></td>
+</tr>
+<tr>
+<td><code>locale</code></td>
+<td><code>string</code> (BCP 47)</td>
+<td>the <code>I18nProvider</code>'s, or <code>"pt-BR"</code></td>
 </tr>
 <tr>
 <td><code>className</code></td>
@@ -6300,8 +6308,17 @@ explicit <code>aria-label</code> on the input wins the accessible-name precedenc
 files (<code>onDrop</code>) and render the list/preview yourself. For a ready-made field
 with a label, file list and form styling, use <code>FileUpload</code>.</p>
 <p>A drag-and-drop area with a hidden file input — clickable and keyboard
-focusable. It filters by <code>maxSize</code> before calling <code>onDrop</code>; rejected files go to
-<code>onReject</code>.</p>
+focusable. It filters by <code>accept</code> and by <code>maxSize</code> before calling <code>onDrop</code>; rejected
+files go to <code>onReject</code>, with the reason for each one.</p>
+<div class="admonition info">
+<p class="admonition-title"><code>accept</code> applies to drops and to the picker</p>
+<p>The <code>&lt;input&gt;</code>'s <code>accept</code> attribute is only a hint to the file dialog: a drag
+never goes through it, and neither does the dialog's "All files" option. So
+<code>Dropzone</code> checks every file against <code>accept</code> — with the same rule as
+<code>FileUpload</code> (<code>.ext</code> by name, <code>type/*</code> by MIME prefix, anything else by exact
+MIME) — and a PDF dropped on an <code>accept="image/*"</code> area goes to <code>onReject</code> with
+reason <code>"type"</code>, never to <code>onDrop</code>. The type is checked before the size.</p>
+</div>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">useState</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"react"</span><span class="p">;</span>
 <span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Dropzone</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
 
@@ -6314,7 +6331,11 @@ focusable. It filters by <code>maxSize</code> before calling <code>onDrop</code>
 <span class="w">        </span><span class="na">multiple</span>
 <span class="w">        </span><span class="na">maxSize</span><span class="o">=</span><span class="p">{</span><span class="mf">5</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">1024</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">1024</span><span class="p">}</span>
 <span class="w">        </span><span class="na">onDrop</span><span class="o">=</span><span class="p">{(</span><span class="nx">accepted</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">setFiles</span><span class="p">(</span><span class="nx">accepted</span><span class="p">)}</span>
-<span class="w">        </span><span class="na">onReject</span><span class="o">=</span><span class="p">{(</span><span class="nx">rejected</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">alert</span><span class="p">(</span><span class="sb">`</span><span class="si">${</span><span class="nx">rejected</span><span class="p">.</span><span class="nx">length</span><span class="si">}</span><span class="sb"> file(s) over 5 MB`</span><span class="p">)}</span>
+<span class="w">        </span><span class="na">onReject</span><span class="o">=</span><span class="p">{(</span><span class="nx">_rejected</span><span class="p">,</span><span class="w"> </span><span class="nx">reasons</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="kd">const</span><span class="w"> </span><span class="nx">wrongType</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">reasons</span><span class="p">.</span><span class="nx">filter</span><span class="p">((</span><span class="nx">r</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">reason</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s2">"type"</span><span class="p">).</span><span class="nx">length</span><span class="p">;</span>
+<span class="w">          </span><span class="kd">const</span><span class="w"> </span><span class="nx">tooLarge</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">reasons</span><span class="p">.</span><span class="nx">filter</span><span class="p">((</span><span class="nx">r</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">reason</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s2">"size"</span><span class="p">).</span><span class="nx">length</span><span class="p">;</span>
+<span class="w">          </span><span class="nx">alert</span><span class="p">(</span><span class="sb">`</span><span class="si">${</span><span class="nx">wrongType</span><span class="si">}</span><span class="sb"> of the wrong type, </span><span class="si">${</span><span class="nx">tooLarge</span><span class="si">}</span><span class="sb"> over 5 MB`</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}}</span>
 <span class="w">      </span><span class="p">&gt;</span>
 <span class="w">        </span><span class="nx">Drag</span><span class="w"> </span><span class="nx">images</span><span class="w"> </span><span class="nx">here</span><span class="w"> </span><span class="nx">or</span><span class="w"> </span><span class="nx">click</span><span class="w"> </span><span class="nx">to</span><span class="w"> </span><span class="nx">select</span>
 <span class="w">      </span><span class="p">&lt;/</span><span class="nt">Dropzone</span><span class="p">&gt;</span>
@@ -6343,7 +6364,7 @@ focusable. It filters by <code>maxSize</code> before calling <code>onDrop</code>
 </tr>
 <tr>
 <td><code>accept</code></td>
-<td><code>string</code></td>
+<td><code>string</code> (checked on every file)</td>
 <td>—</td>
 </tr>
 <tr>
@@ -6363,7 +6384,7 @@ focusable. It filters by <code>maxSize</code> before calling <code>onDrop</code>
 </tr>
 <tr>
 <td><code>onReject</code></td>
-<td><code>(files: File[]) =&gt; void</code></td>
+<td><code>(files: File[], rejections: DropzoneRejection[]) =&gt; void</code></td>
 <td>—</td>
 </tr>
 <tr>
@@ -6383,6 +6404,7 @@ focusable. It filters by <code>maxSize</code> before calling <code>onDrop</code>
 </tr>
 </tbody>
 </table>
+<p><code>DropzoneRejection</code> is <code>{ file: File; reason: "type" | "size" }</code>.</p>
 <p><strong>A11y</strong>: <code>role="button"</code> + <code>tabIndex</code> (Enter/Space open the picker);
 <code>aria-disabled</code> when <code>disabled</code>.</p>
 <h2 id="rangeslider"><code>RangeSlider</code></h2>
@@ -6814,8 +6836,8 @@ re-pick would leak the previous one for the lifetime of the document.</p>
 <tr>
 <td><code>label</code></td>
 <td><code>string</code></td>
-<td><code>"Signature"</code></td>
-<td>Accessible name of the canvas.</td>
+<td><code>"Assinatura"</code></td>
+<td>Accessible name of the canvas (<code>tempest.signaturePad.label</code>; "Signature" for <code>en</code>).</td>
 </tr>
 <tr>
 <td><code>onBegin</code></td>
@@ -6840,6 +6862,18 @@ re-pick would leak the previous one for the lifetime of the document.</p>
 <td><code>boolean</code></td>
 <td><code>true</code></td>
 <td>Renders the Undo/Clear buttons.</td>
+</tr>
+<tr>
+<td><code>clearLabel</code></td>
+<td><code>string</code></td>
+<td><code>"Limpar"</code></td>
+<td>Clear button (<code>tempest.signaturePad.clear</code>).</td>
+</tr>
+<tr>
+<td><code>undoLabel</code></td>
+<td><code>string</code></td>
+<td><code>"Desfazer"</code></td>
+<td>Undo button (<code>tempest.signaturePad.undo</code>).</td>
 </tr>
 </tbody>
 </table>

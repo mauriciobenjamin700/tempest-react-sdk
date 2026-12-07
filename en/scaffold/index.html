@@ -5453,7 +5453,15 @@ npx<span class="w"> </span>create-tempest-app<span class="w"> </span>.
 <ul>
 <li><strong>Existing files are left untouched</strong> — the CLI skips each one that already exists and <strong>reports</strong> what it skipped, never overwriting anything of yours.</li>
 <li><strong>A symlink in the destination is never followed</strong> — a <code>src -&gt; ../elsewhere</code> (common in a monorepo or a cloned repository) is skipped and reported whole, and so is a <code>package.json</code> that is a link: the CLI never writes outside the project folder.</li>
-<li>An existing <code>package.json</code> has the Tempest scripts and deps <strong>merged</strong> in: your <code>name</code>/<code>version</code> and the scripts/deps already there are preserved, and <code>tempest-react-sdk</code> is pinned to the <strong>SDK's own version</strong> running the scaffold. The template's <code>overrides</code> come along too (an override you already declare for the same package wins): they are what keeps <code>npm audit</code> clean while a tooling dependency has not shipped its fix yet.</li>
+<li>An existing <code>package.json</code> has the Tempest scripts and deps <strong>merged</strong> in: your <code>name</code>/<code>version</code> and the <code>scripts</code>/<code>dependencies</code> already there are preserved, and <code>tempest-react-sdk</code> is pinned to the <strong>SDK's own version</strong> running the scaffold. The template's <code>overrides</code> come along too (an override you already declare for the same package wins): they are what keeps <code>npm audit</code> clean while a tooling dependency has not shipped its fix yet.</li>
+<li>
+<p><strong><code>devDependencies</code> go the other way: the template's range wins</strong> over yours. The generated <code>eslint.config.js</code>, <code>.prettierrc.json</code> and <code>tsconfig.json</code> are written for the toolchain the template declares (ESLint 10 flat config, the <code>typescript-eslint</code> floor that keeps <code>npm audit</code> clean, TypeScript <code>~6.0</code>); keeping an older range would leave <code>npm run lint</code> and <code>npm audit</code> failing on an app that passes both when created from scratch. The CLI <strong>lists every replaced range</strong>, before and after:</p>
+<div class="highlight"><pre><span></span><code>Replaced 2 devDependency range(s) with the template's:
+  · eslint: ^9.0.0 → ^10.15.0
+  · typescript: ^5.4.0 → ~6.0.3
+</code></pre></div>
+<p>If you need your version, put the range back in <code>package.json</code> after the scaffold — and adjust the generated config to it.</p>
+</li>
 </ul>
 <div class="admonition info">
 <p class="admonition-title">The <code>.env</code></p>
@@ -5487,17 +5495,26 @@ npx<span class="w"> </span>create-tempest-app<span class="w"> </span>.
 </tr>
 <tr>
 <td><code>npm run lint</code></td>
-<td><code>eslint .</code> — ESLint 9 flat config (react-hooks + refresh)</td>
+<td><code>eslint .</code> — ESLint 10 flat config (react-hooks + refresh, sorted imports)</td>
 </tr>
 <tr>
 <td><code>npm run lint:fix</code></td>
 <td><code>eslint . --fix</code> — auto-fix what it can</td>
 </tr>
+<tr>
+<td><code>npm run format</code></td>
+<td><code>prettier --write .</code> — format with the generated <code>.prettierrc.json</code> (4 spaces; 2 in <code>.md</code>/<code>.json</code>)</td>
+</tr>
+<tr>
+<td><code>npm run format:check</code></td>
+<td><code>prettier --check .</code> — only check the formatting</td>
+</tr>
 </tbody>
 </table>
+<p>The app starts <strong>green</strong> on its own tools: <code>npm run lint</code> and <code>npm run format:check</code> pass with no change, with and without <code>--pwa</code>. The SDK's <code>test/scaffold-lint.test.ts</code> runs both on a fresh scaffold on every <code>make check</code>.</p>
 <h3 id="dependencies-the-app-imports-directly">Dependencies the app imports directly</h3>
-<p>Besides the peers (<code>react</code>, <code>react-dom</code>, <code>react-router</code>), the generated <code>package.json</code> declares <code>@tanstack/react-query</code>, <code>react-hook-form</code> and <code>zod</code>. All three already come with the SDK, but the docs import them from app code (<code>useQuery</code>, <code>useForm</code>, <code>z.object</code>), and importing what you do not declare only works by accident: npm and yarn resolve it through the copy the SDK leaves at the root of <code>node_modules</code>; <strong>pnpm</strong>, which only exposes what the app declares, fails <code>tsc</code> with <code>Cannot find module</code>. The declared range is <strong>the SDK's own</strong>, so every manager installs a single copy — which matters for <code>@tanstack/react-query</code> and <code>react-hook-form</code>, which carry React context. When you upgrade the SDK, run <code>npx tempest doctor</code>: it warns when one of the app's ranges fell behind and npm nested a second copy.</p>
-<p><code>lucide-react</code> is left out on purpose — see <a href="../icons/#do-not-install-lucide-react-yourself">Icons</a>.</p>
+<p>Besides the peers (<code>react</code>, <code>react-dom</code>, <code>react-router</code>), the generated <code>package.json</code> declares <code>@tanstack/react-query</code>, <code>lucide-react</code>, <code>react-hook-form</code> and <code>zod</code>. All of them already come with the SDK, but the docs import them from app code (<code>useQuery</code>, <code>import { Save } from "lucide-react"</code>, <code>useForm</code>, <code>z.object</code>), and importing what you do not declare only works by accident: npm and yarn resolve it through the copy the SDK leaves at the root of <code>node_modules</code>; <strong>pnpm</strong>, which only exposes what the app declares, fails <code>tsc</code> with <code>Cannot find module</code>. The declared range is <strong>the SDK's own</strong>, so every manager installs a single copy — which matters for <code>@tanstack/react-query</code> and <code>react-hook-form</code>, which carry React context. When you upgrade the SDK, run <code>npx tempest doctor</code>: it warns when one of the app's ranges fell behind and npm nested a second copy.</p>
+<p>For <code>lucide-react</code>, matching the SDK's range is also what keeps a single copy of the icon tables — see <a href="../icons/#lucide-react-one-copy-on-the-sdks-range">Icons</a>.</p>
 <h2 id="tour-of-what-gets-generated">Tour of what gets generated</h2>
 <p>The generated project is lean on purpose: each file exists to <strong>demonstrate an SDK feature</strong> you'll reuse. Here's the full structure:</p>
 <div class="highlight"><pre><span></span><code>my-app/

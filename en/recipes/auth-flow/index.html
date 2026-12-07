@@ -5293,7 +5293,9 @@ GET /api/auth/me       Authorization: Bearer eyJhbGciOi...
 <span class="w">  </span><span class="p">{</span><span class="w"> </span><span class="nx">path</span><span class="o">:</span><span class="w"> </span><span class="s2">"login"</span><span class="p">,</span><span class="w"> </span><span class="nx">element</span><span class="o">:</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">Login</span><span class="w"> </span><span class="p">/&gt;</span><span class="w"> </span><span class="p">},</span>
 <span class="w">  </span><span class="p">{</span>
 <span class="w">    </span><span class="nx">element</span><span class="o">:</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">PrivateLayout</span><span class="w"> </span><span class="p">/&gt;,</span>
-<span class="w">    </span><span class="nx">guard</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">useAuth</span><span class="p">.</span><span class="nx">use</span><span class="p">.</span><span class="nx">isAuthenticated</span><span class="p">(),</span>
+<span class="w">    </span><span class="nx">guard</span><span class="o">:</span><span class="w"> </span><span class="kt">function</span><span class="w"> </span><span class="nx">useSignedIn</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="nx">useAuth</span><span class="p">.</span><span class="nx">use</span><span class="p">.</span><span class="nx">isAuthenticated</span><span class="p">();</span>
+<span class="w">    </span><span class="p">},</span>
 <span class="w">    </span><span class="nx">redirectTo</span><span class="o">:</span><span class="w"> </span><span class="s2">"/login"</span><span class="p">,</span>
 <span class="w">    </span><span class="nx">preserveFrom</span><span class="o">:</span><span class="w"> </span><span class="kt">true</span><span class="p">,</span>
 <span class="w">    </span><span class="nx">children</span><span class="o">:</span><span class="w"> </span><span class="p">[</span>
@@ -5358,7 +5360,7 @@ never holds <code>isAuthenticated: true</code> and <code>user: null</code> at th
 <a href="../../integration-fastapi/#1-typed-errors-tempestapierror">Typed errors</a>.</p>
 </div>
 <h3 id="the-guard-is-reactive">The guard is reactive</h3>
-<p><code>guard: () =&gt; useAuth.use.isAuthenticated()</code> runs <strong>inside the route's render</strong>, so it
+<p><code>guard: function useSignedIn() { … }</code> runs <strong>inside the route's render</strong>, so it
 may call hooks. That makes the guard react: when a 401 calls <code>logout()</code>,
 <code>isAuthenticated</code> becomes <code>false</code>, the route re-renders and the redirect to <code>/login</code>
 happens on its own, from any private screen.</p>
@@ -5367,6 +5369,17 @@ children at once: <code>/</code>, <code>/pedidos</code> and any screen you add t
 <p><code>preserveFrom: true</code> makes the redirect carry <code>state: { from: "/pedidos?status=pago" }</code>.
 On the other side, <code>useReturnTo("/pedidos")</code> reads that value and <strong>only accepts a
 same-origin path</strong>. Without it, a forged <code>from</code> would be an open redirect.</p>
+<div class="admonition note">
+<p class="admonition-title">Why the function is called <code>useSignedIn</code></p>
+<p>It calls a hook, so it carries a hook's name. ESLint does <strong>not</strong> enforce that
+here: <code>react-hooks/rules-of-hooks</code> only recognizes a name that starts with <code>use</code>
+as a hook, and in <code>useAuth.use.isAuthenticated()</code> the function called is
+<code>isAuthenticated</code>. The arrow <code>() =&gt; useAuth.use.isAuthenticated()</code> passes the
+lint, but the day the guard gains a hook ESLint does recognize (<code>useCan</code>, a
+<code>useSession</code> of yours) the same arrow fails with
+<code>React Hook "useCan" is called in function "guard"</code>. Named <code>use…</code>, it keeps
+passing — it is the template's form and the one in <a href="../../routing/">Routing</a>.</p>
+</div>
 <div class="admonition warning">
 <p class="admonition-title">Read the store through a hook in the guard, not <code>getState()</code></p>
 <p><code>guard: () =&gt; useAuth.getState().isAuthenticated</code> also compiles, but it reads the

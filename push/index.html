@@ -5614,24 +5614,72 @@ criar linha duplicada.</p>
 <span class="w">  </span><span class="nx">url</span><span class="o">:</span><span class="w"> </span><span class="s2">"/sw.js"</span><span class="p">,</span>
 <span class="w">  </span><span class="nx">onUpdate</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">waiting</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">confirm</span><span class="p">(</span><span class="s2">"Nova versão disponível. Recarregar?"</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nx">navigator</span><span class="p">.</span><span class="nx">serviceWorker</span><span class="p">.</span><span class="nx">addEventListener</span><span class="p">(</span><span class="s2">"controllerchange"</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nb">window</span><span class="p">.</span><span class="nx">location</span><span class="p">.</span><span class="nx">reload</span><span class="p">(),</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">once</span><span class="o">:</span><span class="w"> </span><span class="kt">true</span><span class="p">,</span>
+<span class="w">      </span><span class="p">});</span>
 <span class="w">      </span><span class="nx">skipWaiting</span><span class="p">(</span><span class="nx">waiting</span><span class="p">);</span>
-<span class="w">      </span><span class="nb">window</span><span class="p">.</span><span class="nx">location</span><span class="p">.</span><span class="nx">reload</span><span class="p">();</span>
 <span class="w">    </span><span class="p">}</span>
 <span class="w">  </span><span class="p">},</span>
 <span class="p">});</span>
 </code></pre></div>
+<p>O reload vai no <code>controllerchange</code>, não logo depois do <code>skipWaiting</code>: o <code>skipWaiting</code> só <strong>envia uma mensagem</strong> ao worker em espera. Recarregar antes de ele assumir é uma corrida — se a navegação sai antes de o worker processar a mensagem, a página volta controlada pelo worker antigo e mostra o mesmo build. Em React, <code>useServiceWorkerUpdate().applyUpdate</code> já faz isso por você (veja <a href="../pwa/#1-registrar-o-service-worker-e-atualizar-com-consentimento">PWA</a>).</p>
 <div class="admonition tip">
 <p class="admonition-title">Atualização automática (sem <code>vite-plugin-pwa</code>)</p>
-<p>Se você prefere que cada deploy chegue sozinho ao usuário — sem prompt de "recarregar?" — ligue <code>autoUpdate</code>. O helper passa a chamar <code>registration.update()</code> num intervalo (<code>updateIntervalMs</code>, padrão 1h) e recarrega a página assim que um novo worker assume o controle (<code>controllerchange</code>), com guarda contra loop de reload. É o comportamento auto-update do <code>vite-plugin-pwa</code>, mas implementado direto sobre <code>navigator.serviceWorker</code>, sem depender dele:</p>
+<p>Ligue <code>autoUpdate</code> para o helper chamar <code>registration.update()</code> num intervalo (<code>updateIntervalMs</code>, padrão 1h) e recarregar a página assim que um novo worker assume o controle (<code>controllerchange</code>), com guarda contra loop de reload. É o comportamento auto-update do <code>vite-plugin-pwa</code>, implementado direto sobre <code>navigator.serviceWorker</code>.</p>
+<p>O <code>autoUpdate</code> <strong>não ativa</strong> o worker novo: ele recarrega quando o worker assume. Quem decide quando o worker assume é o próprio worker (<code>self.skipWaiting()</code>) ou o <code>activateWaiting</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Worker (<code>installPrecache</code>)</th>
+<th><code>autoUpdate</code></th>
+<th><code>activateWaiting</code></th>
+<th>O que acontece no deploy</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>skipWaiting: true</code> (padrão)</td>
+<td>ligado</td>
+<td>—</td>
+<td>ativa sozinho, a página recarrega no <code>controllerchange</code></td>
+</tr>
+<tr>
+<td><code>skipWaiting: true</code> (padrão)</td>
+<td>desligado</td>
+<td>—</td>
+<td>ativa sozinho; a página segue com o JS antigo até a próxima navegação</td>
+</tr>
+<tr>
+<td><code>skipWaiting: false</code></td>
+<td>ligado</td>
+<td>omitido</td>
+<td><strong>fica em <code>waiting</code></strong> até toda janela do app fechar — num PWA instalado, pode ser nunca</td>
+</tr>
+<tr>
+<td><code>skipWaiting: false</code></td>
+<td>ligado</td>
+<td><code>() =&gt; boolean</code></td>
+<td>ativa quando a função disser <code>true</code>, e a página recarrega</td>
+</tr>
+<tr>
+<td><code>skipWaiting: false</code></td>
+<td>desligado</td>
+<td>—</td>
+<td><code>onUpdate</code> avisa; o app pergunta e chama <code>skipWaiting</code> (exemplo acima)</td>
+</tr>
+</tbody>
+</table>
+<p>A linha do meio foi medida no Chromium 159 (05/12/2026, poll de 1 s): depois de 5 polls o worker novo seguia <code>installed</code> e a página no worker antigo.</p>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">registerServiceWorker</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
 
 <span class="nx">registerServiceWorker</span><span class="p">({</span>
 <span class="w">  </span><span class="nx">url</span><span class="o">:</span><span class="w"> </span><span class="s2">"/sw.js"</span><span class="p">,</span>
 <span class="w">  </span><span class="nx">autoUpdate</span><span class="o">:</span><span class="w"> </span><span class="kt">true</span><span class="p">,</span><span class="w"> </span><span class="c1">// poll + reload no controllerchange</span>
 <span class="w">  </span><span class="nx">updateIntervalMs</span><span class="o">:</span><span class="w"> </span><span class="kt">60</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">60</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">1000</span><span class="p">,</span><span class="w"> </span><span class="c1">// 1h (padrão)</span>
-<span class="w">  </span><span class="nx">reloadOnActivate</span><span class="o">:</span><span class="w"> </span><span class="kt">true</span><span class="p">,</span><span class="w"> </span><span class="c1">// padrão; use `false` para só fazer o poll</span>
+<span class="w">  </span><span class="nx">activateWaiting</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nb">document</span><span class="p">.</span><span class="nx">visibilityState</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s2">"hidden"</span><span class="p">,</span>
 <span class="p">});</span>
 </code></pre></div>
+<p>O <code>activateWaiting</code> é consultado quando o worker é encontrado em espera, depois de cada poll e a cada mudança de visibilidade da página, até responder <code>true</code>; exceção conta como <code>false</code>. Com a resposta acima, o deploy entra quando a pessoa troca de aba ou minimiza o app — nunca no meio de um formulário na tela. O worker precisa tratar a mensagem <code>SKIP_WAITING</code> (<code>installSkipWaitingListener</code> ou <code>installPushHandler</code>).</p>
 <p>Deixe <code>reloadOnActivate: false</code> quando quiser continuar o poll mas controlar o reload você mesmo (ex.: exibir um toast antes).</p>
 </div>
 <h3 id="inscrever-o-usuario-com-o-hook">Inscrever o usuário (com o hook)</h3>

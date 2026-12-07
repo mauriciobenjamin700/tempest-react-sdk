@@ -2971,6 +2971,15 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#binding-a-promise-to-its-session-withsession" class="md-nav__link">
+    <span class="md-ellipsis">
+      Binding a promise to its session — withSession
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#sign-in-outside-login-authrestore" class="md-nav__link">
     <span class="md-ellipsis">
       Sign-in outside login() — auth.restore()
@@ -5023,6 +5032,15 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#binding-a-promise-to-its-session-withsession" class="md-nav__link">
+    <span class="md-ellipsis">
+      Binding a promise to its session — withSession
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#sign-in-outside-login-authrestore" class="md-nav__link">
     <span class="md-ellipsis">
       Sign-in outside login() — auth.restore()
@@ -5436,7 +5454,7 @@ a route tree of typed pages goes through <code>defineRoutes</code> without a cas
 <p>A refresh is a network round trip, and the session can end in the middle of it. Every refresh is bound to a <strong>session epoch</strong>, which <code>logout()</code> and a <code>login()</code> whose credentials were accepted increment. A refresh that resolves after its epoch ended discards what it brought back and rejects with <code>SessionSupersededError</code> — and the client passes that error through <strong>without</strong> calling <code>onUnauthorized</code>, because the current session (maybe another account that just signed in) did nothing wrong. A request sent during an ended session that comes back 401 is refused the same way — the replay after a refresh included — instead of being replayed as whoever is signed in now or ending their session. And a request sent <strong>without</strong> a token that comes back 401 after an account signed in just rejects with the 401: it neither refreshes nor ends the new session.</p>
 <p>The same holds for a <strong>successful</strong> response: a request sent with the token of a session that ended before the response landed rejects with <code>SessionSupersededError</code> instead of resolving. The data is the signed-out account's, and the caller's continuation — a <code>mutation</code>'s <code>onSuccess</code> with <code>setQueryData</code>, a <code>setState</code> — would hand it to the account signed in now; up to 0.86.0, an A <code>mutation</code> crossing <code>logout()</code> wrote A's data into B's cache, on screen and in the offline snapshot (security audit run-14, #609). A request sent without a token belongs to no account and resolves as usual. Reproduced in <code>src/query/offline-persistence.session-end.test.ts</code> (<code>npx vitest run src/query/offline-persistence.session-end.test.ts</code>).</p>
 <p>Before 0.77.0, a refresh in flight during <code>logout()</code> reinstalled the old tokens and flipped <code>isAuthenticated</code> back to <code>true</code>; with <code>logout()</code> + <code>login(B)</code> in between, it replaced B's token with A's — the screen showed B, and every request went out as A.</p>
-<p>Treat the error like an aborted request: drop the result and show nothing.</p>
+<p>The error is an abort, not a failure, and the SDK already treats it that way: <code>isAbortLikeError(error)</code> recognises it, <code>describeApiError</code> returns <code>""</code> for it, and <code>useToast()</code>, <code>ErrorState</code> with <code>error</code>, <code>AuthForm</code>, <code>DataTable</code> and <code>useErrorHandler</code> show nothing (#895) — see <a href="../http/#an-abort-is-not-an-error-isabortlikeerror">HTTP → An abort is not an error</a>. Where your own code has to drop the result, the test is one call:</p>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">SessionSupersededError</span><span class="p">,</span><span class="w"> </span><span class="nx">createTempestAuth</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
 
 <span class="kd">const</span><span class="w"> </span><span class="nx">auth</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">createTempestAuth</span><span class="p">({</span><span class="w"> </span><span class="nx">baseURL</span><span class="o">:</span><span class="w"> </span><span class="s2">"https://api.example.com"</span><span class="w"> </span><span class="p">});</span>
@@ -5586,6 +5604,52 @@ null
 <p class="admonition-title">Up to 0.82.0: one key for every session without a lineage (#561)</p>
 <p>Both sessions above answered the same constant, <code>"unlineaged"</code>, whatever the account. Account A, restored from the cookie, left an upload half-done with <code>getToken: auth.getToken</code> and signed out; account B, restored the same way, had the <strong>same</strong> key: B's upload sent <code>HEAD</code>/<code>PATCH</code> to A's upload URL with B's Bearer and reused A's <code>Idempotency-Key</code>. Reproduced in <code>src/auth/create-tempest-auth.restore.test.ts</code> and <code>src/http/resumable-upload.session.test.ts</code> (<code>npx vitest run src/auth/create-tempest-auth.restore.test.ts src/http/resumable-upload.session.test.ts</code>).</p>
 </div>
+<h3 id="binding-a-promise-to-its-session-withsession">Binding a promise to its session — <code>withSession</code></h3>
+<p><code>auth.api</code> already refuses a response of a session that ended. A promise of <strong>yours</strong> — a plain <code>fetch</code>, an IndexedDB read, a third-party SDK — does not go through it: if it starts in A's session and resolves after <code>logout()</code> + <code>login(B)</code>, whoever consumes it gets A's data as if it were B's. The <code>.then(() =&gt; queryClient.setQueryData(...))</code> puts that data on B's screen, and the <a href="../query/#with-createtempestauth-pass-auth">offline cache</a> writes it to B's snapshot. Resetting the <code>QueryClient</code> does not reach that data, because it arrives <strong>after</strong> the reset.</p>
+<p><code>withSession(auth, fn)</code> binds the function to the session it is called in (#892):</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">QueryClient</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"@tanstack/react-query"</span><span class="p">;</span>
+<span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">createTempestAuth</span><span class="p">,</span><span class="w"> </span><span class="nx">isAbortLikeError</span><span class="p">,</span><span class="w"> </span><span class="nx">withSession</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="kd">interface</span><span class="w"> </span><span class="nx">User</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">id</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">auth</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">createTempestAuth</span><span class="o">&lt;</span><span class="nx">User</span><span class="o">&gt;</span><span class="p">({</span><span class="w"> </span><span class="nx">baseURL</span><span class="o">:</span><span class="w"> </span><span class="s2">"https://api.example.com"</span><span class="w"> </span><span class="p">});</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">queryClient</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">QueryClient</span><span class="p">();</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">loadDraft</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">withSession</span><span class="p">(</span><span class="nx">auth</span><span class="p">,</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="p">(</span><span class="nx">id</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">)</span><span class="o">:</span><span class="w"> </span><span class="nb">Promise</span><span class="o">&lt;</span><span class="kt">string</span><span class="p">[]</span><span class="o">&gt;</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">response</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">fetch</span><span class="p">(</span><span class="sb">`https://api.example.com/drafts/</span><span class="si">${</span><span class="nx">id</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="p">(</span><span class="k">await</span><span class="w"> </span><span class="nx">response</span><span class="p">.</span><span class="nx">json</span><span class="p">())</span><span class="w"> </span><span class="kr">as</span><span class="w"> </span><span class="kt">string</span><span class="p">[];</span>
+<span class="p">});</span>
+
+<span class="k">export</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">openDraft</span><span class="p">(</span><span class="nx">id</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">)</span><span class="o">:</span><span class="w"> </span><span class="nb">Promise</span><span class="o">&lt;</span><span class="ow">void</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">try</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">draft</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">loadDraft</span><span class="p">(</span><span class="nx">id</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">queryClient</span><span class="p">.</span><span class="nx">setQueryData</span><span class="p">([</span><span class="s2">"draft"</span><span class="p">,</span><span class="w"> </span><span class="nx">id</span><span class="p">],</span><span class="w"> </span><span class="nx">draft</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="nx">error</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">isAbortLikeError</span><span class="p">(</span><span class="nx">error</span><span class="p">))</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="k">throw</span><span class="w"> </span><span class="nx">error</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<ol>
+<li>On every call, <code>loadDraft</code> reads <code>auth.sessionKey()</code> before running the function.</li>
+<li>When it settles, it reads it again. If another session — or nobody — is installed, it rejects with <code>SessionSupersededError</code> instead of handing over the result.</li>
+<li>The <code>setQueryData</code> comes <strong>after</strong> the <code>await</code>: it only runs when the result belongs to the current session.</li>
+</ol>
+<p>The rules are <code>auth.api</code>'s:</p>
+<ul>
+<li><strong>A rotation is not a switch.</strong> The key is the lineage, not the token: a refresh in the middle keeps the result.</li>
+<li><strong>A new login into the same account is a switch.</strong> Every <code>login()</code> creates a new session.</li>
+<li><strong>Started signed out, delivered.</strong> An operation started with nobody signed in carries no account's data: the public catalog of the sign-in screen keeps working if someone signs in before it arrives.</li>
+<li><strong>An error is dropped too.</strong> A 403 of A's session is not B's; the function rejects with <code>SessionSupersededError</code> instead.</li>
+</ul>
+<p>Arguments pass through, so the function works as a <code>queryFn</code> and a <code>mutationFn</code> with no adapter: <code>queryFn: withSession(auth, fetchOrders)</code>. On screen, <code>SessionSupersededError</code> is an abort: the funnel (<code>describeApiError</code>/<code>useDescribeApiError</code>) returns <code>""</code> for it and the SDK components that show errors render nothing — no filter in the app. For code that decides ahead of the funnel, <code>isAbortLikeError(error)</code>.</p>
+<div class="admonition tip">
+<p class="admonition-title">A <code>queryFn</code> started in A does not need it</p>
+<p>The <code>clear({ resetClient: true })</code> at the end of the session <strong>cancels</strong> the query in flight: it rejects with <code>CancelledError</code> and A's data never enters the client (measured in <code>src/query/offline-persistence.signed-in-write.test.ts</code>). <code>withSession</code> is for the promise that is not a query — the one that ends in a <code>setQueryData</code> or a <code>setState</code>.</p>
+</div>
+<p>What no primitive covers: an <strong>app</strong> store still holding A's data when a read <strong>starts</strong> in B's session. As far as anything can tell, that read is B's. Clear such stores in <code>onSessionEnd</code>.</p>
 <h3 id="sign-in-outside-login-authrestore">Sign-in outside <code>login()</code> — <code>auth.restore()</code></h3>
 <p>The refresh cookie belongs to the <strong>browser</strong>, not to the session the store holds. It changes hands without going through <code>login()</code>: an OAuth or magic-link callback writes the cookie of the account that just signed in, and with <code>storage: "session"</code> another tab signing in as B swaps the cookie under the tab still showing A. That tab's next <code>refresh()</code> redeems <strong>B's</strong> cookie with <strong>A's</strong> session still installed.</p>
 <p>When both access tokens are JWTs with a <code>sub</code> — the tempest-fastapi-sdk case — the preset sees that the <code>sub</code> changed and treats the redemption as an <strong>account switch</strong>, like a <code>login()</code>: A's session ends with <code>onSessionEnd</code> <code>"switch"</code>, B gets a lineage and a <code>sessionKey()</code> of its own, B's user is loaded (<code>parseUser</code>, then <code>mePath</code>), and <code>refresh()</code> resolves with B installed. The request of A that triggered the refresh is <strong>not</strong> replayed as B: it rejects with <code>SessionSupersededError</code>. A rotation of the same account (same <code>sub</code>) is still a rotation — same key, no <code>onSessionEnd</code>, the upload resumes. A <code>logout()</code> or <code>login()</code> landing between the redemption and the switch wins: the switch is discarded (B's refresh token revoked in body mode) and <code>refresh()</code> rejects with <code>SessionSupersededError</code>, instead of installing B over whoever signed out or just signed in (#591).</p>
@@ -5760,10 +5824,11 @@ null
 <li><strong><code>lazyWithRetry</code></strong> — survives stale post-deploy chunks with backoff + reload.</li>
 <li><strong><code>createRefreshQueue</code></strong> — N concurrent refreshes become 1.</li>
 <li><strong><code>onSessionEnd</code></strong> — per-user teardown on <code>logout()</code> <strong>and</strong> on automatic expiry, with <code>session.api</code> still authenticated.</li>
-<li><strong><code>SessionSupersededError</code></strong> — a refresh or request from a session that already ended; drop it, do not sign out.</li>
+<li><strong><code>SessionSupersededError</code></strong> — a refresh or request from a session that already ended; drop it, do not sign out. It is an abort: <code>isAbortLikeError</code> recognises it and the error funnel shows nothing for it.</li>
 <li><strong>Several tabs</strong> — with <code>storage: "local"</code> the session belongs to the origin: logout, account switch and refresh in one tab reach the others, with <code>elsewhere: true</code> in the hook.</li>
 <li><strong><code>logoutPath</code></strong> — revokes the refresh token (or cookie) on the server on <code>logout()</code>; restore the session at boot with <code>auth.refresh()</code>.</li>
 <li><strong><code>auth.sessionKey()</code></strong> — the session as a key: changes on <code>login()</code>, not on rotation; <code>auth.api</code> and <code>auth.getToken</code> carry it to SSE and the resumable upload.</li>
+<li><strong><code>withSession(auth, fn)</code></strong> — binds a promise of yours to the session it started in: rejects with <code>SessionSupersededError</code> if the session changed by the time it resolves.</li>
 <li><strong><code>auth.restore()</code></strong> — a sign-in outside <code>login()</code> (an OAuth callback): the refresh credential becomes a new session. With JWTs, a <code>refresh()</code> that redeems another account (another <code>sub</code>) already switches on its own.</li>
 </ul>
 <h3 id="see-also">See also</h3>

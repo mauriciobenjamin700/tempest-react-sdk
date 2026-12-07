@@ -2352,6 +2352,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#em-outro-idioma" class="md-nav__link">
+    <span class="md-ellipsis">
+      Em outro idioma
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#destinos-dos-links" class="md-nav__link">
     <span class="md-ellipsis">
       Destinos dos links
@@ -4969,6 +4978,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#em-outro-idioma" class="md-nav__link">
+    <span class="md-ellipsis">
+      Em outro idioma
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#destinos-dos-links" class="md-nav__link">
     <span class="md-ellipsis">
       Destinos dos links
@@ -5591,6 +5609,19 @@ senhas não coincidem" <strong>sob o campo de confirmação</strong> — o <code
 <p>O token de redefinição fica fora dos campos: ele vem da URL, e o app o junta no
 <code>onSubmit</code>, onde também decide como fica um token expirado. <code>hints</code> vira uma lista
 acima do botão — o texto é seu, porque só o backend sabe as regras dele.</p>
+<h2 id="em-outro-idioma">Em outro idioma</h2>
+<p>Rótulos, botões, links e as mensagens do schema zod dos quatro presets são as chaves <code>tempest.auth.*</code> do <a href="../../i18n/#textos-padrao-dos-componentes">catálogo</a>: pt-BR sem provider, inglês com <code>I18nProvider locale="en"</code>, e qualquer outro idioma copiando as chaves. O zod grava a mensagem no schema quando ele é criado, então os schemas exportados (<code>loginSchema</code>, <code>signUpSchema</code>…) e as listas (<code>LOGIN_FIELDS</code>…) continuam em pt-BR; sem <code>schema</code>/<code>fields</code>, o preset monta os dele no idioma ativo. Para o schema num idioma fora de um formulário, use <code>createAuthSchemas</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">createAuthSchemas</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">login</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">createAuthSchemas</span><span class="p">({</span>
+<span class="w">    </span><span class="nx">emailRequired</span><span class="o">:</span><span class="w"> </span><span class="s2">"Enter your email"</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">emailInvalid</span><span class="o">:</span><span class="w"> </span><span class="s2">"Enter a valid email"</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">passwordMin</span><span class="o">:</span><span class="w"> </span><span class="s2">"At least 8 characters"</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">nameRequired</span><span class="o">:</span><span class="w"> </span><span class="s2">"Enter your full name"</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">confirmPassword</span><span class="o">:</span><span class="w"> </span><span class="s2">"Confirm the new password"</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">passwordMismatch</span><span class="o">:</span><span class="w"> </span><span class="s2">"The passwords don't match"</span><span class="p">,</span>
+<span class="p">});</span>
+</code></pre></div>
 <h2 id="destinos-dos-links">Destinos dos links</h2>
 <p>Os <code>links</code> dos presets (<code>forgotPassword</code>, <code>signUp</code>, <code>signIn</code>) e o <code>back</code> do <code>AuthPage</code> vão para o <code>Link</code> do react-router, que escreve a string no <code>href</code>. Os dois passam antes pela lista do <code>safeLinkUrl</code> (<code>http:</code>, <code>https:</code>, <code>mailto:</code>, <code>tel:</code>, <code>sms:</code> e URL relativa):</p>
 <table>

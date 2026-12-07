@@ -5374,7 +5374,7 @@ do que o servidor precisa responder está em
 </ul>
 <h3 id="2-a-sessao">2. A sessão</h3>
 <div class="highlight"><pre><span></span><code><span class="c1">// src/lib/auth.ts</span>
-<span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">createTempestAuth</span><span class="p">,</span><span class="w"> </span><span class="nx">requestPersistentStorage</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+<span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">createQueryClient</span><span class="p">,</span><span class="w"> </span><span class="nx">createTempestAuth</span><span class="p">,</span><span class="w"> </span><span class="nx">requestPersistentStorage</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
 
 <span class="k">export</span><span class="w"> </span><span class="kd">interface</span><span class="w"> </span><span class="nx">Technician</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="nx">id</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">;</span>
@@ -5382,10 +5382,15 @@ do que o servidor precisa responder está em
 <span class="w">  </span><span class="nx">email</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">;</span>
 <span class="p">}</span>
 
+<span class="k">export</span><span class="w"> </span><span class="kd">const</span><span class="w"> </span><span class="nx">queryClient</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">createQueryClient</span><span class="p">();</span>
+
 <span class="k">export</span><span class="w"> </span><span class="kd">const</span><span class="w"> </span><span class="nx">auth</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">createTempestAuth</span><span class="o">&lt;</span><span class="nx">Technician</span><span class="o">&gt;</span><span class="p">({</span>
 <span class="w">  </span><span class="nx">baseURL</span><span class="o">:</span><span class="w"> </span><span class="kt">import.meta.env.VITE_API_URL</span><span class="p">,</span>
 <span class="w">  </span><span class="nx">prefix</span><span class="o">:</span><span class="w"> </span><span class="s2">"/api"</span><span class="p">,</span>
 <span class="w">  </span><span class="nx">mePath</span><span class="o">:</span><span class="w"> </span><span class="s2">"/auth/me"</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">onSessionEnd</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">queryClient</span><span class="p">.</span><span class="nx">clear</span><span class="p">();</span>
+<span class="w">  </span><span class="p">},</span>
 <span class="p">});</span>
 
 <span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">currentTechnicianId</span><span class="p">()</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="kc">null</span><span class="w"> </span><span class="p">{</span>
@@ -5400,6 +5405,11 @@ do que o servidor precisa responder está em
 <p>O <a href="../../integration-fastapi/#5-autenticacao-turn-key-createtempestauth"><code>createTempestAuth</code></a>
 monta login, refresh e o <code>auth.api</code> já autenticado. O <code>currentTechnicianId</code> é lido fora do
 React — pelo motor de sync e pelo banco — por isso é uma função, não um hook.</p>
+<p>O <code>queryClient</code> nasce aqui, fora do React, porque o <code>onSessionEnd</code> precisa alcançá-lo: ele
+roda no <strong>Sair</strong>, na sessão que expira e na troca de conta, e apaga o cache de queries do
+técnico que saiu. Sem isso, o técnico que entra depois abre a rota de uma visita pelo
+histórico do navegador e vê a visita do anterior, servida pelo cache como fresca (#896). O
+<code>App</code> entrega este mesmo client ao <code>QueryProvider</code>.</p>
 <p>O <code>signIn</code> pede <strong>armazenamento persistente</strong> logo depois do login. Sem ele, o navegador
 pode apagar o IndexedDB sob pressão de disco — e no Safari fora da tela inicial, depois de
 ~7 dias sem uso. O pedido fica aqui, e não no motor de sync, porque no Firefox ele abre um
@@ -5432,7 +5442,11 @@ em segundo plano, não.</p>
 <a href="../../offline/#createofflinedatabase-varias-tabelas-numa-base"><code>createOfflineDatabase</code></a>.
 Elas pertencem uma à outra: você lê, apaga e migra as duas juntas.</p>
 <p>O <code>ownerField: "technician_id"</code> faz cada <code>put</code>/<code>list</code> respeitar o dono. Quando dois técnicos
-dividem o mesmo tablet da cooperativa, um não vê as visitas do outro.</p>
+dividem o mesmo tablet da cooperativa, um não vê as visitas do outro. O <code>get</code> por chave só
+respeita o dono quando recebe um: <code>visits.get(id)</code> devolve a visita de qualquer técnico — é o
+que o motor de sync quer —, e <code>visits.get(id, technicianId)</code> devolve <code>undefined</code> para a visita
+de outro. A tela usa a segunda forma (seção 6). Detalhes em
+<a href="../../offline/#get-com-dono">Offline › <code>get</code> com dono</a>.</p>
 <div class="admonition tip">
 <p class="admonition-title">Subiu um índice? Suba a <code>version</code></p>
 <p>Mudar <code>indexes</code> sem subir <code>version</code> quebra a abertura do banco. Detalhes em
@@ -5549,6 +5563,9 @@ dividem o mesmo tablet da cooperativa, um não vê as visitas do outro.</p>
 <span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">owner</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="kc">null</span><span class="p">)</span><span class="w"> </span><span class="k">throw</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="ne">Error</span><span class="p">(</span><span class="s2">"Sua sessão expirou. Entre de novo para salvar."</span><span class="p">);</span>
 
 <span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">existing</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">visits</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="nx">visit</span><span class="p">.</span><span class="nx">id</span><span class="p">);</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">existing</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">existing</span><span class="p">.</span><span class="nx">technician_id</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="nx">owner</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">throw</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="ne">Error</span><span class="p">(</span><span class="s2">"Esta visita é de outro técnico. Ela fica no aparelho até ele entrar."</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
 <span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">record</span><span class="o">:</span><span class="w"> </span><span class="kt">Visit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="p">...</span><span class="nx">visit</span><span class="p">,</span>
 <span class="w">    </span><span class="nx">technician_id</span><span class="o">:</span><span class="w"> </span><span class="kt">owner</span><span class="p">,</span>
@@ -5575,6 +5592,10 @@ dividem o mesmo tablet da cooperativa, um não vê as visitas do outro.</p>
 <p><code>saveVisit</code> grava no IndexedDB, coloca a visita na <strong>outbox</strong> e pede um <code>flush</code>. Nenhuma
 dessas três coisas precisa de rede. Sem sinal, o <code>flush</code> é pulado sozinho (<code>summary.skipped</code>)
 e a entrada fica esperando — a tela já respondeu.</p>
+<p>O <code>visits.get(visit.id)</code> daqui é <strong>sem</strong> dono, de propósito: ele procura o <code>id</code> no aparelho
+inteiro. Se a visita é de outro técnico, salvar recusa. Sem essa conferência, a Ana que abre
+pelo histórico a rota de uma visita do Carlos vê o formulário em branco (o <code>get</code> da tela não
+a acha para ela) e, ao salvar, grava por cima da visita dele com o dono trocado.</p>
 <p>O <code>create</code>/<code>update</code> é só rótulo: como a rota é upsert, os dois viram o mesmo <code>PUT</code>.</p>
 <p>E o <code>coalesce: true</code> junta as edições: o técnico que salva a mesma visita dez vezes sem
 sinal manda <strong>um</strong> <code>PUT</code> quando a rede volta, com a versão mais nova — não dez. As fotos
@@ -5756,7 +5777,9 @@ dois, empate vai para o servidor.</p>
 <p>O <a href="../../offline/#listar-por-outro-indice-listby"><code>listBy</code></a> vai pelo índice <code>visit_id</code> e
 continua preso ao dono: o <code>photos.raw.where("visit_id")</code> direto no Dexie também usava o
 índice, mas devolvia a foto de outro técnico com a mesma visita. Sem ninguém logado, a
-função lança em vez de chamar <code>listBy</code> sem dono — que listaria as fotos de todos.</p>
+função lança uma mensagem que o técnico entende; <code>listBy</code> sem dono também rejeitaria
+(desde a 0.102.0 owner ausente é <code>TypeError</code>, não mais "as fotos de todos"), mas com um
+erro escrito para o desenvolvedor.</p>
 <p>A foto entra no banco com <code>upload_url: null</code>. Quem a manda para o servidor é o motor de
 sync, antes do <code>deliver</code>, na próxima vez que a visita sincronizar.</p>
 <h3 id="6-as-queries-da-tela">6. As queries da tela</h3>
@@ -5780,21 +5803,32 @@ sync, antes do <code>deliver</code>, na próxima vez que a visita sincronizar.</
 <span class="p">}</span>
 
 <span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">useVisit</span><span class="p">(</span><span class="nx">visitId</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">)</span><span class="o">:</span><span class="w"> </span><span class="nx">UseQueryResult</span><span class="o">&lt;</span><span class="nx">Visit</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="ne">Error</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">technicianId</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="kc">null</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">auth</span><span class="p">.</span><span class="nx">useAuthStore</span><span class="p">((</span><span class="nx">state</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">state</span><span class="p">.</span><span class="nx">user</span><span class="o">?</span><span class="p">.</span><span class="nx">id</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="kc">null</span><span class="p">);</span>
+
 <span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="nx">useQuery</span><span class="p">({</span>
-<span class="w">    </span><span class="nx">queryKey</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"visits"</span><span class="p">,</span><span class="w"> </span><span class="s2">"one"</span><span class="p">,</span><span class="w"> </span><span class="nx">visitId</span><span class="p">],</span>
+<span class="w">    </span><span class="nx">queryKey</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"visits"</span><span class="p">,</span><span class="w"> </span><span class="s2">"one"</span><span class="p">,</span><span class="w"> </span><span class="nx">technicianId</span><span class="p">,</span><span class="w"> </span><span class="nx">visitId</span><span class="p">],</span>
+<span class="w">    </span><span class="nx">enabled</span><span class="o">:</span><span class="w"> </span><span class="kt">technicianId</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
 <span class="w">    </span><span class="nx">networkMode</span><span class="o">:</span><span class="w"> </span><span class="s2">"always"</span><span class="p">,</span>
-<span class="w">    </span><span class="nx">queryFn</span><span class="o">:</span><span class="w"> </span><span class="kt">async</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">(</span><span class="k">await</span><span class="w"> </span><span class="nx">visits</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="nx">visitId</span><span class="p">))</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">queryFn</span><span class="o">:</span><span class="w"> </span><span class="kt">async</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">(</span><span class="k">await</span><span class="w"> </span><span class="nx">visits</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="nx">visitId</span><span class="p">,</span><span class="w"> </span><span class="nx">technicianId</span><span class="p">))</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
 <span class="w">  </span><span class="p">});</span>
 <span class="p">}</span>
 
 <span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">useVisitPhotos</span><span class="p">(</span><span class="nx">visitId</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">)</span><span class="o">:</span><span class="w"> </span><span class="nx">UseQueryResult</span><span class="o">&lt;</span><span class="nx">VisitPhoto</span><span class="p">[],</span><span class="w"> </span><span class="ne">Error</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">technicianId</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="kc">null</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">auth</span><span class="p">.</span><span class="nx">useAuthStore</span><span class="p">((</span><span class="nx">state</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">state</span><span class="p">.</span><span class="nx">user</span><span class="o">?</span><span class="p">.</span><span class="nx">id</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="kc">null</span><span class="p">);</span>
+
 <span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="nx">useQuery</span><span class="p">({</span>
-<span class="w">    </span><span class="nx">queryKey</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"visits"</span><span class="p">,</span><span class="w"> </span><span class="s2">"photos"</span><span class="p">,</span><span class="w"> </span><span class="nx">visitId</span><span class="p">],</span>
+<span class="w">    </span><span class="nx">queryKey</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"visits"</span><span class="p">,</span><span class="w"> </span><span class="s2">"photos"</span><span class="p">,</span><span class="w"> </span><span class="nx">technicianId</span><span class="p">,</span><span class="w"> </span><span class="nx">visitId</span><span class="p">],</span>
+<span class="w">    </span><span class="nx">enabled</span><span class="o">:</span><span class="w"> </span><span class="kt">technicianId</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
 <span class="w">    </span><span class="nx">networkMode</span><span class="o">:</span><span class="w"> </span><span class="s2">"always"</span><span class="p">,</span>
 <span class="w">    </span><span class="nx">queryFn</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">listPhotos</span><span class="p">(</span><span class="nx">visitId</span><span class="p">),</span>
 <span class="w">  </span><span class="p">});</span>
 <span class="p">}</span>
 </code></pre></div>
+<p>As três queries levam o técnico na chave e leem com o técnico: <code>list(technicianId)</code>,
+<code>get(visitId, technicianId)</code> e <code>listPhotos</code>, que lê o técnico da sessão. A chave com o técnico
+impede que a entrada de cache de um sirva ao outro; o <code>get</code> com dono impede que a leitura do
+banco sirva. O <code>enabled</code> segura a query enquanto ninguém está logado, e o <code>get</code> com dono
+<code>null</code> rejeitaria de qualquer forma, em vez de cair na leitura sem dono.</p>
 <div class="admonition danger">
 <p class="admonition-title">Sem <code>networkMode: \"always\"</code>, a lista fica carregando para sempre no pasto</p>
 <p>O TanStack Query <strong>pausa</strong> queries quando o navegador está offline — o padrão é
@@ -5889,7 +5923,11 @@ O painel passa <code>flushOnOnline: false</code> porque quem dispara o envio é 
 Ana vê que há trabalho do Carlos esperando no tablet.</p>
 <p>O <code>pendingBytes</code> soma as fotos que ainda não subiram, e <code>uploadedBytes</code>/<code>totalBytes</code>
 acompanham a que está subindo agora — o técnico vê a barra andar no 2G, em vez de um
-"enviando" parado.</p>
+"enviando" parado.
+Nesta receita ele conta só as fotos de quem está logado: o <code>list</code> dos anexos lê pelo técnico
+da sessão, então as fotos de uma entrada segurada de outro técnico ficam fora da soma. Ler
+por <code>ALL_OWNERS</code> para incluí-las tiraria a proteção que impede subir a foto de outro técnico
+com o token da sessão.</p>
 <p>O <code>lastError</code> mostra o motivo da última falha. "Failed to fetch" no pasto é rotina; o que
 você quer ver é um <code>401</code> ou um <code>413</code> que não vai passar sozinho.</p>
 <div class="admonition warning">
@@ -5899,6 +5937,9 @@ trabalho de quem saiu sem sinal. Com <code>getPrincipal</code> + <code>foreignEn
 entradas do técnico ficam <strong>seguras</strong> até ele voltar, mesmo que outro técnico entre e
 sincronize antes — por isso o botão de sair não precisa perguntar nada.</p>
 </div>
+<p>O cache de queries, ao contrário da outbox, <strong>é</strong> apagado: o <code>auth.logout()</code> dispara o
+<code>onSessionEnd</code> da seção 2, que chama <code>queryClient.clear()</code>. O que está no cache já está no
+IndexedDB, então nada se perde.</p>
 <h3 id="8-a-camera">8. A câmera</h3>
 <div class="highlight"><pre><span></span><code><span class="c1">// src/components/VisitPhotos.tsx</span>
 <span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">useQueryClient</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"@tanstack/react-query"</span><span class="p">;</span>
@@ -6645,6 +6686,7 @@ que esse é um uso previsto. Se não precisar do CPF na planilha, tire a linha.<
 <span class="w">  </span><span class="nx">useServiceWorkerUpdate</span><span class="p">,</span>
 <span class="w">  </span><span class="nx">useStorageEstimate</span><span class="p">,</span>
 <span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+<span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">queryClient</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"@/lib/auth"</span><span class="p">;</span>
 <span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">VisitFormPage</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"@/pages/VisitFormPage"</span><span class="p">;</span>
 <span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">VisitListPage</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"@/pages/VisitListPage"</span><span class="p">;</span>
 <span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">visitSync</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"@/visits/sync"</span><span class="p">;</span>
@@ -6699,7 +6741,7 @@ que esse é um uso previsto. Se não precisar do CPF na planilha, tire a linha.<
 
 <span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">App</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
-<span class="w">    </span><span class="p">&lt;</span><span class="nt">QueryProvider</span><span class="p">&gt;</span>
+<span class="w">    </span><span class="p">&lt;</span><span class="nt">QueryProvider</span><span class="w"> </span><span class="na">client</span><span class="o">=</span><span class="p">{</span><span class="nx">queryClient</span><span class="p">}&gt;</span>
 <span class="w">      </span><span class="p">&lt;</span><span class="nt">ToastProvider</span><span class="w"> </span><span class="na">position</span><span class="o">=</span><span class="s">"top-center"</span><span class="p">&gt;</span>
 <span class="w">        </span><span class="p">&lt;</span><span class="nt">BrowserRouter</span><span class="p">&gt;</span>
 <span class="w">          </span><span class="p">&lt;</span><span class="nt">OfflineIndicator</span><span class="w"> </span><span class="na">position</span><span class="o">=</span><span class="s">"top"</span><span class="w"> </span><span class="p">/&gt;</span>

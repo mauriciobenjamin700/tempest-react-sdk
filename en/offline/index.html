@@ -3150,6 +3150,30 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Owner-scoping">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-missing-owner-rejects-all_owners" class="md-nav__link">
+    <span class="md-ellipsis">
+      A missing owner rejects: ALL_OWNERS
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-with-an-owner" class="md-nav__link">
+    <span class="md-ellipsis">
+      get with an owner
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3166,6 +3190,15 @@
   <a href="#listing-by-another-index-listby" class="md-nav__link">
     <span class="md-ellipsis">
       Listing by another index: listBy
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#count-and-delete-by-another-index-countby-and-clearby" class="md-nav__link">
+    <span class="md-ellipsis">
+      Count and delete by another index: countBy and clearBy
     </span>
   </a>
   
@@ -4818,6 +4851,30 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Owner-scoping">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-missing-owner-rejects-all_owners" class="md-nav__link">
+    <span class="md-ellipsis">
+      A missing owner rejects: ALL_OWNERS
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#get-with-an-owner" class="md-nav__link">
+    <span class="md-ellipsis">
+      get with an owner
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -4834,6 +4891,15 @@
   <a href="#listing-by-another-index-listby" class="md-nav__link">
     <span class="md-ellipsis">
       Listing by another index: listBy
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#count-and-delete-by-another-index-countby-and-clearby" class="md-nav__link">
+    <span class="md-ellipsis">
+      Count and delete by another index: countBy and clearBy
     </span>
   </a>
   
@@ -4994,6 +5060,58 @@
 <p class="admonition-title">Without <code>ownerField</code>, the store is global</p>
 <p>If you don't configure <code>ownerField</code>, the methods ignore the <code>owner</code> argument and operate over the whole table. Use the global store for data not tied to a user (a cities catalog, for example).</p>
 </div>
+<h3 id="a-missing-owner-rejects-all_owners">A missing owner rejects: <code>ALL_OWNERS</code></h3>
+<p>With <code>ownerField</code>, the owner-scoped methods — <code>list</code>, <code>listBy</code>, <code>count</code>, <code>countBy</code>, <code>clear</code>, <code>clearBy</code> and <code>updateMany</code> — <strong>reject with <code>TypeError</code></strong> when the <code>owner</code> is missing (<code>undefined</code>, <code>null</code> or <code>""</code>). Until 0.101.0 a missing owner meant "every owner": on a shared tablet, <code>list(session?.userId)</code> read while nobody was signed in returned every technician's records, and <code>clear(session?.userId)</code> on logout erased everyone's unsynced work (#780). Acting on every owner is now written on purpose, with <code>ALL_OWNERS</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">ALL_OWNERS</span><span class="p">,</span><span class="w"> </span><span class="nx">createOfflineStore</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="kd">interface</span><span class="w"> </span><span class="nx">Draft</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">id</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">;</span>
+<span class="w">  </span><span class="nx">owner_id</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">;</span>
+<span class="w">  </span><span class="nx">text</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">drafts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">createOfflineStore</span><span class="o">&lt;</span><span class="nx">Draft</span><span class="p">,</span><span class="w"> </span><span class="kt">string</span><span class="o">&gt;</span><span class="p">({</span>
+<span class="w">  </span><span class="nx">databaseName</span><span class="o">:</span><span class="w"> </span><span class="s2">"Drafts"</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">version</span><span class="o">:</span><span class="w"> </span><span class="kt">1</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">tableName</span><span class="o">:</span><span class="w"> </span><span class="s2">"drafts"</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">indexes</span><span class="o">:</span><span class="w"> </span><span class="s2">"&amp;id, owner_id"</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">ownerField</span><span class="o">:</span><span class="w"> </span><span class="s2">"owner_id"</span><span class="p">,</span>
+<span class="p">});</span>
+
+<span class="k">export</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">draftsOf</span><span class="p">(</span><span class="nx">userId</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="kc">null</span><span class="p">)</span><span class="o">:</span><span class="w"> </span><span class="nb">Promise</span><span class="o">&lt;</span><span class="nx">Draft</span><span class="p">[]</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">userId</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="nx">drafts</span><span class="p">.</span><span class="nx">list</span><span class="p">(</span><span class="nx">userId</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="k">export</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">wipeDevice</span><span class="p">()</span><span class="o">:</span><span class="w"> </span><span class="nb">Promise</span><span class="o">&lt;</span><span class="ow">void</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">await</span><span class="w"> </span><span class="nx">drafts</span><span class="p">.</span><span class="nx">clear</span><span class="p">(</span><span class="nx">ALL_OWNERS</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p><code>update</code> and <code>delete</code> address one record by primary key and are not owner-scoped. <code>put</code>/<code>bulkPut</code> without an <code>owner</code> write the record with the owner it already carries. <code>get</code> has both forms — next.</p>
+<h3 id="get-with-an-owner"><code>get</code> with an owner</h3>
+<p><code>get(key)</code> reads by key, whoever owns the record. On a screen that shows a record to the signed-in user, pass the owner: <code>get(key, userId)</code> returns <code>undefined</code> for another owner's record, as if it were not on the device.</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">createOfflineStore</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="kd">interface</span><span class="w"> </span><span class="nx">Visit</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">id</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">;</span>
+<span class="w">  </span><span class="nx">technician_id</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">;</span>
+<span class="w">  </span><span class="nx">farm_name</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">visits</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">createOfflineStore</span><span class="o">&lt;</span><span class="nx">Visit</span><span class="p">,</span><span class="w"> </span><span class="kt">string</span><span class="o">&gt;</span><span class="p">({</span>
+<span class="w">  </span><span class="nx">databaseName</span><span class="o">:</span><span class="w"> </span><span class="s2">"Visits"</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">version</span><span class="o">:</span><span class="w"> </span><span class="kt">1</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">tableName</span><span class="o">:</span><span class="w"> </span><span class="s2">"visits"</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">indexes</span><span class="o">:</span><span class="w"> </span><span class="s2">"&amp;id, technician_id"</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">ownerField</span><span class="o">:</span><span class="w"> </span><span class="s2">"technician_id"</span><span class="p">,</span>
+<span class="p">});</span>
+
+<span class="k">export</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">openVisit</span><span class="p">(</span><span class="nx">id</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">,</span><span class="w"> </span><span class="nx">technicianId</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="kc">null</span><span class="p">)</span><span class="o">:</span><span class="w"> </span><span class="nb">Promise</span><span class="o">&lt;</span><span class="nx">Visit</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="kc">null</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="p">(</span><span class="k">await</span><span class="w"> </span><span class="nx">visits</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="nx">id</span><span class="p">,</span><span class="w"> </span><span class="nx">technicianId</span><span class="p">))</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Without the owner, on a shared tablet, technician B opening one of technician A's visit routes from the browser history saw A's visit (#896, reproduced with the <a href="../recipes/field-app-offline/">Offline field app</a> recipe). Passing the second argument turns on the scoped methods' rule: a missing owner (<code>undefined</code>, <code>null</code>, <code>""</code>) rejects with <code>TypeError</code>, so <code>openVisit(id, null)</code> with nobody signed in does not fall back to the unscoped read. <code>ALL_OWNERS</code> reads by key, and a store without <code>ownerField</code> ignores the owner.</p>
+<p><code>get(key)</code> without an owner is still right where the caller already decided who may see the record: the sync engine delivering an outbox entry, or checking whether an <code>id</code> already exists on the device before writing.</p>
 <h2 id="full-crud">Full CRUD</h2>
 <div class="highlight"><pre><span></span><code><span class="kd">const</span><span class="w"> </span><span class="nx">ownerId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"u-42"</span><span class="p">;</span>
 
@@ -5070,7 +5188,32 @@
 </tr>
 </tbody>
 </table>
-<p>Measured in the <code>create-offline-store.list-by.test.ts</code> test (<code>npx vitest run src/offline/create-offline-store.list-by.test.ts</code>): two owners, 20 photos each, 4 per visit — the <code>list</code> <code>filter</code> runs 20 times to find 4; the <code>listBy</code> one only sees the 4 the index and the owner already selected. The index must be declared in <code>indexes</code>; an unindexed field rejects with Dexie's <code>SchemaError</code> instead of scanning the table. Without <code>owner</code> (or without <code>ownerField</code>), every owner's matches come back, as with <code>list</code>.</p>
+<p>Measured in the <code>create-offline-store.list-by.test.ts</code> test (<code>npx vitest run src/offline/create-offline-store.list-by.test.ts</code>): two owners, 20 photos each, 4 per visit — the <code>list</code> <code>filter</code> runs 20 times to find 4; the <code>listBy</code> one only sees the 4 the index and the owner already selected. The index must be declared in <code>indexes</code>; an unindexed field rejects with Dexie's <code>SchemaError</code> instead of scanning the table. As with <code>list</code>, a missing owner rejects with <code>TypeError</code>; every owner's matches come back with <code>ALL_OWNERS</code> (or on a store without <code>ownerField</code>).</p>
+<h3 id="count-and-delete-by-another-index-countby-and-clearby">Count and delete by another index: <code>countBy</code> and <code>clearBy</code></h3>
+<p>Same owner rule as <code>listBy</code>, through the same index. <code>countBy(index, value, owner)</code> returns how many records match; <code>clearBy(index, value, owner)</code> deletes the matches and returns how many went — for instance, a visit's photos that already uploaded, without touching another technician's photos of the same visit:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">createOfflineStore</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="kd">interface</span><span class="w"> </span><span class="nx">VisitPhoto</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">id</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">;</span>
+<span class="w">  </span><span class="nx">technician_id</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">;</span>
+<span class="w">  </span><span class="nx">visit_id</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">photos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">createOfflineStore</span><span class="o">&lt;</span><span class="nx">VisitPhoto</span><span class="p">,</span><span class="w"> </span><span class="kt">string</span><span class="o">&gt;</span><span class="p">({</span>
+<span class="w">  </span><span class="nx">databaseName</span><span class="o">:</span><span class="w"> </span><span class="s2">"FieldPhotos"</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">version</span><span class="o">:</span><span class="w"> </span><span class="kt">1</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">tableName</span><span class="o">:</span><span class="w"> </span><span class="s2">"photos"</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">indexes</span><span class="o">:</span><span class="w"> </span><span class="s2">"&amp;id, technician_id, visit_id"</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">ownerField</span><span class="o">:</span><span class="w"> </span><span class="s2">"technician_id"</span><span class="p">,</span>
+<span class="p">});</span>
+
+<span class="k">export</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">afterSync</span><span class="p">(</span><span class="nx">visitId</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">,</span><span class="w"> </span><span class="nx">technicianId</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">)</span><span class="o">:</span><span class="w"> </span><span class="nb">Promise</span><span class="o">&lt;</span><span class="kt">number</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">before</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">photos</span><span class="p">.</span><span class="nx">countBy</span><span class="p">(</span><span class="s2">"visit_id"</span><span class="p">,</span><span class="w"> </span><span class="nx">visitId</span><span class="p">,</span><span class="w"> </span><span class="nx">technicianId</span><span class="p">);</span>
+<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">deleted</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">photos</span><span class="p">.</span><span class="nx">clearBy</span><span class="p">(</span><span class="s2">"visit_id"</span><span class="p">,</span><span class="w"> </span><span class="nx">visitId</span><span class="p">,</span><span class="w"> </span><span class="nx">technicianId</span><span class="p">);</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="nx">before</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">deleted</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p><code>raw.where("visit_id").equals(id).count()</code> and <code>.delete()</code> use the index too, but <strong>drop the owner</strong> — they count and delete the other technician's photos. <code>clearBy</code> rejects with <code>StorageFullError</code> like the other writes.</p>
 <p><code>raw</code> (Dexie's <code>Table</code>) and <code>db</code> (the Dexie instance) are exposed for advanced queries — multi-table transactions, complex <code>where().and()</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">notificationsStore</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"./stores"</span><span class="p">;</span>
 
@@ -5234,8 +5377,10 @@
 <ul>
 <li><code>createOfflineStore({ databaseName, version, tableName, indexes, keyPath, ownerField })</code> returns a typed CRUD over IndexedDB via Dexie (a direct SDK dependency).</li>
 <li><code>ownerField</code> enables multi-tenant scoping: <code>put</code>/<code>list</code>/<code>count</code>/<code>clear</code>/<code>updateMany</code> respect <code>owner</code> and isolate data per user.</li>
+<li>With <code>ownerField</code>, a missing owner (<code>undefined</code>/<code>null</code>/<code>""</code>) rejects with <code>TypeError</code>; every owner is <code>ALL_OWNERS</code>, written on purpose.</li>
+<li><code>get(key, owner)</code> returns <code>undefined</code> for another owner's record; <code>get(key)</code> reads by key, with no owner.</li>
 <li>CRUD: <code>put</code>/<code>bulkPut</code>, <code>get</code>/<code>list</code> (with <code>orderBy</code>/<code>reverse</code>/<code>limit</code>/<code>offset</code>/<code>filter</code>), <code>update</code>/<code>updateMany</code>, <code>delete</code>/<code>clear</code>, <code>count</code>.</li>
-<li><code>listBy(index, value, owner)</code> lists by another indexed field through the index, keeping the owner scope.</li>
+<li><code>listBy</code>, <code>countBy</code> and <code>clearBy(index, value, owner)</code> list, count and delete by another indexed field through the index, keeping the owner scope.</li>
 <li>A write refused for lack of space rejects with <code>StorageFullError</code> (original in <code>cause</code>); on <code>raw</code>/<code>db</code>, use <code>isQuotaExceededError</code>.</li>
 <li><code>raw</code> and <code>db</code> open the door to advanced Dexie queries.</li>
 <li>Bump <code>version</code> when changing <code>indexes</code>; use <code>db.version(N).upgrade(...)</code> for data migrations.</li>

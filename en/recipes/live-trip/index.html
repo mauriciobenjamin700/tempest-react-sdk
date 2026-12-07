@@ -5794,6 +5794,7 @@
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
 <span class="w">      </span><span class="p">&lt;</span><span class="nt">ErrorState</span>
 <span class="w">        </span><span class="na">title</span><span class="o">=</span><span class="s">"Não foi possível abrir a viagem"</span>
+<span class="w">        </span><span class="na">error</span><span class="o">=</span><span class="p">{</span><span class="nx">query</span><span class="p">.</span><span class="nx">error</span><span class="p">}</span>
 <span class="w">        </span><span class="na">description</span><span class="o">=</span><span class="p">{</span><span class="nx">describeApiError</span><span class="p">(</span><span class="nx">query</span><span class="p">.</span><span class="nx">error</span><span class="p">,</span><span class="w"> </span><span class="s2">"Tente de novo em instantes."</span><span class="p">)}</span>
 <span class="w">        </span><span class="na">onRetry</span><span class="o">=</span><span class="p">{()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="ow">void</span><span class="w"> </span><span class="nx">query</span><span class="p">.</span><span class="nx">refetch</span><span class="p">()}</span>
 <span class="w">        </span><span class="na">retryLabel</span><span class="o">=</span><span class="s">"Tentar de novo"</span>
@@ -5956,6 +5957,7 @@
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
 <span class="w">      </span><span class="p">&lt;</span><span class="nt">ErrorState</span>
 <span class="w">        </span><span class="na">title</span><span class="o">=</span><span class="s">"Não foi possível abrir a viagem"</span>
+<span class="w">        </span><span class="na">error</span><span class="o">=</span><span class="p">{</span><span class="nx">query</span><span class="p">.</span><span class="nx">error</span><span class="p">}</span>
 <span class="w">        </span><span class="na">description</span><span class="o">=</span><span class="p">{</span><span class="nx">describeApiError</span><span class="p">(</span><span class="nx">query</span><span class="p">.</span><span class="nx">error</span><span class="p">,</span><span class="w"> </span><span class="s2">"Tente de novo em instantes."</span><span class="p">)}</span>
 <span class="w">        </span><span class="na">onRetry</span><span class="o">=</span><span class="p">{()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="ow">void</span><span class="w"> </span><span class="nx">query</span><span class="p">.</span><span class="nx">refetch</span><span class="p">()}</span>
 <span class="w">      </span><span class="p">/&gt;</span>

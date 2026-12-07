@@ -5616,7 +5616,11 @@ that punishes them for using the picker. The raw rejection goes to <code>onCance
 need to tell a system-level block apart (macOS screen-recording permission).</p>
 </div>
 <h3 id="messages-in-the-apps-language-messages">Messages in the app's language: <code>messages</code></h3>
-<p><code>error.message</code> is <strong>English</strong> by default. To show the error in another language without
+<p><code>error.message</code> is <strong>English</strong> with no <code>I18nProvider</code>; under a provider it follows the
+active language, and your catalog replaces it under <code>tempest.screen.&lt;kind&gt;</code>
+(<code>tempest.camera.*</code> for <code>useCameraStream</code>, <code>tempest.speechRecognition.*</code> for
+<code>useSpeechRecognition</code>) — see <a href="../i18n/#hook-error-messages">Hook error messages</a>.
+To show the error in another language without
 wrapping the hook, pass <code>messages</code> — one text per <code>kind</code>, the same contract as
 <code>useMicrophone</code> and <code>useCameraStream</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">useScreenCapture</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
@@ -5919,6 +5923,8 @@ whole value in app state and hope the two never drift.</p>
   <code>formats</code> resolved by intersecting with the engine.</li>
 <li><code>useCameraStream</code> — the raw camera, at the root: opens it, classifies the error and
   releases it on unmount, without requiring <code>onnxruntime-web</code>.</li>
+<li><code>computeImageLuminance</code>, <code>isLuminanceAcceptable</code>, <code>LowLuminanceError</code> and
+  <code>useLiveLuminance</code> — frame brightness, also at the root and also without <code>onnxruntime-web</code>.</li>
 <li><code>useTorch</code> — the torch is a live-track constraint, not a device; <code>supported</code> only means
   anything after the stream.</li>
 <li><code>useVideoRecorder</code> — the same engine as audio: a clock that subtracts paused time, a
@@ -5933,8 +5939,8 @@ whole value in app state and hope the two never drift.</p>
 <ul>
 <li><a href="../audio/">Audio</a> — microphone, voice recording, WAV, output routing</li>
 <li><a href="../components/utility/">Utility components</a> — <code>QRCode</code>, which encodes</li>
-<li><a href="../vision/#usecamerastream-open-the-camera">Vision (ONNX)</a> — <code>useCameraStream</code>,
-  exported at the root by this module and documented next to luminance</li>
+<li><a href="../vision/#usecamerastream-open-the-camera">Vision (ONNX)</a> — <code>useCameraStream</code> and the
+  luminance helpers, exported at the root by this module and documented there</li>
 </ul>
 
 

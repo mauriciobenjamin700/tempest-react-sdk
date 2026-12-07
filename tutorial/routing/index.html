@@ -5109,7 +5109,10 @@ chamar hook. <code>useAuth.use.isAuthenticated()</code> <strong>assina</strong> 
 acaba, ela re-renderiza e manda para <code>/login</code>, de qualquer tela protegida.
 <code>useAuth.getState().isAuthenticated</code> lê o valor uma vez e não assina — depois de
 um logout, a tela continuaria aberta até a próxima navegação. O nome
-<code>useSignedIn</code> não é enfeite: o ESLint só aceita hook dentro de função <code>use…</code>.</p>
+<code>useSignedIn</code> não é enfeite: o ESLint só aceita hook dentro de função <code>use…</code>.
+Ele não reconhece <code>useAuth.use.isAuthenticated()</code> como hook (quem é chamado é
+<code>isAuthenticated</code>), então uma arrow anônima passaria hoje — e reprovaria no dia
+em que o guard ganhasse um <code>useCan()</code>.</p>
 </div>
 <h2 id="navegacao-programatica">Navegação programática</h2>
 <p>Às vezes você navega a partir de código — por exemplo, depois de um login

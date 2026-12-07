@@ -5983,6 +5983,7 @@
 <span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">patients</span><span class="p">.</span><span class="nx">error</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="nx">body</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span>
 <span class="w">            </span><span class="p">&lt;</span><span class="nt">ErrorState</span>
+<span class="w">                </span><span class="na">error</span><span class="o">=</span><span class="p">{</span><span class="nx">patients</span><span class="p">.</span><span class="nx">error</span><span class="p">}</span>
 <span class="w">                </span><span class="na">description</span><span class="o">=</span><span class="p">{</span><span class="nx">describe</span><span class="p">(</span><span class="nx">patients</span><span class="p">.</span><span class="nx">error</span><span class="p">,</span><span class="w"> </span><span class="s2">"Não foi possível carregar os pacientes."</span><span class="p">)}</span>
 <span class="w">                </span><span class="na">onRetry</span><span class="o">=</span><span class="p">{</span><span class="nx">patients</span><span class="p">.</span><span class="nx">refetch</span><span class="p">}</span>
 <span class="w">            </span><span class="p">/&gt;</span>

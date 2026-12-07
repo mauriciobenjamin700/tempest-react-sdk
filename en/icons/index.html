@@ -2016,9 +2016,9 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#do-not-install-lucide-react-yourself" class="md-nav__link">
+  <a href="#lucide-react-one-copy-on-the-sdks-range" class="md-nav__link">
     <span class="md-ellipsis">
-      Do not install lucide-react yourself
+      lucide-react: one copy, on the SDK's range
     </span>
   </a>
   
@@ -4927,9 +4927,9 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#do-not-install-lucide-react-yourself" class="md-nav__link">
+  <a href="#lucide-react-one-copy-on-the-sdks-range" class="md-nav__link">
     <span class="md-ellipsis">
-      Do not install lucide-react yourself
+      lucide-react: one copy, on the SDK's range
     </span>
   </a>
   
@@ -5232,11 +5232,10 @@ including a name that only exists at runtime:</p>
 <p>The name is lucide's, in kebab-case: <code>"circle-alert"</code>, not <code>"CircleAlert"</code>.
 <code>"trash-2"</code>, not <code>"Trash2"</code>. In dev, a wrong name logs that hint to the console.</p>
 </div>
-<h2 id="do-not-install-lucide-react-yourself">Do not install <code>lucide-react</code> yourself</h2>
-<p><code>lucide-react</code> is a <strong>direct dependency of the SDK</strong> — installing it in your app is
-what creates a problem, not what solves one.</p>
-<div class="highlight"><pre><span></span><code>npm<span class="w"> </span>uninstall<span class="w"> </span>lucide-react
-</code></pre></div>
+<h2 id="lucide-react-one-copy-on-the-sdks-range"><code>lucide-react</code>: one copy, on the SDK's range</h2>
+<p><code>lucide-react</code> is a <strong>direct dependency of the SDK</strong>. What matters is not whether
+your app declares it — it is that there is <strong>only one copy</strong>, on the range the SDK
+declares.</p>
 <div class="admonition danger">
 <p class="admonition-title">Two copies of lucide = duplicated bytes and a broken slug table</p>
 <p>If your <code>package.json</code> declares <code>lucide-react</code> on a different range than the
@@ -5251,21 +5250,23 @@ the second is the serious one:</p>
    <code>X is not exported by lucide-react</code> — pointing inside the SDK, which makes
    the cause hard to find.</li>
 </ol>
-<p>The rule: <strong>one copy only</strong>, the one the SDK brought.</p>
+<p>The rule: <strong>one copy only</strong>, on the SDK's range.</p>
 </div>
 <div class="admonition info">
-<p class="admonition-title">If you import lucide components directly</p>
+<p class="admonition-title">The scaffold declares it, on the same range</p>
 <p>Using only <code>&lt;Icon name="…" /&gt;</code>, you never need to declare lucide anywhere.</p>
-<p>If you also write <code>import { Save } from "lucide-react"</code> in your own code, what
-happens depends on the package manager:</p>
+<p>But the recipes write <code>import { Save } from "lucide-react"</code> in app code, and
+importing what you do not declare only works by accident:</p>
 <ul>
 <li><strong>npm / yarn</strong> — hoisting makes the SDK's copy visible at the root of your
-  <code>node_modules</code>, so the import resolves without you declaring anything. This is
-  the recommended path.</li>
+  <code>node_modules</code>, so the import resolves even without a declaration.</li>
 <li><strong>pnpm</strong> (strict isolation) — an app cannot see a dependency it did not
-  declare, so you <strong>must</strong> declare it. In that case use <strong>the SDK's own range</strong>
-  (<code>"lucide-react": "^1.77.0"</code>) so there is still only one copy.</li>
+  declare, and <code>tsc</code> fails with <code>Cannot find module 'lucide-react'</code>.</li>
 </ul>
+<p>That is why the <code>package.json</code> that <code>create-tempest-app</code> generates declares
+<code>"lucide-react": "^1.77.0"</code> — <strong>the SDK's own range</strong>, which a repo test keeps in
+step. The same range on both sides resolves to a single copy under any package
+manager; <code>tempest doctor</code> reports it as <code>info</code>, not as a warning.</p>
 </div>
 <div class="admonition tip">
 <p class="admonition-title">Confirm only one survived</p>
@@ -5273,7 +5274,7 @@ happens depends on the package manager:</p>
 </code></pre></div>
 More than one line in the output (or a copy nested under
 <code>node_modules/tempest-react-sdk/node_modules/</code>) means two instances — run
-<code>npm dedupe</code>, and if it persists, drop the declaration from your <code>package.json</code>.</p>
+<code>npm dedupe</code>, and if it persists, align your <code>package.json</code> range with the SDK's.</p>
 </div>
 <h2 id="why-not-lucides-dynamicicon">Why not lucide's <code>DynamicIcon</code></h2>
 <p><code>lucide-react</code> ships a <code>DynamicIcon</code> that looks like it solves the same problem. It

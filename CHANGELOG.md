@@ -19,6 +19,247 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
   with B's bearer when B resumes A's handle and discards at once"), que falha
   sem o fix (`npx vitest run src/http/resumable-upload.session.test.ts`).
 
+- **Upload resumível: o run só regrava e só apaga o registro que ainda é dele** (#782, auditoria
+  run-18). Um handle amarrado só a um `getToken` próprio (sem `getPrincipal`, sem o getter do
+  `createTempestAuth`) não enxerga a troca de conta e escrevia sobre o que estivesse sob o
+  fingerprint do arquivo: depois que o upload de B do mesmo arquivo gravava o registro dele, o
+  próximo chunk de A punha a URL de upload de A de volta sob a chave, **carimbada com o token de
+  B** — e o próximo handle de B adotava o upload de A —, e o fim do upload de A apagava o registro
+  de B sem conferir de quem era. Um registro esquecido no meio do run (fim do upload de B, descarte)
+  também voltava. Agora `persist()` só grava quando o registro guardado carrega a `Idempotency-Key`
+  do run, e o fim do upload apaga só esse registro (por `deleteIf` quando o storage tem). O upload
+  segue; só deixa de gravar ponto de retomada. Testes: `resumable-upload.session.test.ts` › "a run
+  only writes and deletes its own record (#782)" (3 de 4 falham sobre a `main` em `e5662d4`;
+  `npx vitest run src/http/resumable-upload.session.test.ts`). Dois storages de teste que não
+  guardavam nada (`get: () => null`) passaram a guardar o último registro — o `get` de um `storage`
+  próprio precisa devolver o que o `set` gravou, agora escrito na doc.
+- **Telemetria: versão lida do user agent com o formato das versões reais** (#782, auditoria
+  run-18). `Android <v>;`, `OS <v>` (iOS) e o `Version/<v>` do iPad em modo desktop eram só dígitos,
+  mas sem limite de tamanho (`[\d.]+` aceitava até `"..."`): o user agent de um WebView era um canal
+  de qualquer comprimento até o `os_version`. Passam pelo mesmo formato do `platformVersion` (até
+  três grupos de até três dígitos, sem zero à esquerda); o que não passa vira a família sem versão
+  (`"Android"`, `"iOS"`, `"iPadOS"`). Teste: `device-facts.test.ts` › "parseUserAgent — version
+  shape (#782)" (11 de 15 falham sobre a `main` em `e5662d4`).
+
+### Adicionado
+
+- **`ConfirmDialog` ganha `hideCancel`: o aviso informativo, com um botão só (#828).** Quando
+  não há escolha — "este medicamento está em uso e não pode ser excluído" —, o rodapé mostra só
+  o botão de confirmar (`confirmLabel="Entendi"`), e é ele que recebe o foco ao abrir. `Esc`,
+  backdrop e × continuam chamando `onCancel`. O foco é a parte que a issue não via: o focus trap
+  do `Modal` põe o foco no primeiro tab stop, que é o × do header, então tirar o Cancelar não
+  bastava — o `Entendi` ganha `autoFocus`, que o trap respeita. O diálogo de dois botões não
+  muda: continua abrindo no ×, para um `Enter` distraído não confirmar uma exclusão. Validado no
+  Chromium (Playwright, gallery seção `modal`, 390 px e 1280 px, claro e escuro): 1 botão no
+  rodapé, foco em "Entendi", e `Esc`, backdrop e `Enter` fecham. O `confirm()` do `useModals()`
+  aceita o mesmo `hideCancel` em `ConfirmModalOptions` e o repassa ao `ConfirmDialog`.
+
+- **`ALL_OWNERS` e o tipo `OwnerScope`** em `tempest-react-sdk` (e `/offline`): o owner que
+  alcança todos os donos de um store com `ownerField`, escrito de propósito.
+- **`OfflineStore.countBy(índice, valor, owner)` e `clearBy(índice, valor, owner)` (#781).**
+  Contam e apagam pelo índice com a mesma regra de dono do `listBy` — o
+  `raw.where(índice).equals(valor)` usava o índice mas perdia o dono. `clearBy` devolve
+  quantos apagou e rejeita com `StorageFullError` como as outras escritas.
+
+- **`activateWaiting` em `registerServiceWorker` (e `useServiceWorkerUpdate`), #861.** Com
+  `autoUpdate`, decide quando o worker em espera recebe `SKIP_WAITING`: consultado quando o worker
+  é encontrado em espera, depois de cada poll e a cada `visibilitychange`, até responder `true`. O
+  `autoUpdate` só recarrega no `controllerchange`, então um worker com
+  `installPrecache({ skipWaiting: false })` ficava em `waiting` até toda janela fechar. Medido no
+  Chromium 159 com poll de 1 s: depois de 5 polls a página seguia no worker antigo; com
+  `activateWaiting: () => true`, o worker novo assumiu e a página recarregou nele.
+
+- **`useChartChrome()` e `CHART_TOOLTIP_STYLES` em `tempest-react-sdk/charts`**, as mesmas peças
+  que os gráficos usam, para quem monta um gráfico recharts à mão. `useChartChrome` re-resolve na
+  troca de tema, como `useChartColors`; o tipo `ChartChrome` acompanha.
+
+- **`Tabs` navega pelo teclado no padrão de abas do WAI-ARIA, e ganha `activation` (#868).**
+  Reproduzido antes da mudança (`npx vitest run src/components/Tabs/Tabs.keyboard.test.tsx`
+  sobre a `main` em `11123898`): 9 dos 11 testes novos reprovavam — toda aba tinha
+  `tabIndex` 0 (o `Tab` passava por cada uma) e `←`/`→`/`Home`/`End` não faziam nada. Agora a
+  lista é uma parada só na ordem do `Tab` (`tabIndex` móvel), `←`/`→` pulam as desabilitadas
+  com volta circular e `Home`/`End` vão à primeira/última habilitada; ao sair da lista a parada
+  volta para a aba ativa. `activation="automatic"` (default) ativa a aba ao focá-la, como o
+  APG recomenda quando o painel aparece sem espera; `activation="manual"` só move o foco e
+  ativa com `Enter`/`Espaço` — para `activeId` preso na URL (`?aba=`), onde a ativação
+  automática faria uma navegação por tecla. A aba alcançada pelo teclado entra na área
+  visível pela mesma rolagem horizontal do #819 (foco com `preventScroll`), então a página
+  não rola. Tecla com `Alt`/`Ctrl`/`Meta`/`Shift` fica com o browser.
+
+- **`createAuthSchemas(messages)`** e os tipos `AuthSchemaMessages`/`AuthSchemas`: os quatro
+  schemas dos presets de auth com as mensagens no idioma dado. Os presets o usam com o catálogo
+  quando o app não passa `schema`; `loginSchema` & cia. continuam exportados, em pt-BR, e um teste
+  fixa que as frases deles são as da tabela `tempest.auth.*`. `authEmail` aceita as duas
+  mensagens como parâmetro opcional.
+- **Prop `locale` em `Calendar` e `DateRangePicker`** (tag BCP 47; default o locale do
+  `I18nProvider`, ou `"pt-BR"`).
+- `describeSeries` (de `Sparkline`) aceita um terceiro parâmetro, o resolvedor das frases; sem
+  ele, pt-BR como antes.
+
+- **`useOptionLabels()` e as chaves `tempest.select.all`/`tempest.select.empty` (#878).**
+  `withAllOption` e `withEmptyOption` são funções puras e não enxergam o provider, então
+  continuam com "Todos"/"— Não definido —" por padrão. O hook devolve `{ all, empty }` no idioma
+  ativo ("All"/"— Not set —" com `en`) e a tela passa como `label`. O `TEMPEST_MESSAGES` vai de
+  198 para 200 chaves.
+- **`describeFilter(filter, fields, locale?, words?)` e o tipo `FilterWords` (#878).** `words`
+  (`{ operators, and }`) troca os nomes dos operadores e a junção do `entre`. O `FilterBar` passa
+  as palavras lidas do catálogo, e o padrão continua sendo a tabela do `locale`.
+
+- **`withSession(auth, fn)` e o tipo `SessionScope` (#892).** Amarra uma promise do app à sessão
+  em que ela começou: lê `auth.sessionKey()` na chamada e, se outra sessão — ou ninguém — estiver
+  instalada quando ela termina, rejeita com `SessionSupersededError` em vez de entregar o resultado
+  (ou o erro) da sessão que acabou. Substitui o passo manual que o #886 deixou em `docs/query.md`
+  (capturar `sessionKey()` no início, comparar antes do `setQueryData`). Mesmas regras do
+  `auth.api`: rotação de token não é troca, novo `login()` da mesma conta é, e operação iniciada
+  deslogada entrega. Os argumentos passam direto, então serve como `queryFn`/`mutationFn`.
+  Medido em `src/query/offline-persistence.signed-in-write.test.ts`
+  (`npx vitest run src/query/offline-persistence.signed-in-write.test.ts`): a promise iniciada
+  em A que faz `setQueryData` depois de `logout()` + `login(B)` continua gravando
+  `a-late: ["private-of-A"]` sob o dono de B **sem** a primitiva (teste mantido, renomeado), e com
+  ela rejeita com `SessionSupersededError` — nada na tela nem no snapshot de B. A `queryFn`
+  iniciada em A não precisa disso: o `clear({ resetClient: true })` a cancela (`CancelledError`),
+  por isso nenhuma aplicação automática foi posta no `persistQueryClientOffline`. Fica com o app,
+  fixado no mesmo arquivo: um store dele que ainda guarda dados de A quando uma leitura **começa**
+  na sessão de B — limpe no `onSessionEnd`. Doc em `docs/auth.md` (seção nova) e `docs/query.md`.
+
+- **`isAbortLikeError(error)`** (#895): `true` para `AbortError`, `SessionSupersededError` e
+  `ResumableUploadSupersededError`, pelo `name` — reconhece também a cópia de outro bundle
+  (ESM ao lado de CJS) e o `DOMException` de outro realm. Prop `error` no `ErrorState`.
+
+### Alterado
+
+- **Mais textos padrão dos componentes passam pelo i18n, com tabela embutida em pt-BR e en**
+  (#746). Inventário medido sobre a `main` em `e5662d4` com dois varredores de AST
+  (`TS_PATH=node_modules/typescript node inventory.cjs <repo> src/components` e `single.cjs`, no
+  corpo do PR): **131 literais de texto padrão fixos em pt-BR em 36 pastas de componente**, fora
+  as 91 frases que 13 pastas de componente já tinham em pt-BR **e** en atrás de uma prop `locale` que
+  ignorava o `I18nProvider`. Este PR leva 44 desses literais para chaves `tempest.*` (49 chaves
+  novas, `TEMPEST_MESSAGES` vai de 25 para 74) em `Table`, `VirtualTable`, `DataTable` (busca,
+  ordenação, seleção, coluna de ações e a edição inline — `editLabels` continua vencendo por
+  entrada), `Command`, `Combobox`, `MultiSelect`, `Dropzone`, `FileUpload`, `ChipInput`,
+  `PasswordInput`, `StepperInput`, o botão fechar do toast, `NotificationCenter`,
+  `OfflineIndicator`, `UpdatePrompt`, `SyncStatusBadge`, a alça do `BottomSheet` e os landmarks
+  do `Scheduler`. Mesma regra de antes: prop explícita vence; depois o catálogo do app; depois a
+  tabela embutida em inglês para `en`/`en-*`; e pt-BR nos outros casos e sem provider — o que
+  todo app já via. Restam 87 literais em 18 pastas (auth, instalação PWA, `StorageUsage`,
+  `Kanban`, `TimePicker`, `RangeSlider` e outros) e ~62 padrões fixos em **inglês** em 7
+  componentes (`Calendar`, `DateRangePicker`, `Carousel`, `Lightbox`, `SignaturePad`, `Wizard`,
+  `AvatarGroup`), listados no #878.
+- **A prop `locale` dos componentes com tabela própria passa a seguir o `I18nProvider` quando é
+  omitida** (#746). `Chat`, `ChatComposer`, `AIChat`, `AIChatComposer`, `AIChatTurn`,
+  `FilterBar`, `FilterPanel`, `Transfer`, `Tour`, `VideoPlayer`, `AudioPlayer`, `AudioRecorder`,
+  `BarcodeScanner`, `NotificationCenter`, `CopyButton`, `CodeBlock` e `Markdown`: com provider em
+  `en`/`en-*` falam inglês sem `locale="en"`; com qualquer outro locale, pt-BR. Sem provider, nada
+  muda (pt-BR; `CopyButton` continua em inglês, o padrão que sempre teve). Um app que monta
+  `I18nProvider` em pt-BR passa a ver "Copiar" no `CopyButton` e no `CodeBlock` em vez de
+  "Copy". O `Scheduler` usa o locale do provider no `Intl` quando `locale` é omitido.
+- **O contexto do i18n mora num módulo próprio (`src/i18n/i18n-context.ts`)**, separado do
+  `I18nProvider`: o componente que lê o texto padrão não arrasta o `createI18n` para a própria
+  fatia — só quem monta o provider paga por ele. `useOptionalI18n` e `I18nContextValue` continuam
+  exportados da raiz como antes.
+
+- **`OfflineStore` com `ownerField` falha fechado com owner ausente (#780) — quebra de
+  comportamento.** `list`, `listBy`, `count`, `clear` e `updateMany` com `owner`
+  `undefined`/`null`/`""` operavam sobre **todos** os donos: num tablet compartilhado,
+  `list(session?.userId)` com ninguém logado lia os registros de todos os técnicos e
+  `clear(session?.userId)` no logout apagava o trabalho não sincronizado de todos.
+  Reproduzido na `main` (0.101.0) com dois donos, um registro cada: `list(undefined)` → 2,
+  `count(undefined)` → 2, `list("")` → 2, e `clear(undefined)` zerou os dois. Agora esses
+  métodos (e os novos `countBy`/`clearBy`) rejeitam com `TypeError` nomeando o método e o
+  `ownerField`; nada é lido nem escrito. Store sem `ownerField` não muda. `get`, `update`,
+  `delete` (por chave) e `put`/`bulkPut` sem `owner` (gravam o dono que o registro traz)
+  também não mudam.
+  **Migração:** onde o app queria de fato todos os donos, troque `undefined` por
+  `ALL_OWNERS` — `store.clear()` → `store.clear(ALL_OWNERS)`, `store.list(undefined, opts)` →
+  `store.list(ALL_OWNERS, opts)`, `store.updateMany(undefined, x)` →
+  `store.updateMany(ALL_OWNERS, x)`. Onde o owner vinha de uma sessão que pode estar vazia,
+  trate o deslogado antes da chamada (`if (!userId) return []`).
+- **`SyncState.pending`, `pendingCount()` e `listPending()` passam a ser de quem está logado
+  (#770).** Com `getPrincipal`, contavam e listavam a outbox inteira: com
+  `foreignEntries: "hold"`, o `<SyncStatusBadge>` da Ana mostrava para sempre as 3 entradas
+  seguradas do Carlos (reproduzido na 0.101.0: Carlos enfileira 3, Ana entra e sincroniza
+  duas vezes → `getState().pending` 3, `pendingCount()` 3; agora 0 e 0, com `held` 3). As
+  entradas que a sessão atual não entrega — de outro principal, ou feitas deslogado quando
+  alguém está logado — contam no novo **`SyncState.held`** (também em `useOfflineSync` e
+  `useSyncStatus`); `pending + held` é o tamanho da fila. `listPending()` deixa de fora o
+  payload de outra pessoa. Sem `getPrincipal` nada muda (`held` sempre 0). `pendingBytes`
+  continua somando a fila inteira: mede o aparelho, não a sessão.
+  **Migração:** quem lia `pending` como tamanho total da fila soma `pending + held`. Quem
+  monta `SyncState` à mão (mock de teste) precisa do campo `held`.
+
+- **`Calendar`, `DateRangePicker`, `Carousel`, `Lightbox`, `SignaturePad`, `Wizard` e
+  `AvatarGroup` falam pt-BR sem `I18nProvider` (#878) — mudança visível.** Os sete nasciam em
+  inglês com ou sem provider (58 literais, medidos com o varredor de AST abaixo). Agora seguem a
+  regra do resto do SDK: pt-BR sem provider, inglês com `en`/`en-*`, prop explícita sempre vence.
+  Os textos são chaves `tempest.calendar.*`, `tempest.carousel.*`, `tempest.lightbox.*`,
+  `tempest.signaturePad.*`, `tempest.wizard.*` (inclusive o `optionalLabel`, "(opcional)") e
+  `tempest.avatarGroup.more`; o fechar do `Lightbox` é o `tempest.common.close`. Os nomes de dia e
+  mês do `Calendar` e do `DateRangePicker` saem do `Intl` no locale ativo — "janeiro de 2026" sem
+  provider, "January 2026" com `en` (o mesmo texto de antes), "enero de 2026" com `es`, sem
+  catálogo — e os dois ganham a prop `locale` (tag BCP 47), como o `Scheduler`. Decisão registrada
+  em `docs/internal/decisions.md`. **Migração:** para manter o inglês, monte
+  `<I18nProvider locale="en">` ou passe as props de texto (`nextLabel`, `backLabel`,
+  `finishLabel`, `closeLabel`, `label`…) ou `locale="en"` no `Calendar`/`DateRangePicker`.
+- **Os textos padrão fixos em pt-BR que restavam passam pelo catálogo (#878).** Medido com dois
+  varredores de AST (TypeScript compiler API) sobre `src/components`, sem testes, excluindo as
+  pastas com tabela pt/en atrás de `locale`, os sete componentes acima e identificadores
+  (`TS_PATH=node_modules/typescript node i18n878-inventory.cjs <repo> src/components pt`): **93
+  literais em 19 pastas na `main` em `11123898` → 8 em 2 arquivos**. Ganham chaves `tempest.*`
+  (124 novas; o `TEMPEST_MESSAGES` vai de 74 para 198): telas de auth (`tempest.auth.*` — rótulos,
+  botões, links, `AuthPage` e as **mensagens do schema zod**), instalação PWA (`tempest.install.*`
+  para `InstallButton`, `InstallBanner`, `InstallCopyLink` e a instrução padrão;
+  `tempest.postInstall.*`), `StorageUsage`, `PerfHud`, `Sparkline` (o resumo acessível),
+  `RangeSlider`, `ImageCropper`, `TimePicker`, `Kanban`, `RatingStars` (também o "N estrela(s)",
+  agora plural de verdade), `PinInput`, `ScrollArea`, `NavigationRail` e `RefreshIndicator`. Sem
+  provider o texto é o mesmo de antes. A instrução de instalação e a dica do `ImageCropper` têm
+  marcação no meio da frase; viraram frases inteiras com espaços nomeados (`{share}`, `{menu}`,
+  `{link}`), para o catálogo traduzir a frase toda e reordenar os trechos em negrito. Os 8 que
+  sobram: as 6 frases pt-BR dos schemas exportados (`loginSchema`…), de propósito — o zod grava a
+  mensagem na criação do schema —, e o "Todos"/"— Não definido —" do `Select`, que sai de funções
+  puras (`withAllOption`, `withEmptyOption`).
+- **Dez componentes com tabela própria atrás de `locale` leem o catálogo (#878).** `FilterPanel`,
+  `FilterBar`, `Transfer`, `Tour`, `VideoPlayer`, `AudioPlayer`, `AudioRecorder`,
+  `BarcodeScanner`, `CopyButton` e `Markdown`: com provider e sem prop `locale`, cada frase fixa
+  da tabela é procurada como `tempest.<componente>.<nome>` (`tempest.filterPanel.apply`), e a
+  tabela embutida é o default — um terceiro idioma traduz sem passar `labels`. Frase montada a
+  partir de número e as mensagens de erro de câmera/microfone continuam na tabela; `locale`
+  explícito pula o catálogo. Ficam de fora `Chat`, `ChatComposer`, `AIChat`, `AIChatComposer`,
+  `AIChatTurn` (frases resolvidas em subcomponentes e funções puras) e `CodeBlock` (só frases
+  montadas), listados no #878.
+
+- **Toda frase dos componentes com tabela própria passa pelo catálogo, inclusive a montada a
+  partir de número (#878).** `Chat`, `ChatBubble`, `ChatComposer`, `AIChat`, `AIChatComposer`,
+  `AIChatTurn` e `CodeBlock` passam a ler `tempest.chat.*`, `tempest.aiChat.*` e
+  `tempest.codeBlock.*`. As tabelas internas ficaram só com strings, então o `useTempestStrings`
+  alcança tudo. Os tipos de frase:
+  - **frase montada a partir de valor** é texto com `{espaço}`, por exemplo
+    `tempest.tour.progress` (`"Passo {current} de {total}"`), `tempest.filterBar.remove` e
+    `tempest.barcodeScanner.found`;
+  - **frase que conta** é o par `_one`/`_other` do `plural`, por exemplo
+    `tempest.filterBar.active_*`, `tempest.transfer.moved_*` e `tempest.chat.react_*`;
+  - **grupo** é um ponto a mais no caminho: `tempest.filterBar.operators.eq`,
+    `tempest.chat.quoteKind.image` e as mensagens de erro de câmera e microfone,
+    `tempest.audioRecorder.microphone.<tipo>` e `tempest.barcodeScanner.camera.<tipo>`.
+
+  Sem provider, nada muda (pt-BR); com `en`/`en-*`, inglês; prop explícita continua vencendo.
+  Dentro de um componente que monta outro (`AIChatTurn` → `Markdown` → `CopyButton`), com
+  provider o filho também lê o catálogo, e sem provider fala o idioma do pai, como antes.
+  `ChatBubble.locale` passa a ser opcional e segue o provider quando omitido.
+
+  Inventário por AST (TypeScript compiler API) dos literais que o catálogo **não alcança** nas
+  pastas de tabela própria e no `Select`, com o script do PR:
+
+  ```bash
+  TS_PATH=$PWD/node_modules/typescript node i18n878b-uncataloged.cjs <repo> <profundidade>
+  ```
+
+  - na `main` em `2ccd0951`, com profundidade 1 (o hook de lá só lia o primeiro nível): **129
+    literais em 9 pastas**;
+  - no branch, com profundidade 99: **0**.
+
+  O inventário pt-BR do #883 (`node i18n878-inventory.cjs $PWD src/components pt`) vai de 8 para 6. Os 6 restantes são as frases dos schemas exportados em `auth-schemas.ts`, que ficam de
+  propósito (ver `decisions.md`).
+
 ### Corrigido
 
 - **O app gerado pelo `create-tempest-app` reprovava nas próprias ferramentas (#771).** Medido
@@ -188,37 +429,74 @@ doctor` pula arquivo com esse banner, então os dois saíam da análise. O scrip
   antes e o depois do cenário. As receitas `offline-first` (chave por dono, sem `get`) e
   `example-management-app` (já limpa no `onSessionEnd`) não tinham o defeito.
 
-### Alterado
+- **`Card` com `interactive` agora é o botão que a doc prometia (#772).** A doc dizia
+  `role="button"` e Enter/Espaço; o componente só aplicava o `tabIndex`. Agora: `role="button"`,
+  `Enter` aciona no keydown e `Espaço` no keyup (com o keydown prevenido, a página não rola),
+  pelo `element.click()` — o `onClick` recebe o mesmo evento de um clique. `role`/`tabIndex`
+  explícitos prevalecem, tecla de um controle aninhado não aciona o card, e `preventDefault()`
+  num `onKeyDown`/`onKeyUp` do consumidor cancela. Validado no Chromium: Enter + Espaço = 2
+  acionamentos, `scrollY` igual antes e depois do Espaço.
+- **`Card`: a ação do header fica na linha do título (#829) — e o header tinha 40 px a menos.**
+  Medido na gallery (seção `data-display`, Playwright/Chromium, viewport de 390 px, card de
+  308 px): antes, o título **de uma linha** "Ocorrências clínicas (1)" (203 px de largura
+  intrínseca) já mandava "Adicionar" (86 px) para baixo, e encostado à **esquerda** (o
+  `space-between` com um item só na linha); a 1280 px também. A issue falava de título "um pouco
+  mais longo"; o defeito era maior: (1) o `.card` tinha padding próprio além do `.header`/`.body`
+  — desde a 0.1.0 —, então o header de um card de 308 px media 266 px e o divisor parava antes
+  das bordas; (2) o título entrava na quebra com a largura de uma linha inteira. Agora o padding
+  mora só em `.padded`, `.header`, `.body` e `.footer` (header de 306 px no mesmo card), o título
+  tem `flex-basis: 0` com piso de `8rem` (`--tempest-card-title-min`) e quebra o próprio texto,
+  e as ações vão num `<div>` próprio, alinhadas à direita e ao topo. Em 360, 390 e 1280 px, nos
+  dois temas: ação na primeira linha (topo da ação = topo do título) nos cards de uma ação, 20 px
+  da borda direita, sem overflow horizontal; três ações (342 px) continuam descendo para baixo do
+  título, agora alinhadas à direita e juntas. **Mudança visível:** todo `Card` com `title` ou
+  `actions` perde o recuo duplo de 20 px por lado, e o divisor do header encosta nas bordas.
 
-- **Mais textos padrão dos componentes passam pelo i18n, com tabela embutida em pt-BR e en**
-  (#746). Inventário medido sobre a `main` em `e5662d4` com dois varredores de AST
-  (`TS_PATH=node_modules/typescript node inventory.cjs <repo> src/components` e `single.cjs`, no
-  corpo do PR): **131 literais de texto padrão fixos em pt-BR em 36 pastas de componente**, fora
-  as 91 frases que 13 pastas de componente já tinham em pt-BR **e** en atrás de uma prop `locale` que
-  ignorava o `I18nProvider`. Este PR leva 44 desses literais para chaves `tempest.*` (49 chaves
-  novas, `TEMPEST_MESSAGES` vai de 25 para 74) em `Table`, `VirtualTable`, `DataTable` (busca,
-  ordenação, seleção, coluna de ações e a edição inline — `editLabels` continua vencendo por
-  entrada), `Command`, `Combobox`, `MultiSelect`, `Dropzone`, `FileUpload`, `ChipInput`,
-  `PasswordInput`, `StepperInput`, o botão fechar do toast, `NotificationCenter`,
-  `OfflineIndicator`, `UpdatePrompt`, `SyncStatusBadge`, a alça do `BottomSheet` e os landmarks
-  do `Scheduler`. Mesma regra de antes: prop explícita vence; depois o catálogo do app; depois a
-  tabela embutida em inglês para `en`/`en-*`; e pt-BR nos outros casos e sem provider — o que
-  todo app já via. Restam 87 literais em 18 pastas (auth, instalação PWA, `StorageUsage`,
-  `Kanban`, `TimePicker`, `RangeSlider` e outros) e ~62 padrões fixos em **inglês** em 7
-  componentes (`Calendar`, `DateRangePicker`, `Carousel`, `Lightbox`, `SignaturePad`, `Wizard`,
-  `AvatarGroup`), listados no #878.
-- **A prop `locale` dos componentes com tabela própria passa a seguir o `I18nProvider` quando é
-  omitida** (#746). `Chat`, `ChatComposer`, `AIChat`, `AIChatComposer`, `AIChatTurn`,
-  `FilterBar`, `FilterPanel`, `Transfer`, `Tour`, `VideoPlayer`, `AudioPlayer`, `AudioRecorder`,
-  `BarcodeScanner`, `NotificationCenter`, `CopyButton`, `CodeBlock` e `Markdown`: com provider em
-  `en`/`en-*` falam inglês sem `locale="en"`; com qualquer outro locale, pt-BR. Sem provider, nada
-  muda (pt-BR; `CopyButton` continua em inglês, o padrão que sempre teve). Um app que monta
-  `I18nProvider` em pt-BR passa a ver "Copiar" no `CopyButton` e no `CodeBlock` em vez de
-  "Copy". O `Scheduler` usa o locale do provider no `Intl` quando `locale` é omitido.
-- **O contexto do i18n mora num módulo próprio (`src/i18n/i18n-context.ts`)**, separado do
-  `I18nProvider`: o componente que lê o texto padrão não arrasta o `createI18n` para a própria
-  fatia — só quem monta o provider paga por ele. `useOptionalI18n` e `I18nContextValue` continuam
-  exportados da raiz como antes.
+- **`installBackgroundSync` enfileirava upload tus (#783).** Toda requisição com `Tus-Resumable`
+  passa direto para a rede, com ou sem `match`. Antes, um chunk de 5 MiB que falhava as 5
+  tentativas offline gravava 6 entradas e 26 214 400 bytes no IndexedDB; no replay, os 5 `PATCH`
+  davam `409` (o cliente já tinha retomado pelo `HEAD`) e o `POST` abria um segundo upload (medido
+  com fake-indexeddb sobre o handler real).
+- **`registerServiceWorker` relê `registration.waiting` depois de cada poll do `autoUpdate` e
+  acompanha o worker que ainda está `installing` quando o `register()` resolve (#861).** A issue
+  atribuía o deploy preso a essa janela; no Chromium 159 ela não abriu — o `register()` entra na
+  fila atrás da atualização em curso e resolve com o worker já em `waiting`, com instalação de 3 s
+  e `register()` atrasado de 0 a 3,5 s. A causa medida foi o `autoUpdate` sem ativação (acima). As
+  duas leituras ficam porque a especificação não garante a fila em todo motor.
+- **Exemplo de `onUpdate` em Web Push recarregava logo depois do `skipWaiting`.** O
+  `skipWaiting` só envia uma mensagem; o exemplo agora recarrega no `controllerchange`. No
+  Chromium 159 o reload imediato caiu no worker novo em 10 de 10 tentativas, mas é uma corrida
+  com a entrega da mensagem, não uma garantia.
+
+- **`TempestMessageKey` era `never`.** `keyof (A | B)` é a interseção das chaves, e as tabelas
+  do catálogo não compartilham chave nenhuma, então `TEMPEST_MESSAGES.en["tempest.common.close"]`
+  reprovava no `tsc` (`TS7053 … Record<never, string>`). Agora é a união de todas as chaves.
+
+- **O funil de erro mostrava frase de falha para um abort (#895).** A JSDoc do
+  `SessionSupersededError` e do `ResumableUploadSupersededError` mandava tratá-los como request
+  abortada — não mostrar nada —, mas o funil não sabia disso. Medido na `main` em `c50967e3` com
+  `npx vitest run src/http/abort-like-error.test.tsx`: `describeApiError(erro, "Falhou")` e o
+  `useDescribeApiError` devolviam `"Falhou"` para `SessionSupersededError`,
+  `ResumableUploadSupersededError` (`"principal"` e `"cleared"`), `DOMException` `AbortError` e
+  `AbortSignal.abort().reason`, e a frase de offline para todos eles com `navigator.onLine`
+  `false`. O defeito era maior que o da issue: os componentes do SDK que mostram erro também
+  mostravam — o `AuthForm` punha o `Alert` com `labels.error`, a célula do `DataTable` mostrava
+  "A sessão mudou antes de a operação terminar." (o `message` cru), o `useErrorHandler` trocava a
+  tela pelo fallback do `ErrorBoundary`, e `toast.error(describeApiError(…))` desenhava uma caixa
+  vermelha vazia. Agora o funil devolve `""` para um abort, antes de qualquer outro passo, e cada
+  destino não mostra nada: `useToast()` ignora toast sem título, texto e ícone; `ErrorState` ganha a
+  prop `error` e não renderiza nada para um abort; `AuthForm` não abre o `Alert` (o `onError` ainda
+  recebe o erro); o `DataTable` desfaz a célula sem mensagem; o `useErrorHandler` descarta o abort.
+  `TimeoutError` continua sendo falha. A JSDoc dos dois erros, do `withSession` e a doc
+  (`docs/http.md` → "Abort não é erro", `docs/auth.md`, `docs/error-boundary.md`,
+  `docs/components/feedback.md` e as receitas com `ErrorState`) apontam para a superfície em vez
+  de mandar o app filtrar.
+
+  **Migração:** o retorno de `describeApiError`/`useDescribeApiError` continua `string` — nenhum
+  chamador deixa de compilar. Quem renderiza a frase sem checar (`<p>{describe(error, …)}</p>`)
+  passa a renderizar `""` para um abort; quem precisa decidir antes do funil usa
+  `isAbortLikeError(error)`. Para o `ErrorState` deixar de aparecer num abort, passe
+  `error={query.error}`.
 
 ### Budgets
 
@@ -266,46 +544,6 @@ capture` 6 082 → 6 751 B (6.1 → 6.9 kB); `ceiling: full barrel ESM, minified
   código novo na fatia — a ordem dos módulos no barrel mudou e o minificador renomeou diferente,
   como no #721. `slice: device capture` 5 741 → 5 740 (dentro).
 
-### Adicionado
-
-- **`ConfirmDialog` ganha `hideCancel`: o aviso informativo, com um botão só (#828).** Quando
-  não há escolha — "este medicamento está em uso e não pode ser excluído" —, o rodapé mostra só
-  o botão de confirmar (`confirmLabel="Entendi"`), e é ele que recebe o foco ao abrir. `Esc`,
-  backdrop e × continuam chamando `onCancel`. O foco é a parte que a issue não via: o focus trap
-  do `Modal` põe o foco no primeiro tab stop, que é o × do header, então tirar o Cancelar não
-  bastava — o `Entendi` ganha `autoFocus`, que o trap respeita. O diálogo de dois botões não
-  muda: continua abrindo no ×, para um `Enter` distraído não confirmar uma exclusão. Validado no
-  Chromium (Playwright, gallery seção `modal`, 390 px e 1280 px, claro e escuro): 1 botão no
-  rodapé, foco em "Entendi", e `Esc`, backdrop e `Enter` fecham. O `confirm()` do `useModals()`
-  aceita o mesmo `hideCancel` em `ConfirmModalOptions` e o repassa ao `ConfirmDialog`.
-
-### Corrigido
-
-- **`Card` com `interactive` agora é o botão que a doc prometia (#772).** A doc dizia
-  `role="button"` e Enter/Espaço; o componente só aplicava o `tabIndex`. Agora: `role="button"`,
-  `Enter` aciona no keydown e `Espaço` no keyup (com o keydown prevenido, a página não rola),
-  pelo `element.click()` — o `onClick` recebe o mesmo evento de um clique. `role`/`tabIndex`
-  explícitos prevalecem, tecla de um controle aninhado não aciona o card, e `preventDefault()`
-  num `onKeyDown`/`onKeyUp` do consumidor cancela. Validado no Chromium: Enter + Espaço = 2
-  acionamentos, `scrollY` igual antes e depois do Espaço.
-- **`Card`: a ação do header fica na linha do título (#829) — e o header tinha 40 px a menos.**
-  Medido na gallery (seção `data-display`, Playwright/Chromium, viewport de 390 px, card de
-  308 px): antes, o título **de uma linha** "Ocorrências clínicas (1)" (203 px de largura
-  intrínseca) já mandava "Adicionar" (86 px) para baixo, e encostado à **esquerda** (o
-  `space-between` com um item só na linha); a 1280 px também. A issue falava de título "um pouco
-  mais longo"; o defeito era maior: (1) o `.card` tinha padding próprio além do `.header`/`.body`
-  — desde a 0.1.0 —, então o header de um card de 308 px media 266 px e o divisor parava antes
-  das bordas; (2) o título entrava na quebra com a largura de uma linha inteira. Agora o padding
-  mora só em `.padded`, `.header`, `.body` e `.footer` (header de 306 px no mesmo card), o título
-  tem `flex-basis: 0` com piso de `8rem` (`--tempest-card-title-min`) e quebra o próprio texto,
-  e as ações vão num `<div>` próprio, alinhadas à direita e ao topo. Em 360, 390 e 1280 px, nos
-  dois temas: ação na primeira linha (topo da ação = topo do título) nos cards de uma ação, 20 px
-  da borda direita, sem overflow horizontal; três ações (342 px) continuam descendo para baixo do
-  título, agora alinhadas à direita e juntas. **Mudança visível:** todo `Card` com `title` ou
-  `actions` perde o recuo duplo de 20 px por lado, e o divisor do header encosta nas bordas.
-
-### Budgets
-
 - **#829/#772/#828, medido com `npm run build && npx size-limit --json` sobre a `main` em
   `e5662d4` e sobre este branch**, bytes brotli: `ceiling: full barrel ESM` 186 697 → 186 968
   (+271 B, teto 186,8 → 187,1 kB); `ceiling: full barrel CJS` 221 170 → 221 360 (+190 B, teto
@@ -345,56 +583,12 @@ capture` 6 082 → 6 751 B (6.1 → 6.9 kB); `ceiling: full barrel ESM, minified
 - **Doc do `Tabs`**: a tabela listava um prop `defaultValue` que não existe, e a seção de A11y
   dizia que as setas ←→ trocam de aba, o que o componente não faz.
 
-### Budgets
-
 - **#819/#789/#773, medido com `npm run build && npx size-limit --json` sobre a `main` em
   `e5662d4` e sobre este branch**, bytes brotli: `ceiling: full barrel ESM` 186 697 → 187 128
   (+431 B, teto 186,8 → 187,3 kB); `ceiling: full barrel CJS` 221 170 → 221 641 (+471 B, teto
   221,3 → 221,8 kB). Os bytes são a rolagem e as bordas do `Tabs` e a regra de `accept` no
   `Dropzone`. `styles.css` 33 995 → 34 049 (+54 B, teto 34,1 kB mantido); nenhuma fatia
   variou mais que 78 B.
-
-### Alterado
-
-- **`OfflineStore` com `ownerField` falha fechado com owner ausente (#780) — quebra de
-  comportamento.** `list`, `listBy`, `count`, `clear` e `updateMany` com `owner`
-  `undefined`/`null`/`""` operavam sobre **todos** os donos: num tablet compartilhado,
-  `list(session?.userId)` com ninguém logado lia os registros de todos os técnicos e
-  `clear(session?.userId)` no logout apagava o trabalho não sincronizado de todos.
-  Reproduzido na `main` (0.101.0) com dois donos, um registro cada: `list(undefined)` → 2,
-  `count(undefined)` → 2, `list("")` → 2, e `clear(undefined)` zerou os dois. Agora esses
-  métodos (e os novos `countBy`/`clearBy`) rejeitam com `TypeError` nomeando o método e o
-  `ownerField`; nada é lido nem escrito. Store sem `ownerField` não muda. `get`, `update`,
-  `delete` (por chave) e `put`/`bulkPut` sem `owner` (gravam o dono que o registro traz)
-  também não mudam.
-  **Migração:** onde o app queria de fato todos os donos, troque `undefined` por
-  `ALL_OWNERS` — `store.clear()` → `store.clear(ALL_OWNERS)`, `store.list(undefined, opts)` →
-  `store.list(ALL_OWNERS, opts)`, `store.updateMany(undefined, x)` →
-  `store.updateMany(ALL_OWNERS, x)`. Onde o owner vinha de uma sessão que pode estar vazia,
-  trate o deslogado antes da chamada (`if (!userId) return []`).
-- **`SyncState.pending`, `pendingCount()` e `listPending()` passam a ser de quem está logado
-  (#770).** Com `getPrincipal`, contavam e listavam a outbox inteira: com
-  `foreignEntries: "hold"`, o `<SyncStatusBadge>` da Ana mostrava para sempre as 3 entradas
-  seguradas do Carlos (reproduzido na 0.101.0: Carlos enfileira 3, Ana entra e sincroniza
-  duas vezes → `getState().pending` 3, `pendingCount()` 3; agora 0 e 0, com `held` 3). As
-  entradas que a sessão atual não entrega — de outro principal, ou feitas deslogado quando
-  alguém está logado — contam no novo **`SyncState.held`** (também em `useOfflineSync` e
-  `useSyncStatus`); `pending + held` é o tamanho da fila. `listPending()` deixa de fora o
-  payload de outra pessoa. Sem `getPrincipal` nada muda (`held` sempre 0). `pendingBytes`
-  continua somando a fila inteira: mede o aparelho, não a sessão.
-  **Migração:** quem lia `pending` como tamanho total da fila soma `pending + held`. Quem
-  monta `SyncState` à mão (mock de teste) precisa do campo `held`.
-
-### Adicionado
-
-- **`ALL_OWNERS` e o tipo `OwnerScope`** em `tempest-react-sdk` (e `/offline`): o owner que
-  alcança todos os donos de um store com `ownerField`, escrito de propósito.
-- **`OfflineStore.countBy(índice, valor, owner)` e `clearBy(índice, valor, owner)` (#781).**
-  Contam e apagam pelo índice com a mesma regra de dono do `listBy` — o
-  `raw.where(índice).equals(valor)` usava o índice mas perdia o dono. `clearBy` devolve
-  quantos apagou e rejeita com `StorageFullError` como as outras escritas.
-
-### Budgets
 
 - **#780/#781/#770, medido com `npm run build && npx size-limit --json` sobre a `main` em
   `e5662d4` e sobre este branch**, bytes brotli: `slice: offline + PWA surface` 6 235 → 6 509
@@ -405,36 +599,6 @@ capture` 6 082 → 6 751 B (6.1 → 6.9 kB); `ceiling: full barrel ESM, minified
   o bundle do esbuild das duas árvores (`esbuild --bundle --minify` sobre `{ AIChat }`) só
   difere nos nomes minificados (`Me` → `Oe`), ruído de mangling que a fatia, a 16 B do teto,
   não absorvia. As outras fatias variaram de −3 a +32 B.
-
-### Adicionado
-
-- **`activateWaiting` em `registerServiceWorker` (e `useServiceWorkerUpdate`), #861.** Com
-  `autoUpdate`, decide quando o worker em espera recebe `SKIP_WAITING`: consultado quando o worker
-  é encontrado em espera, depois de cada poll e a cada `visibilitychange`, até responder `true`. O
-  `autoUpdate` só recarrega no `controllerchange`, então um worker com
-  `installPrecache({ skipWaiting: false })` ficava em `waiting` até toda janela fechar. Medido no
-  Chromium 159 com poll de 1 s: depois de 5 polls a página seguia no worker antigo; com
-  `activateWaiting: () => true`, o worker novo assumiu e a página recarregou nele.
-
-### Corrigido
-
-- **`installBackgroundSync` enfileirava upload tus (#783).** Toda requisição com `Tus-Resumable`
-  passa direto para a rede, com ou sem `match`. Antes, um chunk de 5 MiB que falhava as 5
-  tentativas offline gravava 6 entradas e 26 214 400 bytes no IndexedDB; no replay, os 5 `PATCH`
-  davam `409` (o cliente já tinha retomado pelo `HEAD`) e o `POST` abria um segundo upload (medido
-  com fake-indexeddb sobre o handler real).
-- **`registerServiceWorker` relê `registration.waiting` depois de cada poll do `autoUpdate` e
-  acompanha o worker que ainda está `installing` quando o `register()` resolve (#861).** A issue
-  atribuía o deploy preso a essa janela; no Chromium 159 ela não abriu — o `register()` entra na
-  fila atrás da atualização em curso e resolve com o worker já em `waiting`, com instalação de 3 s
-  e `register()` atrasado de 0 a 3,5 s. A causa medida foi o `autoUpdate` sem ativação (acima). As
-  duas leituras ficam porque a especificação não garante a fila em todo motor.
-- **Exemplo de `onUpdate` em Web Push recarregava logo depois do `skipWaiting`.** O
-  `skipWaiting` só envia uma mensagem; o exemplo agora recarrega no `controllerchange`. No
-  Chromium 159 o reload imediato caiu no worker novo em 10 de 10 tentativas, mas é uma corrida
-  com a entrega da mensagem, não uma garantia.
-
-### Budgets
 
 - **#861/#783, medido com `npm run build && npx size-limit --json` sobre a `main` em `e5662d4`
   e sobre este branch**, bytes brotli: `slice: offline + PWA surface` 6 235 → 6 345 (+110 B,
@@ -464,46 +628,12 @@ capture` 6 082 → 6 751 B (6.1 → 6.9 kB); `ceiling: full barrel ESM, minified
   temas agora apontam para `--tempest-text-subtle` e `--tempest-border` — no claro, o mesmo valor
   de antes. `src/styles/contrast.test.ts` passa a fixar o eixo sobre `bg` e `surface`.
 
-### Adicionado
-
-- **`useChartChrome()` e `CHART_TOOLTIP_STYLES` em `tempest-react-sdk/charts`**, as mesmas peças
-  que os gráficos usam, para quem monta um gráfico recharts à mão. `useChartChrome` re-resolve na
-  troca de tema, como `useChartColors`; o tipo `ChartChrome` acompanha.
-
-### Budgets
-
 - **#766, medido com `npm run build && npx size-limit --json` sobre a `main` em `e5662d4` e sobre
   este branch**, bytes brotli: `ceiling: full barrel ESM` 186 697 → 187 045 (+348 B, teto 186,8 →
   187,1 kB); `ceiling: full barrel CJS` 221 170 → 221 649 (+479 B, teto 221,3 → 221,7 kB). O barrel
   só alcança `/charts` pelo `useChartColors` do `BarList`, que passou a usar o `useThemeResolved`
   compartilhado (`slice: BarList` 1 257 → 1 279 B, teto 1,3 kB mantido). `charts entry` 1 855 →
   2 127 B (teto 3 kB mantido).
-
-### Segurança
-
-- **Upload resumível: o run só regrava e só apaga o registro que ainda é dele** (#782, auditoria
-  run-18). Um handle amarrado só a um `getToken` próprio (sem `getPrincipal`, sem o getter do
-  `createTempestAuth`) não enxerga a troca de conta e escrevia sobre o que estivesse sob o
-  fingerprint do arquivo: depois que o upload de B do mesmo arquivo gravava o registro dele, o
-  próximo chunk de A punha a URL de upload de A de volta sob a chave, **carimbada com o token de
-  B** — e o próximo handle de B adotava o upload de A —, e o fim do upload de A apagava o registro
-  de B sem conferir de quem era. Um registro esquecido no meio do run (fim do upload de B, descarte)
-  também voltava. Agora `persist()` só grava quando o registro guardado carrega a `Idempotency-Key`
-  do run, e o fim do upload apaga só esse registro (por `deleteIf` quando o storage tem). O upload
-  segue; só deixa de gravar ponto de retomada. Testes: `resumable-upload.session.test.ts` › "a run
-  only writes and deletes its own record (#782)" (3 de 4 falham sobre a `main` em `e5662d4`;
-  `npx vitest run src/http/resumable-upload.session.test.ts`). Dois storages de teste que não
-  guardavam nada (`get: () => null`) passaram a guardar o último registro — o `get` de um `storage`
-  próprio precisa devolver o que o `set` gravou, agora escrito na doc.
-- **Telemetria: versão lida do user agent com o formato das versões reais** (#782, auditoria
-  run-18). `Android <v>;`, `OS <v>` (iOS) e o `Version/<v>` do iPad em modo desktop eram só dígitos,
-  mas sem limite de tamanho (`[\d.]+` aceitava até `"..."`): o user agent de um WebView era um canal
-  de qualquer comprimento até o `os_version`. Passam pelo mesmo formato do `platformVersion` (até
-  três grupos de até três dígitos, sem zero à esquerda); o que não passa vira a família sem versão
-  (`"Android"`, `"iOS"`, `"iPadOS"`). Teste: `device-facts.test.ts` › "parseUserAgent — version
-  shape (#782)" (11 de 15 falham sobre a `main` em `e5662d4`).
-
-### Budgets
 
 - **#782, medido com `npm run build && npx size-limit --json` sobre a `main` em `e5662d4` e sobre
   este branch**, bytes brotli: `slice: device facts` 1 255 → 1 279 (teto 1,26 → 1,28 kB);
@@ -516,6 +646,66 @@ capture` 6 082 → 6 751 B (6.1 → 6.9 kB); `ceiling: full barrel ESM, minified
   interfaces, que não ganham index signature implícita. Viraram `type`, e o exemplo compila
   sem spread nem cast. Só apareceu quando o guard de exemplos passou a enxergar o `api` da
   seção anterior (#769); fixado por `expectTypeOf` em `src/query/pagination.test.ts`.
+
+- **#868, medido com `npm run build && npx size-limit --json` neste branch**, contra os valores da
+  `main` em `11123898` registrados ao mergear #879: `ceiling: full barrel ESM, minified bytes`
+  642 233 → 643 055 B (teto 642,3 → 643,1 kB) e `ceiling: full barrel CJS, minified bytes`
+  776 798 → 777 621 B (teto 776,9 → 777,7 kB), pelo handler de teclado do `Tabs` e a prop `activation`.
+  Nenhuma fatia estourou.
+
+`npm run build && npx size-limit --json` sobre a `main` em `11123898` (worktree descartável) e
+sobre o branch; bytes brotli nas fatias, minificados nos tetos do barrel. Teto novo por
+`ceil((bytes + 50) / 100)` décimos de kB, a regra do `merge-queue.mjs`:
+
+| Check                                                 |   main | branch |      Δ | teto                |
+| ----------------------------------------------------- | -----: | -----: | -----: | ------------------- |
+| `slice: PerfHud`                                      |   4422 |   5008 |   +586 | 4.6 kB → 5.1 kB     |
+| `slice: auth screens`                                 |   9434 |  10303 |   +869 | 9.5 kB → 10.4 kB    |
+| `slice: Pix checkout screen`                          |   6642 |   6745 |   +103 | 6.7 kB → 6.8 kB     |
+| `ceiling: full barrel ESM, minified bytes`            | 642233 | 658965 | +16732 | 642.3 kB → 659.1 kB |
+| `ceiling: full barrel CJS, minified bytes`            | 776798 | 797206 | +20408 | 776.9 kB → 797.3 kB |
+| `slice: VideoPlayer — transport, rate and fullscreen` |   4884 |   5001 |   +117 | 4.95 kB → 5.1 kB    |
+| `slice: Pix`                                          |   6907 |   7016 |   +109 | 6.95 kB → 7.1 kB    |
+| `slice: BR payment rails`                             |  10077 |  10207 |   +130 | 10.15 kB → 10.3 kB  |
+| `slice: Chat`                                         |  11481 |  11890 |   +409 | 11.55 kB → 12 kB    |
+| `slice: AIChat`                                       |  11549 |  11664 |   +115 | 11.6 kB → 11.8 kB   |
+| `slice: device capture`                               |   5854 |   6002 |   +148 | 5.9 kB → 6.1 kB     |
+
+Os bytes compram comportamento: cada fatia passa a carregar as tabelas pt-BR **e** en dos seus
+textos e, nos componentes de tabela própria, o `useTempestStrings` que lê o catálogo. Os maiores
+são `auth screens` (+869 B: 26 frases em dois idiomas mais a fábrica de schemas), `PerfHud`
+(+586 B: 20 frases) e `Chat` (+409 B: a thread embute `Lightbox`, `VideoPlayer`, `AudioPlayer`
+e `AudioRecorder`, os quatro migrados). O barrel cresce pelas 124 chaves em dois idiomas mais o
+`TEMPEST_MESSAGES` que as junta.
+
+- **#878, medido com `npm run build && npx size-limit --json` sobre a `main` em `2ccd0951` e
+  sobre este branch**, com brotli nas fatias e bytes minificados nos tetos do barrel. Os bytes
+  são as tabelas em template, o overlay recursivo do catálogo e o `useOptionLabels`.
+
+  | Check                                      |    main |  branch |      Δ | teto                |
+  | ------------------------------------------ | ------: | ------: | -----: | ------------------- |
+  | `ceiling: full barrel ESM, minified bytes` | 659 786 | 661 105 | +1 319 | 659.9 kB → 661.2 kB |
+  | `ceiling: full barrel CJS, minified bytes` | 798 029 | 799 838 | +1 809 | 798.1 kB → 799.9 kB |
+  | `slice: Chat`                              |  11 890 |  12 019 |   +129 | 12 kB → 12.1 kB     |
+
+  Cresceram dentro do teto: `slice: AIChat` (11 664 → 11 757), `slice: CodeBlock`
+  (3 201 → 3 289) e `slice: device capture` (6 002 → 6 082).
+
+- **#892, medido com `npm run build && npx size-limit --json` sobre a `main` em `4eebe1ce` e
+  sobre este branch**: `ceiling: full barrel ESM, minified bytes` 670 096 → 670 329 B (teto
+  670.2 kB → 670.4 kB); `ceiling: full barrel CJS, minified bytes` 810 761 → 811 147 B (teto
+  810.9 kB → 811.2 kB), pela função nova e seu export. Nenhuma fatia estourou; a maior variação
+  foi `slice: typical app` 13 639 → 13 663 B (+24, ruído de brotli: a fatia não importa
+  `withSession`).
+
+- **#895, medido com `npm run build && npx size-limit --json` sobre a `main` em `c50967e3` e
+  sobre este branch**: `slice: DataTable with inline editing + server mode` 7 929 → 7 997 B
+  brotli (+68 B, teto 7.95 → 8.1 kB) — o `isAbortLikeError` e o conjunto de nomes que a célula
+  passa a consultar; `ceiling: full barrel ESM, minified bytes` 670 396 → 670 720 B (teto
+  670.4 → 670.8 kB); `ceiling: full barrel CJS, minified bytes` 811 314 → 811 798 B (teto
+  811.4 → 811.9 kB). Dentro dos tetos: `slice: auth screens` 10 580 → 10 616 B (+36),
+  `slice: admin plumbing` 2 385 → 2 441 B (+56), `slice: LiveRouteMap` 9 243 → 9 264 B (+21);
+  nenhuma outra fatia variou mais que 12 B.
 
 ### Interno
 
@@ -558,250 +748,6 @@ capture` 6 082 → 6 751 B (6.1 → 6.9 kB); `ceiling: full barrel ESM, minified
   223 861 B (teto 223,5 → 223,9 kB); `slice: Chat` 11 509 B (teto 11,5 → 11,55 kB) e
   `slice: AIChat` 11 549 B (teto 11,6 kB, dentro) — a ordem dos módulos mudou com os exports
   novos da `main`, como no #721.
-
-### Adicionado
-
-- **`Tabs` navega pelo teclado no padrão de abas do WAI-ARIA, e ganha `activation` (#868).**
-  Reproduzido antes da mudança (`npx vitest run src/components/Tabs/Tabs.keyboard.test.tsx`
-  sobre a `main` em `11123898`): 9 dos 11 testes novos reprovavam — toda aba tinha
-  `tabIndex` 0 (o `Tab` passava por cada uma) e `←`/`→`/`Home`/`End` não faziam nada. Agora a
-  lista é uma parada só na ordem do `Tab` (`tabIndex` móvel), `←`/`→` pulam as desabilitadas
-  com volta circular e `Home`/`End` vão à primeira/última habilitada; ao sair da lista a parada
-  volta para a aba ativa. `activation="automatic"` (default) ativa a aba ao focá-la, como o
-  APG recomenda quando o painel aparece sem espera; `activation="manual"` só move o foco e
-  ativa com `Enter`/`Espaço` — para `activeId` preso na URL (`?aba=`), onde a ativação
-  automática faria uma navegação por tecla. A aba alcançada pelo teclado entra na área
-  visível pela mesma rolagem horizontal do #819 (foco com `preventScroll`), então a página
-  não rola. Tecla com `Alt`/`Ctrl`/`Meta`/`Shift` fica com o browser.
-
-### Budgets
-
-- **#868, medido com `npm run build && npx size-limit --json` neste branch**, contra os valores da
-  `main` em `11123898` registrados ao mergear #879: `ceiling: full barrel ESM, minified bytes`
-  642 233 → 643 055 B (teto 642,3 → 643,1 kB) e `ceiling: full barrel CJS, minified bytes`
-  776 798 → 777 621 B (teto 776,9 → 777,7 kB), pelo handler de teclado do `Tabs` e a prop `activation`.
-  Nenhuma fatia estourou.
-
-### Alterado
-
-- **`Calendar`, `DateRangePicker`, `Carousel`, `Lightbox`, `SignaturePad`, `Wizard` e
-  `AvatarGroup` falam pt-BR sem `I18nProvider` (#878) — mudança visível.** Os sete nasciam em
-  inglês com ou sem provider (58 literais, medidos com o varredor de AST abaixo). Agora seguem a
-  regra do resto do SDK: pt-BR sem provider, inglês com `en`/`en-*`, prop explícita sempre vence.
-  Os textos são chaves `tempest.calendar.*`, `tempest.carousel.*`, `tempest.lightbox.*`,
-  `tempest.signaturePad.*`, `tempest.wizard.*` (inclusive o `optionalLabel`, "(opcional)") e
-  `tempest.avatarGroup.more`; o fechar do `Lightbox` é o `tempest.common.close`. Os nomes de dia e
-  mês do `Calendar` e do `DateRangePicker` saem do `Intl` no locale ativo — "janeiro de 2026" sem
-  provider, "January 2026" com `en` (o mesmo texto de antes), "enero de 2026" com `es`, sem
-  catálogo — e os dois ganham a prop `locale` (tag BCP 47), como o `Scheduler`. Decisão registrada
-  em `docs/internal/decisions.md`. **Migração:** para manter o inglês, monte
-  `<I18nProvider locale="en">` ou passe as props de texto (`nextLabel`, `backLabel`,
-  `finishLabel`, `closeLabel`, `label`…) ou `locale="en"` no `Calendar`/`DateRangePicker`.
-- **Os textos padrão fixos em pt-BR que restavam passam pelo catálogo (#878).** Medido com dois
-  varredores de AST (TypeScript compiler API) sobre `src/components`, sem testes, excluindo as
-  pastas com tabela pt/en atrás de `locale`, os sete componentes acima e identificadores
-  (`TS_PATH=node_modules/typescript node i18n878-inventory.cjs <repo> src/components pt`): **93
-  literais em 19 pastas na `main` em `11123898` → 8 em 2 arquivos**. Ganham chaves `tempest.*`
-  (124 novas; o `TEMPEST_MESSAGES` vai de 74 para 198): telas de auth (`tempest.auth.*` — rótulos,
-  botões, links, `AuthPage` e as **mensagens do schema zod**), instalação PWA (`tempest.install.*`
-  para `InstallButton`, `InstallBanner`, `InstallCopyLink` e a instrução padrão;
-  `tempest.postInstall.*`), `StorageUsage`, `PerfHud`, `Sparkline` (o resumo acessível),
-  `RangeSlider`, `ImageCropper`, `TimePicker`, `Kanban`, `RatingStars` (também o "N estrela(s)",
-  agora plural de verdade), `PinInput`, `ScrollArea`, `NavigationRail` e `RefreshIndicator`. Sem
-  provider o texto é o mesmo de antes. A instrução de instalação e a dica do `ImageCropper` têm
-  marcação no meio da frase; viraram frases inteiras com espaços nomeados (`{share}`, `{menu}`,
-  `{link}`), para o catálogo traduzir a frase toda e reordenar os trechos em negrito. Os 8 que
-  sobram: as 6 frases pt-BR dos schemas exportados (`loginSchema`…), de propósito — o zod grava a
-  mensagem na criação do schema —, e o "Todos"/"— Não definido —" do `Select`, que sai de funções
-  puras (`withAllOption`, `withEmptyOption`).
-- **Dez componentes com tabela própria atrás de `locale` leem o catálogo (#878).** `FilterPanel`,
-  `FilterBar`, `Transfer`, `Tour`, `VideoPlayer`, `AudioPlayer`, `AudioRecorder`,
-  `BarcodeScanner`, `CopyButton` e `Markdown`: com provider e sem prop `locale`, cada frase fixa
-  da tabela é procurada como `tempest.<componente>.<nome>` (`tempest.filterPanel.apply`), e a
-  tabela embutida é o default — um terceiro idioma traduz sem passar `labels`. Frase montada a
-  partir de número e as mensagens de erro de câmera/microfone continuam na tabela; `locale`
-  explícito pula o catálogo. Ficam de fora `Chat`, `ChatComposer`, `AIChat`, `AIChatComposer`,
-  `AIChatTurn` (frases resolvidas em subcomponentes e funções puras) e `CodeBlock` (só frases
-  montadas), listados no #878.
-
-### Adicionado
-
-- **`createAuthSchemas(messages)`** e os tipos `AuthSchemaMessages`/`AuthSchemas`: os quatro
-  schemas dos presets de auth com as mensagens no idioma dado. Os presets o usam com o catálogo
-  quando o app não passa `schema`; `loginSchema` & cia. continuam exportados, em pt-BR, e um teste
-  fixa que as frases deles são as da tabela `tempest.auth.*`. `authEmail` aceita as duas
-  mensagens como parâmetro opcional.
-- **Prop `locale` em `Calendar` e `DateRangePicker`** (tag BCP 47; default o locale do
-  `I18nProvider`, ou `"pt-BR"`).
-- `describeSeries` (de `Sparkline`) aceita um terceiro parâmetro, o resolvedor das frases; sem
-  ele, pt-BR como antes.
-
-### Corrigido
-
-- **`TempestMessageKey` era `never`.** `keyof (A | B)` é a interseção das chaves, e as tabelas
-  do catálogo não compartilham chave nenhuma, então `TEMPEST_MESSAGES.en["tempest.common.close"]`
-  reprovava no `tsc` (`TS7053 … Record<never, string>`). Agora é a união de todas as chaves.
-
-### Budgets
-
-`npm run build && npx size-limit --json` sobre a `main` em `11123898` (worktree descartável) e
-sobre o branch; bytes brotli nas fatias, minificados nos tetos do barrel. Teto novo por
-`ceil((bytes + 50) / 100)` décimos de kB, a regra do `merge-queue.mjs`:
-
-| Check                                                 |   main | branch |      Δ | teto                |
-| ----------------------------------------------------- | -----: | -----: | -----: | ------------------- |
-| `slice: PerfHud`                                      |   4422 |   5008 |   +586 | 4.6 kB → 5.1 kB     |
-| `slice: auth screens`                                 |   9434 |  10303 |   +869 | 9.5 kB → 10.4 kB    |
-| `slice: Pix checkout screen`                          |   6642 |   6745 |   +103 | 6.7 kB → 6.8 kB     |
-| `ceiling: full barrel ESM, minified bytes`            | 642233 | 658965 | +16732 | 642.3 kB → 659.1 kB |
-| `ceiling: full barrel CJS, minified bytes`            | 776798 | 797206 | +20408 | 776.9 kB → 797.3 kB |
-| `slice: VideoPlayer — transport, rate and fullscreen` |   4884 |   5001 |   +117 | 4.95 kB → 5.1 kB    |
-| `slice: Pix`                                          |   6907 |   7016 |   +109 | 6.95 kB → 7.1 kB    |
-| `slice: BR payment rails`                             |  10077 |  10207 |   +130 | 10.15 kB → 10.3 kB  |
-| `slice: Chat`                                         |  11481 |  11890 |   +409 | 11.55 kB → 12 kB    |
-| `slice: AIChat`                                       |  11549 |  11664 |   +115 | 11.6 kB → 11.8 kB   |
-| `slice: device capture`                               |   5854 |   6002 |   +148 | 5.9 kB → 6.1 kB     |
-
-Os bytes compram comportamento: cada fatia passa a carregar as tabelas pt-BR **e** en dos seus
-textos e, nos componentes de tabela própria, o `useTempestStrings` que lê o catálogo. Os maiores
-são `auth screens` (+869 B: 26 frases em dois idiomas mais a fábrica de schemas), `PerfHud`
-(+586 B: 20 frases) e `Chat` (+409 B: a thread embute `Lightbox`, `VideoPlayer`, `AudioPlayer`
-e `AudioRecorder`, os quatro migrados). O barrel cresce pelas 124 chaves em dois idiomas mais o
-`TEMPEST_MESSAGES` que as junta.
-
-### Alterado
-
-- **Toda frase dos componentes com tabela própria passa pelo catálogo, inclusive a montada a
-  partir de número (#878).** `Chat`, `ChatBubble`, `ChatComposer`, `AIChat`, `AIChatComposer`,
-  `AIChatTurn` e `CodeBlock` passam a ler `tempest.chat.*`, `tempest.aiChat.*` e
-  `tempest.codeBlock.*`. As tabelas internas ficaram só com strings, então o `useTempestStrings`
-  alcança tudo. Os tipos de frase:
-  - **frase montada a partir de valor** é texto com `{espaço}`, por exemplo
-    `tempest.tour.progress` (`"Passo {current} de {total}"`), `tempest.filterBar.remove` e
-    `tempest.barcodeScanner.found`;
-  - **frase que conta** é o par `_one`/`_other` do `plural`, por exemplo
-    `tempest.filterBar.active_*`, `tempest.transfer.moved_*` e `tempest.chat.react_*`;
-  - **grupo** é um ponto a mais no caminho: `tempest.filterBar.operators.eq`,
-    `tempest.chat.quoteKind.image` e as mensagens de erro de câmera e microfone,
-    `tempest.audioRecorder.microphone.<tipo>` e `tempest.barcodeScanner.camera.<tipo>`.
-
-  Sem provider, nada muda (pt-BR); com `en`/`en-*`, inglês; prop explícita continua vencendo.
-  Dentro de um componente que monta outro (`AIChatTurn` → `Markdown` → `CopyButton`), com
-  provider o filho também lê o catálogo, e sem provider fala o idioma do pai, como antes.
-  `ChatBubble.locale` passa a ser opcional e segue o provider quando omitido.
-
-  Inventário por AST (TypeScript compiler API) dos literais que o catálogo **não alcança** nas
-  pastas de tabela própria e no `Select`, com o script do PR:
-
-  ```bash
-  TS_PATH=$PWD/node_modules/typescript node i18n878b-uncataloged.cjs <repo> <profundidade>
-  ```
-
-  - na `main` em `2ccd0951`, com profundidade 1 (o hook de lá só lia o primeiro nível): **129
-    literais em 9 pastas**;
-  - no branch, com profundidade 99: **0**.
-
-  O inventário pt-BR do #883 (`node i18n878-inventory.cjs $PWD src/components pt`) vai de 8 para 6. Os 6 restantes são as frases dos schemas exportados em `auth-schemas.ts`, que ficam de
-  propósito (ver `decisions.md`).
-
-### Adicionado
-
-- **`useOptionLabels()` e as chaves `tempest.select.all`/`tempest.select.empty` (#878).**
-  `withAllOption` e `withEmptyOption` são funções puras e não enxergam o provider, então
-  continuam com "Todos"/"— Não definido —" por padrão. O hook devolve `{ all, empty }` no idioma
-  ativo ("All"/"— Not set —" com `en`) e a tela passa como `label`. O `TEMPEST_MESSAGES` vai de
-  198 para 200 chaves.
-- **`describeFilter(filter, fields, locale?, words?)` e o tipo `FilterWords` (#878).** `words`
-  (`{ operators, and }`) troca os nomes dos operadores e a junção do `entre`. O `FilterBar` passa
-  as palavras lidas do catálogo, e o padrão continua sendo a tabela do `locale`.
-
-### Budgets
-
-- **#878, medido com `npm run build && npx size-limit --json` sobre a `main` em `2ccd0951` e
-  sobre este branch**, com brotli nas fatias e bytes minificados nos tetos do barrel. Os bytes
-  são as tabelas em template, o overlay recursivo do catálogo e o `useOptionLabels`.
-
-  | Check                                      |    main |  branch |      Δ | teto                |
-  | ------------------------------------------ | ------: | ------: | -----: | ------------------- |
-  | `ceiling: full barrel ESM, minified bytes` | 659 786 | 661 105 | +1 319 | 659.9 kB → 661.2 kB |
-  | `ceiling: full barrel CJS, minified bytes` | 798 029 | 799 838 | +1 809 | 798.1 kB → 799.9 kB |
-  | `slice: Chat`                              |  11 890 |  12 019 |   +129 | 12 kB → 12.1 kB     |
-
-  Cresceram dentro do teto: `slice: AIChat` (11 664 → 11 757), `slice: CodeBlock`
-  (3 201 → 3 289) e `slice: device capture` (6 002 → 6 082).
-
-### Adicionado
-
-- **`withSession(auth, fn)` e o tipo `SessionScope` (#892).** Amarra uma promise do app à sessão
-  em que ela começou: lê `auth.sessionKey()` na chamada e, se outra sessão — ou ninguém — estiver
-  instalada quando ela termina, rejeita com `SessionSupersededError` em vez de entregar o resultado
-  (ou o erro) da sessão que acabou. Substitui o passo manual que o #886 deixou em `docs/query.md`
-  (capturar `sessionKey()` no início, comparar antes do `setQueryData`). Mesmas regras do
-  `auth.api`: rotação de token não é troca, novo `login()` da mesma conta é, e operação iniciada
-  deslogada entrega. Os argumentos passam direto, então serve como `queryFn`/`mutationFn`.
-  Medido em `src/query/offline-persistence.signed-in-write.test.ts`
-  (`npx vitest run src/query/offline-persistence.signed-in-write.test.ts`): a promise iniciada
-  em A que faz `setQueryData` depois de `logout()` + `login(B)` continua gravando
-  `a-late: ["private-of-A"]` sob o dono de B **sem** a primitiva (teste mantido, renomeado), e com
-  ela rejeita com `SessionSupersededError` — nada na tela nem no snapshot de B. A `queryFn`
-  iniciada em A não precisa disso: o `clear({ resetClient: true })` a cancela (`CancelledError`),
-  por isso nenhuma aplicação automática foi posta no `persistQueryClientOffline`. Fica com o app,
-  fixado no mesmo arquivo: um store dele que ainda guarda dados de A quando uma leitura **começa**
-  na sessão de B — limpe no `onSessionEnd`. Doc em `docs/auth.md` (seção nova) e `docs/query.md`.
-
-### Budgets
-
-- **#892, medido com `npm run build && npx size-limit --json` sobre a `main` em `4eebe1ce` e
-  sobre este branch**: `ceiling: full barrel ESM, minified bytes` 670 096 → 670 329 B (teto
-  670.2 kB → 670.4 kB); `ceiling: full barrel CJS, minified bytes` 810 761 → 811 147 B (teto
-  810.9 kB → 811.2 kB), pela função nova e seu export. Nenhuma fatia estourou; a maior variação
-  foi `slice: typical app` 13 639 → 13 663 B (+24, ruído de brotli: a fatia não importa
-  `withSession`).
-
-### Corrigido
-
-- **O funil de erro mostrava frase de falha para um abort (#895).** A JSDoc do
-  `SessionSupersededError` e do `ResumableUploadSupersededError` mandava tratá-los como request
-  abortada — não mostrar nada —, mas o funil não sabia disso. Medido na `main` em `c50967e3` com
-  `npx vitest run src/http/abort-like-error.test.tsx`: `describeApiError(erro, "Falhou")` e o
-  `useDescribeApiError` devolviam `"Falhou"` para `SessionSupersededError`,
-  `ResumableUploadSupersededError` (`"principal"` e `"cleared"`), `DOMException` `AbortError` e
-  `AbortSignal.abort().reason`, e a frase de offline para todos eles com `navigator.onLine`
-  `false`. O defeito era maior que o da issue: os componentes do SDK que mostram erro também
-  mostravam — o `AuthForm` punha o `Alert` com `labels.error`, a célula do `DataTable` mostrava
-  "A sessão mudou antes de a operação terminar." (o `message` cru), o `useErrorHandler` trocava a
-  tela pelo fallback do `ErrorBoundary`, e `toast.error(describeApiError(…))` desenhava uma caixa
-  vermelha vazia. Agora o funil devolve `""` para um abort, antes de qualquer outro passo, e cada
-  destino não mostra nada: `useToast()` ignora toast sem título, texto e ícone; `ErrorState` ganha a
-  prop `error` e não renderiza nada para um abort; `AuthForm` não abre o `Alert` (o `onError` ainda
-  recebe o erro); o `DataTable` desfaz a célula sem mensagem; o `useErrorHandler` descarta o abort.
-  `TimeoutError` continua sendo falha. A JSDoc dos dois erros, do `withSession` e a doc
-  (`docs/http.md` → "Abort não é erro", `docs/auth.md`, `docs/error-boundary.md`,
-  `docs/components/feedback.md` e as receitas com `ErrorState`) apontam para a superfície em vez
-  de mandar o app filtrar.
-
-  **Migração:** o retorno de `describeApiError`/`useDescribeApiError` continua `string` — nenhum
-  chamador deixa de compilar. Quem renderiza a frase sem checar (`<p>{describe(error, …)}</p>`)
-  passa a renderizar `""` para um abort; quem precisa decidir antes do funil usa
-  `isAbortLikeError(error)`. Para o `ErrorState` deixar de aparecer num abort, passe
-  `error={query.error}`.
-
-### Adicionado
-
-- **`isAbortLikeError(error)`** (#895): `true` para `AbortError`, `SessionSupersededError` e
-  `ResumableUploadSupersededError`, pelo `name` — reconhece também a cópia de outro bundle
-  (ESM ao lado de CJS) e o `DOMException` de outro realm. Prop `error` no `ErrorState`.
-
-### Budgets
-
-- **#895, medido com `npm run build && npx size-limit --json` sobre a `main` em `c50967e3` e
-  sobre este branch**: `slice: DataTable with inline editing + server mode` 7 929 → 7 997 B
-  brotli (+68 B, teto 7.95 → 8.1 kB) — o `isAbortLikeError` e o conjunto de nomes que a célula
-  passa a consultar; `ceiling: full barrel ESM, minified bytes` 670 396 → 670 720 B (teto
-  670.4 → 670.8 kB); `ceiling: full barrel CJS, minified bytes` 811 314 → 811 798 B (teto
-  811.4 → 811.9 kB). Dentro dos tetos: `slice: auth screens` 10 580 → 10 616 B (+36),
-  `slice: admin plumbing` 2 385 → 2 441 B (+56), `slice: LiveRouteMap` 9 243 → 9 264 B (+21);
-  nenhuma outra fatia variou mais que 12 B.
 
 ## [0.101.0] — 2026-12-05
 

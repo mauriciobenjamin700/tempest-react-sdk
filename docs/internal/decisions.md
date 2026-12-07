@@ -319,6 +319,22 @@ Propor o oposto sem isso é refazer uma conversa que já aconteceu.
   (UTF-16, coluna `Model`), filtrar pelo `DEVICE_MODEL` de `src/telemetry/device-facts.ts` e
   contar por comprimento e por presença de `[0-9]` / `[0-9-]`.
 
+## `createZip`: best-fit do Windows (#885)
+
+- **A tabela de sósias é gerada, a dobra de letra é regra.** As 15 tabelas de
+  `WindowsBestFit` (874, 932, 936, 949, 950, 1250–1258, 1361) dão, fora do que o NFKC já dobra,
+  exatamente 8 code points que viram `.`, `/`, `\` ou `:` — a tabela de 8 entradas do #657 estava
+  completa. Letras são 344 code points (71 fora de NFKD + remoção de marca); em vez de carregá-las,
+  qualquer caractere não-ASCII antes de `:` é drive, porque toda tabela mapeia ASCII para ele
+  mesmo. Como reproduzir: `node scripts/gen-zip-best-fit.mjs` (baixa e confere os hashes, imprime
+  as contagens por tabela). **Limite conhecido:** as páginas OEM (437, 850, 860) não são
+  publicadas pela Unicode; a regra de drive as cobre, a tabela de `.`/`/`/`\`/`:` não. Reabre com
+  uma fonte das tabelas OEM ou com um extrator medido que as use com best-fit.
+- **Marca combinante sai antes da checagem.** `..́` tem 3 code points em NFC e NFKC e
+  nenhuma tabela mapeia marca para caractere de caminho, mas `WC_DISCARDNS` a descarta. Removê-la
+  só recusa segmento que vira `..`/pontos e espaços ou drive; `..́x` (o exemplo do #885) vira
+  `..x` e passa.
+
 ## Fora de escopo, com a conta que decide
 
 - **Inverter um vídeo não é primitiva de SDK** (registrado no #278). Um frame

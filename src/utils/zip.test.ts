@@ -192,6 +192,40 @@ describe("createZip", () => {
     });
 
     /**
+     * #885: `WindowsBestFit` maps 344 non-ASCII code points to an ASCII letter
+     * (`Ĉ` → `C`, `Ā` → `A` in 1252), so a non-ASCII character before a colon
+     * can land as a drive prefix; and a conversion with `WC_DISCARDNS` drops a
+     * combining mark that NFC and NFKC keep, so `..\u0301` lands as `..`. All of
+     * these were accepted on `main` at `4eebe1ce` (`createZip([{ path, data }])`
+     * per name over `dist/utils/zip.js`).
+     */
+    it.each([
+        ["a circumflex C before a colon (best-fit 1252: C:)", "Ĉ:evil.exe"],
+        ["a macron A drive with a slash (best-fit 1252: A:/)", "Ā:/x.txt"],
+        ["a slashed O drive, which NFKD does not reduce (best-fit: O:)", "Ø:evil.exe"],
+        ["a decomposed C and circumflex before a colon", "C\u0302:evil.exe"],
+        ["an accented letter before a look-alike colon", "é∶evil.exe"],
+        ["dot dot and a combining acute as a segment", "..\u0301/evil.sh"],
+        ["a combining acute between the dots", ".\u0301./evil.sh"],
+        ["a trailing dot dot with combining marks", "fotos/..\u0301\u0300"],
+    ])("refuses %s, which best-fit can fold into zip-slip (#885)", async (_label, path) => {
+        await expect(createZip([{ path, data: "x" }])).rejects.toThrow(TypeError);
+    });
+
+    it("keeps non-ASCII names, ASCII signs before a colon and marks that fold into a plain name (#885)", async () => {
+        const paths = [
+            "Ĉ.txt",
+            "Ā/x.txt",
+            "fotos/ação:1.jpg",
+            "..\u0301x",
+            "C\u0303aminho/x.txt",
+            "1:2.txt",
+        ];
+        const files = await unzipBlob(await createZip(paths.map((path) => ({ path, data: path }))));
+        expect(Object.keys(files).sort()).toEqual([...paths].sort());
+    });
+
+    /**
      * Security audit run-17 §5 (#684): a segment made only of dots and spaces
      * (`...`, `.. `, ` `) passed every check. Win32 path normalization trims
      * trailing dots and spaces, so `.. ` can come back as `..` and `... ` as

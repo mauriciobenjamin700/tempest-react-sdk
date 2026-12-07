@@ -50,9 +50,9 @@ export interface OfflineStoreConfig<TItem> {
      * notifications keyed by `user_id`).
      *
      * Fail-closed: with `ownerField`, the scoped methods (`list`, `listBy`,
-     * `count`, `countBy`, `clear`, `clearBy`, `updateMany`) reject a missing
-     * owner with a `TypeError` instead of reaching every owner's records; pass
-     * {@link ALL_OWNERS} to mean every owner.
+     * `count`, `countBy`, `clear`, `clearBy`, `updateMany`, and `get` given an
+     * owner) reject a missing owner with a `TypeError` instead of reaching every
+     * owner's records; pass {@link ALL_OWNERS} to mean every owner.
      */
     ownerField?: keyof TItem & string;
 }
@@ -81,7 +81,8 @@ export interface ListOptions<TItem> {
  * With `ownerField`, every method taking an {@link OwnerScope} rejects with a
  * `TypeError` when the owner is missing (`undefined`, `null`, `""`): pass the
  * signed-in user's id, or {@link ALL_OWNERS} to act on every owner on purpose.
- * `get`, `update` and `delete` address one record by primary key and are not
+ * `get` is scoped only when given an owner (see {@link OfflineStore.get});
+ * `update` and `delete` address one record by primary key and are not
  * owner-scoped.
  */
 export interface OfflineStore<TItem, TKey extends string | number> {
@@ -89,8 +90,33 @@ export interface OfflineStore<TItem, TKey extends string | number> {
     put: (item: TItem, owner?: string) => Promise<TKey>;
     /** Insert or replace multiple records in a single transaction. */
     bulkPut: (items: TItem[], owner?: string) => Promise<TKey>;
-    /** Fetch one record by its primary key. */
-    get: (key: TKey) => Promise<TItem | undefined>;
+    /**
+     * Fetch one record by its primary key — scoped to `owner` when one is passed.
+     *
+     * `get(key)` reads by key alone, whoever owns the record: right where the
+     * caller already decided who may see it (the sync engine delivering an
+     * outbox entry, a lookup that checks for a collision). A screen showing a
+     * record to the signed-in user passes the owner, `get(key, userId)`: a
+     * record of another owner then resolves `undefined`, as if it were not on
+     * the device. Without it, on a tablet shared by several technicians, the
+     * route `/visits/<id>` opened by B from the browser history showed A's visit
+     * (reproduced in #896).
+     *
+     * Passing the second argument opts into the fail-closed rule of the scoped
+     * methods: with `ownerField`, a missing owner (`undefined`, `null`, `""`)
+     * rejects with `TypeError`, so `get(id, session?.userId)` read while nobody
+     * is signed in does not fall back to the unscoped read. {@link ALL_OWNERS}
+     * reads by key alone; a store without `ownerField` ignores the owner.
+     *
+     * @param key - The primary key.
+     * @param owner - Owner the record must belong to, or {@link ALL_OWNERS}.
+     * @returns The record, or `undefined` when there is none — or, with an
+     *   owner, when it belongs to someone else.
+     */
+    get: {
+        (key: TKey): Promise<TItem | undefined>;
+        (key: TKey, owner: OwnerScope | null | undefined): Promise<TItem | undefined>;
+    };
     /**
      * List records, scoped to `owner` when `ownerField` is configured.
      *
@@ -357,7 +383,13 @@ export function buildStore<TItem, TKey extends string | number = string>(
             guarded(
                 () => table.bulkPut(items.map((item) => withOwner(item, owner))) as Promise<TKey>,
             ),
-        get: (key) => table.get(key),
+        get: async (key: TKey, ...scope: Array<OwnerScope | null | undefined>) => {
+            if (scope.length === 0) return table.get(key);
+            const owner = scopeOf("get", scope[0]);
+            const item = await table.get(key);
+            if (owner === null || item === undefined || !ownerField) return item;
+            return (item as Record<string, unknown>)[ownerField] === owner ? item : undefined;
+        },
         list: async (owner, options = {}) => read(ofOwner(scopeOf("list", owner)), options),
         listBy: async (index, value, owner, options = {}) =>
             read(byIndex(index, value, scopeOf("listBy", owner)), options),

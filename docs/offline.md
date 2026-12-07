@@ -101,7 +101,37 @@ export async function limparAparelho(): Promise<void> {
 }
 ```
 
-`get`, `update` e `delete` endereçam um registro pela chave primária e não têm escopo de dono. `put`/`bulkPut` sem `owner` gravam o registro com o dono que ele já traz.
+`update` e `delete` endereçam um registro pela chave primária e não têm escopo de dono. `put`/`bulkPut` sem `owner` gravam o registro com o dono que ele já traz. O `get` tem as duas formas — a seguir.
+
+### `get` com dono
+
+`get(key)` lê pela chave, seja quem for o dono do registro. Na tela que mostra um registro ao usuário logado, passe o dono: `get(key, userId)` devolve `undefined` para o registro de outro dono, como se ele não estivesse no aparelho.
+
+```ts
+import { createOfflineStore } from "tempest-react-sdk";
+
+interface Visit {
+  id: string;
+  technician_id: string;
+  farm_name: string;
+}
+
+const visits = createOfflineStore<Visit, string>({
+  databaseName: "Visitas",
+  version: 1,
+  tableName: "visits",
+  indexes: "&id, technician_id",
+  ownerField: "technician_id",
+});
+
+export async function abrirVisita(id: string, technicianId: string | null): Promise<Visit | null> {
+  return (await visits.get(id, technicianId)) ?? null;
+}
+```
+
+Sem o dono, num tablet compartilhado, o técnico B que abria pelo histórico do navegador a rota de uma visita do técnico A via a visita de A (#896, reproduzido com a receita [App de campo offline](./recipes/field-app-offline.md)). Passar o segundo argumento liga a regra dos métodos com escopo: owner ausente (`undefined`, `null`, `""`) rejeita com `TypeError`, então `abrirVisita(id, null)` com ninguém logado não cai na leitura sem dono. `ALL_OWNERS` lê pela chave, e store sem `ownerField` ignora o dono.
+
+`get(key)` sem dono continua sendo o certo onde quem chama já decidiu quem pode ver o registro: o motor de sync entregando uma entrada da outbox, ou a conferência de que um `id` já existe no aparelho antes de gravar.
 
 ## CRUD completo
 
@@ -371,6 +401,7 @@ notificationsStore.db.version(2).upgrade(async (tx) => {
 - `createOfflineStore({ databaseName, version, tableName, indexes, keyPath, ownerField })` devolve um CRUD tipado sobre IndexedDB via Dexie (dependência direta do SDK).
 - `ownerField` ativa scoping multi-tenant: `put`/`list`/`count`/`clear`/`updateMany` respeitam o `owner` e isolam dados por usuário.
 - Com `ownerField`, owner ausente (`undefined`/`null`/`""`) rejeita com `TypeError`; todos os donos é `ALL_OWNERS`, escrito de propósito.
+- `get(key, owner)` devolve `undefined` para o registro de outro dono; `get(key)` lê pela chave, sem dono.
 - CRUD: `put`/`bulkPut`, `get`/`list` (com `orderBy`/`reverse`/`limit`/`offset`/`filter`), `update`/`updateMany`, `delete`/`clear`, `count`.
 - `listBy`, `countBy` e `clearBy(índice, valor, owner)` listam, contam e apagam por outro campo indexado pelo índice, sem perder o dono.
 - Escrita recusada por falta de espaço rejeita com `StorageFullError` (original em `cause`); em `raw`/`db`, use `isQuotaExceededError`.

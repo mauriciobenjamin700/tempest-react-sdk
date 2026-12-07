@@ -4,6 +4,20 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Adicionado
+
+- **`tempestModelAssets()` e o pacote `tempest-whisper-base`: o modelo do `/speech`
+  entra no build sem script nem Hugging Face.** O passo 1 do `/speech` mandava o
+  app baixar 77 MB do Hugging Face para `public/models/`, à mão ou num script de
+  build, e o build da imagem passava a depender de um terceiro no ar. O
+  `tempest-whisper-base` (pasta `models/whisper-base/`, publicado à parte) traz os
+  cinco arquivos do `onnx-community/whisper-base` int8 na revisão `27a07b4`, com
+  tamanho e SHA-256 no `model.json`. O `make model-pack MODEL=whisper-base` baixa,
+  recusa byte que não bate e mostra o tarball (49,7 MB, 79,4 MB descompactado). O
+  plugin `tempestModelAssets({ from })` de `tempest-react-sdk/vite` serve a pasta
+  `model/` de qualquer pacote de modelo em `/models/<nome>/` no `vite dev` e a
+  emite no build, sem entrar no precache do PWA.
+
 ### Segurança
 
 - **`createZip` recusa os sósias de caminho das páginas OEM do Windows** (#901,

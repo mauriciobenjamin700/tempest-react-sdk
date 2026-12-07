@@ -1,0 +1,26 @@
+{
+  "name": "tempest-whisper-base",
+  "version": "1.0.0",
+  "description": "whisper-base (int8 ONNX, onnx-community export) packaged for tempest-react-sdk/speech: served by the tempestModelAssets() Vite plugin, no download at build time.",
+  "license": "Apache-2.0",
+  "author": "Mauricio Benjamin <mauriciobenjamin700@gmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mauriciobenjamin700/tempest-react-sdk.git",
+    "directory": "models/whisper-base"
+  },
+  "homepage": "https://github.com/mauriciobenjamin700/tempest-react-sdk/tree/main/models/whisper-base",
+  "keywords": [
+    "whisper",
+    "onnx",
+    "speech-to-text",
+    "tempest-react-sdk"
+  ],
+  "files": [
+    "model",
+    "model.json",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ]
+}

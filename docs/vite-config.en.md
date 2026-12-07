@@ -330,6 +330,26 @@ With Vite's own `defineConfig`, the plugin goes into `plugins` the same way.
 
 Point the runtime at the same path, once at boot: `configureOrtAssets("/ort/")` (or `ortAssetsUrl: "/ort/"` on each model). The files (~25 MB) are **not** added to the PWA precache, so installs that never use the model do not pay for them. For offline inference from the first launch, pass `ortAssetUrls("/ort/")` to `tempestPwaManifest`'s `additionalUrls`.
 
+## Models as npm packages: `tempestModelAssets`
+
+The `/speech` models are tens of megabytes. Copying them into `public/models/` by hand, or fetching them from Hugging Face in a build script, makes every image build depend on a third host being up. A **model package** carries the files in a `model/` folder, at a pinned revision and with SHA-256 checked when it is published, and the plugin serves that folder from the app's origin:
+
+```ts
+import { createViteConfig, tempestModelAssets, tempestOrtAssets } from "tempest-react-sdk/vite";
+
+export default createViteConfig({
+    plugins: [tempestOrtAssets(), tempestModelAssets({ from: "tempest-whisper-base" })],
+});
+```
+
+- **`from`:** the package, installed in the app (`npm install tempest-whisper-base`). Today there is `tempest-whisper-base`, the [`/speech`](speech.md#1-serve-the-model) model.
+- **`path`:** where to serve it. Default `/models/<package without tempest->/`, that is `/models/whisper-base/`, the same `baseUrl` the `loadWhisper` examples use.
+- **`vite dev`:** answers only the files the package ships; any other path goes on to the next middleware.
+- **Build:** emits the same files into `dist/models/whisper-base/`.
+- **Without the package installed:** fails at startup naming what to install. A package without a `model/` folder fails at startup too.
+
+The files are **not** added to the PWA precache, for the same reason as the runtime: whoever never uses the model does not pay for the download. On nginx, serve `/models/` without the SPA fallback (`try_files $uri =404;`): a missing file has to be a `404`, not `index.html` in place of the JSON.
+
 ## Options reference
 
 All options are optional.

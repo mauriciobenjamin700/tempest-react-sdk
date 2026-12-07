@@ -35,3 +35,7 @@ blob-report/
 # any other local session state are not.
 .claude/*
 !.claude/agents/
+
+# Model packages: bytes fetched by make model-pack, never committed
+models/*/model/
+models/*/*.tgz

@@ -1,0 +1,31 @@
+{
+  "source": "onnx-community/whisper-base",
+  "revision": "27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c",
+  "files": [
+    {
+      "path": "config.json",
+      "size": 2243,
+      "sha256": "f4d0608f7d918166da7edb3e188de5ef1bfe70d9802e785d271fd88111e9cf4b"
+    },
+    {
+      "path": "generation_config.json",
+      "size": 3832,
+      "sha256": "61070cf8de25b1e9256e8e102ded49d8d24a8369ed36ef84fdf21549e68125a0"
+    },
+    {
+      "path": "tokenizer.json",
+      "size": 2480466,
+      "sha256": "27fc476bfe7f17299480be2273fc0608e4d5a99aba2ab5dec5374b4482d1a566"
+    },
+    {
+      "path": "onnx/encoder_model_int8.onnx",
+      "size": 23201297,
+      "sha256": "ca6177401f86a2c6b4dc5f7fc02fbca680678906bd0c22f6d89f0b80f124253f"
+    },
+    {
+      "path": "onnx/decoder_model_merged_int8.onnx",
+      "size": 53693315,
+      "sha256": "fa3ef9902734ce5ae6f9ef2bdb2ba9a6c4b5785b09f4f420ce036573dc9d090b"
+    }
+  ]
+}

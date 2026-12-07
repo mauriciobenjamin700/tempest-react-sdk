@@ -1,0 +1,12 @@
+tempest-whisper-base
+
+This package redistributes, unmodified, files of the ONNX export
+onnx-community/whisper-base (https://huggingface.co/onnx-community/whisper-base)
+at revision 27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c, licensed under the
+Apache License 2.0.
+
+The export is derived from openai/whisper-base
+(https://huggingface.co/openai/whisper-base), by OpenAI, licensed under the
+Apache License 2.0.
+
+model.json lists every file with its size and SHA-256.

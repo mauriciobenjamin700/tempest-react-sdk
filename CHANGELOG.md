@@ -666,6 +666,34 @@ e `AudioRecorder`, os quatro migrados). O barrel cresce pelas 124 chaves em dois
   Cresceram dentro do teto: `slice: AIChat` (11 664 → 11 757), `slice: CodeBlock`
   (3 201 → 3 289) e `slice: device capture` (6 002 → 6 082).
 
+### Adicionado
+
+- **`withSession(auth, fn)` e o tipo `SessionScope` (#892).** Amarra uma promise do app à sessão
+  em que ela começou: lê `auth.sessionKey()` na chamada e, se outra sessão — ou ninguém — estiver
+  instalada quando ela termina, rejeita com `SessionSupersededError` em vez de entregar o resultado
+  (ou o erro) da sessão que acabou. Substitui o passo manual que o #886 deixou em `docs/query.md`
+  (capturar `sessionKey()` no início, comparar antes do `setQueryData`). Mesmas regras do
+  `auth.api`: rotação de token não é troca, novo `login()` da mesma conta é, e operação iniciada
+  deslogada entrega. Os argumentos passam direto, então serve como `queryFn`/`mutationFn`.
+  Medido em `src/query/offline-persistence.signed-in-write.test.ts`
+  (`npx vitest run src/query/offline-persistence.signed-in-write.test.ts`): a promise iniciada
+  em A que faz `setQueryData` depois de `logout()` + `login(B)` continua gravando
+  `a-late: ["private-of-A"]` sob o dono de B **sem** a primitiva (teste mantido, renomeado), e com
+  ela rejeita com `SessionSupersededError` — nada na tela nem no snapshot de B. A `queryFn`
+  iniciada em A não precisa disso: o `clear({ resetClient: true })` a cancela (`CancelledError`),
+  por isso nenhuma aplicação automática foi posta no `persistQueryClientOffline`. Fica com o app,
+  fixado no mesmo arquivo: um store dele que ainda guarda dados de A quando uma leitura **começa**
+  na sessão de B — limpe no `onSessionEnd`. Doc em `docs/auth.md` (seção nova) e `docs/query.md`.
+
+### Budgets
+
+- **#892, medido com `npm run build && npx size-limit --json` sobre a `main` em `4eebe1ce` e
+  sobre este branch**: `ceiling: full barrel ESM, minified bytes` 670 096 → 670 329 B (teto
+  670.2 kB → 670.4 kB); `ceiling: full barrel CJS, minified bytes` 810 761 → 811 147 B (teto
+  810.9 kB → 811.2 kB), pela função nova e seu export. Nenhuma fatia estourou; a maior variação
+  foi `slice: typical app` 13 639 → 13 663 B (+24, ruído de brotli: a fatia não importa
+  `withSession`).
+
 ## [0.101.0] — 2026-12-05
 
 ### Alterado

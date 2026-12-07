@@ -4,6 +4,8 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+## [0.102.0] — 2026-12-07
+
 ### Segurança
 
 - **`createResumableUpload`: `resume()` depois de uma troca de conta não deixa

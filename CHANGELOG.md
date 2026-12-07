@@ -4,6 +4,8 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+## [0.103.0] — 2026-12-07
+
 ### Adicionado
 
 - **`tempestModelAssets()` e o pacote `tempest-whisper-base`: o modelo do `/speech`

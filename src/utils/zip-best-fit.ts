@@ -5,26 +5,34 @@
  * dot or a colon, and that NFKC leaves alone.
  *
  * Ported from Microsoft's `WindowsBestFit` tables' `WCTABLE`
- * (`https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WindowsBestFit/`):
- * every code point that `bestfit874`, `bestfit932`, `bestfit936`,
- * `bestfit949`, `bestfit950`, `bestfit1250`–`bestfit1258` and `bestfit1361`
- * map to `0x2E`, `0x2F`, `0x5C` or `0x3A`, minus the ones NFKC already
- * folds to the same character (`U+FF0E`, `U+FF0F`, `U+FF1A`, `U+FF3C`). An
- * extractor that converts entry names to the ANSI code page with best-fit —
- * the default of `WideCharToMultiByte` — writes these as the ASCII character,
- * so `..\u2215evil.sh` lands as `../evil.sh` (security audit run-16 §6, #657).
+ * (`https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WindowsBestFit/`) —
+ * `bestfit874`, `bestfit932`, `bestfit936`, `bestfit949`, `bestfit950`,
+ * `bestfit1250`–`bestfit1258` and `bestfit1361` — and from the WC→MB table
+ * of Windows' OEM `C_<cp>.NLS` files (437, 720, 737, 775, 850, 852, 855, 857,
+ * 858, 860–866, 869; #901): every code point they map to `0x2E`, `0x2F`,
+ * `0x5C` or `0x3A`, minus the ones NFKC already folds to the same character
+ * (`U+FF0E`, `U+FF0F`, `U+FF1A`, `U+FF3C`). An extractor that converts
+ * entry names to the ANSI or OEM code page with best-fit — the default of
+ * `WideCharToMultiByte` — writes these as the ASCII character, so
+ * `..\u2215evil.sh` lands as `../evil.sh` (security audit run-16 §6, #657).
  *
- * Those files are every table Unicode publishes there; the OEM pages (437,
- * 850, 860) are not among them (#885). Regenerate and compare with
- * `node scripts/gen-zip-best-fit.mjs --check`.
+ * Each value lists every path character the code point becomes, in the order
+ * `.`, `/`, `\`, `:`; one code page never maps a code point to two,
+ * so a value with two characters (`…`: `.` in 437, `:` in 866) means two
+ * code page families, and `createZip` checks the name once per alternative.
+ * Regenerate and compare with `node scripts/gen-zip-best-fit.mjs --check`.
  */
 export const BEST_FIT_PATH_LOOK_ALIKES: Readonly<Record<string, string>> = {
     "\u00A5": "\\",
     "\u00B4": "/",
+    "\u0160": "\\",
+    "\u02CA": "/",
+    "\u0301": "/",
     "\u0589": ":",
+    "\u2026": ".:",
     "\u2044": "/",
     "\u20A9": "\\",
     "\u2215": "/",
-    "\u2216": "\\",
+    "\u2216": "/\\",
     "\u2236": ":",
 };

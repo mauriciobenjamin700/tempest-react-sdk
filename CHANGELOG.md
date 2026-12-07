@@ -4,6 +4,23 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Segurança
+
+- **`createZip` recusa os sósias de caminho das páginas OEM do Windows** (#901,
+  lead `needs_validation` do security audit run-20). A tabela de sósias vinha só
+  das 15 tabelas `WindowsBestFit` que a Unicode publica; as OEM ficavam de fora.
+  O `scripts/gen-zip-best-fit.mjs` agora lê também os `C_<cp>.NLS` das 17 páginas
+  OEM (437, 720, 737, 775, 850, 852, 855, 857, 858, 860–866, 869), fixados por
+  SHA-256, e a tabela passa de 8 para 12 entradas: `Š` → `\` (860), `ˊ` e U+0301
+  → `/` (860, 861, 865), `…` → `:` (855, 866, 869) além de `.` (437), e `∖` ganha
+  `/` (850). Um code point com dois alvos é checado uma vez por alternativa, e mais
+  uma vez intacto. Na 0.102.0 os 9 nomes de `src/utils/zip.test.ts` ("refuses …
+  (#901)") buildavam — `..Šx`, `ŠŠsrvŠshareŠx`, `..ˊx`, `..\u0301x`, `C…evil.exe`
+  e cia. (`npx vitest run src/utils/zip.test.ts -t "#901"`, 9 falhas sem o fix).
+  **Muda comportamento:** `..\u0301x`, aceito pelo #885 como o nome comum `..x`,
+  passa a ser recusado (`../x` na OEM 860), e um nome que começa com `Š` na raiz
+  (`Škoda.pdf`) também — dentro de uma pasta segue valendo.
+
 ## [0.102.0] — 2026-12-07
 
 ### Segurança

@@ -213,13 +213,40 @@ describe("createZip", () => {
     });
 
     it("keeps non-ASCII names, ASCII signs before a colon and marks that fold into a plain name (#885)", async () => {
+        const paths = ["Ĉ.txt", "Ā/x.txt", "fotos/ação:1.jpg", "C\u0303aminho/x.txt", "1:2.txt"];
+        const files = await unzipBlob(await createZip(paths.map((path) => ({ path, data: path }))));
+        expect(Object.keys(files).sort()).toEqual([...paths].sort());
+    });
+
+    /**
+     * Security audit run-20 (#901): the OEM code pages, which Unicode does not
+     * publish, map `Š` to `\\` (860), `ˊ` and the combining acute to `/` (860,
+     * 861, 865) and `…` to `:` (855, 866, 869). All of these built on 0.102.0
+     * (`createZip([{ path, data }])` per name over `dist/utils/zip.js`).
+     * `..\u0301x` was kept by #885 as the plain name `..x`; under OEM 860 it is
+     * `../x`, so that assertion moved here.
+     */
+    it.each([
+        ["a caron S after .. (OEM 860: \\)", "..Šx"],
+        ["caron S separators to a UNC path (OEM 860: \\\\srv)", "ŠŠsrvŠshareŠx"],
+        ["dot dot caron S twice", "a/..Š..Ševil.exe"],
+        ["a leading caron S (OEM 860: absolute)", "Škoda.pdf"],
+        ["a modifier acute after .. (OEM 860: /)", "..ˊx"],
+        ["a leading modifier acute (OEM 860: /etc)", "ˊetcˊpasswd"],
+        ["a combining acute after .. (OEM 860: /)", "..\u0301x"],
+        ["an ellipsis drive (OEM 866: C:)", "C…evil.exe"],
+        ["ellipses as dots (OEM 437: ..) before a caron S", "……Šx"],
+    ])("refuses %s, which an OEM code page folds into zip-slip (#901)", async (_label, path) => {
+        await expect(createZip([{ path, data: "x" }])).rejects.toThrow(TypeError);
+    });
+
+    it("keeps OEM look-alikes inside a folder or a name (#901)", async () => {
         const paths = [
-            "Ĉ.txt",
-            "Ā/x.txt",
-            "fotos/ação:1.jpg",
-            "..\u0301x",
-            "C\u0303aminho/x.txt",
-            "1:2.txt",
+            "fotos/Škoda.pdf",
+            "cafe\u0301.txt",
+            "reticências….txt",
+            "notas/1∖2.txt",
+            "fotos/São Paulo.jpg",
         ];
         const files = await unzipBlob(await createZip(paths.map((path) => ({ path, data: path }))));
         expect(Object.keys(files).sort()).toEqual([...paths].sort());

@@ -21,6 +21,10 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
   passa a ser recusado (`../x` na OEM 860), e um nome que começa com `Š` na raiz
   (`Škoda.pdf`) também — dentro de uma pasta segue valendo.
 
+### Budgets
+
+- **Budgets remedidos sobre a soma com a `main` ao mergear #903** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM, minified bytes` 671 052 B (teto 670.9 kB → 671.2 kB); `ceiling: full barrel CJS, minified bytes` 812 157 B (teto 812 kB → 812.3 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
+
 ## [0.102.0] — 2026-12-07
 
 ### Segurança

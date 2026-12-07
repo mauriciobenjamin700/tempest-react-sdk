@@ -17,3 +17,5 @@ export { tempestThemeInit } from "./tempest-theme-init";
 export type { TempestThemeInitOptions } from "./tempest-theme-init";
 export { tempestOrtAssets } from "./tempest-ort-assets";
 export type { TempestOrtAssetsOptions } from "./tempest-ort-assets";
+export { tempestModelAssets } from "./tempest-model-assets";
+export type { TempestModelAssetsOptions } from "./tempest-model-assets";

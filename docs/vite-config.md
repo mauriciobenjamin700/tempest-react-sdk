@@ -329,6 +329,26 @@ Com `defineConfig` do Vite, o plugin entra do mesmo jeito em `plugins`.
 
 Aponte o runtime para o mesmo caminho, uma vez no boot: `configureOrtAssets("/ort/")` (ou `ortAssetsUrl: "/ort/"` em cada modelo). Os arquivos (~25 MB) **não** entram no precache do PWA, para não pesar na instalação de quem nunca usa o modelo. Para inferência offline desde o primeiro uso, passe `ortAssetUrls("/ort/")` em `additionalUrls` do `tempestPwaManifest`.
 
+## Modelos como pacote npm: `tempestModelAssets`
+
+Os modelos do `/speech` têm dezenas de MB. Copiar à mão para `public/models/`, ou baixar do Hugging Face num script de build, deixa todo build de imagem dependendo de um terceiro no ar. Um **pacote de modelo** traz os arquivos numa pasta `model/`, numa revisão fixa e com SHA-256 conferido na publicação, e o plugin serve essa pasta da origem do app:
+
+```ts
+import { createViteConfig, tempestModelAssets, tempestOrtAssets } from "tempest-react-sdk/vite";
+
+export default createViteConfig({
+    plugins: [tempestOrtAssets(), tempestModelAssets({ from: "tempest-whisper-base" })],
+});
+```
+
+- **`from`:** o pacote, instalado no app (`npm install tempest-whisper-base`). Hoje existe o `tempest-whisper-base`, o modelo do [`/speech`](speech.md#1-sirva-o-modelo).
+- **`path`:** onde servir. Default `/models/<pacote sem tempest->/`, ou seja, `/models/whisper-base/`, o mesmo `baseUrl` dos exemplos do `loadWhisper`.
+- **`vite dev`:** responde só os arquivos que o pacote traz; qualquer outro caminho segue para o próximo middleware.
+- **Build:** emite os mesmos arquivos em `dist/models/whisper-base/`.
+- **Sem o pacote instalado:** falha no boot dizendo o que instalar. Pacote sem a pasta `model/` também falha no boot.
+
+Os arquivos **não** entram no precache do PWA, pelo mesmo motivo do runtime: quem nunca usa o modelo não paga o download. No nginx, sirva `/models/` sem o fallback da SPA (`try_files $uri =404;`): arquivo que falta precisa ser `404`, não o `index.html` no lugar do JSON.
+
 ## Referência das opções
 
 Todas as opções são opcionais.

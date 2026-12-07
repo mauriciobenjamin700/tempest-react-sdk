@@ -38,7 +38,7 @@ The app serves three things from its own origin. None of them goes into the bund
 
 | What | Size | Who serves it |
 | --- | --- | --- |
-| the model (`whisper-base` int8) | 77 MB | you, from `public/models/` (step 1) |
+| the model (`whisper-base` int8) | 77 MB | the `tempest-whisper-base` package + the `tempestModelAssets()` plugin (step 1) |
 | the ONNX runtime (`.wasm` + `.mjs`) | ~25 MB | the `tempestOrtAssets()` plugin (step 2) |
 | the worker that runs the model | one line | you (step 4) |
 
@@ -46,15 +46,32 @@ The browser downloads the first two only when the model loads, and keeps them: t
 
 ## 1. Serve the model
 
-The SDK reads Hugging Face's ONNX export in the `onnx-community/whisper-*` layout. Download it once:
+The SDK reads Hugging Face's ONNX export in the `onnx-community/whisper-*` layout. `whisper-base` comes ready in the npm package `tempest-whisper-base`: the five files at a pinned Hugging Face revision, each with its size and SHA-256 in the package's `model.json`. The [`tempestModelAssets()`](vite-config.md#models-as-npm-packages-tempestmodelassets) plugin serves the package at `/models/whisper-base/`, in dev and in the build:
 
 ```bash
-M=public/models/whisper-base && mkdir -p $M/onnx
-for f in config.json generation_config.json tokenizer.json \
-  onnx/encoder_model_int8.onnx onnx/decoder_model_merged_int8.onnx; do
-  curl -sfL -o $M/$f "https://huggingface.co/onnx-community/whisper-base/resolve/main/$f"
-done
+npm install tempest-whisper-base
 ```
+
+```ts
+import { createViteConfig, tempestModelAssets } from "tempest-react-sdk/vite";
+
+export default createViteConfig({
+    plugins: [tempestModelAssets({ from: "tempest-whisper-base" })],
+});
+```
+
+The build then depends only on the npm registry it already uses. No script downloads from Hugging Face and no 77 MB file goes into git.
+
+??? info "Another model, or without the package"
+    For another size (`whisper-tiny`) or your own model, serve the folder yourself from `public/models/` and pass the path to `loadWhisper({ baseUrl })`. Download it once:
+
+    ```bash
+    N=whisper-tiny M=public/models/whisper-tiny && mkdir -p $M/onnx
+    for f in config.json generation_config.json tokenizer.json \
+      onnx/encoder_model_int8.onnx onnx/decoder_model_merged_int8.onnx; do
+      curl -sfL -o $M/$f "https://huggingface.co/onnx-community/$N/resolve/main/$f"
+    done
+    ```
 
 | Model | Download (int8) | WER in Portuguese | RTF (desktop) |
 | --- | --- | --- | --- |
@@ -278,7 +295,7 @@ Load: 1,266 ms downloading 43.3 MB, 343 ms from cache. Reproduce with `npm run b
 
 ## Recap
 
-- Serve the model from `public/models/` (`whisper-base` int8: 77 MB, 15.9 % WER in Portuguese) and the runtime with `tempestOrtAssets()` (~25 MB). On nginx, `.mjs` needs a JavaScript MIME type.
+- Serve the model with `tempest-whisper-base` + `tempestModelAssets()` (`whisper-base` int8: 77 MB, 15.9 % WER in Portuguese) and the runtime with `tempestOrtAssets()` (~25 MB). On nginx, `.mjs` needs a JavaScript MIME type.
 - `configureOrtAssets("/ort/")` once at boot. It holds for every model, including in the worker.
 - `loadWhisper({ baseUrl })` → `transcribe(blob, { language: "pt" })` → `{ text, degenerate, timings, … }`.
 - `loadWhisper({ worker })` with a one-line `exposeWhisperWorker()` file: the screen keeps drawing during the transcription (3 → 45 frames in ~720 ms).

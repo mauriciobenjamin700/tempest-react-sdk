@@ -170,6 +170,17 @@ publish: ## Recusa: publicar é só pelo make release-tag, depois do merge do PR
 	@exit 1
 
 # ---------------------------------------------------------------------------
+# Pacotes de modelo (models/<nome>): bytes do Hugging Face numa revisão fixa
+# ---------------------------------------------------------------------------
+
+.PHONY: model-pack
+
+model-pack: ## Baixa e confere (sha256) o models/$(MODEL) e mostra o tarball: make model-pack MODEL=whisper-base
+	@test -n "$(MODEL)" || { echo "ERROR: informe MODEL=<pasta em models/>, ex.: MODEL=whisper-base"; exit 1; }
+	node scripts/fetch-model-package.mjs models/$(MODEL)
+	cd models/$(MODEL) && npm pack --dry-run
+
+# ---------------------------------------------------------------------------
 # Docs: site MkDocs na gh-pages, buildado na máquina local (sem GitHub Actions)
 # ---------------------------------------------------------------------------
 

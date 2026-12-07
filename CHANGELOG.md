@@ -156,6 +156,22 @@ doctor` pula arquivo com esse banner, então os dois saíam da análise. O scrip
   as tabelas estão em disco (`scripts/.bestfit-cache/` ou `ZIP_BEST_FIT_TABLES`) e fixa as 8
   entradas sem elas. Validar 10 000 nomes leva o mesmo tempo antes e depois (~47 ms, mediana de 15
   rodadas, `createZip` com um nome inválido no fim).
+- **A receita "App de campo offline" mostrava a visita de um técnico ao seguinte no mesmo
+  tablet; `OfflineStore.get(key, owner)` lê com dono (#896).** Reproduzido com o código da
+  receita (auth do preset, `createOfflineDatabase` com `ownerField`, `QueryProvider` com os
+  defaults): a Ana salva e abre uma visita, sai; o Carlos entra e abre `/visitas/<id da Ana>`.
+  Pelo **cache** (`["visits", "one", id]`, logout sem `clear()`), ele recebia a visita da Ana
+  como fresca (`isStale: false`, sem refetch); num **client novo**, o `visits.get(id)` também
+  devolvia a visita dela; só a lista (`list("carlos")` → `[]`) estava certa. E salvar o
+  formulário em branco que aparecia gravaria por cima da visita dela, com o dono trocado. O
+  `get` ganha um segundo argumento opcional: `get(key, owner)` devolve `undefined` para o
+  registro de outro dono, e owner ausente (`undefined`/`null`/`""`) rejeita com `TypeError`,
+  como nos métodos com escopo do #780; `ALL_OWNERS` e `get(key)` leem pela chave, como antes.
+  A receita (nas duas línguas) passa a limpar o client no `onSessionEnd`, põe o técnico na
+  chave de `useVisit`/`useVisitPhotos`, lê com `get(visitId, technicianId)` e recusa salvar
+  uma visita de outro técnico. `src/offline/create-offline-store.get-owner.test.tsx` fixa o
+  antes e o depois do cenário. As receitas `offline-first` (chave por dono, sem `get`) e
+  `example-management-app` (já limpa no `onSessionEnd`) não tinham o defeito.
 
 ### Alterado
 
@@ -191,6 +207,10 @@ doctor` pula arquivo com esse banner, então os dois saíam da análise. O scrip
 
 ### Budgets
 
+- **#896, medido com `npm run build && npx size-limit --json` sobre a `main` em `c50967e3` e sobre
+  este branch**: `ceiling: full barrel ESM, minified bytes` 670 396 → 670 521 B (teto 670.4 →
+  670.6 kB); `ceiling: full barrel CJS, minified bytes` 811 314 → 811 439 B (teto 811.4 →
+  811.5 kB). São os bytes do `get` com dono; nenhuma fatia variou.
 - **Budgets remedidos sobre a soma com a `main` ao mergear #897** (`npm run build && npx size-limit --json`): `ceiling: full barrel CJS, minified bytes` 811 314 B (teto 811.2 kB → 811.4 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
 - **#885, medido com `npm run build && npx size-limit --json` sobre a `main` em `4eebe1ce` e sobre
   este branch**: `ceiling: full barrel CJS, minified bytes` 810 761 → 810 928 B (teto 810.9 →

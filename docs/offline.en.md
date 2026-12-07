@@ -101,7 +101,37 @@ export async function wipeDevice(): Promise<void> {
 }
 ```
 
-`get`, `update` and `delete` address one record by primary key and are not owner-scoped. `put`/`bulkPut` without an `owner` write the record with the owner it already carries.
+`update` and `delete` address one record by primary key and are not owner-scoped. `put`/`bulkPut` without an `owner` write the record with the owner it already carries. `get` has both forms — next.
+
+### `get` with an owner
+
+`get(key)` reads by key, whoever owns the record. On a screen that shows a record to the signed-in user, pass the owner: `get(key, userId)` returns `undefined` for another owner's record, as if it were not on the device.
+
+```ts
+import { createOfflineStore } from "tempest-react-sdk";
+
+interface Visit {
+  id: string;
+  technician_id: string;
+  farm_name: string;
+}
+
+const visits = createOfflineStore<Visit, string>({
+  databaseName: "Visits",
+  version: 1,
+  tableName: "visits",
+  indexes: "&id, technician_id",
+  ownerField: "technician_id",
+});
+
+export async function openVisit(id: string, technicianId: string | null): Promise<Visit | null> {
+  return (await visits.get(id, technicianId)) ?? null;
+}
+```
+
+Without the owner, on a shared tablet, technician B opening one of technician A's visit routes from the browser history saw A's visit (#896, reproduced with the [Offline field app](./recipes/field-app-offline.md) recipe). Passing the second argument turns on the scoped methods' rule: a missing owner (`undefined`, `null`, `""`) rejects with `TypeError`, so `openVisit(id, null)` with nobody signed in does not fall back to the unscoped read. `ALL_OWNERS` reads by key, and a store without `ownerField` ignores the owner.
+
+`get(key)` without an owner is still right where the caller already decided who may see the record: the sync engine delivering an outbox entry, or checking whether an `id` already exists on the device before writing.
 
 ## Full CRUD
 
@@ -371,6 +401,7 @@ notificationsStore.db.version(2).upgrade(async (tx) => {
 - `createOfflineStore({ databaseName, version, tableName, indexes, keyPath, ownerField })` returns a typed CRUD over IndexedDB via Dexie (a direct SDK dependency).
 - `ownerField` enables multi-tenant scoping: `put`/`list`/`count`/`clear`/`updateMany` respect `owner` and isolate data per user.
 - With `ownerField`, a missing owner (`undefined`/`null`/`""`) rejects with `TypeError`; every owner is `ALL_OWNERS`, written on purpose.
+- `get(key, owner)` returns `undefined` for another owner's record; `get(key)` reads by key, with no owner.
 - CRUD: `put`/`bulkPut`, `get`/`list` (with `orderBy`/`reverse`/`limit`/`offset`/`filter`), `update`/`updateMany`, `delete`/`clear`, `count`.
 - `listBy`, `countBy` and `clearBy(index, value, owner)` list, count and delete by another indexed field through the index, keeping the owner scope.
 - A write refused for lack of space rejects with `StorageFullError` (original in `cause`); on `raw`/`db`, use `isQuotaExceededError`.

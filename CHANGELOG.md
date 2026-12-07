@@ -4,6 +4,21 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Segurança
+
+- **`createResumableUpload`: `resume()` depois de uma troca de conta não deixa
+  mais a URL de upload do principal anterior viva sob o novo dono** (security
+  audit run-20, severidade baixa). Com `getPrincipal`, o `ensureUpload` zerava
+  só o `Idempotency-Key` ao ver o principal mudar e reatribuía o `owner` antes
+  do primeiro `await`, mas a URL do upload de A só caía na criação, depois do
+  `storage.get`. Um `abort({ discard: true })` nessa janela achava
+  `ownerMoved()` falso e mandava o `DELETE` do tus para o upload de A com o
+  bearer de B. Agora a URL e o offset caem junto com a chave, no mesmo ponto
+  síncrono em que o dono muda. Regressão fixada em
+  `src/http/resumable-upload.session.test.ts` ("does not DELETE A's upload
+  with B's bearer when B resumes A's handle and discards at once"), que falha
+  sem o fix (`npx vitest run src/http/resumable-upload.session.test.ts`).
+
 ### Corrigido
 
 - **O app gerado pelo `create-tempest-app` reprovava nas próprias ferramentas (#771).** Medido

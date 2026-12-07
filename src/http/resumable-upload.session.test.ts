@@ -553,6 +553,31 @@ describe("createResumableUpload — an answer of the session before the switch (
         expect(tus.seen.filter((request) => request.method === "DELETE")).toEqual([]);
     });
 
+    /**
+     * Security audit run-20: `resume()` after the switch re-owned the handle
+     * before its first await but kept A's upload URL until the creation, so an
+     * `abort({ discard: true })` in that window passed `ownerMoved()` and sent
+     * the `DELETE` to A's upload with B's bearer.
+     */
+    it("does not DELETE A's upload with B's bearer when B resumes A's handle and discards at once", async () => {
+        const handle = await abandonedHandleOfA();
+        await auth.login({ email: "b@x.test", password: "x" });
+
+        const resumed = handle.resume().catch(() => undefined);
+        await handle.abort({ discard: true });
+        await resumed;
+
+        expect(
+            tus.seen.filter(
+                (request) =>
+                    request.method === "DELETE" && request.authorization === "Bearer B-tok-1",
+            ),
+        ).toEqual([]);
+        expect(
+            tus.seen.filter((request) => request.method === "DELETE" && request.url.endsWith("/1")),
+        ).toEqual([]);
+    });
+
     it("still discards on the server and locally while the same session is signed in", async () => {
         const handle = await abandonedHandleOfA();
 

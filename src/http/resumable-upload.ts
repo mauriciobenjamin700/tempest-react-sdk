@@ -1254,6 +1254,15 @@ export function createResumableUpload(options: ResumableUploadOptions): Resumabl
      * previous session's `Idempotency-Key` in memory, and the next account's
      * `resume()` created its upload with it: a server whose idempotency store
      * is not scoped by caller answers that with the previous account's upload.
+     *
+     * On a principal change the previous principal's upload URL is dropped
+     * together with its `Idempotency-Key`, at the same synchronous point where
+     * `owner` moves. Until 0.101.0 only the key was dropped and the URL lived
+     * until the creation below, after the awaited `storage.get`: an
+     * `abort({ discard: true })` landing in that window found `ownerMoved()`
+     * false — `owner` was already the new principal — and sent the tus `DELETE`
+     * to the previous account's upload with the new account's bearer (security
+     * audit run-20).
      */
     async function ensureUpload(): Promise<string> {
         if (abandoned || (attached && generationOf && generationOf() !== generation)) {
@@ -1263,7 +1272,11 @@ export function createResumableUpload(options: ResumableUploadOptions): Resumabl
             idempotencyKey = null;
         }
         const current = currentOwner();
-        if (attached && getPrincipal && current !== owner) idempotencyKey = null;
+        if (attached && getPrincipal && current !== owner) {
+            idempotencyKey = null;
+            url = null;
+            offset = 0;
+        }
         const ownUrl = attached && !getPrincipal ? url : null;
         owner = current;
         attached = true;

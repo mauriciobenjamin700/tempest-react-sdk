@@ -223,7 +223,7 @@ Três coisas para notar:
 
 ```ts
 // src/lib/auth.ts
-import { createTempestAuth, requestPersistentStorage } from "tempest-react-sdk";
+import { createQueryClient, createTempestAuth, requestPersistentStorage } from "tempest-react-sdk";
 
 export interface Technician {
   id: string;
@@ -231,10 +231,15 @@ export interface Technician {
   email: string;
 }
 
+export const queryClient = createQueryClient();
+
 export const auth = createTempestAuth<Technician>({
   baseURL: import.meta.env.VITE_API_URL,
   prefix: "/api",
   mePath: "/auth/me",
+  onSessionEnd: () => {
+    queryClient.clear();
+  },
 });
 
 export function currentTechnicianId(): string | null {
@@ -250,6 +255,12 @@ export async function signIn(email: string, password: string): Promise<void> {
 O [`createTempestAuth`](../integration-fastapi.md#5-autenticacao-turn-key-createtempestauth)
 monta login, refresh e o `auth.api` já autenticado. O `currentTechnicianId` é lido fora do
 React — pelo motor de sync e pelo banco — por isso é uma função, não um hook.
+
+O `queryClient` nasce aqui, fora do React, porque o `onSessionEnd` precisa alcançá-lo: ele
+roda no **Sair**, na sessão que expira e na troca de conta, e apaga o cache de queries do
+técnico que saiu. Sem isso, o técnico que entra depois abre a rota de uma visita pelo
+histórico do navegador e vê a visita do anterior, servida pelo cache como fresca (#896). O
+`App` entrega este mesmo client ao `QueryProvider`.
 
 O `signIn` pede **armazenamento persistente** logo depois do login. Sem ele, o navegador
 pode apagar o IndexedDB sob pressão de disco — e no Safari fora da tela inicial, depois de
@@ -288,7 +299,11 @@ Visitas e fotos moram **na mesma base**, com o
 Elas pertencem uma à outra: você lê, apaga e migra as duas juntas.
 
 O `ownerField: "technician_id"` faz cada `put`/`list` respeitar o dono. Quando dois técnicos
-dividem o mesmo tablet da cooperativa, um não vê as visitas do outro.
+dividem o mesmo tablet da cooperativa, um não vê as visitas do outro. O `get` por chave só
+respeita o dono quando recebe um: `visits.get(id)` devolve a visita de qualquer técnico — é o
+que o motor de sync quer —, e `visits.get(id, technicianId)` devolve `undefined` para a visita
+de outro. A tela usa a segunda forma (seção 6). Detalhes em
+[Offline › `get` com dono](../offline.md#get-com-dono).
 
 !!! tip "Subiu um índice? Suba a `version`"
     Mudar `indexes` sem subir `version` quebra a abertura do banco. Detalhes em
@@ -408,6 +423,9 @@ export async function saveVisit(visit: Visit): Promise<void> {
   if (owner === null) throw new Error("Sua sessão expirou. Entre de novo para salvar.");
 
   const existing = await visits.get(visit.id);
+  if (existing !== undefined && existing.technician_id !== owner) {
+    throw new Error("Esta visita é de outro técnico. Ela fica no aparelho até ele entrar.");
+  }
   const record: Visit = {
     ...visit,
     technician_id: owner,
@@ -437,6 +455,11 @@ Vamos por partes. 🔍
 `saveVisit` grava no IndexedDB, coloca a visita na **outbox** e pede um `flush`. Nenhuma
 dessas três coisas precisa de rede. Sem sinal, o `flush` é pulado sozinho (`summary.skipped`)
 e a entrada fica esperando — a tela já respondeu.
+
+O `visits.get(visit.id)` daqui é **sem** dono, de propósito: ele procura o `id` no aparelho
+inteiro. Se a visita é de outro técnico, salvar recusa. Sem essa conferência, a Ana que abre
+pelo histórico a rota de uma visita do Carlos vê o formulário em branco (o `get` da tela não
+a acha para ela) e, ao salvar, grava por cima da visita dele com o dono trocado.
 
 O `create`/`update` é só rótulo: como a rota é upsert, os dois viram o mesmo `PUT`.
 
@@ -648,21 +671,33 @@ export function useVisitList(): UseQueryResult<Visit[], Error> {
 }
 
 export function useVisit(visitId: string): UseQueryResult<Visit | null, Error> {
+  const technicianId: string | null = auth.useAuthStore((state) => state.user?.id ?? null);
+
   return useQuery({
-    queryKey: ["visits", "one", visitId],
+    queryKey: ["visits", "one", technicianId, visitId],
+    enabled: technicianId !== null,
     networkMode: "always",
-    queryFn: async () => (await visits.get(visitId)) ?? null,
+    queryFn: async () => (await visits.get(visitId, technicianId)) ?? null,
   });
 }
 
 export function useVisitPhotos(visitId: string): UseQueryResult<VisitPhoto[], Error> {
+  const technicianId: string | null = auth.useAuthStore((state) => state.user?.id ?? null);
+
   return useQuery({
-    queryKey: ["visits", "photos", visitId],
+    queryKey: ["visits", "photos", technicianId, visitId],
+    enabled: technicianId !== null,
     networkMode: "always",
     queryFn: () => listPhotos(visitId),
   });
 }
 ```
+
+As três queries levam o técnico na chave e leem com o técnico: `list(technicianId)`,
+`get(visitId, technicianId)` e `listPhotos`, que lê o técnico da sessão. A chave com o técnico
+impede que a entrada de cache de um sirva ao outro; o `get` com dono impede que a leitura do
+banco sirva. O `enabled` segura a query enquanto ninguém está logado, e o `get` com dono
+`null` rejeitaria de qualquer forma, em vez de cair na leitura sem dono.
 
 !!! danger "Sem `networkMode: \"always\"`, a lista fica carregando para sempre no pasto"
     O TanStack Query **pausa** queries quando o navegador está offline — o padrão é
@@ -777,6 +812,10 @@ você quer ver é um `401` ou um `413` que não vai passar sozinho.
     trabalho de quem saiu sem sinal. Com `getPrincipal` + `foreignEntries: "hold"`, as
     entradas do técnico ficam **seguras** até ele voltar, mesmo que outro técnico entre e
     sincronize antes — por isso o botão de sair não precisa perguntar nada.
+
+O cache de queries, ao contrário da outbox, **é** apagado: o `auth.logout()` dispara o
+`onSessionEnd` da seção 2, que chama `queryClient.clear()`. O que está no cache já está no
+IndexedDB, então nada se perde.
 
 ### 8. A câmera
 
@@ -1527,6 +1566,7 @@ import {
   useServiceWorkerUpdate,
   useStorageEstimate,
 } from "tempest-react-sdk";
+import { queryClient } from "@/lib/auth";
 import { VisitFormPage } from "@/pages/VisitFormPage";
 import { VisitListPage } from "@/pages/VisitListPage";
 import { visitSync } from "@/visits/sync";
@@ -1581,7 +1621,7 @@ function ServiceWorkerGate() {
 
 export function App() {
   return (
-    <QueryProvider>
+    <QueryProvider client={queryClient}>
       <ToastProvider position="top-center">
         <BrowserRouter>
           <OfflineIndicator position="top" />

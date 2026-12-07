@@ -478,6 +478,57 @@ Uma sessão gravada **antes** da linhagem existir não tem linhagem no storage; 
 !!! info "Até a 0.82.0: uma chave só para toda sessão sem linhagem (#561)"
     As duas sessões acima respondiam a mesma constante, `"unlineaged"`, qualquer que fosse a conta. A conta A restaurada do cookie deixava um upload pela metade com `getToken: auth.getToken`, saía, e a conta B restaurada do mesmo jeito tinha a **mesma** chave: o upload de B mandava `HEAD`/`PATCH` para a URL do upload de A com o Bearer de B e reaproveitava a `Idempotency-Key` de A. Reproduzido em `src/auth/create-tempest-auth.restore.test.ts` e `src/http/resumable-upload.session.test.ts` (`npx vitest run src/auth/create-tempest-auth.restore.test.ts src/http/resumable-upload.session.test.ts`).
 
+### Amarrar uma promise à sessão — `withSession`
+
+O `auth.api` já recusa a resposta de uma sessão que acabou. Uma promise **sua** — um `fetch` direto, uma leitura do IndexedDB, um SDK de terceiro — não passa por ele: se ela começa na sessão de A e resolve depois de `logout()` + `login(B)`, quem a consome recebe os dados de A como se fossem de B. O `.then(() => queryClient.setQueryData(...))` põe esses dados na tela de B, e o [cache offline](./query.md#com-createtempestauth-passe-auth) os grava no snapshot de B. Zerar o `QueryClient` não alcança esse dado, porque ele chega **depois** do reset.
+
+`withSession(auth, fn)` amarra a função à sessão em que ela é chamada (#892):
+
+```ts
+import { QueryClient } from "@tanstack/react-query";
+import { SessionSupersededError, createTempestAuth, withSession } from "tempest-react-sdk";
+
+interface User {
+  id: string;
+}
+
+const auth = createTempestAuth<User>({ baseURL: "https://api.exemplo.com" });
+const queryClient = new QueryClient();
+
+const carregarRascunho = withSession(auth, async (id: string): Promise<string[]> => {
+  const resposta = await fetch(`https://api.exemplo.com/rascunhos/${id}`);
+  return (await resposta.json()) as string[];
+});
+
+export async function abrirRascunho(id: string): Promise<void> {
+  try {
+    const rascunho = await carregarRascunho(id);
+    queryClient.setQueryData(["rascunho", id], rascunho);
+  } catch (error) {
+    if (error instanceof SessionSupersededError) return;
+    throw error;
+  }
+}
+```
+
+1. A cada chamada, `carregarRascunho` lê `auth.sessionKey()` antes de rodar a função.
+2. Quando ela termina, lê de novo. Se outra sessão — ou ninguém — estiver instalada, rejeita com `SessionSupersededError` em vez de entregar o resultado.
+3. O `setQueryData` fica **depois** do `await`: ele só roda quando o resultado é da sessão atual.
+
+As regras são as do `auth.api`:
+
+- **Rotação não é troca.** A chave é a linhagem, não o token: um refresh no meio mantém o resultado.
+- **Novo login da mesma conta é troca.** Cada `login()` cria uma sessão nova.
+- **Começou deslogado, entrega.** Operação iniciada sem ninguém logado não carrega dado de conta nenhuma: o catálogo público da tela de login continua funcionando se alguém entrar antes de ele chegar.
+- **Erro também é descartado.** Um 403 da sessão de A não é de B; a função rejeita com `SessionSupersededError` no lugar dele.
+
+Os argumentos passam direto, então a função serve como `queryFn` e `mutationFn` sem adaptador: `queryFn: withSession(auth, buscarPedidos)`. Trate o `SessionSupersededError` como request abortada — descarte, não mostre nada.
+
+!!! tip "Uma `queryFn` iniciada em A não precisa disso"
+    O `clear({ resetClient: true })` do fim da sessão **cancela** a query em voo: ela rejeita com `CancelledError` e o dado de A não entra no client (medido em `src/query/offline-persistence.signed-in-write.test.ts`). O `withSession` é para a promise que não é uma query — a que termina num `setQueryData` ou num `setState`.
+
+O que nenhuma primitiva cobre: um store **do app** que ainda guarda dados de A quando uma leitura **começa** na sessão de B. Para tudo o que existe, essa leitura é de B. Limpe esses stores no `onSessionEnd`.
+
 ### Login fora do `login()` — `auth.restore()`
 
 O cookie de refresh é do **navegador**, não da sessão que o store guarda. Ele troca de dono sem passar pelo `login()`: o callback de OAuth ou de magic link grava o cookie da conta que acabou de entrar, e com `storage: "session"` outra aba que loga como B troca o cookie debaixo da aba que ainda mostra A. O próximo `refresh()` dessa aba resgata o cookie de **B** com a sessão de **A** ainda instalada.
@@ -678,6 +729,7 @@ O fluxo: o login chama `setSession`, persistindo `user` + `token`. O `ProtectedL
 - **Várias abas** — com `storage: "local"` a sessão é da origem: logout, troca de conta e renovação numa aba chegam nas outras, com `elsewhere: true` no hook.
 - **`logoutPath`** — revoga o refresh token (ou o cookie) no servidor no `logout()`; restaure a sessão no boot com `auth.refresh()`.
 - **`auth.sessionKey()`** — a sessão como chave: muda no `login()`, não muda na rotação; `auth.api` e `auth.getToken` a carregam para o SSE e o upload resumível.
+- **`withSession(auth, fn)`** — amarra uma promise sua à sessão em que ela começou: rejeita com `SessionSupersededError` se a sessão mudou quando ela resolve.
 - **`auth.restore()`** — login fora do `login()` (callback de OAuth): o refresh credential vira sessão nova. Com JWT, o `refresh()` que resgata outra conta (outro `sub`) já troca sozinho.
 
 ### Veja também

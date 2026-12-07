@@ -207,6 +207,7 @@ doctor` pula arquivo com esse banner, então os dois saíam da análise. O scrip
 
 ### Budgets
 
+- **Budgets remedidos sobre a soma com a `main` ao mergear #899** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM, minified bytes` 670 845 B (teto 670.8 kB → 670.9 kB); `ceiling: full barrel CJS, minified bytes` 811 923 B (teto 811.9 kB → 812 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
 - **#896, medido com `npm run build && npx size-limit --json` sobre a `main` em `c50967e3` e sobre
   este branch**: `ceiling: full barrel ESM, minified bytes` 670 396 → 670 521 B (teto 670.4 →
   670.6 kB); `ceiling: full barrel CJS, minified bytes` 811 314 → 811 439 B (teto 811.4 →
@@ -741,6 +742,51 @@ e `AudioRecorder`, os quatro migrados). O barrel cresce pelas 124 chaves em dois
   810.9 kB → 811.2 kB), pela função nova e seu export. Nenhuma fatia estourou; a maior variação
   foi `slice: typical app` 13 639 → 13 663 B (+24, ruído de brotli: a fatia não importa
   `withSession`).
+
+### Corrigido
+
+- **O funil de erro mostrava frase de falha para um abort (#895).** A JSDoc do
+  `SessionSupersededError` e do `ResumableUploadSupersededError` mandava tratá-los como request
+  abortada — não mostrar nada —, mas o funil não sabia disso. Medido na `main` em `c50967e3` com
+  `npx vitest run src/http/abort-like-error.test.tsx`: `describeApiError(erro, "Falhou")` e o
+  `useDescribeApiError` devolviam `"Falhou"` para `SessionSupersededError`,
+  `ResumableUploadSupersededError` (`"principal"` e `"cleared"`), `DOMException` `AbortError` e
+  `AbortSignal.abort().reason`, e a frase de offline para todos eles com `navigator.onLine`
+  `false`. O defeito era maior que o da issue: os componentes do SDK que mostram erro também
+  mostravam — o `AuthForm` punha o `Alert` com `labels.error`, a célula do `DataTable` mostrava
+  "A sessão mudou antes de a operação terminar." (o `message` cru), o `useErrorHandler` trocava a
+  tela pelo fallback do `ErrorBoundary`, e `toast.error(describeApiError(…))` desenhava uma caixa
+  vermelha vazia. Agora o funil devolve `""` para um abort, antes de qualquer outro passo, e cada
+  destino não mostra nada: `useToast()` ignora toast sem título, texto e ícone; `ErrorState` ganha a
+  prop `error` e não renderiza nada para um abort; `AuthForm` não abre o `Alert` (o `onError` ainda
+  recebe o erro); o `DataTable` desfaz a célula sem mensagem; o `useErrorHandler` descarta o abort.
+  `TimeoutError` continua sendo falha. A JSDoc dos dois erros, do `withSession` e a doc
+  (`docs/http.md` → "Abort não é erro", `docs/auth.md`, `docs/error-boundary.md`,
+  `docs/components/feedback.md` e as receitas com `ErrorState`) apontam para a superfície em vez
+  de mandar o app filtrar.
+
+  **Migração:** o retorno de `describeApiError`/`useDescribeApiError` continua `string` — nenhum
+  chamador deixa de compilar. Quem renderiza a frase sem checar (`<p>{describe(error, …)}</p>`)
+  passa a renderizar `""` para um abort; quem precisa decidir antes do funil usa
+  `isAbortLikeError(error)`. Para o `ErrorState` deixar de aparecer num abort, passe
+  `error={query.error}`.
+
+### Adicionado
+
+- **`isAbortLikeError(error)`** (#895): `true` para `AbortError`, `SessionSupersededError` e
+  `ResumableUploadSupersededError`, pelo `name` — reconhece também a cópia de outro bundle
+  (ESM ao lado de CJS) e o `DOMException` de outro realm. Prop `error` no `ErrorState`.
+
+### Budgets
+
+- **#895, medido com `npm run build && npx size-limit --json` sobre a `main` em `c50967e3` e
+  sobre este branch**: `slice: DataTable with inline editing + server mode` 7 929 → 7 997 B
+  brotli (+68 B, teto 7.95 → 8.1 kB) — o `isAbortLikeError` e o conjunto de nomes que a célula
+  passa a consultar; `ceiling: full barrel ESM, minified bytes` 670 396 → 670 720 B (teto
+  670.4 → 670.8 kB); `ceiling: full barrel CJS, minified bytes` 811 314 → 811 798 B (teto
+  811.4 → 811.9 kB). Dentro dos tetos: `slice: auth screens` 10 580 → 10 616 B (+36),
+  `slice: admin plumbing` 2 385 → 2 441 B (+56), `slice: LiveRouteMap` 9 243 → 9 264 B (+21);
+  nenhuma outra fatia variou mais que 12 B.
 
 ## [0.101.0] — 2026-12-05
 

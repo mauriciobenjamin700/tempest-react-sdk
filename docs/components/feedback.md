@@ -437,6 +437,9 @@ export function Feed({ items, refetch }: { items: FeedItem[]; refetch: () => Pro
 
 Notificações transientes. Setup via `ToastProvider` + uso via `useToast()`.
 
+!!! check "Toast sem texto não aparece"
+    `toast.error("")` — sem `title`, sem texto e sem `icon` — não mostra nada (#895). É o que `toast.error(describeApiError(error, …))` passa para um abort, já que o funil devolve `""` para ele; antes, aparecia uma caixa vermelha vazia só com o botão de fechar.
+
 !!! warning "Toast não é para erros críticos"
     Toasts somem em poucos segundos — se o usuário precisar **agir** sobre a mensagem (corrigir um campo, tentar de novo), ela tem que persistir. Use `Toast` só para feedback descartável; erros acionáveis vão em `Alert`/`ErrorState`.
 
@@ -605,6 +608,33 @@ Sem `title`, `description` ou `retryLabel`, os textos padrão vêm do
 [i18n](../i18n.md#textos-padrao-dos-componentes) (`tempest.errorState.*`): em
 inglês com locale `en`, em pt-BR sem provider. `description={null}` some com a
 descrição.
+
+Passe o erro em `error` quando ele vem de uma request: para um abort — `AbortError`,
+`SessionSupersededError`, `ResumableUploadSupersededError` — o `ErrorState` não
+renderiza **nada** (#895). A pessoa cancelou, ou a request era de uma sessão que já
+acabou; "Algo deu errado" seria sobre nada que ela fez. O texto continua vindo de
+`title`/`description`; `error` só decide se há falha. Veja
+[HTTP → Abort não é erro](../http.md#abort-nao-e-erro-isabortlikeerror).
+
+```tsx
+import { useQuery } from "@tanstack/react-query";
+import { ErrorState, useDescribeApiError } from "tempest-react-sdk";
+
+export function Pedidos({ carregar }: { carregar: () => Promise<string[]> }) {
+    const describe = useDescribeApiError();
+    const pedidos = useQuery({ queryKey: ["pedidos"], queryFn: carregar });
+    if (pedidos.isError) {
+        return (
+            <ErrorState
+                error={pedidos.error}
+                description={describe(pedidos.error, "Não foi possível carregar os pedidos.")}
+                onRetry={() => void pedidos.refetch()}
+            />
+        );
+    }
+    return <p>{pedidos.data?.length ?? 0} pedidos</p>;
+}
+```
 
 ## `OfflineIndicator`
 

@@ -886,6 +886,7 @@ export function ConversationList({
         return (
             <ErrorState
                 title="Não deu para carregar as conversas"
+                error={query.error}
                 description={describeApiError(query.error, "Verifique sua conexão.")}
                 onRetry={() => void query.refetch()}
             />
@@ -1116,6 +1117,7 @@ export function ConversationView({ conversation, me, inbox, onBack }: Conversati
                 {header}
                 <ErrorState
                     title="Não deu para abrir esta conversa"
+                    error={history.error}
                     description={describeApiError(history.error, "Tente de novo em instantes.")}
                     onRetry={history.refetch}
                 />

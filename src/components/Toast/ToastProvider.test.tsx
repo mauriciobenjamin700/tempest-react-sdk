@@ -41,6 +41,27 @@ describe("ToastProvider + useToast", () => {
         expect(screen.getByText("apenas um aviso")).toBeInTheDocument();
     });
 
+    it("shows nothing for an empty message, which is what the funnel returns for an abort (#895)", () => {
+        const { result } = renderHook(() => useToast(), { wrapper });
+        let id = "";
+        act(() => {
+            id = result.current.error("");
+        });
+        expect(id).not.toBe("");
+        expect(
+            screen.queryByRole("button", { name: "Fechar notificação" }),
+        ).not.toBeInTheDocument();
+    });
+
+    it("still shows a toast that has only a title", () => {
+        const { result } = renderHook(() => useToast(), { wrapper });
+        act(() => {
+            result.current.show({ title: "Salvo" });
+        });
+        expect(screen.getByText("Salvo")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Fechar notificação" })).toBeInTheDocument();
+    });
+
     it("throws outside provider", () => {
         expect(() => renderHook(() => useToast())).toThrow();
     });

@@ -356,7 +356,7 @@ The same holds for a **successful** response: a request sent with the token of a
 
 Before 0.77.0, a refresh in flight during `logout()` reinstalled the old tokens and flipped `isAuthenticated` back to `true`; with `logout()` + `login(B)` in between, it replaced B's token with A's — the screen showed B, and every request went out as A.
 
-Treat the error like an aborted request: drop the result and show nothing.
+The error is an abort, not a failure, and the SDK already treats it that way: `isAbortLikeError(error)` recognises it, `describeApiError` returns `""` for it, and `useToast()`, `ErrorState` with `error`, `AuthForm`, `DataTable` and `useErrorHandler` show nothing (#895) — see [HTTP → An abort is not an error](./http.md#an-abort-is-not-an-error-isabortlikeerror). Where your own code has to drop the result, the test is one call:
 
 ```ts
 import { SessionSupersededError, createTempestAuth } from "tempest-react-sdk";
@@ -487,7 +487,7 @@ A session persisted **before** lineages existed has no lineage in storage; its k
 
 ```ts
 import { QueryClient } from "@tanstack/react-query";
-import { SessionSupersededError, createTempestAuth, withSession } from "tempest-react-sdk";
+import { createTempestAuth, isAbortLikeError, withSession } from "tempest-react-sdk";
 
 interface User {
   id: string;
@@ -506,7 +506,7 @@ export async function openDraft(id: string): Promise<void> {
     const draft = await loadDraft(id);
     queryClient.setQueryData(["draft", id], draft);
   } catch (error) {
-    if (error instanceof SessionSupersededError) return;
+    if (isAbortLikeError(error)) return;
     throw error;
   }
 }
@@ -523,7 +523,7 @@ The rules are `auth.api`'s:
 - **Started signed out, delivered.** An operation started with nobody signed in carries no account's data: the public catalog of the sign-in screen keeps working if someone signs in before it arrives.
 - **An error is dropped too.** A 403 of A's session is not B's; the function rejects with `SessionSupersededError` instead.
 
-Arguments pass through, so the function works as a `queryFn` and a `mutationFn` with no adapter: `queryFn: withSession(auth, fetchOrders)`. Treat `SessionSupersededError` like an aborted request — drop it, show nothing.
+Arguments pass through, so the function works as a `queryFn` and a `mutationFn` with no adapter: `queryFn: withSession(auth, fetchOrders)`. On screen, `SessionSupersededError` is an abort: the funnel (`describeApiError`/`useDescribeApiError`) returns `""` for it and the SDK components that show errors render nothing — no filter in the app. For code that decides ahead of the funnel, `isAbortLikeError(error)`.
 
 !!! tip "A `queryFn` started in A does not need it"
     The `clear({ resetClient: true })` at the end of the session **cancels** the query in flight: it rejects with `CancelledError` and A's data never enters the client (measured in `src/query/offline-persistence.signed-in-write.test.ts`). `withSession` is for the promise that is not a query — the one that ends in a `setQueryData` or a `setState`.
@@ -726,7 +726,7 @@ The flow: login calls `setSession`, persisting `user` + `token`. `ProtectedLayou
 - **`lazyWithRetry`** — survives stale post-deploy chunks with backoff + reload.
 - **`createRefreshQueue`** — N concurrent refreshes become 1.
 - **`onSessionEnd`** — per-user teardown on `logout()` **and** on automatic expiry, with `session.api` still authenticated.
-- **`SessionSupersededError`** — a refresh or request from a session that already ended; drop it, do not sign out.
+- **`SessionSupersededError`** — a refresh or request from a session that already ended; drop it, do not sign out. It is an abort: `isAbortLikeError` recognises it and the error funnel shows nothing for it.
 - **Several tabs** — with `storage: "local"` the session belongs to the origin: logout, account switch and refresh in one tab reach the others, with `elsewhere: true` in the hook.
 - **`logoutPath`** — revokes the refresh token (or cookie) on the server on `logout()`; restore the session at boot with `auth.refresh()`.
 - **`auth.sessionKey()`** — the session as a key: changes on `login()`, not on rotation; `auth.api` and `auth.getToken` carry it to SSE and the resumable upload.

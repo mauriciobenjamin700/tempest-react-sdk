@@ -79,6 +79,15 @@ interface ToastEntry extends Required<
     iconLabel?: string;
 }
 
+/**
+ * The imperative toast API.
+ *
+ * A toast with no text and no icon — no `title`, an empty `description`, no
+ * `icon` — is not shown: `show` returns its id and nothing is rendered. That is
+ * what `toast.error(describeApiError(error, ...))` passes for an aborted
+ * request, since the funnel returns `""` for one (#895); before, it painted an
+ * empty red box with only a close button.
+ */
 export interface ToastApi {
     show: (options: ToastOptions) => string;
     dismiss: (id: string) => void;
@@ -136,6 +145,9 @@ export function ToastProvider({
     const show = useCallback(
         (options: ToastOptions): string => {
             const id = options.id ?? `toast-${++counter.current}`;
+            if (!options.title && !options.description && !rendersSomething(options.icon)) {
+                return id;
+            }
             const entry: ToastEntry = {
                 id,
                 title: options.title,

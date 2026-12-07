@@ -43,6 +43,9 @@ import { sdkErrorText } from "./sdk-error";
  * that knows the backend codes it can hit passes `codes` at the call site while
  * the translated sentences keep coming from the provider.
  *
+ * An abort ({@link isAbortLikeError}) comes out as `""`, exactly as from the
+ * pure function: there is nothing to translate.
+ *
  * @example
  * const describe = useDescribeApiError();
  * const { mutate } = useMutation({

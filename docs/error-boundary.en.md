@@ -66,6 +66,9 @@ export function LiveFeed({ socket }: { socket: WebSocket }) {
 !!! note "Accepts any value"
     `throwError` takes `unknown` and normalizes it to `Error`: if you pass something that is not an `Error` (a string, an object), it wraps it in `new Error(String(value))` before propagating.
 
+!!! check "An abort does not take the screen down"
+    An `AbortError`, a `SessionSupersededError` or a `ResumableUploadSupersededError` passed to `throwError` is **dropped**, not propagated (#895): a request the person called off, or one that belonged to a session that already ended, is not a crash, and escalating it would replace the screen with the boundary's fallback. The rule is [`isAbortLikeError`](./http.md#an-abort-is-not-an-error-isabortlikeerror)'s.
+
 ## How AppProviders mounts the boundary
 
 `AppProviders` already places the `ErrorBoundary` as **the outermost layer** (above Query, Theme and i18n), so an error from any provider or from the UI itself lands in the fallback. It is opt-in: the boundary only mounts if you pass `errorBoundary` with a `fallback`.
@@ -96,7 +99,7 @@ The internal order is `ErrorBoundary → QueryProvider → ThemeProvider → I18
 - `ErrorBoundary` catches **render** errors; `fallback` is a static node or a `({ error, reset })` render-prop.
 - `onError(error, info)` forwards to telemetry; `info.componentStack` locates the failure.
 - `resetKeys` resets the boundary when any value (by `Object.is`) changes — great with `location.pathname`.
-- `useErrorHandler()` covers **async** errors by re-throwing into render; it accepts `unknown` and normalizes to `Error`.
+- `useErrorHandler()` covers **async** errors by re-throwing into render; it accepts `unknown` and normalizes to `Error`; drops an abort (`isAbortLikeError`).
 - `AppProviders` mounts the boundary as the outermost layer when you pass `errorBoundary={{ fallback }}`.
 - Combine a global boundary with local boundaries around optional widgets.
 

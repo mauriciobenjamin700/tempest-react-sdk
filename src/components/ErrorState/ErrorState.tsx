@@ -4,6 +4,7 @@ import { cn } from "@/utils/cn";
 import styles from "./ErrorState.module.css";
 import { ERROR_STATE_MESSAGES } from "@/i18n/messages/error-state";
 import { useTempestText } from "@/i18n/use-tempest-text";
+import { isAbortLikeError } from "@/http/errors";
 
 export interface ErrorStateProps {
     title?: ReactNode;
@@ -12,9 +13,31 @@ export interface ErrorStateProps {
     retryLabel?: string;
     icon?: ReactNode;
     className?: string;
+    /**
+     * The caught error this state reports — typically `query.error`.
+     *
+     * Only read to decide whether there is a failure at all: when it is an
+     * abort ({@link isAbortLikeError} — an `AbortError`, a
+     * `SessionSupersededError`, a `ResumableUploadSupersededError`) the
+     * component renders nothing, since the person either asked for the stop or
+     * is no longer the person the request was for (#895). The text still comes
+     * from `title`/`description`.
+     */
+    error?: unknown;
 }
 
-/** Error placeholder with optional retry CTA. Use when a request fails. */
+/**
+ * Error placeholder with optional retry CTA. Use when a request fails.
+ *
+ * Pass `error` and an aborted request renders nothing instead of "Algo deu
+ * errado" — the same decision `describeApiError` makes when it returns `""`.
+ *
+ * @example
+ * <ErrorState
+ *     error={new DOMException("Aborted", "AbortError")}
+ *     description="Não foi possível carregar"
+ * />
+ */
 export function ErrorState({
     title,
     description,
@@ -22,8 +45,10 @@ export function ErrorState({
     retryLabel,
     icon,
     className,
+    error,
 }: ErrorStateProps) {
     const text = useTempestText(ERROR_STATE_MESSAGES);
+    if (isAbortLikeError(error)) return null;
     const resolvedDescription: ReactNode =
         description === undefined ? text.t("tempest.errorState.description") : description;
     return (

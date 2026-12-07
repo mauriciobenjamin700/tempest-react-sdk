@@ -4,7 +4,7 @@
 // without special handling renders as the nonsense "erro 0".
 
 import { API_ERROR_MESSAGES } from "../i18n/messages/api-error";
-import { isApiError, syntheticDetail } from "./errors";
+import { isAbortLikeError, isApiError, syntheticDetail } from "./errors";
 
 /** The fixed sentences {@link describeApiError} may need. */
 export interface ApiErrorStrings {
@@ -145,6 +145,18 @@ function singleFieldSentence(
 /**
  * Turn any caught value into a sentence worth showing.
  *
+ * Before the funnel, an abort ({@link isAbortLikeError}: an `AbortError`, a
+ * `SessionSupersededError`, a `ResumableUploadSupersededError`) returns
+ * `""`, meaning **show nothing**. The person asked for the stop, or is no
+ * longer the person the operation was for; any sentence would be about
+ * nothing they did. Until #895 all three fell through to `fallback` (or to
+ * the offline sentence while offline), and every app had to remember the
+ * filter that the errors' own JSDoc asked for. The return type stays
+ * `string` so no caller stops compiling: `""` is falsy for a
+ * `{message && <Alert />}`, `useToast()` drops a toast with no text, and
+ * `ErrorState` renders nothing when given the `error`. Code that needs the
+ * decision before calling the funnel uses {@link isAbortLikeError}.
+ *
  * The funnel, in order:
  *
  * 0. `codes[error.code]` — the sentence you wrote for that exact backend case.
@@ -226,13 +238,15 @@ function singleFieldSentence(
  * @param fallback - What to say when the error carries nothing better.
  * @param options - A `codes` catalog, `useDetail`, and overrides for the fixed
  *     sentences.
- * @returns A sentence to show the user.
+ * @returns A sentence to show the user, or `""` when `error` is an abort and
+ *     there is nothing to show.
  */
 export function describeApiError(
     error: unknown,
     fallback: string,
     options?: DescribeApiErrorOptions,
 ): string {
+    if (isAbortLikeError(error)) return "";
     const offline = options?.offline ?? DEFAULT_API_ERROR_STRINGS.offline;
 
     if (isApiError(error)) {

@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { SessionSupersededError } from "@/http/errors";
 import { findA11yViolations, formatA11yViolations } from "../../../test/a11y";
 import {
     DataTable,
@@ -410,6 +411,29 @@ describe("DataTable — optimistic update and rollback", () => {
         );
         const restored = trigger("Editar Nome: Ada");
         expect(restored).toHaveAttribute("aria-describedby", screen.getByRole("alert").id);
+    });
+
+    it("rolls back without a message when the save was superseded (#895)", async () => {
+        const user = userEvent.setup();
+        const onCellChange = vi.fn(async () => {
+            throw new SessionSupersededError();
+        });
+        render(
+            <DataTable<Person>
+                data={people}
+                columns={editableColumns()}
+                rowKey={(row) => row.id}
+                onCellChange={onCellChange}
+            />,
+        );
+
+        await user.click(trigger("Editar Nome: Ada"));
+        await user.type(screen.getByRole("textbox"), " B{Enter}");
+
+        await waitFor(() => expect(trigger("Editar Nome: Ada")).not.toHaveAttribute("aria-busy"));
+        expect(onCellChange).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        expect(screen.queryByText("A sessão mudou antes de a operação terminar.")).toBeNull();
     });
 
     it("falls back to its own message when the rejection carries none", async () => {

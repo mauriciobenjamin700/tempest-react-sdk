@@ -469,6 +469,9 @@ errors the user must resolve, prefer `Alert`/`Banner` (which stay).
 
 Transient notifications. Set up via `ToastProvider` + use via `useToast()`.
 
+!!! check "A toast with no text is not shown"
+    `toast.error("")` — no `title`, no text and no `icon` — shows nothing (#895). That is what `toast.error(describeApiError(error, …))` passes for an abort, since the funnel returns `""` for one; before, an empty red box with only a close button appeared.
+
 !!! warning "Toast is not for critical errors"
     Toasts disappear in a few seconds — if the user must **act** on the message
     (fix a field, retry), it has to persist. Use `Toast` only for dismissible
@@ -660,6 +663,33 @@ Without `title`, `description` or `retryLabel`, the defaults come from
 [i18n](../i18n.md#component-default-texts) (`tempest.errorState.*`): English
 under an `en` locale, pt-BR with no provider. `description={null}` drops the
 description.
+
+Pass the error as `error` when it comes from a request: for an abort — `AbortError`,
+`SessionSupersededError`, `ResumableUploadSupersededError` — `ErrorState` renders
+**nothing** (#895). The person called it off, or the request belonged to a session
+that already ended; "Something went wrong" would be about nothing they did. The text
+still comes from `title`/`description`; `error` only decides whether there is a
+failure. See [HTTP → An abort is not an error](../http.md#an-abort-is-not-an-error-isabortlikeerror).
+
+```tsx
+import { useQuery } from "@tanstack/react-query";
+import { ErrorState, useDescribeApiError } from "tempest-react-sdk";
+
+export function Orders({ load }: { load: () => Promise<string[]> }) {
+    const describe = useDescribeApiError();
+    const orders = useQuery({ queryKey: ["orders"], queryFn: load });
+    if (orders.isError) {
+        return (
+            <ErrorState
+                error={orders.error}
+                description={describe(orders.error, "Could not load the orders.")}
+                onRetry={() => void orders.refetch()}
+            />
+        );
+    }
+    return <p>{orders.data?.length ?? 0} orders</p>;
+}
+```
 
 ## `OfflineIndicator`
 

@@ -66,6 +66,9 @@ export function LiveFeed({ socket }: { socket: WebSocket }) {
 !!! note "Aceita qualquer valor"
     `throwError` recebe `unknown` e normaliza para `Error`: se você passar algo que não é `Error` (uma string, um objeto), ele embrulha em `new Error(String(value))` antes de propagar.
 
+!!! check "Abort não derruba a tela"
+    Um `AbortError`, um `SessionSupersededError` ou um `ResumableUploadSupersededError` passado ao `throwError` é **descartado**, não propagado (#895): a request que a pessoa cancelou, ou que era de uma sessão que já acabou, não é um crash, e subir com ela trocaria a tela pelo fallback do boundary. A regra é a do [`isAbortLikeError`](./http.md#abort-nao-e-erro-isabortlikeerror).
+
 ## Como o AppProviders monta o boundary
 
 `AppProviders` já posiciona o `ErrorBoundary` como **a camada mais externa** (acima de Query, Theme e i18n), de modo que um erro de qualquer provider ou da própria UI cai no fallback. Ele é opt-in: o boundary só monta se você passar `errorBoundary` com um `fallback`.
@@ -96,7 +99,7 @@ A ordem interna é `ErrorBoundary → QueryProvider → ThemeProvider → I18nPr
 - `ErrorBoundary` captura erros de **render**; `fallback` é nó estático ou render-prop `({ error, reset })`.
 - `onError(error, info)` encaminha para telemetria; `info.componentStack` localiza a falha.
 - `resetKeys` reseta o boundary quando qualquer valor (por `Object.is`) muda — ótimo com `location.pathname`.
-- `useErrorHandler()` cobre erros **assíncronos** re-lançando no render; aceita `unknown` e normaliza para `Error`.
+- `useErrorHandler()` cobre erros **assíncronos** re-lançando no render; aceita `unknown` e normaliza para `Error`; descarta abort (`isAbortLikeError`).
 - `AppProviders` monta o boundary como camada mais externa quando você passa `errorBoundary={{ fallback }}`.
 - Combine um boundary global com boundaries locais ao redor de widgets opcionais.
 

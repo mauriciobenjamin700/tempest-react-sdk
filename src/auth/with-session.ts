@@ -51,9 +51,12 @@ function superseded(scope: SessionScope, started: string): boolean {
  *   someone signs in before it settles — the public catalog of the sign-in
  *   screen keeps working.
  * - **A rejection is superseded too.** A 403 of A's session is not B's to show;
- *   the original error is dropped. Treat the rejection like an aborted
- *   request: drop it, show nothing. As a `queryFn`, `shouldRetryQuery` replays
- *   it once, and the replay is bound to the session installed by then.
+ *   the original error is dropped. The rejection is an abort:
+ *   `isAbortLikeError` recognises it, `describeApiError` returns `""` for it,
+ *   and the SDK's error sinks (`ErrorState` with `error`, `AuthForm`,
+ *   `useToast()`, `useErrorHandler`) render nothing (#895). As a `queryFn`,
+ *   `shouldRetryQuery` replays it once, and the replay is bound to the session
+ *   installed by then.
  *
  * What it cannot cover: data an app store still holds from A when a read
  * **starts** in B's session — that read belongs to B as far as anything can
@@ -69,7 +72,7 @@ function superseded(scope: SessionScope, started: string): boolean {
  * loadDraft("42")
  *     .then((draft) => queryClient.setQueryData(["draft", "42"], draft))
  *     .catch((error: unknown) => {
- *         if (!(error instanceof SessionSupersededError)) throw error;
+ *         if (!isAbortLikeError(error)) throw error;
  *     });
  *
  * @param scope - The session source — the `createTempestAuth` preset.

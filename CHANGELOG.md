@@ -137,6 +137,26 @@ doctor` pula arquivo com esse banner, então os dois saíam da análise. O scrip
   `use-describe-api-error.test.tsx` que fixavam o pt-BR sob provider `en` foram invertidos, com o
   porquê. `fill` saiu para `src/i18n/fill.ts`, sem React, para a fatia pura não puxar o contexto.
 
+- **`createZip` recusa nome que o best-fit do Windows leva a letra de drive ou a `..` além da
+  tabela de 8 entradas (#885).** Medido na `main` em `4eebe1ce` (`npm run build`, depois
+  `createZip([{ path, data }])` por nome sobre `dist/utils/zip.js`): `Ĉ:evil.exe`, `Ā:/x.txt`,
+  `é:x`, `..\u0301/x` e `.\u0301./x` eram aceitos. As 15 tabelas que a Unicode publica em
+  `WindowsBestFit` (874, 932, 936, 949, 950, 1250–1258, 1361) foram lidas por um gerador novo,
+  `node scripts/gen-zip-best-fit.mjs` (hash fixado, parse estrito, só o `WCTABLE`): fora do que o
+  NFKC já dobra, os code points que viram `.`, `/`, `\` ou `:` são **exatamente os 8** que já
+  estavam na tabela — ela estava completa. O que faltava eram as letras: 344 code points viram
+  letra ASCII (71 deles nem NFKD + remoção de marca reduz, como `Ø` → `O`). Em vez de carregar
+  essa tabela, qualquer caractere não-ASCII antes de `:` conta como drive (toda tabela mapeia
+  ASCII para ele mesmo, então `1:2.txt` segue passando); isso cobre também as páginas OEM 437/850/860,
+  que a Unicode não publica. Marca combinante: `..\u0301` continua com 3 code points em NFC e
+  NFKC e nenhuma tabela a mapeia para caractere de caminho, mas uma conversão com
+  `WC_DISCARDNS` a descarta — o guard a remove antes de checar, então `..\u0301/x` é recusado e
+  `..\u0301x` (o exemplo do #885, que vira o nome comum `..x`) passa. A tabela saiu para
+  `src/utils/zip-best-fit.ts`, gerada; `test/zip-best-fit.test.ts` a compara com o gerador quando
+  as tabelas estão em disco (`scripts/.bestfit-cache/` ou `ZIP_BEST_FIT_TABLES`) e fixa as 8
+  entradas sem elas. Validar 10 000 nomes leva o mesmo tempo antes e depois (~47 ms, mediana de 15
+  rodadas, `createZip` com um nome inválido no fim).
+
 ### Alterado
 
 - **Mais textos padrão dos componentes passam pelo i18n, com tabela embutida em pt-BR e en**
@@ -170,6 +190,14 @@ doctor` pula arquivo com esse banner, então os dois saíam da análise. O scrip
   exportados da raiz como antes.
 
 ### Budgets
+
+- **Budgets remedidos sobre a soma com a `main` ao mergear #897** (`npm run build && npx size-limit --json`): `ceiling: full barrel CJS, minified bytes` 811 314 B (teto 811.2 kB → 811.4 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
+- **#885, medido com `npm run build && npx size-limit --json` sobre a `main` em `4eebe1ce` e sobre
+  este branch**: `ceiling: full barrel CJS, minified bytes` 810 761 → 810 928 B (teto 810.9 →
+  811 kB). Dentro dos tetos, sem mexer neles: `slice: createZip` 5 803 → 5 883 B (6.0 kB), a fatia
+  de `createZip` com `writeXlsx` 6 937 → 6 987 B (7.1 kB) e `ceiling: full barrel ESM, minified
+bytes` 670 096 → 670 163 B (670.2 kB). A tabela de letras do best-fit (344 entradas) não entrou:
+  a regra de drive por caractere não-ASCII custa uma regex.
 
 - **#888, medido com `npm run build && npx size-limit --json` sobre a `main` em `d3e8b353` e sobre
   este branch**: `slice: typical app` 13 536 → 13 639 B (teto 13.6 → 13.7 kB); `slice: http

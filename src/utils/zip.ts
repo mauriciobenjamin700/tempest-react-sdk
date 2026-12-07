@@ -1,5 +1,7 @@
 import { Zip, ZipDeflate, ZipPassThrough } from "fflate";
 
+import { BEST_FIT_PATH_LOOK_ALIKES } from "./zip-best-fit";
+
 /** Deflate level: `0` stores the bytes as they are, `9` squeezes hardest. */
 export type ZipLevel = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 
@@ -118,35 +120,37 @@ const DRIVE_PREFIX = /^[A-Za-z]:/;
 const DOTS_AND_SPACES_SEGMENT = /^[. ]+$/;
 
 /**
- * Characters that Windows best-fit conversion turns into a path separator, a
- * dot or a colon, and that NFKC leaves alone.
+ * A folded drive prefix: an ASCII letter, or any non-ASCII code point, then a
+ * colon.
  *
- * Ported from Microsoft's `WindowsBestFit` tables
- * (`https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WindowsBestFit/`,
- * the `WCTABLE` of `bestfit874`, `bestfit932`, `bestfit936`, `bestfit949`,
- * `bestfit950` and `bestfit1250`–`bestfit1258`): every code point those
- * tables map to `0x2E`, `0x2F`, `0x5C` or `0x3A`, minus the fullwidth forms
- * (`U+FF0E`, `U+FF0F`, `U+FF1A`, `U+FF3C`), which NFKC already folds. An
- * extractor that converts entry names to the ANSI code page with best-fit —
- * the default of `WideCharToMultiByte` — writes these as the ASCII character,
- * so `..\u2215evil.sh` lands as `../evil.sh` (security audit run-16 §6, #657).
+ * The `WindowsBestFit` tables map 344 non-ASCII code points to an ASCII letter
+ * (`Ĉ` and `Ā` in 1252, `Ø` → `O`, `ı` → `i`; 71 of them are not NFKD plus
+ * mark removal, so the letter fold is not derivable from Unicode), and the OEM
+ * pages are not published at all. Instead of carrying that table, any
+ * non-ASCII first character before a colon is refused: every table maps ASCII
+ * to itself, so an ASCII digit or sign never becomes a letter, and Windows
+ * cannot create a name with a colon in it anyway — `é:x` would be an alternate
+ * data stream of `é` (#885).
  */
-const BEST_FIT_PATH_LOOK_ALIKES: Readonly<Record<string, string>> = {
-    "\u00A5": "\\",
-    "\u00B4": "/",
-    "\u0589": ":",
-    "\u2044": "/",
-    "\u20A9": "\\",
-    "\u2215": "/",
-    "\u2216": "\\",
-    "\u2236": ":",
-};
+const FOLDED_DRIVE_PREFIX = /^(?:[A-Za-z]|\P{ASCII}):/u;
+
+/**
+ * A combining mark, removed from the folded path.
+ *
+ * `..\u0301` stays three code points under NFC and NFKC (no precomposed dot
+ * with an accent exists), and no `WindowsBestFit` table maps a combining mark
+ * to `.`, `/`, `\` or `:`. A conversion with `WC_COMPOSITECHECK` and
+ * `WC_DISCARDNS`, though, drops the mark and writes `..`. The guard folds as
+ * that conversion would, so `..\u0301/x` is refused while `..\u0301x` — which
+ * folds to the ordinary name `..x` — is kept (#885).
+ */
+const COMBINING_MARK = /\p{M}/gu;
 
 /**
  * The path as an extractor that folds Unicode would write it: the best-fit
  * look-alikes, NFKC, and the look-alikes again (NFKC turns `U+FFE5` into
  * `¥`, and would turn `´` into a space and a combining accent before the
- * table saw it), with `\` read as a separator.
+ * table saw it), without combining marks, with `\` read as a separator.
  *
  * @param path - The entry path.
  * @returns The folded path.
@@ -154,7 +158,7 @@ const BEST_FIT_PATH_LOOK_ALIKES: Readonly<Record<string, string>> = {
 function foldedPath(path: string): string {
     const bestFit = (text: string): string =>
         Array.from(text, (char) => BEST_FIT_PATH_LOOK_ALIKES[char] ?? char).join("");
-    return bestFit(bestFit(path).normalize("NFKC")).replace(/\\/g, "/");
+    return bestFit(bestFit(path).normalize("NFKC")).replace(COMBINING_MARK, "").replace(/\\/g, "/");
 }
 
 /**
@@ -180,7 +184,10 @@ function foldedPath(path: string): string {
  * `U+2024` and the rest — pass the ASCII checks and come back as the ASCII
  * character in an extractor that applies NFKC or Windows best-fit conversion
  * (#657). Only the escape is refused: a look-alike that folds into an
- * ordinary name (`recibo ¥1000.pdf`, `a．b.jpg`) is kept as written.
+ * ordinary name (`recibo ¥1000.pdf`, `a．b.jpg`) is kept as written. Two
+ * folds are wider than a table lookup (#885): any non-ASCII character before a
+ * colon counts as a drive letter (`Ĉ:evil.exe`, `Ā:/x.txt`), and combining
+ * marks are dropped (`..\u0301/x` is a `..` segment).
  *
  * @param path - The entry path.
  * @returns A short reason, or `null` when the path is safe.
@@ -193,7 +200,9 @@ function unsafePathReason(path: string): string | null {
     if (path.split("/").includes("..")) return "has a .. segment";
     const folded = foldedPath(path);
     if (folded.startsWith("/")) return "folds to an absolute path (Unicode look-alike)";
-    if (DRIVE_PREFIX.test(folded)) return "folds to a drive letter (Unicode look-alike)";
+    if (FOLDED_DRIVE_PREFIX.test(folded)) {
+        return "folds to a drive letter (Unicode look-alike)";
+    }
     if (folded.split("/").includes("..")) return "folds to a .. segment (Unicode look-alike)";
     const dotsAndSpaces = (segment: string): boolean =>
         segment !== "." && DOTS_AND_SPACES_SEGMENT.test(segment);
@@ -273,8 +282,9 @@ async function bytesOf(data: ZipEntry["data"], encoded: Uint8Array | null): Prom
  * `TypeError` rather than rewritten: a `..` segment, an absolute path (`/x`), a
  * drive letter (`C:\x`, `C:/x`, `C:x`), a backslash, or a NUL — written in
  * ASCII or with a Unicode look-alike that NFKC or Windows best-fit folds into
- * one (`．．/x`, `..∕x`; #657), or a segment made only of dots and spaces
- * (`...`, `.. `; #684). Subfolders with
+ * one (`．．/x`, `..∕x`; #657), a non-ASCII character before a colon or a
+ * combining mark after dots (`Ĉ:evil.exe`, `..\u0301/x`; #885), or a segment
+ * made only of dots and spaces (`...`, `.. `; #684). Subfolders with
  * `/` (`fotos/a.jpg`) are the supported shape.
  *
  * @param entries - Files to archive, in order. Paths must be unique, relative

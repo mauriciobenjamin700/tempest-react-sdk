@@ -4,6 +4,33 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Segurança
+
+- **O `logout()` em modo cookie espera o refresh que outra aba tem em voo** (#913, lead
+  `needs_validation` do security audit run-21, fingerprint
+  `src/auth/tempest-auth-revocation.ts:cookie-logout-ignores-other-tab-refresh-in-flight`).
+  Com `withCredentials: true`, `logoutPath` e `storage: "local"`, a revogação esperava só as
+  requests de login e refresh **da própria instância**. Um refresh que outra aba já tinha em
+  voo não era esperado: a revogação levava o cookie de antes da rotação, a resposta da outra
+  aba gravava o cookie rotacionado no jar, a aba descartava a redenção como superada — e em
+  modo cookie redenção descartada não é revogada. Contra um backend que revoga só o cookie
+  apresentado, o rotacionado sobrevivia e o `refresh()` de boot da página seguinte devolvia a
+  conta que saiu. Agora a revogação em modo cookie sai sob o Web Lock de refresh da origem, o
+  mesmo que toda redenção segura durante o round trip: o refresh da outra aba responde
+  primeiro e a revogação leva o cookie rotacionado. A espera continua limitada por
+  `LOGOUT_REVOCATION_WAIT_MS` (10 s) no total; sem a Web Locks API, com `storage: "session"`
+  ou depois do limite, a revogação sai sem o lock, como antes. Só o lock de refresh é tomado,
+  nunca o de sign-in, que fica preso durante o `onSessionEnd` e o carregamento do usuário de
+  um sign-in: um `logout()` chamado desse hook, ou o `undoSignIn`, esperaria a própria aba.
+  Medido com `npx vitest run src/auth/create-tempest-auth.cross-tab-logout.test.ts` (aba B
+  faz `logout()` enquanto o refresh da aba A está rotacionado no servidor e segurado antes da
+  resposta): **antes**, a revogação saiu antes da resposta (1 logout), o jar ficou com
+  `A-ref-2` ainda refrescável e o `refresh()` de boot resolveu com `A-tok-3`; **depois**, 0
+  logout antes da resposta, jar `null` e o boot rejeita com `401`. Os testes cobrem também o
+  backend que revoga a família inteira, o logout na própria aba do refresh, o limite de espera
+  com o lock preso para sempre e a ausência de deadlock com `logout()` dentro do
+  `onSessionEnd` de um `restore()`.
+
 ### Alterado
 
 - **`lucide-react` 1.77 → 1.89, com piso `^1.89.0` na dependência e o registro de ícones
@@ -75,6 +102,12 @@ bin/create-tempest-app.e2e.test.mjs --reporter=verbose`), e mais de 5 s num
   roda em série.
 
 ### Budgets
+
+- **Tetos do barrel sobem com a revogação sob o lock de refresh (#913)**
+  (`npm run build && npx size-limit --json`, contra a `main` em `f0a1e5fc`):
+  `ceiling: full barrel ESM, minified bytes` 673 884 → 673 980 B (teto 673.9 kB → 674 kB);
+  `ceiling: full barrel CJS, minified bytes` 816 263 → 816 385 B (teto 816.3 kB → 816.4 kB).
+  Nenhuma fatia mudou.
 
 - **Tetos do barrel remedidos** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM, minified bytes` 671 583 B (teto 671.2 kB → 671.6 kB); `ceiling: full barrel CJS, minified bytes` 812 863 B (teto 812.3 kB → 812.9 kB). Crescem com a tabela `tempest.progress.label`, as linhas `row` da grade do `Calendar`/`DateRangePicker` e as JSDoc novas; nenhum budget de fatia mudou.
 

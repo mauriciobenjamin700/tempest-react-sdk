@@ -1,6 +1,7 @@
 import { createApiClient } from "../http";
 import type { ApiClient } from "../http";
 import { isDevBuild } from "../utils/dev-mode";
+import type { AuthLocks } from "./tempest-auth-locks";
 import { LOGOUT_REVOCATION_WAIT_MS, settleWithin } from "./tempest-auth-support";
 import type { CreateTempestAuthOptions } from "./tempest-auth-types";
 
@@ -17,6 +18,8 @@ export interface RevocationDeps<TUser> extends Pick<
     state: () => { user: TUser | null; token: string | null };
     /** The refresh token as the storage holds it now. */
     readRefreshToken: () => string | null;
+    /** The origin refresh lock, see `createAuthLocks`. */
+    underRefreshLock: AuthLocks["underRefreshLock"];
 }
 
 /** The `logoutPath` revocations of one preset, and what they wait for. */
@@ -55,6 +58,7 @@ export function createRevocation<TUser>(deps: RevocationDeps<TUser>): Revocation
         refreshBody,
         state,
         readRefreshToken,
+        underRefreshLock,
     } = deps;
     const revocations = new Set<Promise<void>>();
     const credentialRequests = new Set<Promise<unknown>>();
@@ -164,10 +168,36 @@ export function createRevocation<TUser>(deps: RevocationDeps<TUser>): Revocation
      * invisible to the client. Never rejects.
      *
      * In cookie mode it first waits — at most
-     * {@link LOGOUT_REVOCATION_WAIT_MS} — for the login and refresh responses
-     * in flight right now: each one sets a cookie for the session this
-     * `logout()` ends, and a revocation that left before it would leave that
-     * cookie behind.
+     * {@link LOGOUT_REVOCATION_WAIT_MS} in all — for the login and refresh
+     * responses in flight right now: each one sets a cookie for the session
+     * this `logout()` ends, and a revocation that left before it would leave
+     * that cookie behind.
+     *
+     * "In flight" covers every tab of the origin, not only this preset (#913,
+     * security audit run-21): the revocation is sent under the origin refresh
+     * lock, see `createAuthLocks`, which every redemption holds for its round
+     * trip. A refresh another tab already has on the wire therefore answers —
+     * and its `Set-Cookie` lands in the shared jar — before the revocation
+     * reads the jar, so it revokes the rotated cookie instead of the one that
+     * refresh spent. Before, the revocation carried the pre-rotation cookie,
+     * the other tab discarded its redemption as superseded (in cookie mode a
+     * discarded redemption is not revoked, see `revokeDiscarded`), and against
+     * a backend that revokes only the cookie it is presented the rotated one
+     * survived: the next page's boot `refresh()` signed the account back in.
+     * Holding the lock through the send also keeps a redemption that starts
+     * meanwhile — a page booting in another tab — from rotating the cookie
+     * while the revocation is on the wire.
+     *
+     * Only the refresh lock, never the sign-in lock: the sign-in lock is held
+     * across `onSessionEnd` and the user load of a sign-in, and a `logout()`
+     * from that hook — or `undoSignIn` after the user failed to load — would
+     * wait on its own tab. No caller holds the refresh lock while it waits on
+     * a revocation: a redemption never awaits a hook or a `logout()`, so the
+     * lock is released by a network round trip, never by this call. Bounded
+     * and fail-open like every lock here: without the Web Locks API, with
+     * `storage: "session"`, or after {@link LOGOUT_REVOCATION_WAIT_MS} behind
+     * a tab that never releases the lock, it is sent without it — the
+     * behaviour before #913, waiting only for this preset's own requests.
      *
      * @returns A promise settling when the revocation settled, or null when
      *   none was sent.
@@ -180,11 +210,16 @@ export function createRevocation<TUser>(deps: RevocationDeps<TUser>): Revocation
         if (!withCredentials && token === null && user === null && refreshToken === null) {
             return null;
         }
-        const inFlight = withCredentials ? [...credentialRequests] : [];
-        return trackRevocation(async () => {
-            await settleWithin(inFlight, LOGOUT_REVOCATION_WAIT_MS);
-            return endedSessionApi(token).post<unknown>(path, { body: refreshBody(refreshToken) });
-        });
+        const send = (): Promise<unknown> =>
+            endedSessionApi(token).post<unknown>(path, { body: refreshBody(refreshToken) });
+        if (!withCredentials) return trackRevocation(send);
+        const ownRequests = settleWithin([...credentialRequests], LOGOUT_REVOCATION_WAIT_MS);
+        return trackRevocation(() =>
+            underRefreshLock(async () => {
+                await ownRequests;
+                return send();
+            }, LOGOUT_REVOCATION_WAIT_MS),
+        );
     }
 
     return { revocations, trackCredentialRequest, revokeDiscarded, endedSessionApi, revoke };

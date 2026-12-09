@@ -65,6 +65,16 @@
     font-weight: var(--tempest-weight-semibold);
 }
 
+.table {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tempest-space-2);
+}
+
+.week {
+    display: contents;
+}
+
 .weekdays,
 .grid {
     display: grid;

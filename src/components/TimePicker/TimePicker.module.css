@@ -28,7 +28,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--tempest-space-1);
-    list-style: none;
     margin: 0;
     padding: 0 var(--tempest-space-1);
     max-height: 220px;
@@ -38,10 +37,6 @@
 
 .column + .column {
     border-left: 1px solid var(--tempest-border);
-}
-
-.cellWrapper {
-    margin: 0;
 }
 
 .cell {

@@ -50,6 +50,16 @@
     outline-offset: var(--tempest-focus-ring-offset);
 }
 
+.table {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tempest-space-2);
+}
+
+.week {
+    display: contents;
+}
+
 .weekdays,
 .grid {
     display: grid;

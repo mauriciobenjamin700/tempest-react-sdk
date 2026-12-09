@@ -5246,7 +5246,7 @@ export function SeletorNoMapa() {
 
 - `onSelect(uf)` dispara no clique (e no Enter/Espaço — os estados são focáveis quando há `onSelect`).
 - `selected` aceita uma UF **ou uma lista** — útil pra seleção múltipla.
-- Cada estado tem `aria-label` com o nome — acessível por padrão.
+- Cada estado tem `aria-label` com o nome — acessível por padrão: é `role="button"` quando há `onSelect` e `role="img"` quando o mapa é só leitura (o mesmo vale para os municípios do `BrazilStateMap` e para os marcadores com `label`).
 
 !!! tip "Tooltip ao passar o mouse"
     Por padrão (`showTooltip`, default `true`) aparece uma **dica flutuante** ao passar o mouse: **nome, sigla, região e nº de cidades** — e o valor do choropleth quando `values` está setado (ex.: `São Paulo (SP) · Sudeste · 645 cidades`). Passe `showTooltip={false}` pra desligar, ou `renderTooltip={(data) => ...}` pra customizar o conteúdo (`data` = `{ uf, name, value? }`).
@@ -9775,6 +9775,10 @@ const [date, setDate] = useState<Date>();
 !!! tip "Teclado"
     Setas movem o foco por dia (←/→) ou por semana (↑/↓); Enter/Espaço seleciona o dia focado.
 
+**A11y**: o mês é um `grid` nomeado pelo título ("dezembro de 2026"), com o cabeçalho dos dias da
+semana e cada semana como `row`. O dia selecionado expõe `aria-selected="true"` (sem `aria-pressed`,
+que não é permitido em `gridcell`), e o dia de hoje, `aria-current="date"`.
+
 ## `Scheduler`
 
 <!-- gallery:scheduler -->
@@ -11950,6 +11954,10 @@ export function Barras({ uploadProgress }: { uploadProgress: number }) {
 | `max`           | `number`                             | `100`       |
 | `variant`       | `"primary" \| "success" \| "danger"` | `"primary"` |
 | `indeterminate` | `boolean`                            | `false`     |
+
+**A11y**: a barra é `role="progressbar"`, nomeada por `aria-labelledby`, depois `aria-label`, depois
+`label` e, sem nenhum deles, pelo texto localizado `tempest.progress.label` ("Progresso"). Passe
+`label` ou `aria-label` quando o nome genérico não diz o que está progredindo.
 
 ## `NProgress`
 
@@ -25862,6 +25870,7 @@ As chaves, com o padrão em pt-BR / en:
 | `tempest.timePicker.hours` | Horas | Hours | `TimePicker` |
 | `tempest.timePicker.minutes` | Minutos | Minutes | `TimePicker` |
 | `tempest.timePicker.period` | Período | Period | `TimePicker` |
+| `tempest.progress.label` | Progresso | Progress | `Progress` |
 | `tempest.wizard.next` | Avançar | Next | `Wizard` |
 | `tempest.wizard.back` | Voltar | Back | `Wizard` |
 | `tempest.wizard.finish` | Concluir | Finish | `Wizard` |

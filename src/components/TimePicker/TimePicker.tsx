@@ -66,6 +66,12 @@ function to24Hour(hour12: number, period: Period): number {
  * Renders scrollable columns of selectable cells (hours, minutes, and AM/PM when
  * `use12Hours`). Always emits a 24h `"HH:MM"` string via `onChange`, regardless of
  * whether the 12h display is enabled.
+ *
+ * Each column is a `div role="listbox"` whose children are the `option`
+ * buttons themselves. It used to be a `<ul>` with an `<li>` around every
+ * button, which axe fails twice per cell: `aria-required-parent` (the option's
+ * parent is not the listbox) and `listitem` (the listbox role strips the list
+ * semantics the `<li>` needs).
  */
 export function TimePicker({
     value,
@@ -133,7 +139,7 @@ export function TimePicker({
                 </span>
             )}
             <div className={styles.columns}>
-                <ul
+                <div
                     role="listbox"
                     aria-label={text.t("tempest.timePicker.hours")}
                     className={styles.column}
@@ -141,22 +147,21 @@ export function TimePicker({
                     {hourCells.map((cell) => {
                         const active = cell === selectedHourDisplay;
                         return (
-                            <li key={cell} className={styles.cellWrapper}>
-                                <button
-                                    type="button"
-                                    role="option"
-                                    aria-selected={active}
-                                    disabled={disabled}
-                                    className={cn(styles.cell, active && styles.active)}
-                                    onClick={() => handleHour(cell)}
-                                >
-                                    {use12Hours ? cell : pad2(cell)}
-                                </button>
-                            </li>
+                            <button
+                                key={cell}
+                                type="button"
+                                role="option"
+                                aria-selected={active}
+                                disabled={disabled}
+                                className={cn(styles.cell, active && styles.active)}
+                                onClick={() => handleHour(cell)}
+                            >
+                                {use12Hours ? cell : pad2(cell)}
+                            </button>
                         );
                     })}
-                </ul>
-                <ul
+                </div>
+                <div
                     role="listbox"
                     aria-label={text.t("tempest.timePicker.minutes")}
                     className={styles.column}
@@ -164,23 +169,22 @@ export function TimePicker({
                     {minuteCells.map((cell) => {
                         const active = cell === minute;
                         return (
-                            <li key={cell} className={styles.cellWrapper}>
-                                <button
-                                    type="button"
-                                    role="option"
-                                    aria-selected={active}
-                                    disabled={disabled}
-                                    className={cn(styles.cell, active && styles.active)}
-                                    onClick={() => handleMinute(cell)}
-                                >
-                                    {pad2(cell)}
-                                </button>
-                            </li>
+                            <button
+                                key={cell}
+                                type="button"
+                                role="option"
+                                aria-selected={active}
+                                disabled={disabled}
+                                className={cn(styles.cell, active && styles.active)}
+                                onClick={() => handleMinute(cell)}
+                            >
+                                {pad2(cell)}
+                            </button>
                         );
                     })}
-                </ul>
+                </div>
                 {use12Hours && (
-                    <ul
+                    <div
                         role="listbox"
                         aria-label={text.t("tempest.timePicker.period")}
                         className={styles.column}
@@ -188,21 +192,20 @@ export function TimePicker({
                         {(["AM", "PM"] as Period[]).map((cell) => {
                             const active = selectedHourDisplay !== null && cell === period;
                             return (
-                                <li key={cell} className={styles.cellWrapper}>
-                                    <button
-                                        type="button"
-                                        role="option"
-                                        aria-selected={active}
-                                        disabled={disabled}
-                                        className={cn(styles.cell, active && styles.active)}
-                                        onClick={() => handlePeriod(cell)}
-                                    >
-                                        {cell}
-                                    </button>
-                                </li>
+                                <button
+                                    key={cell}
+                                    type="button"
+                                    role="option"
+                                    aria-selected={active}
+                                    disabled={disabled}
+                                    className={cn(styles.cell, active && styles.active)}
+                                    onClick={() => handlePeriod(cell)}
+                                >
+                                    {cell}
+                                </button>
                             );
                         })}
-                    </ul>
+                    </div>
                 )}
             </div>
             {helperText && <span className={styles.helper}>{helperText}</span>}

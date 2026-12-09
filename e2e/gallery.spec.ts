@@ -267,6 +267,8 @@ test.describe("accessibility sweep", () => {
         { theme: "dark", width: 390 },
     ];
 
+    if (process.env.UPDATE_AXE_BASELINE === "1") test.describe.configure({ mode: "serial" });
+
     /** What this run measured, filled only under `UPDATE_AXE_BASELINE=1`. */
     const measured: Record<string, { violations: RuleCounts; incomplete: RuleCounts }> = {};
 
@@ -312,6 +314,11 @@ test.describe("accessibility sweep", () => {
      * Run `UPDATE_AXE_BASELINE=1 npx playwright test e2e/gallery.spec.ts`, read
      * the diff, and commit it. The env var also skips the assertions, so the
      * run reports what is there rather than failing on the way to measuring it.
+     *
+     * It also runs the cells serially. Under `fullyParallel` each cell lands
+     * in its own worker with its own `measured` and its own `afterAll`, none
+     * of which ever holds all four cells — so the file was silently never
+     * written, and the run still printed "6 passed".
      */
     test.afterAll(() => {
         if (process.env.UPDATE_AXE_BASELINE !== "1") return;

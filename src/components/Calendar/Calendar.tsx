@@ -5,7 +5,7 @@
  * weekStartsOn). The body builds the grid and owns roving focus and keyboard
  * navigation, which read the same cursor date.
  */
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useMemo, useRef, useState } from "react";
 import type { HTMLAttributes, KeyboardEvent } from "react";
 import { cn } from "@/utils/cn";
 import styles from "./Calendar.module.css";
@@ -42,6 +42,9 @@ export interface CalendarProps extends Omit<
 }
 
 const DAYS_IN_GRID = 42;
+
+/** Week indexes of the 6x7 grid, one ARIA `row` each. */
+const WEEKS: readonly number[] = [0, 1, 2, 3, 4, 5];
 
 /**
  * Build a `Date` at midnight local time for the given year/month/day.
@@ -126,6 +129,13 @@ function buildGrid(month: Date, weekStartsOn: WeekStart): Date[] {
  *
  * Keyboard: arrow keys move focus by day (left/right) or week (up/down), and
  * Enter/Space selects the focused day.
+ *
+ * The month is one ARIA `grid` named by the title, with the weekday header and
+ * each week as a `row`: axe's `aria-required-parent` fails a `gridcell` whose
+ * parent is the grid itself, once per day button. Week rows
+ * are `display: contents`, so the CSS grid still lays out the 42 day buttons.
+ * The selected day carries `aria-selected` only — `aria-pressed` is not an
+ * allowed attribute on `gridcell`.
  */
 export function Calendar({
     value,
@@ -155,6 +165,7 @@ export function Calendar({
 
     const [focusedDay, setFocusedDay] = useState<number | null>(null);
     const gridRef = useRef<HTMLDivElement | null>(null);
+    const titleId = useId();
 
     const today = useMemo(() => startOfDay(new Date()), []);
     const cells = useMemo(
@@ -237,7 +248,7 @@ export function Calendar({
                 >
                     {"‹"}
                 </button>
-                <span className={styles.title} aria-live="polite">
+                <span id={titleId} className={styles.title} aria-live="polite">
                     {names.monthTitle(visibleMonth)}
                 </span>
                 <button
@@ -250,48 +261,54 @@ export function Calendar({
                 </button>
             </div>
 
-            <div className={styles.weekdays} role="row">
-                {weekdayLabels.map((label) => (
-                    <span key={label} className={styles.weekday} role="columnheader">
-                        {label}
-                    </span>
-                ))}
-            </div>
+            <div className={styles.table} role="grid" aria-labelledby={titleId}>
+                <div className={styles.weekdays} role="row">
+                    {weekdayLabels.map((label) => (
+                        <span key={label} className={styles.weekday} role="columnheader">
+                            {label}
+                        </span>
+                    ))}
+                </div>
 
-            <div className={styles.grid} role="grid" ref={gridRef}>
-                {cells.map((date, index) => {
-                    const inMonth = date.getMonth() === visibleMonth.getMonth();
-                    const isSelected = selected ? isSameDay(date, selected) : false;
-                    const isToday = isSameDay(date, today);
-                    const disabled = isOutOfRange(date, minDate, maxDate);
-                    const isFocusTarget =
-                        focusedDay === null
-                            ? inMonth && date.getDate() === 1
-                            : focusedDay === index;
-                    return (
-                        <button
-                            key={index}
-                            type="button"
-                            data-day
-                            role="gridcell"
-                            className={cn(
-                                styles.day,
-                                !inMonth && styles.outside,
-                                isSelected && styles.selected,
-                                isToday && styles.today,
-                            )}
-                            aria-pressed={isSelected}
-                            aria-selected={isSelected}
-                            aria-current={isToday ? "date" : undefined}
-                            disabled={disabled}
-                            tabIndex={isFocusTarget ? 0 : -1}
-                            onClick={() => selectDate(date)}
-                            onKeyDown={(event) => handleKeyDown(event, index)}
-                        >
-                            {date.getDate()}
-                        </button>
-                    );
-                })}
+                <div className={styles.grid} role="rowgroup" ref={gridRef}>
+                    {WEEKS.map((week) => (
+                        <div key={week} className={styles.week} role="row">
+                            {cells.slice(week * 7, week * 7 + 7).map((date, dayOfWeek) => {
+                                const index = week * 7 + dayOfWeek;
+                                const inMonth = date.getMonth() === visibleMonth.getMonth();
+                                const isSelected = selected ? isSameDay(date, selected) : false;
+                                const isToday = isSameDay(date, today);
+                                const disabled = isOutOfRange(date, minDate, maxDate);
+                                const isFocusTarget =
+                                    focusedDay === null
+                                        ? inMonth && date.getDate() === 1
+                                        : focusedDay === index;
+                                return (
+                                    <button
+                                        key={index}
+                                        type="button"
+                                        data-day
+                                        role="gridcell"
+                                        className={cn(
+                                            styles.day,
+                                            !inMonth && styles.outside,
+                                            isSelected && styles.selected,
+                                            isToday && styles.today,
+                                        )}
+                                        aria-selected={isSelected}
+                                        aria-current={isToday ? "date" : undefined}
+                                        disabled={disabled}
+                                        tabIndex={isFocusTarget ? 0 : -1}
+                                        onClick={() => selectDate(date)}
+                                        onKeyDown={(event) => handleKeyDown(event, index)}
+                                    >
+                                        {date.getDate()}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    ))}
+                </div>
             </div>
         </div>
     );

@@ -193,7 +193,7 @@ export function SeletorNoMapa() {
 
 - `onSelect(uf)` dispara no clique (e no Enter/Espaço — os estados são focáveis quando há `onSelect`).
 - `selected` aceita uma UF **ou uma lista** — útil pra seleção múltipla.
-- Cada estado tem `aria-label` com o nome — acessível por padrão.
+- Cada estado tem `aria-label` com o nome — acessível por padrão: é `role="button"` quando há `onSelect` e `role="img"` quando o mapa é só leitura (o mesmo vale para os municípios do `BrazilStateMap` e para os marcadores com `label`).
 
 !!! tip "Tooltip ao passar o mouse"
     Por padrão (`showTooltip`, default `true`) aparece uma **dica flutuante** ao passar o mouse: **nome, sigla, região e nº de cidades** — e o valor do choropleth quando `values` está setado (ex.: `São Paulo (SP) · Sudeste · 645 cidades`). Passe `showTooltip={false}` pra desligar, ou `renderTooltip={(data) => ...}` pra customizar o conteúdo (`data` = `{ uf, name, value? }`).

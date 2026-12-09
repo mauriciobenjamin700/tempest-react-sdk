@@ -266,6 +266,10 @@ export function Barras({ uploadProgress }: { uploadProgress: number }) {
 | `variant`       | `"primary" \| "success" \| "danger"` | `"primary"` |
 | `indeterminate` | `boolean`                            | `false`     |
 
+**A11y**: a barra é `role="progressbar"`, nomeada por `aria-labelledby`, depois `aria-label`, depois
+`label` e, sem nenhum deles, pelo texto localizado `tempest.progress.label` ("Progresso"). Passe
+`label` ou `aria-label` quando o nome genérico não diz o que está progredindo.
+
 ## `NProgress`
 
 **Quando usar:** barra de carregamento fixa no topo da página para transições que não têm uma posição exata — navegação de rotas, requests em background. Para progresso determinístico de um upload, prefira `Progress`.

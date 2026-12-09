@@ -87,6 +87,10 @@ export interface BrazilMapProps extends Omit<HTMLAttributes<HTMLDivElement>, "on
  * The GeoJSON (~36 KB gzip) is loaded lazily, so importing this component does
  * not pull the geometry until it actually mounts.
  *
+ * Each state is named by its `aria-label`. With `onSelect` it is a `button`;
+ * without, it is an `img`, because `aria-label` on a `<path>` with no role is
+ * prohibited and ignored by assistive tech (axe `aria-prohibited-attr`).
+ *
  * @example
  * const [uf, setUf] = useState<UF | null>(null);
  * <BrazilMap selected={uf} onSelect={setUf} />
@@ -203,7 +207,7 @@ export function BrazilMap({
                     style={fillColor ? { fill: fillColor } : undefined}
                     data-uf={shape.uf}
                     tabIndex={onSelect ? 0 : undefined}
-                    role={onSelect ? "button" : undefined}
+                    role={onSelect ? "button" : "img"}
                     aria-label={shape.name}
                     aria-pressed={onSelect ? isSelected : undefined}
                     onClick={onSelect ? () => onSelect(shape.uf) : undefined}

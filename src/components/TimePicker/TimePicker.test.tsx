@@ -4,6 +4,19 @@ import { describe, expect, it, vi } from "vitest";
 import { TimePicker } from "./TimePicker";
 
 describe("TimePicker", () => {
+    /** axe fails an `option` whose parent is not the listbox, and an `<li>` under a listbox. */
+    it("puts every option directly under its listbox with no list items in between", () => {
+        const { container } = render(<TimePicker value="14:30" onChange={vi.fn()} use12Hours />);
+        const listboxes = screen.getAllByRole("listbox");
+        expect(listboxes).toHaveLength(3);
+        for (const listbox of listboxes) {
+            for (const option of within(listbox).getAllByRole("option")) {
+                expect(option.parentElement).toBe(listbox);
+            }
+        }
+        expect(container.querySelector("li")).toBeNull();
+    });
+
     it("marks the parsed hour and minute as active", () => {
         render(<TimePicker value="14:30" onChange={vi.fn()} />);
         const hours = screen.getByRole("listbox", { name: "Horas" });

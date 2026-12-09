@@ -20,6 +20,12 @@ describe("Progress", () => {
         expect(screen.getByText("50%")).toBeInTheDocument();
     });
 
+    /** axe `aria-progressbar-name`: a bare `<Progress />` used to render an unnamed bar. */
+    it("falls back to a localized name when nothing names the bar", () => {
+        render(<Progress value={30} />);
+        expect(screen.getByRole("progressbar")).toHaveAccessibleName("Progresso");
+    });
+
     it("names the bar from the visible label", () => {
         render(<Progress value={10} label="Enviando arquivo" />);
         expect(screen.getByRole("progressbar", { name: "Enviando arquivo" })).toBeInTheDocument();

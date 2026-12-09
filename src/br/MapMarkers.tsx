@@ -15,6 +15,10 @@ export interface MapMarkersProps {
  * SVG overlay of point markers, projected with the host map's projection so
  * they align with its shapes. Each marker carries a native `<title>` (its
  * `label`) and is clickable when `onMarkerClick` is set.
+ *
+ * A labelled marker is a `button` when clickable and an `img` otherwise:
+ * `aria-label` on a `<circle>` with no role is prohibited (axe
+ * `aria-prohibited-attr`). An unlabelled, non-clickable marker keeps no role.
  */
 export function MapMarkers({ projection, markers, onMarkerClick }: MapMarkersProps) {
     return (
@@ -32,7 +36,7 @@ export function MapMarkers({ projection, markers, onMarkerClick }: MapMarkersPro
                         fill={marker.color ?? "var(--tempest-primary)"}
                         data-marker-id={marker.id ?? index}
                         tabIndex={interactive ? 0 : undefined}
-                        role={interactive ? "button" : undefined}
+                        role={interactive ? "button" : marker.label ? "img" : undefined}
                         aria-label={marker.label}
                         onClick={interactive ? () => onMarkerClick?.(marker, index) : undefined}
                         onKeyDown={

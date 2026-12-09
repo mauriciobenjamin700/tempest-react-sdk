@@ -106,6 +106,23 @@ describe("BrazilMap", () => {
         await userEvent.click(container.querySelector("circle[data-marker-id='sp']")!);
         expect(onMarkerClick).toHaveBeenCalledWith(markers[0], 0);
     });
+
+    /** axe `aria-prohibited-attr`: `aria-label` on a `<circle>` with no role. */
+    it("names a labelled static marker as an img and leaves an unlabelled one without a role", async () => {
+        const markers = [
+            { latitude: -23.55, longitude: -46.63, label: "SP capital", id: "sp" },
+            { latitude: -22.9, longitude: -43.2, id: "rj" },
+        ];
+        const { container } = render(<BrazilMap markers={markers} />);
+        await waitFor(() =>
+            expect(container.querySelector("circle[data-marker-id='sp']")).toBeTruthy(),
+        );
+        expect(container.querySelector("circle[data-marker-id='sp']")).toHaveAttribute(
+            "role",
+            "img",
+        );
+        expect(container.querySelector("circle[data-marker-id='rj']")).not.toHaveAttribute("role");
+    });
 });
 
 describe("BrazilMap — remaining branches", () => {
@@ -162,10 +179,19 @@ describe("BrazilMap — remaining branches", () => {
         );
     });
 
-    it("stays non-interactive without onSelect and selects with the keyboard when set", async () => {
+    /**
+     * Inverted on purpose: the static path used to have no role, which made its
+     * `aria-label` prohibited (axe `aria-prohibited-attr`, 54 nodes on the
+     * gallery) and ignored by assistive tech. It is now a named `img` — still
+     * not focusable, not pressable.
+     */
+    it("names a static state as an img and selects with the keyboard when set", async () => {
         const { container, unmount } = await renderLoaded(<BrazilMap />);
         const plain = container.querySelector("path[data-uf='SP']") as SVGPathElement;
-        expect(plain.getAttribute("role")).toBeNull();
+        expect(plain).toHaveAttribute("role", "img");
+        expect(plain).toHaveAccessibleName("São Paulo");
+        expect(plain).not.toHaveAttribute("tabindex");
+        expect(plain).not.toHaveAttribute("aria-pressed");
         unmount();
 
         const onSelect = vi.fn();

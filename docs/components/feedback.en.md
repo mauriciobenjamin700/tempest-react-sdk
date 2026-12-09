@@ -280,6 +280,10 @@ export function Barras({ uploadProgress }: { uploadProgress: number }) {
 | `variant`       | `"primary" \| "success" \| "danger"` | `"primary"` |
 | `indeterminate` | `boolean`                            | `false`     |
 
+**A11y**: the bar is `role="progressbar"`, named by `aria-labelledby`, then `aria-label`, then
+`label`, and, with none of them, by the localized `tempest.progress.label` ("Progress"). Pass `label`
+or `aria-label` when the generic name does not say what is progressing.
+
 ## `NProgress`
 
 **When to use:** a fixed top loading bar for transitions with no exact position —

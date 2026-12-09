@@ -47,12 +47,32 @@ describe("Calendar", () => {
         expect(next.getMonth()).toBe(6);
     });
 
-    it("marks the selected day with aria-pressed", () => {
+    /**
+     * Inverted on purpose: the day used to carry `aria-pressed` too, and axe's
+     * `aria-allowed-attr` rejects it on `role="gridcell"` (42 nodes on the
+     * gallery). `aria-selected` is the grid's selection state.
+     */
+    it("marks the selected day with aria-selected and not aria-pressed", () => {
         render(<Calendar month={new Date(2026, 5, 1)} value={new Date(2026, 5, 12)} />);
         const grid = screen.getByRole("grid");
         const selected = within(grid).getByText("12");
-        expect(selected).toHaveAttribute("aria-pressed", "true");
+        expect(selected).not.toHaveAttribute("aria-pressed");
         expect(selected).toHaveAttribute("aria-selected", "true");
+    });
+
+    /** axe's `aria-required-parent` fails a `gridcell` whose parent is the grid itself. */
+    it("nests every day cell in a row of the named grid", () => {
+        render(<Calendar month={new Date(2026, 5, 1)} />);
+        const grid = screen.getByRole("grid", { name: /2026/ });
+        const rows = within(grid).getAllByRole("row");
+        expect(rows).toHaveLength(7);
+        expect(within(rows[0]).getAllByRole("columnheader")).toHaveLength(7);
+        for (const week of rows.slice(1)) {
+            expect(within(week).getAllByRole("gridcell")).toHaveLength(7);
+        }
+        for (const cell of within(grid).getAllByRole("gridcell")) {
+            expect(cell.parentElement).toHaveAttribute("role", "row");
+        }
     });
 
     it("disables days outside the min/max range", () => {
@@ -161,7 +181,7 @@ describe("Calendar — keyboard grid navigation", () => {
         render(<Calendar month={new Date(2026, 4, 1)} />);
         const target = dayButtons()[15];
         fireEvent.click(target);
-        expect(target).toHaveAttribute("aria-pressed", "true");
+        expect(target).toHaveAttribute("aria-selected", "true");
     });
 });
 

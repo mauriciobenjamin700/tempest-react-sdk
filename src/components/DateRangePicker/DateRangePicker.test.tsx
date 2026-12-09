@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { renderInEnglish as render } from "../../../test/render-in-english";
 import { DateRangePicker, type DateRange } from "./DateRangePicker";
 
@@ -139,5 +139,29 @@ describe("DateRangePicker — walking the months", () => {
 
         fireEvent.click(screen.getByRole("button", { name: "Previous month" }));
         expect(screen.getByText(/June 2026/)).toBeInTheDocument();
+    });
+});
+
+describe("DateRangePicker — grid semantics", () => {
+    /** axe's `aria-required-parent` fails a `gridcell` whose parent is the grid itself. */
+    it("renders each month as a grid named by its title with every day inside a row", () => {
+        render(
+            <DateRangePicker
+                value={{ start: null, end: null }}
+                onChange={onChangeSpy}
+                numberOfMonths={2}
+                defaultMonth={new Date(2026, 5, 1)}
+            />,
+        );
+        const june = screen.getByRole("grid", { name: /June 2026/ });
+        const july = screen.getByRole("grid", { name: /July 2026/ });
+        for (const grid of [june, july]) {
+            const rows = within(grid).getAllByRole("row");
+            expect(rows).toHaveLength(7);
+            expect(within(rows[0]).getAllByRole("columnheader")).toHaveLength(7);
+            for (const cell of within(grid).getAllByRole("gridcell")) {
+                expect(cell.parentElement).toHaveAttribute("role", "row");
+            }
+        }
     });
 });

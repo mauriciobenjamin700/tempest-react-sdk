@@ -5246,7 +5246,7 @@ export function SeletorNoMapa() {
 
 - `onSelect(uf)` dispara no clique (e no Enter/Espaço — os estados são focáveis quando há `onSelect`).
 - `selected` aceita uma UF **ou uma lista** — útil pra seleção múltipla.
-- Cada estado tem `aria-label` com o nome — acessível por padrão.
+- Cada estado tem `aria-label` com o nome — acessível por padrão: é `role="button"` quando há `onSelect` e `role="img"` quando o mapa é só leitura (o mesmo vale para os municípios do `BrazilStateMap` e para os marcadores com `label`).
 
 !!! tip "Tooltip ao passar o mouse"
     Por padrão (`showTooltip`, default `true`) aparece uma **dica flutuante** ao passar o mouse: **nome, sigla, região e nº de cidades** — e o valor do choropleth quando `values` está setado (ex.: `São Paulo (SP) · Sudeste · 645 cidades`). Passe `showTooltip={false}` pra desligar, ou `renderTooltip={(data) => ...}` pra customizar o conteúdo (`data` = `{ uf, name, value? }`).
@@ -9775,6 +9775,10 @@ const [date, setDate] = useState<Date>();
 !!! tip "Teclado"
     Setas movem o foco por dia (←/→) ou por semana (↑/↓); Enter/Espaço seleciona o dia focado.
 
+**A11y**: o mês é um `grid` nomeado pelo título ("dezembro de 2026"), com o cabeçalho dos dias da
+semana e cada semana como `row`. O dia selecionado expõe `aria-selected="true"` (sem `aria-pressed`,
+que não é permitido em `gridcell`), e o dia de hoje, `aria-current="date"`.
+
 ## `Scheduler`
 
 <!-- gallery:scheduler -->
@@ -11950,6 +11954,10 @@ export function Barras({ uploadProgress }: { uploadProgress: number }) {
 | `max`           | `number`                             | `100`       |
 | `variant`       | `"primary" \| "success" \| "danger"` | `"primary"` |
 | `indeterminate` | `boolean`                            | `false`     |
+
+**A11y**: a barra é `role="progressbar"`, nomeada por `aria-labelledby`, depois `aria-label`, depois
+`label` e, sem nenhum deles, pelo texto localizado `tempest.progress.label` ("Progresso"). Passe
+`label` ou `aria-label` quando o nome genérico não diz o que está progredindo.
 
 ## `NProgress`
 
@@ -25862,6 +25870,7 @@ As chaves, com o padrão em pt-BR / en:
 | `tempest.timePicker.hours` | Horas | Hours | `TimePicker` |
 | `tempest.timePicker.minutes` | Minutos | Minutes | `TimePicker` |
 | `tempest.timePicker.period` | Período | Period | `TimePicker` |
+| `tempest.progress.label` | Progresso | Progress | `Progress` |
 | `tempest.wizard.next` | Avançar | Next | `Wizard` |
 | `tempest.wizard.back` | Voltar | Back | `Wizard` |
 | `tempest.wizard.finish` | Concluir | Finish | `Wizard` |
@@ -45533,7 +45542,7 @@ O app serve três coisas da própria origem. Nenhuma delas vai no bundle:
 
 | O quê | Tamanho | Quem serve |
 | --- | --- | --- |
-| o modelo (`whisper-base` int8) | 77 MB | você, de `public/models/` (passo 1) |
+| o modelo (`whisper-base` int8) | 77 MB | o pacote `tempest-whisper-base` + o plugin `tempestModelAssets()` (passo 1) |
 | o runtime do ONNX (`.wasm` + `.mjs`) | ~25 MB | o plugin `tempestOrtAssets()` (passo 2) |
 | o worker que roda o modelo | uma linha | você (passo 4) |
 
@@ -45541,15 +45550,32 @@ O navegador baixa os dois primeiros só quando o modelo carrega, e os guarda: a 
 
 ## 1. Sirva o modelo
 
-O SDK lê o export ONNX do Hugging Face no layout do `onnx-community/whisper-*`. Baixe uma vez:
+O SDK lê o export ONNX do Hugging Face no layout do `onnx-community/whisper-*`. O `whisper-base` vem pronto no pacote npm `tempest-whisper-base`: os cinco arquivos numa revisão fixa do Hugging Face, cada um com tamanho e SHA-256 no `model.json` do pacote. O plugin [`tempestModelAssets()`](vite-config.md#modelos-como-pacote-npm-tempestmodelassets) serve o pacote em `/models/whisper-base/`, no dev e no build:
 
 ```bash
-M=public/models/whisper-base && mkdir -p $M/onnx
-for f in config.json generation_config.json tokenizer.json \
-  onnx/encoder_model_int8.onnx onnx/decoder_model_merged_int8.onnx; do
-  curl -sfL -o $M/$f "https://huggingface.co/onnx-community/whisper-base/resolve/main/$f"
-done
+npm install tempest-whisper-base
 ```
+
+```ts
+import { createViteConfig, tempestModelAssets } from "tempest-react-sdk/vite";
+
+export default createViteConfig({
+    plugins: [tempestModelAssets({ from: "tempest-whisper-base" })],
+});
+```
+
+O build passa a depender só do registro do npm, que ele já usa. Nenhum script baixa do Hugging Face e nenhum arquivo de 77 MB entra no git.
+
+??? info "Outro modelo, ou sem o pacote"
+    Para outro tamanho (`whisper-tiny`) ou um modelo próprio, sirva a pasta você mesmo de `public/models/` e passe o caminho em `loadWhisper({ baseUrl })`. Baixe uma vez:
+
+    ```bash
+    N=whisper-tiny M=public/models/whisper-tiny && mkdir -p $M/onnx
+    for f in config.json generation_config.json tokenizer.json \
+      onnx/encoder_model_int8.onnx onnx/decoder_model_merged_int8.onnx; do
+      curl -sfL -o $M/$f "https://huggingface.co/onnx-community/$N/resolve/main/$f"
+    done
+    ```
 
 | Modelo | Download (int8) | WER em português | RTF (desktop) |
 | --- | --- | --- | --- |
@@ -45773,7 +45799,7 @@ Carga: 1 266 ms com download de 43,3 MB, 343 ms do cache. Reproduza com `npm run
 
 ## Recap
 
-- Sirva o modelo em `public/models/` (o `whisper-base` int8: 77 MB, 15,9 % de WER em português) e o runtime com `tempestOrtAssets()` (~25 MB). No nginx, `.mjs` precisa de MIME de JavaScript.
+- Sirva o modelo com `tempest-whisper-base` + `tempestModelAssets()` (o `whisper-base` int8: 77 MB, 15,9 % de WER em português) e o runtime com `tempestOrtAssets()` (~25 MB). No nginx, `.mjs` precisa de MIME de JavaScript.
 - `configureOrtAssets("/ort/")` uma vez no boot. Vale para todo modelo, inclusive no worker.
 - `loadWhisper({ baseUrl })` → `transcribe(blob, { language: "pt" })` → `{ text, degenerate, timings, … }`.
 - `loadWhisper({ worker })` com um arquivo `exposeWhisperWorker()`: a tela segue desenhando durante a transcrição (3 → 45 frames em ~720 ms).
@@ -53933,6 +53959,26 @@ Com `defineConfig` do Vite, o plugin entra do mesmo jeito em `plugins`.
     O ONNX Runtime carrega `ort-wasm-simd-threaded.jsep.mjs` como módulo, e o `mime.types` padrão do **nginx** não conhece `.mjs`: o arquivo sai como `application/octet-stream`, o navegador recusa (`Failed to fetch dynamically imported module`) e o modelo não carrega. Achado servindo um app real pelo nginx. Adicione um `location ~* \.mjs$ { types { } default_type application/javascript; }`, ou `application/javascript mjs;` ao seu `mime.types`.
 
 Aponte o runtime para o mesmo caminho, uma vez no boot: `configureOrtAssets("/ort/")` (ou `ortAssetsUrl: "/ort/"` em cada modelo). Os arquivos (~25 MB) **não** entram no precache do PWA, para não pesar na instalação de quem nunca usa o modelo. Para inferência offline desde o primeiro uso, passe `ortAssetUrls("/ort/")` em `additionalUrls` do `tempestPwaManifest`.
+
+## Modelos como pacote npm: `tempestModelAssets`
+
+Os modelos do `/speech` têm dezenas de MB. Copiar à mão para `public/models/`, ou baixar do Hugging Face num script de build, deixa todo build de imagem dependendo de um terceiro no ar. Um **pacote de modelo** traz os arquivos numa pasta `model/`, numa revisão fixa e com SHA-256 conferido na publicação, e o plugin serve essa pasta da origem do app:
+
+```ts
+import { createViteConfig, tempestModelAssets, tempestOrtAssets } from "tempest-react-sdk/vite";
+
+export default createViteConfig({
+    plugins: [tempestOrtAssets(), tempestModelAssets({ from: "tempest-whisper-base" })],
+});
+```
+
+- **`from`:** o pacote, instalado no app (`npm install tempest-whisper-base`). Hoje existe o `tempest-whisper-base`, o modelo do [`/speech`](speech.md#1-sirva-o-modelo).
+- **`path`:** onde servir. Default `/models/<pacote sem tempest->/`, ou seja, `/models/whisper-base/`, o mesmo `baseUrl` dos exemplos do `loadWhisper`.
+- **`vite dev`:** responde só os arquivos que o pacote traz; qualquer outro caminho segue para o próximo middleware.
+- **Build:** emite os mesmos arquivos em `dist/models/whisper-base/`.
+- **Sem o pacote instalado:** falha no boot dizendo o que instalar. Pacote sem a pasta `model/` também falha no boot.
+
+Os arquivos **não** entram no precache do PWA, pelo mesmo motivo do runtime: quem nunca usa o modelo não paga o download. No nginx, sirva `/models/` sem o fallback da SPA (`try_files $uri =404;`): arquivo que falta precisa ser `404`, não o `index.html` no lugar do JSON.
 
 ## Referência das opções
 

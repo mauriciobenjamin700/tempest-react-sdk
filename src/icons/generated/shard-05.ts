@@ -2,6 +2,14 @@
 // Run `npm run gen:icons` after bumping lucide-react.
 
 import {
+    Birdhouse,
+    Bitcoin,
+    Blend,
+    Blender,
+    Blinds,
+    Blocks,
+    Bluetooth,
+    BluetoothConnected,
     BluetoothOff,
     BluetoothSearching,
     Bolt,
@@ -34,19 +42,19 @@ import {
     BookUp2,
     BookUser,
     BookX,
-    Bookmark,
-    BookmarkCheck,
-    BookmarkMinus,
-    BookmarkOff,
-    BookmarkPlus,
-    BookmarkX,
-    BoomBox,
-    Bot,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-/** The 40 lucide icons from "bluetooth-off" through "bot", inclusive. */
+/** The 40 lucide icons from "birdhouse" through "book-x", inclusive. */
 const shard: Record<string, LucideIcon> = {
+    birdhouse: Birdhouse,
+    bitcoin: Bitcoin,
+    blend: Blend,
+    blender: Blender,
+    blinds: Blinds,
+    blocks: Blocks,
+    bluetooth: Bluetooth,
+    "bluetooth-connected": BluetoothConnected,
     "bluetooth-off": BluetoothOff,
     "bluetooth-searching": BluetoothSearching,
     bolt: Bolt,
@@ -79,14 +87,6 @@ const shard: Record<string, LucideIcon> = {
     "book-up-2": BookUp2,
     "book-user": BookUser,
     "book-x": BookX,
-    bookmark: Bookmark,
-    "bookmark-check": BookmarkCheck,
-    "bookmark-minus": BookmarkMinus,
-    "bookmark-off": BookmarkOff,
-    "bookmark-plus": BookmarkPlus,
-    "bookmark-x": BookmarkX,
-    "boom-box": BoomBox,
-    bot: Bot,
 };
 
 export default shard;

@@ -2,13 +2,18 @@
 // Run `npm run gen:icons` after bumping lucide-react.
 
 import {
-    Anchor,
     Angle,
     Antenna,
     Anvil,
     Aperture,
     AppWindow,
     AppWindowMac,
+    AppWindowMacMinus,
+    AppWindowMacPlus,
+    AppWindowMacX,
+    AppWindowMinus,
+    AppWindowPlus,
+    AppWindowX,
     Apple,
     Archive,
     ArchiveArrowDown,
@@ -37,23 +42,23 @@ import {
     ArrowDownUp,
     ArrowDownWideNarrow,
     ArrowDownZA,
-    ArrowLeft,
-    ArrowLeftFromLine,
-    ArrowLeftRight,
-    ArrowLeftToLine,
-    ArrowRight,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-/** The 40 lucide icons from "anchor" through "arrow-right", inclusive. */
+/** The 40 lucide icons from "angle" through "arrow-down-z-a", inclusive. */
 const shard: Record<string, LucideIcon> = {
-    anchor: Anchor,
     angle: Angle,
     antenna: Antenna,
     anvil: Anvil,
     aperture: Aperture,
     "app-window": AppWindow,
     "app-window-mac": AppWindowMac,
+    "app-window-mac-minus": AppWindowMacMinus,
+    "app-window-mac-plus": AppWindowMacPlus,
+    "app-window-mac-x": AppWindowMacX,
+    "app-window-minus": AppWindowMinus,
+    "app-window-plus": AppWindowPlus,
+    "app-window-x": AppWindowX,
     apple: Apple,
     archive: Archive,
     "archive-arrow-down": ArchiveArrowDown,
@@ -82,11 +87,6 @@ const shard: Record<string, LucideIcon> = {
     "arrow-down-up": ArrowDownUp,
     "arrow-down-wide-narrow": ArrowDownWideNarrow,
     "arrow-down-z-a": ArrowDownZA,
-    "arrow-left": ArrowLeft,
-    "arrow-left-from-line": ArrowLeftFromLine,
-    "arrow-left-right": ArrowLeftRight,
-    "arrow-left-to-line": ArrowLeftToLine,
-    "arrow-right": ArrowRight,
 };
 
 export default shard;

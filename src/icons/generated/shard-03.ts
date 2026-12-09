@@ -2,6 +2,11 @@
 // Run `npm run gen:icons` after bumping lucide-react.
 
 import {
+    Award,
+    Axe,
+    Axis3d,
+    AzerbaijaniManat,
+    Baby,
     Backpack,
     Bacon,
     Badge,
@@ -23,6 +28,7 @@ import {
     BadgeTurkishLira,
     BadgeX,
     BaggageClaim,
+    Balcony,
     BallWave,
     Balloon,
     Ban,
@@ -36,17 +42,16 @@ import {
     BanknoteX,
     Barcode,
     Barrel,
-    Baseline,
-    Bath,
-    Battery,
-    BatteryCharging,
-    BatteryExclamationPoint,
-    BatteryFull,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-/** The 40 lucide icons from "backpack" through "battery-full", inclusive. */
+/** The 40 lucide icons from "award" through "barrel", inclusive. */
 const shard: Record<string, LucideIcon> = {
+    award: Award,
+    axe: Axe,
+    "axis-3d": Axis3d,
+    "azerbaijani-manat": AzerbaijaniManat,
+    baby: Baby,
     backpack: Backpack,
     bacon: Bacon,
     badge: Badge,
@@ -68,6 +73,7 @@ const shard: Record<string, LucideIcon> = {
     "badge-turkish-lira": BadgeTurkishLira,
     "badge-x": BadgeX,
     "baggage-claim": BaggageClaim,
+    balcony: Balcony,
     "ball-wave": BallWave,
     balloon: Balloon,
     ban: Ban,
@@ -81,12 +87,6 @@ const shard: Record<string, LucideIcon> = {
     "banknote-x": BanknoteX,
     barcode: Barcode,
     barrel: Barrel,
-    baseline: Baseline,
-    bath: Bath,
-    battery: Battery,
-    "battery-charging": BatteryCharging,
-    "battery-exclamation-point": BatteryExclamationPoint,
-    "battery-full": BatteryFull,
 };
 
 export default shard;

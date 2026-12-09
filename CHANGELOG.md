@@ -85,6 +85,18 @@ size-limit --json` sobre a `main` em `9db340f` e sobre este branch, em bytes bro
 createZip` 5 940 → 6 200 B (teto 6,0 → 6,3 kB) e `slice: createZip + writeXlsx` 7 030 → 7 315 B
   (teto 7,1 → 7,4 kB), mesmo método e mesma base. Nenhuma outra das 71 checagens mudou um byte.
 
+- **Tetos do barrel sobem por causa da divisão do `createTempestAuth`**
+  (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM, minified bytes` 671 052 →
+  673 353 B (teto 671.2 kB → 673.5 kB); `ceiling: full barrel CJS, minified bytes` 812 157 →
+  815 557 B (teto 812.3 kB → 815.7 kB). Os bytes não compram comportamento. Uma closure só deixava o
+  minificador encurtar cada nome; separada em fábricas, a ligação entre os módulos vira nome de
+  propriedade, que o minificador não encurta. Importar só `{ createTempestAuth }` (esbuild
+  `--bundle --minify`, peers externos, CSS vazio) passa de 22 856 → 25 309 B minificado e de
+  8 019 → 8 710 B brotli. Nenhuma fatia do `.size-limit.checks.json` importa o
+  `createTempestAuth`.
+
+- **Budgets remedidos sobre a soma com a `main` ao mergear #908** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM, minified bytes` 673 884 B (teto 673.5 kB → 673.9 kB); `ceiling: full barrel CJS, minified bytes` 816 263 B (teto 815.7 kB → 816.3 kB). Só os tetos do barrel, que os dois lados do merge mexeram.
+
 ### Interno
 
 - **Dependências de desenvolvimento no patch/minor mais novo** (`npm outdated` em 09/12/2026):
@@ -111,6 +123,17 @@ createZip` 5 940 → 6 200 B (teto 6,0 → 6,3 kB) e `slice: createZip + writeXl
   `check-dist-guards` reprova 158 imports de `*.module.css` sem o `.module.js` emitido e o
   `styles.css` sem `@layer tempest.components`. O range `^8.3.8` e o lock ficam como estão; o
   `overrides.rolldown` continua em 1.2.14.
+
+- **`createTempestAuth` dividido por responsabilidade, sem mudança de comportamento nem de
+  superfície.** O `src/auth/create-tempest-auth.ts` tinha 1815 linhas (`wc -l`), o que deixava
+  caros a revisão e o security audit de `auth` antes de cada tag. Agora ele só monta o preset (251
+  linhas) e o resto mora em módulos internos, sem export novo no barrel: tipos públicos
+  (`tempest-auth-types.ts`), constantes e helpers (`tempest-auth-support.ts`), chaves de storage
+  (`tempest-auth-storage.ts`), Web Locks (`tempest-auth-locks.ts`), revogação no `logoutPath`
+  (`tempest-auth-revocation.ts`), época e fim de sessão, inclusive entre abas
+  (`tempest-auth-session.ts`), sign-ins (`tempest-auth-sign-in.ts`) e rotação
+  (`tempest-auth-rotation.ts`). Nenhum passa de 430 linhas. Os testes de `src/auth` passam sem
+  nenhuma edição.
 
 ## [0.103.0] — 2026-12-07
 

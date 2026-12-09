@@ -2,9 +2,18 @@
 // Run `npm run gen:icons` after bumping lucide-react.
 
 import {
+    Baseball,
+    Baseline,
+    Basketball,
+    Bath,
+    Battery,
+    BatteryCharging,
+    BatteryExclamationPoint,
+    BatteryFull,
     BatteryLow,
     BatteryMedium,
     BatteryPlus,
+    BeachBall,
     Beaker,
     Bean,
     BeanOff,
@@ -29,27 +38,27 @@ import {
     BetweenVerticalEnd,
     BetweenVerticalStart,
     BicepsFlexed,
-    Bike,
     Binary,
     Binoculars,
     Biohazard,
     Bird,
-    Birdhouse,
-    Bitcoin,
-    Blend,
-    Blender,
-    Blinds,
-    Blocks,
-    Bluetooth,
-    BluetoothConnected,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-/** The 40 lucide icons from "battery-low" through "bluetooth-connected", inclusive. */
+/** The 40 lucide icons from "baseball" through "bird", inclusive. */
 const shard: Record<string, LucideIcon> = {
+    baseball: Baseball,
+    baseline: Baseline,
+    basketball: Basketball,
+    bath: Bath,
+    battery: Battery,
+    "battery-charging": BatteryCharging,
+    "battery-exclamation-point": BatteryExclamationPoint,
+    "battery-full": BatteryFull,
     "battery-low": BatteryLow,
     "battery-medium": BatteryMedium,
     "battery-plus": BatteryPlus,
+    "beach-ball": BeachBall,
     beaker: Beaker,
     bean: Bean,
     "bean-off": BeanOff,
@@ -74,19 +83,10 @@ const shard: Record<string, LucideIcon> = {
     "between-vertical-end": BetweenVerticalEnd,
     "between-vertical-start": BetweenVerticalStart,
     "biceps-flexed": BicepsFlexed,
-    bike: Bike,
     binary: Binary,
     binoculars: Binoculars,
     biohazard: Biohazard,
     bird: Bird,
-    birdhouse: Birdhouse,
-    bitcoin: Bitcoin,
-    blend: Blend,
-    blender: Blender,
-    blinds: Blinds,
-    blocks: Blocks,
-    bluetooth: Bluetooth,
-    "bluetooth-connected": BluetoothConnected,
 };
 
 export default shard;

@@ -4,6 +4,70 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Alterado
+
+- **`lucide-react` 1.77 → 1.89, com piso `^1.89.0` na dependência e o registro de ícones
+  regerado.** São **2505 slugs** (2181 canônicos + 324 aliases) em 55 shards, contra 2409
+  (2098 + 311) em 53. Nenhum slug some — os 2409 antigos continuam todos no registro (`comm`
+  entre o `docs/assets/icon-slugs.csv` da `main` e o novo) —, mas o lucide **renomeou 12
+  canônicos**, que viraram alias: `bike` → `person-cycling`, `accessibility` →
+  `person-wheelchair-mobility`, `person-standing` → `person-arms-spread`, `link-2` →
+  `link-horizontal`, `link-2-off` → `link-horizontal-off`, `unlink` → `link-broken`, `unlink-2` →
+  `link-horizontal-broken`, `navigation-2` → `navigation-vertical`, `navigation-2-off` →
+  `navigation-vertical-off`, `rectangle-landscape-play` → `rectangle-horizontal-play`,
+  `square-split-horizontal` → `square-axis-vertical` e `square-split-vertical` →
+  `square-axis-horizontal` (os aliases `split-square-*` seguem para os mesmos alvos novos).
+  `<Icon>` renderiza o mesmo desenho pelos dois nomes, mas `normalizeIconName`,
+  `resolveIconAlias`, o `onChange` do `IconPicker` e o `materialToLucide` passam a devolver o
+  **nome novo** — `normalizeIconName("bike")` agora é `"person-cycling"`. Quem compara o slug
+  devolvido com uma string fixa precisa atualizar a string; o valor gravado no banco continua
+  resolvendo. `materialToLucide` aponta `pedal_bike`, `two_wheeler` e `delivery_dining` para
+  `person-cycling` (o guard "nenhum par mira alias depreciado" pegou os três). O piso sobe pelo
+  mesmo motivo da 1.77: as tabelas geradas importam o ícone **por nome** do `lucide-react` do
+  app, e `PersonCycling` não existe num lucide anterior. `template/` e a gallery pedem
+  `lucide-react` ^1.89.0 (o `test/scaffold-template.test.ts` exige o mesmo range do SDK).
+
+### Budgets
+
+- **Ícones remedidos com o `lucide-react` 1.89.** Antes/depois com `npm run build && npx
+size-limit --json` sobre a `main` em `9db340f` e sobre este branch, em bytes brotli:
+  `slice: icons — { validateIconName }` 10 750 → 11 277 (teto 10,8 → 11,3 kB, a lista tem 2505
+  slugs em vez de 2409); `ceiling: icons — { IconPicker }` 27 343 → 28 561 (teto 27,4 → 28,6 kB).
+  O maior shard passou a ser o `shard-25` (5 919 B; o `shard-06`, que a checagem apontava, mede
+  5 914), e o teto dele foi de 6,7 para 6 kB — medido com cada um dos 55 shards como entrada
+  própria do `size-limit`: menor 3 252 B (`shard-54`, 21 ícones), mediana 4 887 B. Descem dentro
+  do teto: `{ Icon }` com todos os shards 161 319 → 158 014, superfície inteira de `/icons`
+  170 666 → 167 780, `slice: VideoPlayer` 5 019 → 4 888 e a ponte Material Symbols 2 043 → 2 042.
+  Nenhuma outra das 71 checagens mudou um byte. As tabelas de custo de `docs/icons.md` (PT/EN)
+  foram remedidas pelo mesmo método.
+
+### Interno
+
+- **Dependências de desenvolvimento no patch/minor mais novo** (`npm outdated` em 09/12/2026):
+  `@microsoft/api-extractor` 7.60.1 → 7.60.2, `@playwright/test` 1.65.1 → 1.65.2,
+  `@sapphi-red/web-noise-suppressor` 0.4.1 → 0.4.2, `@tanstack/react-query` 5.108.1 → 5.108.7,
+  `@testing-library/user-event` 14.6.13 → 14.6.14, `@tiptap/*` 3.35.0 → 3.35.2, `@types/node`
+  26.6.6 → 26.6.11, `@types/react` 19.3.0 → 19.3.3, `@vitejs/plugin-react` 6.3.0 → 6.3.1,
+  `vitest`/`@vitest/coverage-v8` 5.1.1 → 5.1.2, `eslint` 10.15 → 10.16.0, `fake-indexeddb` 6.2.8
+  → 6.2.9, `fflate` 0.8.3 → 0.8.4 (lock), `globals` 17.14 → 17.15.0, `lint-staged` 17.6.1 →
+  17.7.0, `prettier` 3.10.1 → 3.10.2, `react-hook-form` 7.92 → 7.93.0, `react-router` 8.5.2 →
+  8.5.3, `recharts` 3.11.0 → 3.11.3, `typescript-eslint` 8.73 → 8.75.0. Os pisos do
+  `devDependencies` acompanham; nenhum range de `peer` nem de runtime mudou, fora o
+  `lucide-react`. O `template/` sobe `react-router` ^8.5.3, `@types/react` ^19.3.3,
+  `@vitejs/plugin-react` ^6.3.1, `eslint` ^10.16.0, `globals` ^17.15.0, `prettier` ^3.10.2 e
+  `typescript-eslint` ^8.75.0; a gallery, os mesmos de runtime. `npm audit fix` dentro do range
+  limpou dois avisos novos que já estavam na `main` (`cross-spawn` 7.0.6 → 7.1.2, crítico,
+  GHSA-ghv9-86vm-4v8m e outros; `minimatch` 11.0.8 → 11.0.12, baixo, GHSA-3924-r96c-gp9w): 0
+  vulnerabilidades na raiz e na gallery. O TypeScript fica em `~6.0.3` (o 7 tem PR próprio).
+- **`vite` fica em 8.3.8.** O 8.4.x pede `rolldown ~1.4.0`, e nenhuma das duas saídas builda:
+  com o `overrides.rolldown` 1.2.14 o vite 8.4.2 não sobe (`Failed to convert builtin plugin
+'ViteBuildImportAnalysis': InvalidArg, Missing field optimizeModulePreloadRelativePaths`); sem o
+  override, com o rolldown 1.4.0, o `dist/styles/core.css` volta a ter o CSS de todo componente
+  (283 536 B contra 17 952 B, `npm run build && stat -c %s dist/styles/core.css`) e o
+  `check-dist-guards` reprova 158 imports de `*.module.css` sem o `.module.js` emitido e o
+  `styles.css` sem `@layer tempest.components`. O range `^8.3.8` e o lock ficam como estão; o
+  `overrides.rolldown` continua em 1.2.14.
+
 ## [0.103.0] — 2026-12-07
 
 ### Adicionado

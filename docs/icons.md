@@ -41,7 +41,7 @@ export function Toolbar() {
 }
 ```
 
-Pronto — sem provider, sem configuração. Os **2409 slugs** do lucide funcionam
+Pronto — sem provider, sem configuração. Os **2505 slugs** do lucide funcionam
 assim, incluindo nome que só existe em runtime:
 
 ```tsx
@@ -104,9 +104,9 @@ tem um custo que inviabiliza o uso:
 
 !!! danger "`DynamicIcon` gera ~2000 fronteiras de chunk"
     O mapa que ele usa (`dynamicIconImports`) é um módulo de **116 KB** com uma
-    chamada `import()` para **cada** um dos 2409 ícones. Qualquer bundler que veja
+    chamada `import()` para **cada** um dos 2505 ícones. Qualquer bundler que veja
     esse módulo é obrigado a criar um chunk por ícone: no build de produção isso
-    vira ~2409 arquivos minúsculos, e em desenvolvimento vira uma enxurrada de
+    vira ~2505 arquivos minúsculos, e em desenvolvimento vira uma enxurrada de
     requisições no navegador.
 
     Além disso ele resolve o ícone **depois** da renderização (num `useEffect`), então
@@ -121,10 +121,10 @@ O `<Icon>` do SDK troca isso por **um chunk por faixa de 40 ícones**. Renderiza
 GET .../icons/generated/shard-09.js   200
 GET .../icons/generated/shard-21.js   200
 GET .../icons/generated/shard-36.js   200
-… uma por faixa tocada, no máximo 53
+… uma por faixa tocada, no máximo 55
 ```
 
-O maior shard pesa **6,63 KB brotli**, a mediana **5,18 KB** e o menor **3,23 KB**.
+O maior shard pesa **5,92 KB brotli**, a mediana **4,89 KB** e o menor **3,25 KB**.
 O runtime do `<Icon>`, sem shard nenhum, custa **~0,1 KB brotli**.
 
 !!! info "Por que faixa e não letra inicial"
@@ -134,7 +134,7 @@ O runtime do `<Icon>`, sem shard nenhum, custa **~0,1 KB brotli**.
     para um glifo de meio KB, fator de desperdício de ~130x.
 
     As faixas são contíguas e ordenadas, então o SDK acha o shard dono de um slug com
-    uma **busca binária** sobre 53 limites — em vez de embarcar o mapa de 2409
+    uma **busca binária** sobre 55 limites — em vez de embarcar o mapa de 2505
     entradas slug→chunk que faz o `dynamicIconImports` do próprio lucide custar 120 KB
     no chunk principal.
 
@@ -352,7 +352,7 @@ realmente inexistente — nunca enquanto um ícone válido está carregando.
 ## Slug antigo continua funcionando
 
 O lucide renomeou vários ícones (`alert-circle` → `circle-exclamation-point`,
-`alert-triangle` → `triangle-exclamation-point`) e mantém os 311 nomes antigos como alias. O
+`alert-triangle` → `triangle-exclamation-point`) e mantém os 324 nomes antigos como alias. O
 SDK carrega esse mapa, então um slug gravado no banco há dois anos ainda renderiza:
 
 ```tsx
@@ -485,7 +485,7 @@ export function CategoryForm({ onSave }: { onSave: (icon: string) => void }) {
 
 O que você ganha:
 
-- **autocomplete nativo** sobre os 2409 slugs, via `<datalist>` — teclado, leitor de
+- **autocomplete nativo** sobre os 2505 slugs, via `<datalist>` — teclado, leitor de
   tela e o comportamento mobile vêm da plataforma;
 - **preview** do ícone escolhido ao lado do campo;
 - **validação no form nativo**: o input carrega `setCustomValidity`, então um
@@ -494,7 +494,7 @@ O que você ganha:
   `onChange` recebe `shopping-cart`; digitou `alert-circle`, recebe `circle-exclamation-point`.
 
 !!! tip "Sugestões são cortadas por default"
-    `limit` é **40**. Montar 2409 `<option>` a cada tecla travava o datalist — é o
+    `limit` é **40**. Montar 2505 `<option>` a cada tecla travava o datalist — é o
     motivo da prop existir, em vez de um default "mostra tudo".
 
 !!! warning "Usa react-hook-form ou zod? A regra é exportada"
@@ -565,8 +565,8 @@ gera as tabelas do SDK, então ela nunca fica atrasada em relação ao que o
 
 | Arquivo                                     | O que tem                                                    |
 | ------------------------------------------- | ------------------------------------------------------------ |
-| [`icon-slugs.txt`](assets/icon-slugs.txt)   | Os 2098 slugs **canônicos**, um por linha                     |
-| [`icon-slugs.csv`](assets/icon-slugs.csv)   | Os 2409 slugs com `status` (`canonical`/`deprecated`) e o canônico correspondente |
+| [`icon-slugs.txt`](assets/icon-slugs.txt)   | Os 2181 slugs **canônicos**, um por linha                     |
+| [`icon-slugs.csv`](assets/icon-slugs.csv)   | Os 2505 slugs com `status` (`canonical`/`deprecated`) e o canônico correspondente |
 
 Use o `.txt` para o que **valida escrita** — é a lista do que pode ser gravado
 hoje. Use o `.csv` para o que **lê dado antigo**: a coluna `canonical` diz para
@@ -672,7 +672,7 @@ reprova a suíte em vez de chegar no seu grid. O que teste nenhum confere é se 
 | `yard`                                         | `trees`                  |                                         |
 | `grass`                                        | `sprout`                 |                                         |
 | `pest_control`                                 | `bug`                    |                                         |
-| `pedal_bike`, `two_wheeler`, `delivery_dining` | `bike`                   | Aproximação — três para um              |
+| `pedal_bike`, `two_wheeler`, `delivery_dining` | `person-cycling`         | Aproximação — três para um              |
 | `car_repair`, `directions_car`                 | `car`                    | Aproximação — lucide não tem carro+chave |
 | `local_taxi`                                   | `car-taxi-front`         |                                         |
 | `local_shipping`                               | `truck`                  |                                         |
@@ -767,8 +767,8 @@ reprova a suíte em vez de chegar no seu grid. O que teste nenhum confere é se 
 | `fromMaterialSymbol` | Código Material Symbols → slug lucide, sempre devolvendo um             |
 | `materialToLucide`   | A tabela de pares, para passar no `include` do plugin                   |
 | `MATERIAL_SYMBOL_FALLBACK` | O glifo neutro que um código desconhecido usa                    |
-| `iconNames`          | Os 2409 slugs, ordenados (~8 KB brotli)                                 |
-| `iconAliases`        | Os 311 pares alias → canônico                                          |
+| `iconNames`          | Os 2505 slugs, ordenados (~8 KB brotli)                                 |
+| `iconAliases`        | Os 324 pares alias → canônico                                          |
 | `IconName`           | União de tipo com todos os slugs (só tipo, custo zero)                  |
 
 ### O que cada import custa
@@ -776,13 +776,13 @@ reprova a suíte em vez de chegar no seu grid. O que teste nenhum confere é se 
 Medido com `esbuild --bundle --minify` + brotli, `react` e `lucide-react` externos —
 ou seja, o que o **SDK** adiciona ao seu bundle:
 
-| Você importa           | Brotli   | Puxa a lista de 2409 slugs? |
+| Você importa           | Brotli   | Puxa a lista de 2505 slugs? |
 | ---------------------- | -------- | --------------------------- |
 | `{ Icon }`             | ~2,5 KB  | **Não**                     |
-| `{ resolveIconAlias }` | 2,43 KB  | Não                         |
-| `{ normalizeIconName }`| 2,45 KB  | Não                         |
-| `{ isIconName }`       | 8,44 KB  | Sim (é o que ela consulta)  |
-| `{ iconNames }`        | 8,40 KB  | Sim                         |
+| `{ resolveIconAlias }` | 2,55 KB  | Não                         |
+| `{ normalizeIconName }`| 2,58 KB  | Não                         |
+| `{ isIconName }`       | 8,83 KB  | Sim (é o que ela consulta)  |
+| `{ iconNames }`        | 8,81 KB  | Sim                         |
 
 !!! info "Não existe subpath `/icons/catalog` — e não precisa"
     A separação entre runtime e catálogo **já acontece**, por tree-shaking: nenhum
@@ -798,7 +798,7 @@ ou seja, o que o **SDK** adiciona ao seu bundle:
     `import { iconNames }` de conveniência dentro do `use-icon` custaria ~6 KB a
     todo app que renderiza um ícone, e nada no source pareceria errado.
 
-    O que **é** eager no caminho do `<Icon>` é a tabela de 311 aliases (~2 KB): ela
+    O que **é** eager no caminho do `<Icon>` é a tabela de 324 aliases (~2 KB): ela
     tem que resolver **antes** de escolher o shard, então não dá pra adiar sem uma
     segunda ida à rede para todo slug antigo. 2 KB é o preço de um `icon_code`
     gravado há dois anos continuar renderizando.
@@ -808,12 +808,12 @@ ou seja, o que o **SDK** adiciona ao seu bundle:
 | O que                                            | Brotli    |
 | ------------------------------------------------ | --------- |
 | Runtime do `<Icon>`, antes de qualquer shard     | ~0,1 KB   |
-| Menor shard (18 ícones), sob demanda              | 3,23 KB   |
-| Shard mediano (40 ícones), sob demanda           | 5,18 KB   |
-| Maior shard (40 ícones), sob demanda             | 6,63 KB   |
+| Menor shard (21 ícones), sob demanda              | 3,25 KB   |
+| Shard mediano (40 ícones), sob demanda           | 4,89 KB   |
+| Maior shard (40 ícones), sob demanda             | 5,92 KB   |
 | Maior shard **antes** do rebalanceamento (`s`)   | 19,10 KB  |
-| `{ iconNames }` — a lista dos 2409 slugs         | 8,40 KB   |
-| Runtime + os 53 shards juntos (teto absoluto)    | 161,3 KB  |
+| `{ iconNames }` — a lista dos 2505 slugs         | 8,81 KB   |
+| Runtime + os 55 shards juntos (teto absoluto)    | 158,0 KB  |
 
 !!! info "Como isso foi medido"
     Os shards e a lista saem do `size-limit` **com o `lucide-react` dentro da
@@ -824,14 +824,14 @@ ou seja, o que o **SDK** adiciona ao seu bundle:
     `icon-context`), que não puxam lucide nenhum.
 
     Reproduza com `npm run build` seguido de `npx size-limit`, cujas entradas de
-    ícone estão em `.size-limit.checks.json`. Números medidos em 20/11/2026 com
-    `lucide-react` 1.77 (cada shard medido como entrada própria do `size-limit`):
-    os ícones do 1.77 carregam o nome e o tamanho junto do desenho, e o maior
-    shard foi de 4,92 para 6,63 KB na troca do 1.41.
+    ícone estão em `.size-limit.checks.json`. Números medidos em 09/12/2026 com
+    `lucide-react` 1.89 (cada shard medido como entrada própria do `size-limit`).
+    Os ícones carregam o nome e o tamanho junto do desenho desde o 1.77: o maior
+    shard foi de 4,92 para 6,63 KB na troca do 1.41 e voltou a 5,92 KB no 1.89.
 
 ## Recap
 
-- `<Icon name="save" />` resolve qualquer um dos **2409 slugs** do lucide, sem
+- `<Icon name="save" />` resolve qualquer um dos **2505 slugs** do lucide, sem
   configuração.
 - Slug **literal** vira import estático via `tempestIcons()` (ligado por default no
   `createViteConfig`) → **zero requisição extra**.
@@ -840,13 +840,13 @@ ou seja, o que o **SDK** adiciona ao seu bundle:
 - `tempest-react-sdk/icons/virtual` é módulo real: resolve **sem** o plugin (registro
   vazio), então vitest, `tsx` e Storybook carregam o mesmo arquivo.
 - Slug de **runtime** carrega **um shard da faixa dele** — faixas de 40 ícones
-  achadas por busca binária, no máximo 6,63 KB brotli por requisição.
+  achadas por busca binária, no máximo 5,92 KB brotli por requisição.
 - Nome inexistente renderiza `fallback` (nada, por default) e **nunca lança**;
   `console.warn` só em dev.
 - Shard que não chega ganha **2 retries curtos**, responde `iconStatus` `"error"`
   (não `"missing"`) e é reportado por `subscribeToIconErrors` — deploy que rotaciona
   chunk deixou de virar fallback permanente e silencioso.
-- Os 311 **aliases** antigos do lucide continuam resolvendo.
+- Os 324 **aliases** antigos do lucide continuam resolvendo.
 - `icon_code` do banco renderiza sujo: `shopping_cart`, `" Save"` e alias antigo são
   normalizados antes do lookup. `normalize={false}` para lookup estrito, e
   `normalizeIconName` sozinho para validar no formulário.

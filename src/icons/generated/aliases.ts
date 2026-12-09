@@ -2,7 +2,7 @@
 // Run `npm run gen:icons` after bumping lucide-react.
 
 /**
- * Lucide's 311 deprecated slugs, mapped to the canonical slug that
+ * Lucide's 324 deprecated slugs, mapped to the canonical slug that
  * replaced them (`alert-circle` → `circle-alert`).
  *
  * Kept so a name stored in a database years ago keeps rendering after a lucide
@@ -10,6 +10,7 @@
  * shard of its *canonical* slug.
  */
 export const iconAliases: Record<string, string> = {
+    accessibility: "person-wheelchair-mobility",
     "activity-square": "square-activity",
     "alarm-check": "alarm-clock-check",
     "alarm-minus": "alarm-clock-minus",
@@ -68,6 +69,7 @@ export const iconAliases: Record<string, string> = {
     "battery-warning": "battery-exclamation-point",
     "between-horizonal-end": "between-horizontal-end",
     "between-horizonal-start": "between-horizontal-start",
+    bike: "person-cycling",
     bold: "letter-b",
     "book-alert": "book-exclamation-point",
     "book-marked": "book-bookmark",
@@ -178,6 +180,7 @@ export const iconAliases: Record<string, string> = {
     home: "house",
     "ice-cream": "ice-cream-cone",
     "ice-cream-2": "ice-cream-bowl",
+    "ice-hockey": "hockey-stick",
     indent: "list-indent-increase",
     "indent-decrease": "list-indent-decrease",
     "indent-increase": "list-indent-increase",
@@ -191,6 +194,8 @@ export const iconAliases: Record<string, string> = {
     "letter-text": "text-initial",
     "library-square": "square-library",
     "line-chart": "chart-line",
+    "link-2": "link-horizontal",
+    "link-2-off": "link-horizontal-off",
     "loader-2": "loader-circle",
     "location-edit": "map-pin-pen",
     "m-square": "square-letter-m",
@@ -215,6 +220,8 @@ export const iconAliases: Record<string, string> = {
     "music-2": "eighth-note",
     "music-3": "half-note",
     "music-4": "sixteenth-notes",
+    "navigation-2": "navigation-vertical",
+    "navigation-2-off": "navigation-vertical-off",
     "octagon-alert": "octagon-exclamation-point",
     outdent: "list-indent-decrease",
     "paintbrush-2": "paintbrush-vertical",
@@ -236,6 +243,7 @@ export const iconAliases: Record<string, string> = {
     "percent-circle": "circle-percent",
     "percent-diamond": "diamond-percent",
     "percent-square": "square-percent",
+    "person-standing": "person-arms-spread",
     "pi-square": "square-pi",
     "pie-chart": "chart-pie",
     "pilcrow-square": "square-pilcrow",
@@ -248,6 +256,7 @@ export const iconAliases: Record<string, string> = {
     "power-circle": "circle-power",
     "power-square": "square-power",
     "printer-3-d": "printer-3d",
+    "rectangle-landscape-play": "rectangle-horizontal-play",
     "rotate-3-d": "rotate-3d",
     rows: "rows-2",
     "scale-3-d": "scale-3d",
@@ -270,8 +279,8 @@ export const iconAliases: Record<string, string> = {
     "smile-plus": "face-slightly-smiling-plus",
     "sort-asc": "arrow-up-narrow-wide",
     "sort-desc": "arrow-down-wide-narrow",
-    "split-square-horizontal": "square-split-horizontal",
-    "split-square-vertical": "square-split-vertical",
+    "split-square-horizontal": "square-axis-vertical",
+    "split-square-vertical": "square-axis-horizontal",
     "square-arrow-out-down-left": "square-arrow-down-left-exit",
     "square-arrow-out-down-right": "square-arrow-down-right-exit",
     "square-arrow-out-up-left": "square-arrow-up-left-exit",
@@ -282,6 +291,8 @@ export const iconAliases: Record<string, string> = {
     "square-m": "square-letter-m",
     "square-parking": "square-letter-p",
     "square-parking-off": "square-letter-p-off",
+    "square-split-horizontal": "square-axis-vertical",
+    "square-split-vertical": "square-axis-horizontal",
     stars: "sparkles",
     "stop-circle": "circle-stop",
     subtitles: "captions",
@@ -299,6 +310,8 @@ export const iconAliases: Record<string, string> = {
     "tv-2": "tv-minimal",
     "unfold-horizontal": "arrows-from-axis-dashed-vertical",
     "unfold-vertical": "arrows-from-axis-dashed-horizontal",
+    unlink: "link-broken",
+    "unlink-2": "link-horizontal-broken",
     unlock: "lock-open",
     "unlock-keyhole": "lock-keyhole-open",
     "upload-cloud": "cloud-upload",

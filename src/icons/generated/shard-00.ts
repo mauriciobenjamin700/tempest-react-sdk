@@ -5,7 +5,6 @@ import {
     AArrowDown,
     AArrowUp,
     ALargeSmall,
-    Accessibility,
     Activity,
     Ad,
     AirVent,
@@ -42,15 +41,15 @@ import {
     Ampersand,
     Ampersands,
     Amphora,
+    Anchor,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-/** The 40 lucide icons from "a-arrow-down" through "amphora", inclusive. */
+/** The 40 lucide icons from "a-arrow-down" through "anchor", inclusive. */
 const shard: Record<string, LucideIcon> = {
     "a-arrow-down": AArrowDown,
     "a-arrow-up": AArrowUp,
     "a-large-small": ALargeSmall,
-    accessibility: Accessibility,
     activity: Activity,
     ad: Ad,
     "air-vent": AirVent,
@@ -87,6 +86,7 @@ const shard: Record<string, LucideIcon> = {
     ampersand: Ampersand,
     ampersands: Ampersands,
     amphora: Amphora,
+    anchor: Anchor,
 };
 
 export default shard;

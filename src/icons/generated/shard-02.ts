@@ -2,6 +2,11 @@
 // Run `npm run gen:icons` after bumping lucide-react.
 
 import {
+    ArrowLeft,
+    ArrowLeftFromLine,
+    ArrowLeftRight,
+    ArrowLeftToLine,
+    ArrowRight,
     ArrowRightFromLine,
     ArrowRightLeft,
     ArrowRightToLine,
@@ -37,16 +42,16 @@ import {
     AudioLinesX,
     AudioWaveform,
     Avocado,
-    Award,
-    Axe,
-    Axis3d,
-    AzerbaijaniManat,
-    Baby,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-/** The 40 lucide icons from "arrow-right-from-line" through "baby", inclusive. */
+/** The 40 lucide icons from "arrow-left" through "avocado", inclusive. */
 const shard: Record<string, LucideIcon> = {
+    "arrow-left": ArrowLeft,
+    "arrow-left-from-line": ArrowLeftFromLine,
+    "arrow-left-right": ArrowLeftRight,
+    "arrow-left-to-line": ArrowLeftToLine,
+    "arrow-right": ArrowRight,
     "arrow-right-from-line": ArrowRightFromLine,
     "arrow-right-left": ArrowRightLeft,
     "arrow-right-to-line": ArrowRightToLine,
@@ -82,11 +87,6 @@ const shard: Record<string, LucideIcon> = {
     "audio-lines-x": AudioLinesX,
     "audio-waveform": AudioWaveform,
     avocado: Avocado,
-    award: Award,
-    axe: Axe,
-    "axis-3d": Axis3d,
-    "azerbaijani-manat": AzerbaijaniManat,
-    baby: Baby,
 };
 
 export default shard;

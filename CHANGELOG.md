@@ -4,6 +4,8 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+## [0.104.0] — 2026-12-09
+
 ### Segurança
 
 - **O `logout()` em modo cookie espera o refresh que outra aba tem em voo** (#913, lead

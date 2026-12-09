@@ -105,6 +105,12 @@ createZip` 5 940 → 6 200 B (teto 6,0 → 6,3 kB) e `slice: createZip + writeXl
 
 - **Budgets remedidos sobre a soma com a `main` ao mergear #908** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM, minified bytes` 673 884 B (teto 673.5 kB → 673.9 kB); `ceiling: full barrel CJS, minified bytes` 816 263 B (teto 815.7 kB → 816.3 kB). Só os tetos do barrel, que os dois lados do merge mexeram.
 
+- **Teto do barrel ESM sobe 0,5 kB com o rolldown 1.4** (`npm run build && npx size-limit --json`,
+  sobre a `main` em `35a9ee28` e sobre este branch): `ceiling: full barrel ESM, minified bytes`
+  673 884 → 674 328 B (teto 673.9 kB → 674.4 kB); o `ceiling: full barrel CJS` desce 816 263 →
+  811 292 B. É codegen do bundler, sem linha do SDK mudar; as 69 outras checagens variam de −34 a
+  +171 B (`{ Icon }` com os 55 shards), todas dentro do teto.
+
 ### Interno
 
 - **Dependências de desenvolvimento no patch/minor mais novo** (`npm outdated` em 09/12/2026):
@@ -123,14 +129,23 @@ createZip` 5 940 → 6 200 B (teto 6,0 → 6,3 kB) e `slice: createZip + writeXl
   limpou dois avisos novos que já estavam na `main` (`cross-spawn` 7.0.6 → 7.1.2, crítico,
   GHSA-ghv9-86vm-4v8m e outros; `minimatch` 11.0.8 → 11.0.12, baixo, GHSA-3924-r96c-gp9w): 0
   vulnerabilidades na raiz e na gallery. O TypeScript fica em `~6.0.3` (o 7 tem PR próprio).
-- **`vite` fica em 8.3.8.** O 8.4.x pede `rolldown ~1.4.0`, e nenhuma das duas saídas builda:
-  com o `overrides.rolldown` 1.2.14 o vite 8.4.2 não sobe (`Failed to convert builtin plugin
-'ViteBuildImportAnalysis': InvalidArg, Missing field optimizeModulePreloadRelativePaths`); sem o
-  override, com o rolldown 1.4.0, o `dist/styles/core.css` volta a ter o CSS de todo componente
-  (283 536 B contra 17 952 B, `npm run build && stat -c %s dist/styles/core.css`) e o
-  `check-dist-guards` reprova 158 imports de `*.module.css` sem o `.module.js` emitido e o
-  `styles.css` sem `@layer tempest.components`. O range `^8.3.8` e o lock ficam como estão; o
-  `overrides.rolldown` continua em 1.2.14.
+- **`vite` 8.3.8 → 8.4.2, `rolldown` 1.2.14 → 1.4.0, e o `overrides.rolldown` sai.** O
+  override segurava duas mudanças do rolldown, e nenhuma das duas era CSS: (1) o 1.2.15 trocou o
+  marcador de módulo `//#region src/X.module.css` por `// src/X.module.css` (rolldown#11235), e o
+  `split-css`, o `gen-style-manifest` e o `link-component-css` só reconheciam a forma antiga —
+  pulavam em silêncio todo `*.module.js`, nenhuma classe era atribuída a componente e o CSS de
+  todos caía no `styles/core.css` (os 255 474 B de outubro, os 283 536 B de hoje); (2) o 1.3.0
+  passou a manter a extensão não-JS no `[name]` do `preserveModules`, como o Rollup
+  (rolldown#11410): `Button.module.css` virou `Button.module.css.js` e `br-locations.json`
+  virou `br-locations.json.js`, e é isso que o `check-dist-guards` reprovava (158 imports sem o
+  `.module.js`). Agora o marcador é lido nas duas formas por `scripts/css-module-source.mjs`, que
+  **falha** em vez de pular quando um `*.module.js` não nomeia a fonte, e o `entryFileNames` tira
+  `.css`/`.json` do nome, então nenhum caminho publicado muda. Medido contra o build da `main`
+  (`npm run build`, depois `find dist -type f ! -name '*.map' | sort` e
+  `find dist -name '*.css' -printf '%s %p\n'` nos dois): as mesmas 2 163 entradas, o mesmo tamanho
+  em todo `.css` (`styles/core.css` 17 952 B, `styles.css` 283 699 B), os 139 sheets por
+  componente idênticos byte a byte; o `styles.css` só muda a ordem do bloco do `QRCode` (classes
+  com hash, sem colisão). O `template/` e a gallery pedem `vite` ^8.4.2.
 
 - **`createTempestAuth` dividido por responsabilidade, sem mudança de comportamento nem de
   superfície.** O `src/auth/create-tempest-auth.ts` tinha 1815 linhas (`wc -l`), o que deixava

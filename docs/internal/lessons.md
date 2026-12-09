@@ -135,6 +135,15 @@ lado. Leia antes de confiar numa medição, num gate ou numa afirmação da doc.
   1.41, `trash-2` virou alias de `trash`. Ao escolher slug para exemplo de teste,
   prefira um que o mapa de aliases não menciona. Regenerar o registry é parte do
   bump, não follow-up.
+- **Script de pós-build que lê saída do bundler falha alto, não pula.** O
+  `overrides.rolldown` passou sete semanas segurando o `vite` porque "o rolldown
+  quebrava o CSS". Não quebrava: o 1.2.15 só trocou o comentário `//#region <id>`
+  por `// <id>`, e três scripts que recuperavam a fonte do `*.module.js` por esse
+  comentário faziam `continue` quando não achavam — o CSS de todo componente caiu
+  no `core.css` e só o `size-limit` notou. Comentário, nome de arquivo e formato do
+  chunk são saída, não contrato: quem depende deles lança erro nomeando o que
+  esperava (`scripts/css-module-source.mjs`), e bisseção de versão vem com o diff do
+  `dist/` entre a última boa e a primeira ruim antes de virar override.
 
 ## A matriz de Node vê o que a máquina local não vê
 

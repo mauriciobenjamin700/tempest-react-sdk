@@ -25,9 +25,11 @@
  */
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { brotliCompressSync } from "node:zlib";
+
+import { cssModuleSource } from "./css-module-source.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(__dirname, "..");
@@ -170,8 +172,7 @@ function readClassMap() {
     const map = new Map();
     for (const file of walk(DIST, ".module.js")) {
         const text = readFileSync(file, "utf8");
-        const source = /\/\/#region (\S+\.module\.css)/.exec(text)?.[1];
-        if (!source) continue;
+        const source = cssModuleSource(text, relative(DIST, file));
         for (const match of text.matchAll(/"(tempest_[A-Za-z0-9_-]+)"/g)) {
             if (!map.has(match[1])) map.set(match[1], source.replace(/^src\//, ""));
         }

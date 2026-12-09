@@ -75,6 +75,23 @@ function assetFileName(assetInfo: { name?: string }): string {
     return assetInfo.name ?? "[name][extname]";
 }
 
+/**
+ * Names every preserved module after its source path, minus the source extension.
+ *
+ * Rolldown 1.3.0 made `[name]` keep non-JS extensions under `preserveModules`, to
+ * match Rollup (rolldown#11410): `Button.module.css` became `Button.module.css.js`
+ * and `br-locations.json` became `br-locations.json.js`. Every published path stays
+ * where it was instead, because the CSS-module tables are what the per-component
+ * stylesheet links and `scripts/check-dist-guards.mjs` look up by name, and a
+ * consumer's deep import of a data module should not move under a bundler bump.
+ *
+ * @param extension - The output's file extension, `js` or `cjs`.
+ * @returns The `entryFileNames` function for that output.
+ */
+function moduleFileName(extension: "js" | "cjs"): (chunkInfo: { name: string }) => string {
+    return (chunkInfo) => `${chunkInfo.name.replace(/\.(?:css|json)$/, "")}.${extension}`;
+}
+
 let sharedCompilerState: CompilerState | undefined;
 
 /**
@@ -232,8 +249,8 @@ export default defineConfig({
                 "node:module",
             ],
             output: [
-                { format: "es", entryFileNames: "[name].js" },
-                { format: "cjs", entryFileNames: "[name].cjs" },
+                { format: "es", entryFileNames: moduleFileName("js") },
+                { format: "cjs", entryFileNames: moduleFileName("cjs") },
             ].map(({ format, entryFileNames }) => ({
                 format: format as "es" | "cjs",
                 // One output file per source module instead of one bundled blob.

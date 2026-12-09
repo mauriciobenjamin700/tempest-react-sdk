@@ -43,6 +43,10 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
   `axe-baseline.json` nunca era reescrito. No modo de atualização o sweep agora
   roda em série.
 
+### Budgets
+
+- **Tetos do barrel remedidos** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM, minified bytes` 671 583 B (teto 671.2 kB → 671.6 kB); `ceiling: full barrel CJS, minified bytes` 812 863 B (teto 812.3 kB → 812.9 kB). Crescem com a tabela `tempest.progress.label`, as linhas `row` da grade do `Calendar`/`DateRangePicker` e as JSDoc novas; nenhum budget de fatia mudou.
+
 ## [0.103.0] — 2026-12-07
 
 ### Adicionado

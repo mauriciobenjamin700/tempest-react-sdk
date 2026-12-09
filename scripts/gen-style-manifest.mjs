@@ -25,6 +25,8 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { cssModuleSource } from "./css-module-source.mjs";
+
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(__dirname, "..");
 const DIST = join(REPO_ROOT, "dist");
@@ -66,8 +68,7 @@ function readSheetOwners() {
     /** @type {Map<string, string>} */
     const owners = new Map();
     for (const file of walk(DIST, ".module.js")) {
-        const source = /\/\/#region (\S+\.module\.css)/.exec(readFileSync(file, "utf8"))?.[1];
-        if (!source) continue;
+        const source = cssModuleSource(readFileSync(file, "utf8"), relative(DIST, file));
         const name = (source.split("/").at(-1) ?? "").replace(/\.module\.css$/, "");
         owners.set(relative(DIST, file), `component/${name}.css`);
     }

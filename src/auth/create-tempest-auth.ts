@@ -129,6 +129,7 @@ export function createTempestAuth<TUser, TCredentials = { email: string; passwor
         refreshBody,
         state,
         readRefreshToken: slots.readRefreshToken,
+        underRefreshLock: locks.underRefreshLock,
     });
 
     const session: SessionLifecycle<TUser> = createSessionLifecycle<TUser>({

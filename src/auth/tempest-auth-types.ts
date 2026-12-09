@@ -114,7 +114,12 @@ export interface CreateTempestAuthOptions<TUser> {
      * a revocation also waits (within the same bound) for the login and
      * refresh responses that were in flight when `logout()` ran: the server
      * sets the ended session's cookie when that response arrives, and a
-     * revocation sent earlier would leave it behind. In body mode, the refresh
+     * revocation sent earlier would leave it behind. With `storage: "local"`
+     * that covers a refresh another tab has in flight too: the revocation is
+     * sent under the origin-wide refresh Web Lock every redemption holds, so
+     * it carries the rotated cookie (#913). Without the Web Locks API, with
+     * `storage: "session"` or past the bound, it waits only for this tab's
+     * own requests. In body mode, the refresh
      * token such a superseded response brings back is revoked on its own.
      */
     logoutPath?: string;

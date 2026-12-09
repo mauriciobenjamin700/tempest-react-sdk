@@ -3,7 +3,7 @@ import { REFRESH_LOCK_WAIT_MS } from "./tempest-auth-support";
 /** The two origin-wide Web Locks a `createTempestAuth` preset takes. */
 export interface AuthLocks {
     /** Run a redemption under the refresh lock, see `createAuthLocks`. */
-    underRefreshLock: <T>(run: () => Promise<T>) => Promise<T>;
+    underRefreshLock: <T>(run: () => Promise<T>, waitMs?: number) => Promise<T>;
     /** Take the sign-in lock without waiting, see `createAuthLocks`. */
     claimSignIn: () => Promise<(() => void) | null>;
     /** Wait until no sign-in holds the sign-in lock, see `createAuthLocks`. */
@@ -49,14 +49,21 @@ export function createAuthLocks(storeName: string, storage: "local" | "session")
      * that never releases it, the redemption runs unlocked — the behaviour
      * before the lock existed — instead of leaving the request hanging.
      *
-     * @param run - The redemption.
+     * A cookie-mode `logoutPath` revocation runs under the same lock, with
+     * its own bound, see `createRevocation`'s `revoke()` (#913).
+     *
+     * @param run - The redemption, or the revocation.
+     * @param waitMs - How long to wait for the lock before running unlocked.
      * @returns A promise settling with `run`.
      */
-    async function underRefreshLock<T>(run: () => Promise<T>): Promise<T> {
+    async function underRefreshLock<T>(
+        run: () => Promise<T>,
+        waitMs: number = REFRESH_LOCK_WAIT_MS,
+    ): Promise<T> {
         const locks = lockManager();
         if (!locks) return run();
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), REFRESH_LOCK_WAIT_MS);
+        const timer = setTimeout(() => controller.abort(), waitMs);
         let acquired = false;
         let result!: T;
         try {

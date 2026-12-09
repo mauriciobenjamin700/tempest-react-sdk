@@ -4,6 +4,33 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Segurança
+
+- **O `logout()` em modo cookie espera o refresh que outra aba tem em voo** (#913, lead
+  `needs_validation` do security audit run-21, fingerprint
+  `src/auth/tempest-auth-revocation.ts:cookie-logout-ignores-other-tab-refresh-in-flight`).
+  Com `withCredentials: true`, `logoutPath` e `storage: "local"`, a revogação esperava só as
+  requests de login e refresh **da própria instância**. Um refresh que outra aba já tinha em
+  voo não era esperado: a revogação levava o cookie de antes da rotação, a resposta da outra
+  aba gravava o cookie rotacionado no jar, a aba descartava a redenção como superada — e em
+  modo cookie redenção descartada não é revogada. Contra um backend que revoga só o cookie
+  apresentado, o rotacionado sobrevivia e o `refresh()` de boot da página seguinte devolvia a
+  conta que saiu. Agora a revogação em modo cookie sai sob o Web Lock de refresh da origem, o
+  mesmo que toda redenção segura durante o round trip: o refresh da outra aba responde
+  primeiro e a revogação leva o cookie rotacionado. A espera continua limitada por
+  `LOGOUT_REVOCATION_WAIT_MS` (10 s) no total; sem a Web Locks API, com `storage: "session"`
+  ou depois do limite, a revogação sai sem o lock, como antes. Só o lock de refresh é tomado,
+  nunca o de sign-in, que fica preso durante o `onSessionEnd` e o carregamento do usuário de
+  um sign-in: um `logout()` chamado desse hook, ou o `undoSignIn`, esperaria a própria aba.
+  Medido com `npx vitest run src/auth/create-tempest-auth.cross-tab-logout.test.ts` (aba B
+  faz `logout()` enquanto o refresh da aba A está rotacionado no servidor e segurado antes da
+  resposta): **antes**, a revogação saiu antes da resposta (1 logout), o jar ficou com
+  `A-ref-2` ainda refrescável e o `refresh()` de boot resolveu com `A-tok-3`; **depois**, 0
+  logout antes da resposta, jar `null` e o boot rejeita com `401`. Os testes cobrem também o
+  backend que revoga a família inteira, o logout na própria aba do refresh, o limite de espera
+  com o lock preso para sempre e a ausência de deadlock com `logout()` dentro do
+  `onSessionEnd` de um `restore()`.
+
 ### Alterado
 
 - **`lucide-react` 1.77 → 1.89, com piso `^1.89.0` na dependência e o registro de ícones
@@ -102,6 +129,12 @@ bin/create-tempest-app.e2e.test.mjs --reporter=verbose`), e mais de 5 s num
 
 ### Budgets
 
+- **Tetos do barrel sobem com a revogação sob o lock de refresh (#913)**
+  (`npm run build && npx size-limit --json`, contra a `main` em `f0a1e5fc`):
+  `ceiling: full barrel ESM, minified bytes` 673 884 → 673 980 B (teto 673.9 kB → 674 kB);
+  `ceiling: full barrel CJS, minified bytes` 816 263 → 816 385 B (teto 816.3 kB → 816.4 kB).
+  Nenhuma fatia mudou.
+
 - **Tetos do barrel remedidos** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM, minified bytes` 671 583 B (teto 671.2 kB → 671.6 kB); `ceiling: full barrel CJS, minified bytes` 812 863 B (teto 812.3 kB → 812.9 kB). Crescem com a tabela `tempest.progress.label`, as linhas `row` da grade do `Calendar`/`DateRangePicker` e as JSDoc novas; nenhum budget de fatia mudou.
 
 - **Ícones remedidos com o `lucide-react` 1.89.** Antes/depois com `npm run build && npx
@@ -131,7 +164,15 @@ createZip` 5 940 → 6 200 B (teto 6,0 → 6,3 kB) e `slice: createZip + writeXl
 
 - **Budgets remedidos sobre a soma com a `main` ao mergear #908** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM, minified bytes` 673 884 B (teto 673.5 kB → 673.9 kB); `ceiling: full barrel CJS, minified bytes` 816 263 B (teto 815.7 kB → 816.3 kB). Só os tetos do barrel, que os dois lados do merge mexeram.
 
-- **Tetos do barrel remedidos com a checagem de tokens do #914** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM, minified bytes` 674 370 B (teto 673.9 kB → 674.4 kB); `ceiling: full barrel CJS, minified bytes` 816 979 B (teto 816.3 kB → 817 kB). Crescem com `checkedTokens`, a tabela `tempest.error.invalidTokenResponse` e as JSDoc novas; nenhum budget de fatia mudou.
+- **Teto do barrel ESM sobe 0,5 kB com o rolldown 1.4** (`npm run build && npx size-limit --json`,
+  sobre a `main` em `35a9ee28` e sobre este branch): `ceiling: full barrel ESM, minified bytes`
+  673 884 → 674 328 B (teto 673.9 kB → 674.4 kB); o `ceiling: full barrel CJS` desce 816 263 →
+  811 292 B. É codegen do bundler, sem linha do SDK mudar; as 69 outras checagens variam de −34 a
+  +171 B (`{ Icon }` com os 55 shards), todas dentro do teto.
+
+- **Budgets remedidos sobre a soma com a `main` ao mergear #915** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM, minified bytes` 674 424 B (teto 674.4 kB → 674.5 kB). O CJS (811 414 B) cabe no teto que estava.
+
+- **Tetos do barrel remedidos com a checagem de tokens do #914, sobre a soma com a `main` (#915)** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM, minified bytes` 674 909 B (teto 674.5 kB → 675 kB). O CJS (812 119 B) cabe no teto que estava (816.4 kB).
 
 ### Interno
 
@@ -151,14 +192,23 @@ createZip` 5 940 → 6 200 B (teto 6,0 → 6,3 kB) e `slice: createZip + writeXl
   limpou dois avisos novos que já estavam na `main` (`cross-spawn` 7.0.6 → 7.1.2, crítico,
   GHSA-ghv9-86vm-4v8m e outros; `minimatch` 11.0.8 → 11.0.12, baixo, GHSA-3924-r96c-gp9w): 0
   vulnerabilidades na raiz e na gallery. O TypeScript fica em `~6.0.3` (o 7 tem PR próprio).
-- **`vite` fica em 8.3.8.** O 8.4.x pede `rolldown ~1.4.0`, e nenhuma das duas saídas builda:
-  com o `overrides.rolldown` 1.2.14 o vite 8.4.2 não sobe (`Failed to convert builtin plugin
-'ViteBuildImportAnalysis': InvalidArg, Missing field optimizeModulePreloadRelativePaths`); sem o
-  override, com o rolldown 1.4.0, o `dist/styles/core.css` volta a ter o CSS de todo componente
-  (283 536 B contra 17 952 B, `npm run build && stat -c %s dist/styles/core.css`) e o
-  `check-dist-guards` reprova 158 imports de `*.module.css` sem o `.module.js` emitido e o
-  `styles.css` sem `@layer tempest.components`. O range `^8.3.8` e o lock ficam como estão; o
-  `overrides.rolldown` continua em 1.2.14.
+- **`vite` 8.3.8 → 8.4.2, `rolldown` 1.2.14 → 1.4.0, e o `overrides.rolldown` sai.** O
+  override segurava duas mudanças do rolldown, e nenhuma das duas era CSS: (1) o 1.2.15 trocou o
+  marcador de módulo `//#region src/X.module.css` por `// src/X.module.css` (rolldown#11235), e o
+  `split-css`, o `gen-style-manifest` e o `link-component-css` só reconheciam a forma antiga —
+  pulavam em silêncio todo `*.module.js`, nenhuma classe era atribuída a componente e o CSS de
+  todos caía no `styles/core.css` (os 255 474 B de outubro, os 283 536 B de hoje); (2) o 1.3.0
+  passou a manter a extensão não-JS no `[name]` do `preserveModules`, como o Rollup
+  (rolldown#11410): `Button.module.css` virou `Button.module.css.js` e `br-locations.json`
+  virou `br-locations.json.js`, e é isso que o `check-dist-guards` reprovava (158 imports sem o
+  `.module.js`). Agora o marcador é lido nas duas formas por `scripts/css-module-source.mjs`, que
+  **falha** em vez de pular quando um `*.module.js` não nomeia a fonte, e o `entryFileNames` tira
+  `.css`/`.json` do nome, então nenhum caminho publicado muda. Medido contra o build da `main`
+  (`npm run build`, depois `find dist -type f ! -name '*.map' | sort` e
+  `find dist -name '*.css' -printf '%s %p\n'` nos dois): as mesmas 2 163 entradas, o mesmo tamanho
+  em todo `.css` (`styles/core.css` 17 952 B, `styles.css` 283 699 B), os 139 sheets por
+  componente idênticos byte a byte; o `styles.css` só muda a ordem do bloco do `QRCode` (classes
+  com hash, sem colisão). O `template/` e a gallery pedem `vite` ^8.4.2.
 
 - **`createTempestAuth` dividido por responsabilidade, sem mudança de comportamento nem de
   superfície.** O `src/auth/create-tempest-auth.ts` tinha 1815 linhas (`wc -l`), o que deixava

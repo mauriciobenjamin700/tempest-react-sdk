@@ -89,12 +89,11 @@ Propor o oposto sem isso é refazer uma conversa que já aconteceu.
   então as checagens de folha passam a medir o arquivo cru em vez do minificado
   (`utilities.css` 1 360 → 3 451 B), e as de JS mudam de −25 kB (barrel CJS
   202 195 → 177 149) a +11 kB (`{ IconPicker }` 23 947 → 35 067) e +89 kB
-  (`br entry` 544 536 → 633 323) sem uma linha do SDK mudar. Além disso o
-  `@size-limit/rolldown` pede `rolldown ^1.2.15`, e o `overrides.rolldown` 1.2.14
-  (que segura o `core.css`) o forçaria para fora da faixa. Com o plugin de esbuild,
-  as 61 checagens dão **o mesmo byte** que no 13. **Reabre quando** o
-  `overrides.rolldown` sair e alguém quiser trocar de método de propósito: aí
-  remede tudo e reescreve os tetos num PR só disso.
+  (`br entry` 544 536 → 633 323) sem uma linha do SDK mudar. Com o plugin de
+  esbuild, as 61 checagens dão **o mesmo byte** que no 13. O `overrides.rolldown`
+  1.2.14, que na época também impedia o `@size-limit/rolldown` (pede `^1.2.15`),
+  saiu em 09/12/2026 com o `vite` 8.4. **Reabre quando** alguém quiser trocar de
+  método de propósito: aí remede tudo e reescreve os tetos num PR só disso.
 
 - **Peers de contexto, deps diretas para o resto** (v0.2.0+, revisado pós-0.42.1).
   O critério é contexto React. `react-router` virou peer `^7 || ^8` porque como

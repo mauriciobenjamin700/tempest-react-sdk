@@ -6336,6 +6336,12 @@ e um app em outro idioma traduz copiando as chaves para o próprio catálogo:</p
 <td><code>TimePicker</code></td>
 </tr>
 <tr>
+<td><code>tempest.progress.label</code></td>
+<td>Progresso</td>
+<td>Progress</td>
+<td><code>Progress</code></td>
+</tr>
+<tr>
 <td><code>tempest.wizard.next</code></td>
 <td>Avançar</td>
 <td>Next</td>
@@ -6620,8 +6626,8 @@ encontrado."; com <code>locale="en"</code> e sem a chave, "CEP not found."; sem 
 não encontrado.".</p>
 <div class="admonition info">
 <p class="admonition-title">E o <code>detail</code> dos erros que o próprio SDK lança?</p>
-<p><code>uploadPresignedPost</code>, <code>createResumableUpload</code>, <code>uploadWithProgress</code> e
-<code>createApiClient</code> são funções puras — rodam fora da árvore React — e escrevem o
+<p><code>uploadPresignedPost</code>, <code>createResumableUpload</code>, <code>uploadWithProgress</code>,
+<code>createApiClient</code> e <code>createTempestAuth</code> são funções puras — rodam fora da árvore React — e escrevem o
 <code>detail</code> em pt-BR, como sempre. O <code>useDescribeApiError</code> reconhece esses erros
 (só os que o SDK montou, nunca um <code>detail</code> vindo do servidor) e relê a frase no
 idioma ativo, com os mesmos valores: "Arquivo de 150 bytes excede o limite de

@@ -5509,7 +5509,7 @@
 <ul>
 <li><code>onSelect(uf)</code> dispara no clique (e no Enter/Espaço — os estados são focáveis quando há <code>onSelect</code>).</li>
 <li><code>selected</code> aceita uma UF <strong>ou uma lista</strong> — útil pra seleção múltipla.</li>
-<li>Cada estado tem <code>aria-label</code> com o nome — acessível por padrão.</li>
+<li>Cada estado tem <code>aria-label</code> com o nome — acessível por padrão: é <code>role="button"</code> quando há <code>onSelect</code> e <code>role="img"</code> quando o mapa é só leitura (o mesmo vale para os municípios do <code>BrazilStateMap</code> e para os marcadores com <code>label</code>).</li>
 </ul>
 <div class="admonition tip">
 <p class="admonition-title">Tooltip ao passar o mouse</p>

@@ -5509,7 +5509,7 @@
 <ul>
 <li><code>onSelect(uf)</code> fires on click (and on Enter/Space — states are focusable when <code>onSelect</code> is set).</li>
 <li><code>selected</code> accepts a single UF <strong>or a list</strong> — handy for multi-select.</li>
-<li>Each state has an <code>aria-label</code> with the name — accessible by default.</li>
+<li>Each state has an <code>aria-label</code> with the name — accessible by default: it is <code>role="button"</code> when <code>onSelect</code> is set and <code>role="img"</code> when the map is read-only (the same holds for <code>BrazilStateMap</code>'s municipalities and for markers with a <code>label</code>).</li>
 </ul>
 <div class="admonition tip">
 <p class="admonition-title">Hover tooltip</p>

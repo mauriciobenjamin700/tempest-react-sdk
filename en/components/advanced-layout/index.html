@@ -4992,6 +4992,9 @@
 <p class="admonition-title">Keyboard</p>
 <p>Arrow keys move focus by day (←/→) or week (↑/↓); Enter/Space selects the focused day.</p>
 </div>
+<p><strong>A11y</strong>: the month is a <code>grid</code> named by its title ("December 2026"), with the weekday header and
+each week as a <code>row</code>. The selected day exposes <code>aria-selected="true"</code> (no <code>aria-pressed</code>, which is
+not allowed on <code>gridcell</code>), and today exposes <code>aria-current="date"</code>.</p>
 <h2 id="scheduler"><code>Scheduler</code></h2>
 <!-- gallery:scheduler -->
 <p><a href="../../gallery/"><img alt="Scheduler (agenda) in the gallery" src="../../../assets/gallery/scheduler.webp" /></a></p>

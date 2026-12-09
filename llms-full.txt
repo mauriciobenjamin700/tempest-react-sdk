@@ -1881,6 +1881,11 @@ Um `login()` cuja sessão mudou enquanto a request dele estava em voo — um `lo
 
 E se o `GET` do `mePath` **falha** — um 500, um 401, a rede caindo —, o `login()` desfaz a entrada antes de rejeitar com esse erro: o refresh token que ela trouxe é revogado (`logoutPath`, no modo body), o store e o refresh token guardado são limpos e o `onSessionEnd` roda com `"expired"` para ela, já que o token chegou a notificar os ouvintes do store. Quando o `login()` rejeita, não sobra sessão nenhuma — nem a anterior, que já terminou com `"switch"` quando as credenciais novas foram aceitas. Até a 0.92.0 o token novo ficava instalado ao lado de um usuário `null`, com `isAuthenticated` `true` para ninguém (#748). Vale também para o `restore()` e para a troca de conta que um `refresh()` descobre. Antes de desfazer, a aba confere o armazenamento compartilhado, como o `logout()` faz: se outra aba entrou com outra conta enquanto o `mePath` respondia, a sessão desta aba terminou lá — o `onSessionEnd` roda com `"switch"` e `elsewhere: true`, o `login()` rejeita com `SessionSupersededError`, e a sessão da outra conta não é revogada nem limpa.
 
+O mesmo vale quando o usuário vem embutido na resposta e o **`parseUser` lança** — por exemplo, um `UserSchema.parse(data.user)` do zod recusando um payload que não reconhece: o `login()` desfaz a entrada do mesmo jeito (revoga o refresh token, limpa o store, `onSessionEnd` com `"expired"`) e rejeita com o erro do `parseUser`. Até a 0.103.0 o `parseUser` rodava fora desse desfazer, e um erro dele deixava o token novo instalado com usuário `null` (#914). Vale para `login()`, `restore()` e a troca de conta do `refresh()`.
+
+!!! warning "Resposta de token sem `access_token` é recusada"
+    Um login ou refresh que responde `2xx` sem um `access_token` utilizável — campo ausente, string vazia, número, corpo vazio — ou com um `refresh_token` que não é string nem `null` rejeita com `TempestApiError` de `status: 502` e `code: "INVALID_TOKEN_RESPONSE"`, e **nada** é instalado: a sessão anterior, se havia, continua como estava. Até a 0.103.0 o token virava `undefined`, que o `getToken() !== null` do preset lia como logado: `sessionKey()` devolvia uma chave para ninguém, o refresh token do corpo era guardado e um refresh repetia a request sem `Authorization` (#914). A checagem roda sobre o que o `parseTokens` devolve, então vale também para um `parseTokens` próprio. `refresh_token: null` conta como ausente — o formato de um backend que guarda o refresh token em cookie. O `detail` é escrito pelo SDK (`tempest.error.invalidTokenResponse`), então o `useDescribeApiError` o mostra no idioma ativo; para trocar a frase, mapeie o código em `codes`.
+
 ### Refresh em voo e troca de conta — `SessionSupersededError`
 
 Um refresh é uma ida e volta de rede, e a sessão pode acabar no meio dela. Cada refresh fica amarrado a uma **época de sessão**, que o `logout()` e um `login()` com credenciais aceitas incrementam. Um refresh que resolve depois que a época dele acabou descarta o que trouxe e rejeita com `SessionSupersededError` — e o cliente repassa esse erro **sem** chamar `onUnauthorized`, porque a sessão atual (talvez outra conta, que acabou de entrar) não fez nada de errado. Uma request que saiu durante uma sessão encerrada e volta 401 é recusada do mesmo jeito — inclusive a repetição depois de um refresh — em vez de ser repetida como a conta que está logada agora ou de encerrar a sessão dela. E uma request que saiu **sem** token e volta 401 depois que uma conta entrou só rejeita com o 401: não renova nem encerra a sessão nova.
@@ -2166,6 +2171,7 @@ export async function signOut(): Promise<void> {
 - O `logout()` explícito revoga, e a troca de conta (`"switch"`) também — **só no modo corpo**: o refresh token da sessão substituída ainda está no cliente, e o tempest-fastapi-sdk revoga por família de rotação, então a sessão nova não é afetada nem quando é a mesma conta. No modo cookie a troca não revoga, porque o cookie no navegador já é o da conta nova. No `"expired"` o servidor já recusou a sessão.
 - Dois `logout()` sobrepostos mandam cada um a sua revogação, e o `login()` espera **todas** — no máximo 10 segundos: uma revogação que nunca volta atrasa o login, não o trava.
 - Um `logout()` durante um `login()` ou refresh em voo: no modo cookie, a revogação espera a resposta dele (no mesmo limite de 10 segundos), porque é ela que grava o cookie da sessão que está acabando; no modo corpo, o refresh token que essa resposta superada traz é revogado à parte.
+- Isso vale para o refresh de **qualquer aba** da origem, não só da que chamou o `logout()` (#913). No modo cookie com `storage: "local"`, a revogação sai sob o mesmo [Web Lock](https://developer.mozilla.org/docs/Web/API/Web_Locks_API) de refresh que toda redenção segura: o refresh que outra aba já tem em voo responde primeiro, o `Set-Cookie` dele cai no jar compartilhado e a revogação leva o cookie rotacionado. Até a 0.103.0 a revogação levava o cookie de antes da rotação e, contra um backend que revoga só o cookie apresentado, o rotacionado sobrevivia: o `refresh()` do boot seguinte restaurava a conta que saiu. A espera fica no mesmo limite de 10 segundos; sem a API (SSR, navegador antigo), com `storage: "session"` ou depois desse limite, a revogação sai sem o lock e espera só as requests da própria aba, como antes. Reproduzido em `src/auth/create-tempest-auth.cross-tab-logout.test.ts` (`npx vitest run src/auth/create-tempest-auth.cross-tab-logout.test.ts`).
 - Uma revogação que falha chama `onLogoutError(error)` e, em build de dev, avisa no console — o `logout()` resolve do mesmo jeito.
 
 !!! warning "Sem revogação no servidor, a conta que saiu continua restaurável pelo `refresh()` do boot"
@@ -5246,7 +5252,7 @@ export function SeletorNoMapa() {
 
 - `onSelect(uf)` dispara no clique (e no Enter/Espaço — os estados são focáveis quando há `onSelect`).
 - `selected` aceita uma UF **ou uma lista** — útil pra seleção múltipla.
-- Cada estado tem `aria-label` com o nome — acessível por padrão.
+- Cada estado tem `aria-label` com o nome — acessível por padrão: é `role="button"` quando há `onSelect` e `role="img"` quando o mapa é só leitura (o mesmo vale para os municípios do `BrazilStateMap` e para os marcadores com `label`).
 
 !!! tip "Tooltip ao passar o mouse"
     Por padrão (`showTooltip`, default `true`) aparece uma **dica flutuante** ao passar o mouse: **nome, sigla, região e nº de cidades** — e o valor do choropleth quando `values` está setado (ex.: `São Paulo (SP) · Sudeste · 645 cidades`). Passe `showTooltip={false}` pra desligar, ou `renderTooltip={(data) => ...}` pra customizar o conteúdo (`data` = `{ uf, name, value? }`).
@@ -6985,7 +6991,7 @@ O catálogo foi dividido por categoria para facilitar navegação. Cada arquivo 
 !!! tip "Ícone por nome"
     Precisa renderizar um ícone cujo nome só existe em runtime (menu vindo da API,
     campo de CMS)? Veja [Ícones por slug](./icons.md) — `<Icon name="save" />` cobre
-    os 2409 slugs do lucide sem o custo de chunk do `DynamicIcon`.
+    os 2505 slugs do lucide sem o custo de chunk do `DynamicIcon`.
 
 ## Categorias
 
@@ -9775,6 +9781,10 @@ const [date, setDate] = useState<Date>();
 !!! tip "Teclado"
     Setas movem o foco por dia (←/→) ou por semana (↑/↓); Enter/Espaço seleciona o dia focado.
 
+**A11y**: o mês é um `grid` nomeado pelo título ("dezembro de 2026"), com o cabeçalho dos dias da
+semana e cada semana como `row`. O dia selecionado expõe `aria-selected="true"` (sem `aria-pressed`,
+que não é permitido em `gridcell`), e o dia de hoje, `aria-current="date"`.
+
 ## `Scheduler`
 
 <!-- gallery:scheduler -->
@@ -11950,6 +11960,10 @@ export function Barras({ uploadProgress }: { uploadProgress: number }) {
 | `max`           | `number`                             | `100`       |
 | `variant`       | `"primary" \| "success" \| "danger"` | `"primary"` |
 | `indeterminate` | `boolean`                            | `false`     |
+
+**A11y**: a barra é `role="progressbar"`, nomeada por `aria-labelledby`, depois `aria-label`, depois
+`label` e, sem nenhum deles, pelo texto localizado `tempest.progress.label` ("Progresso"). Passe
+`label` ou `aria-label` quando o nome genérico não diz o que está progredindo.
 
 ## `NProgress`
 
@@ -25862,6 +25876,7 @@ As chaves, com o padrão em pt-BR / en:
 | `tempest.timePicker.hours` | Horas | Hours | `TimePicker` |
 | `tempest.timePicker.minutes` | Minutos | Minutes | `TimePicker` |
 | `tempest.timePicker.period` | Período | Period | `TimePicker` |
+| `tempest.progress.label` | Progresso | Progress | `Progress` |
 | `tempest.wizard.next` | Avançar | Next | `Wizard` |
 | `tempest.wizard.back` | Voltar | Back | `Wizard` |
 | `tempest.wizard.finish` | Concluir | Finish | `Wizard` |
@@ -26053,8 +26068,8 @@ encontrado."; com `locale="en"` e sem a chave, "CEP not found."; sem provider, "
 não encontrado.".
 
 !!! info "E o `detail` dos erros que o próprio SDK lança?"
-    `uploadPresignedPost`, `createResumableUpload`, `uploadWithProgress` e
-    `createApiClient` são funções puras — rodam fora da árvore React — e escrevem o
+    `uploadPresignedPost`, `createResumableUpload`, `uploadWithProgress`,
+    `createApiClient` e `createTempestAuth` são funções puras — rodam fora da árvore React — e escrevem o
     `detail` em pt-BR, como sempre. O `useDescribeApiError` reconhece esses erros
     (só os que o SDK montou, nunca um `detail` vindo do servidor) e relê a frase no
     idioma ativo, com os mesmos valores: "Arquivo de 150 bytes excede o limite de
@@ -26167,7 +26182,7 @@ export function Toolbar() {
 }
 ```
 
-Pronto — sem provider, sem configuração. Os **2409 slugs** do lucide funcionam
+Pronto — sem provider, sem configuração. Os **2505 slugs** do lucide funcionam
 assim, incluindo nome que só existe em runtime:
 
 ```tsx
@@ -26230,9 +26245,9 @@ tem um custo que inviabiliza o uso:
 
 !!! danger "`DynamicIcon` gera ~2000 fronteiras de chunk"
     O mapa que ele usa (`dynamicIconImports`) é um módulo de **116 KB** com uma
-    chamada `import()` para **cada** um dos 2409 ícones. Qualquer bundler que veja
+    chamada `import()` para **cada** um dos 2505 ícones. Qualquer bundler que veja
     esse módulo é obrigado a criar um chunk por ícone: no build de produção isso
-    vira ~2409 arquivos minúsculos, e em desenvolvimento vira uma enxurrada de
+    vira ~2505 arquivos minúsculos, e em desenvolvimento vira uma enxurrada de
     requisições no navegador.
 
     Além disso ele resolve o ícone **depois** da renderização (num `useEffect`), então
@@ -26247,10 +26262,10 @@ O `<Icon>` do SDK troca isso por **um chunk por faixa de 40 ícones**. Renderiza
 GET .../icons/generated/shard-09.js   200
 GET .../icons/generated/shard-21.js   200
 GET .../icons/generated/shard-36.js   200
-… uma por faixa tocada, no máximo 53
+… uma por faixa tocada, no máximo 55
 ```
 
-O maior shard pesa **6,63 KB brotli**, a mediana **5,18 KB** e o menor **3,23 KB**.
+O maior shard pesa **5,92 KB brotli**, a mediana **4,89 KB** e o menor **3,25 KB**.
 O runtime do `<Icon>`, sem shard nenhum, custa **~0,1 KB brotli**.
 
 !!! info "Por que faixa e não letra inicial"
@@ -26260,7 +26275,7 @@ O runtime do `<Icon>`, sem shard nenhum, custa **~0,1 KB brotli**.
     para um glifo de meio KB, fator de desperdício de ~130x.
 
     As faixas são contíguas e ordenadas, então o SDK acha o shard dono de um slug com
-    uma **busca binária** sobre 53 limites — em vez de embarcar o mapa de 2409
+    uma **busca binária** sobre 55 limites — em vez de embarcar o mapa de 2505
     entradas slug→chunk que faz o `dynamicIconImports` do próprio lucide custar 120 KB
     no chunk principal.
 
@@ -26478,7 +26493,7 @@ realmente inexistente — nunca enquanto um ícone válido está carregando.
 ## Slug antigo continua funcionando
 
 O lucide renomeou vários ícones (`alert-circle` → `circle-exclamation-point`,
-`alert-triangle` → `triangle-exclamation-point`) e mantém os 311 nomes antigos como alias. O
+`alert-triangle` → `triangle-exclamation-point`) e mantém os 324 nomes antigos como alias. O
 SDK carrega esse mapa, então um slug gravado no banco há dois anos ainda renderiza:
 
 ```tsx
@@ -26611,7 +26626,7 @@ export function CategoryForm({ onSave }: { onSave: (icon: string) => void }) {
 
 O que você ganha:
 
-- **autocomplete nativo** sobre os 2409 slugs, via `<datalist>` — teclado, leitor de
+- **autocomplete nativo** sobre os 2505 slugs, via `<datalist>` — teclado, leitor de
   tela e o comportamento mobile vêm da plataforma;
 - **preview** do ícone escolhido ao lado do campo;
 - **validação no form nativo**: o input carrega `setCustomValidity`, então um
@@ -26620,7 +26635,7 @@ O que você ganha:
   `onChange` recebe `shopping-cart`; digitou `alert-circle`, recebe `circle-exclamation-point`.
 
 !!! tip "Sugestões são cortadas por default"
-    `limit` é **40**. Montar 2409 `<option>` a cada tecla travava o datalist — é o
+    `limit` é **40**. Montar 2505 `<option>` a cada tecla travava o datalist — é o
     motivo da prop existir, em vez de um default "mostra tudo".
 
 !!! warning "Usa react-hook-form ou zod? A regra é exportada"
@@ -26691,8 +26706,8 @@ gera as tabelas do SDK, então ela nunca fica atrasada em relação ao que o
 
 | Arquivo                                     | O que tem                                                    |
 | ------------------------------------------- | ------------------------------------------------------------ |
-| [`icon-slugs.txt`](assets/icon-slugs.txt)   | Os 2098 slugs **canônicos**, um por linha                     |
-| [`icon-slugs.csv`](assets/icon-slugs.csv)   | Os 2409 slugs com `status` (`canonical`/`deprecated`) e o canônico correspondente |
+| [`icon-slugs.txt`](assets/icon-slugs.txt)   | Os 2181 slugs **canônicos**, um por linha                     |
+| [`icon-slugs.csv`](assets/icon-slugs.csv)   | Os 2505 slugs com `status` (`canonical`/`deprecated`) e o canônico correspondente |
 
 Use o `.txt` para o que **valida escrita** — é a lista do que pode ser gravado
 hoje. Use o `.csv` para o que **lê dado antigo**: a coluna `canonical` diz para
@@ -26798,7 +26813,7 @@ reprova a suíte em vez de chegar no seu grid. O que teste nenhum confere é se 
 | `yard`                                         | `trees`                  |                                         |
 | `grass`                                        | `sprout`                 |                                         |
 | `pest_control`                                 | `bug`                    |                                         |
-| `pedal_bike`, `two_wheeler`, `delivery_dining` | `bike`                   | Aproximação — três para um              |
+| `pedal_bike`, `two_wheeler`, `delivery_dining` | `person-cycling`         | Aproximação — três para um              |
 | `car_repair`, `directions_car`                 | `car`                    | Aproximação — lucide não tem carro+chave |
 | `local_taxi`                                   | `car-taxi-front`         |                                         |
 | `local_shipping`                               | `truck`                  |                                         |
@@ -26893,8 +26908,8 @@ reprova a suíte em vez de chegar no seu grid. O que teste nenhum confere é se 
 | `fromMaterialSymbol` | Código Material Symbols → slug lucide, sempre devolvendo um             |
 | `materialToLucide`   | A tabela de pares, para passar no `include` do plugin                   |
 | `MATERIAL_SYMBOL_FALLBACK` | O glifo neutro que um código desconhecido usa                    |
-| `iconNames`          | Os 2409 slugs, ordenados (~8 KB brotli)                                 |
-| `iconAliases`        | Os 311 pares alias → canônico                                          |
+| `iconNames`          | Os 2505 slugs, ordenados (~8 KB brotli)                                 |
+| `iconAliases`        | Os 324 pares alias → canônico                                          |
 | `IconName`           | União de tipo com todos os slugs (só tipo, custo zero)                  |
 
 ### O que cada import custa
@@ -26902,13 +26917,13 @@ reprova a suíte em vez de chegar no seu grid. O que teste nenhum confere é se 
 Medido com `esbuild --bundle --minify` + brotli, `react` e `lucide-react` externos —
 ou seja, o que o **SDK** adiciona ao seu bundle:
 
-| Você importa           | Brotli   | Puxa a lista de 2409 slugs? |
+| Você importa           | Brotli   | Puxa a lista de 2505 slugs? |
 | ---------------------- | -------- | --------------------------- |
 | `{ Icon }`             | ~2,5 KB  | **Não**                     |
-| `{ resolveIconAlias }` | 2,43 KB  | Não                         |
-| `{ normalizeIconName }`| 2,45 KB  | Não                         |
-| `{ isIconName }`       | 8,44 KB  | Sim (é o que ela consulta)  |
-| `{ iconNames }`        | 8,40 KB  | Sim                         |
+| `{ resolveIconAlias }` | 2,55 KB  | Não                         |
+| `{ normalizeIconName }`| 2,58 KB  | Não                         |
+| `{ isIconName }`       | 8,83 KB  | Sim (é o que ela consulta)  |
+| `{ iconNames }`        | 8,81 KB  | Sim                         |
 
 !!! info "Não existe subpath `/icons/catalog` — e não precisa"
     A separação entre runtime e catálogo **já acontece**, por tree-shaking: nenhum
@@ -26924,7 +26939,7 @@ ou seja, o que o **SDK** adiciona ao seu bundle:
     `import { iconNames }` de conveniência dentro do `use-icon` custaria ~6 KB a
     todo app que renderiza um ícone, e nada no source pareceria errado.
 
-    O que **é** eager no caminho do `<Icon>` é a tabela de 311 aliases (~2 KB): ela
+    O que **é** eager no caminho do `<Icon>` é a tabela de 324 aliases (~2 KB): ela
     tem que resolver **antes** de escolher o shard, então não dá pra adiar sem uma
     segunda ida à rede para todo slug antigo. 2 KB é o preço de um `icon_code`
     gravado há dois anos continuar renderizando.
@@ -26934,12 +26949,12 @@ ou seja, o que o **SDK** adiciona ao seu bundle:
 | O que                                            | Brotli    |
 | ------------------------------------------------ | --------- |
 | Runtime do `<Icon>`, antes de qualquer shard     | ~0,1 KB   |
-| Menor shard (18 ícones), sob demanda              | 3,23 KB   |
-| Shard mediano (40 ícones), sob demanda           | 5,18 KB   |
-| Maior shard (40 ícones), sob demanda             | 6,63 KB   |
+| Menor shard (21 ícones), sob demanda              | 3,25 KB   |
+| Shard mediano (40 ícones), sob demanda           | 4,89 KB   |
+| Maior shard (40 ícones), sob demanda             | 5,92 KB   |
 | Maior shard **antes** do rebalanceamento (`s`)   | 19,10 KB  |
-| `{ iconNames }` — a lista dos 2409 slugs         | 8,40 KB   |
-| Runtime + os 53 shards juntos (teto absoluto)    | 161,3 KB  |
+| `{ iconNames }` — a lista dos 2505 slugs         | 8,81 KB   |
+| Runtime + os 55 shards juntos (teto absoluto)    | 158,0 KB  |
 
 !!! info "Como isso foi medido"
     Os shards e a lista saem do `size-limit` **com o `lucide-react` dentro da
@@ -26950,14 +26965,14 @@ ou seja, o que o **SDK** adiciona ao seu bundle:
     `icon-context`), que não puxam lucide nenhum.
 
     Reproduza com `npm run build` seguido de `npx size-limit`, cujas entradas de
-    ícone estão em `.size-limit.checks.json`. Números medidos em 20/11/2026 com
-    `lucide-react` 1.77 (cada shard medido como entrada própria do `size-limit`):
-    os ícones do 1.77 carregam o nome e o tamanho junto do desenho, e o maior
-    shard foi de 4,92 para 6,63 KB na troca do 1.41.
+    ícone estão em `.size-limit.checks.json`. Números medidos em 09/12/2026 com
+    `lucide-react` 1.89 (cada shard medido como entrada própria do `size-limit`).
+    Os ícones carregam o nome e o tamanho junto do desenho desde o 1.77: o maior
+    shard foi de 4,92 para 6,63 KB na troca do 1.41 e voltou a 5,92 KB no 1.89.
 
 ## Recap
 
-- `<Icon name="save" />` resolve qualquer um dos **2409 slugs** do lucide, sem
+- `<Icon name="save" />` resolve qualquer um dos **2505 slugs** do lucide, sem
   configuração.
 - Slug **literal** vira import estático via `tempestIcons()` (ligado por default no
   `createViteConfig`) → **zero requisição extra**.
@@ -26966,13 +26981,13 @@ ou seja, o que o **SDK** adiciona ao seu bundle:
 - `tempest-react-sdk/icons/virtual` é módulo real: resolve **sem** o plugin (registro
   vazio), então vitest, `tsx` e Storybook carregam o mesmo arquivo.
 - Slug de **runtime** carrega **um shard da faixa dele** — faixas de 40 ícones
-  achadas por busca binária, no máximo 6,63 KB brotli por requisição.
+  achadas por busca binária, no máximo 5,92 KB brotli por requisição.
 - Nome inexistente renderiza `fallback` (nada, por default) e **nunca lança**;
   `console.warn` só em dev.
 - Shard que não chega ganha **2 retries curtos**, responde `iconStatus` `"error"`
   (não `"missing"`) e é reportado por `subscribeToIconErrors` — deploy que rotaciona
   chunk deixou de virar fallback permanente e silencioso.
-- Os 311 **aliases** antigos do lucide continuam resolvendo.
+- Os 324 **aliases** antigos do lucide continuam resolvendo.
 - `icon_code` do banco renderiza sujo: `shopping_cart`, `" Save"` e alias antigo são
   normalizados antes do lookup. `normalize={false}` para lookup estrito, e
   `normalizeIconName` sozinho para validar no formulário.
@@ -45533,7 +45548,7 @@ O app serve três coisas da própria origem. Nenhuma delas vai no bundle:
 
 | O quê | Tamanho | Quem serve |
 | --- | --- | --- |
-| o modelo (`whisper-base` int8) | 77 MB | você, de `public/models/` (passo 1) |
+| o modelo (`whisper-base` int8) | 77 MB | o pacote `tempest-whisper-base` + o plugin `tempestModelAssets()` (passo 1) |
 | o runtime do ONNX (`.wasm` + `.mjs`) | ~25 MB | o plugin `tempestOrtAssets()` (passo 2) |
 | o worker que roda o modelo | uma linha | você (passo 4) |
 
@@ -45541,15 +45556,32 @@ O navegador baixa os dois primeiros só quando o modelo carrega, e os guarda: a 
 
 ## 1. Sirva o modelo
 
-O SDK lê o export ONNX do Hugging Face no layout do `onnx-community/whisper-*`. Baixe uma vez:
+O SDK lê o export ONNX do Hugging Face no layout do `onnx-community/whisper-*`. O `whisper-base` vem pronto no pacote npm `tempest-whisper-base`: os cinco arquivos numa revisão fixa do Hugging Face, cada um com tamanho e SHA-256 no `model.json` do pacote. O plugin [`tempestModelAssets()`](vite-config.md#modelos-como-pacote-npm-tempestmodelassets) serve o pacote em `/models/whisper-base/`, no dev e no build:
 
 ```bash
-M=public/models/whisper-base && mkdir -p $M/onnx
-for f in config.json generation_config.json tokenizer.json \
-  onnx/encoder_model_int8.onnx onnx/decoder_model_merged_int8.onnx; do
-  curl -sfL -o $M/$f "https://huggingface.co/onnx-community/whisper-base/resolve/main/$f"
-done
+npm install tempest-whisper-base
 ```
+
+```ts
+import { createViteConfig, tempestModelAssets } from "tempest-react-sdk/vite";
+
+export default createViteConfig({
+    plugins: [tempestModelAssets({ from: "tempest-whisper-base" })],
+});
+```
+
+O build passa a depender só do registro do npm, que ele já usa. Nenhum script baixa do Hugging Face e nenhum arquivo de 77 MB entra no git.
+
+??? info "Outro modelo, ou sem o pacote"
+    Para outro tamanho (`whisper-tiny`) ou um modelo próprio, sirva a pasta você mesmo de `public/models/` e passe o caminho em `loadWhisper({ baseUrl })`. Baixe uma vez:
+
+    ```bash
+    N=whisper-tiny M=public/models/whisper-tiny && mkdir -p $M/onnx
+    for f in config.json generation_config.json tokenizer.json \
+      onnx/encoder_model_int8.onnx onnx/decoder_model_merged_int8.onnx; do
+      curl -sfL -o $M/$f "https://huggingface.co/onnx-community/$N/resolve/main/$f"
+    done
+    ```
 
 | Modelo | Download (int8) | WER em português | RTF (desktop) |
 | --- | --- | --- | --- |
@@ -45773,7 +45805,7 @@ Carga: 1 266 ms com download de 43,3 MB, 343 ms do cache. Reproduza com `npm run
 
 ## Recap
 
-- Sirva o modelo em `public/models/` (o `whisper-base` int8: 77 MB, 15,9 % de WER em português) e o runtime com `tempestOrtAssets()` (~25 MB). No nginx, `.mjs` precisa de MIME de JavaScript.
+- Sirva o modelo com `tempest-whisper-base` + `tempestModelAssets()` (o `whisper-base` int8: 77 MB, 15,9 % de WER em português) e o runtime com `tempestOrtAssets()` (~25 MB). No nginx, `.mjs` precisa de MIME de JavaScript.
 - `configureOrtAssets("/ort/")` uma vez no boot. Vale para todo modelo, inclusive no worker.
 - `loadWhisper({ baseUrl })` → `transcribe(blob, { language: "pt" })` → `{ text, degenerate, timings, … }`.
 - `loadWhisper({ worker })` com um arquivo `exposeWhisperWorker()`: a tela segue desenhando durante a transcrição (3 → 45 frames em ~720 ms).
@@ -52122,7 +52154,7 @@ export async function exportarHistorico(
 
 Pedaço por pedaço:
 
-- **`entries`** — `{ path, data, level? }` na ordem do arquivo. `data` aceita `Blob` (um `File` do `<input>`), `Uint8Array` ou `string` (gravada em UTF-8). `path` usa `/` e precisa ser único: caminho vazio ou repetido lança `TypeError` antes de ler qualquer byte. O mesmo vale para o nome que deixaria um extrator ingênuo escrever fora da pasta de destino (*zip-slip*): segmento `..`, caminho absoluto (`/x`), letra de drive (`C:/x`, `C:x`), barra invertida ou NUL. O mesmo formato escrito com sósia Unicode também é recusado (#657): `．．/x` (ponto de largura total), `..∕x` (barra de divisão), `‥/x`, `..¥x` — um extrator que aplica NFKC, ou que converte o nome para a página de código ANSI do Windows com *best-fit*, devolve o caractere ASCII e o nome escapa da pasta. Sósia que não forma escape (`recibo ¥1000.pdf`, `a．b.jpg`) passa como está. Segmento feito só de pontos e espaços (`...`, `.. `, ` `) também é recusado (#684): o Win32 apara ponto e espaço no fim do segmento, e se `.. ` volta a ser `..` depende do extrator — nenhum arquivo de verdade tem esse nome. O `.` sozinho (`./leia-me.txt`) segue valendo. Duas dobras vão além de uma tabela (#885): qualquer caractere não-ASCII antes de `:` conta como letra de drive (`Ĉ:evil.exe`, `Ā:/x.txt` — as tabelas *best-fit* do Windows levam 344 caracteres a uma letra ASCII, e o Windows não cria nome com `:` de qualquer forma), e marca combinante é descartada antes da checagem, como faz uma conversão com `WC_DISCARDNS` (`..\u0301/x` é segmento `..`; `..\u0301x` vira o nome comum `..x` e passa). A tabela de sósias sai de `node scripts/gen-zip-best-fit.mjs`, que lê as 15 tabelas que a Unicode publica em `WindowsBestFit` (as OEM 437/850/860 não estão lá). O `createZip` recusa em vez de reescrever o nome — só você sabe qual era o caminho pretendido. Subpasta com `/` (`fotos/a.jpg`) segue valendo.
+- **`entries`** — `{ path, data, level? }` na ordem do arquivo. `data` aceita `Blob` (um `File` do `<input>`), `Uint8Array` ou `string` (gravada em UTF-8). `path` usa `/` e precisa ser único: caminho vazio ou repetido lança `TypeError` antes de ler qualquer byte. O mesmo vale para o nome que deixaria um extrator ingênuo escrever fora da pasta de destino (*zip-slip*): segmento `..`, caminho absoluto (`/x`), letra de drive (`C:/x`, `C:x`), barra invertida ou NUL. O mesmo formato escrito com sósia Unicode também é recusado (#657): `．．/x` (ponto de largura total), `..∕x` (barra de divisão), `‥/x`, `..¥x` — um extrator que aplica NFKC, ou que converte o nome para a página de código ANSI do Windows com *best-fit*, devolve o caractere ASCII e o nome escapa da pasta. Sósia que não forma escape (`recibo ¥1000.pdf`, `a．b.jpg`) passa como está. Segmento feito só de pontos e espaços (`...`, `.. `, ` `) também é recusado (#684): o Win32 apara ponto e espaço no fim do segmento, e se `.. ` volta a ser `..` depende do extrator — nenhum arquivo de verdade tem esse nome. O `.` sozinho (`./leia-me.txt`) segue valendo. Duas dobras vão além de uma tabela (#885): qualquer caractere não-ASCII antes de `:` conta como letra de drive (`Ĉ:evil.exe`, `Ā:/x.txt` — as tabelas *best-fit* do Windows levam 344 caracteres a uma letra ASCII, e o Windows não cria nome com `:` de qualquer forma), e marca combinante é descartada antes da checagem, como faz uma conversão com `WC_DISCARDNS` (`..\u0301/x` é segmento `..`; `..\u0301x` também cai, porque a OEM 860 escreve o acento agudo combinante como `/`). A tabela de sósias sai de `node scripts/gen-zip-best-fit.mjs`, que lê as 15 tabelas que a Unicode publica em `WindowsBestFit` e as 17 páginas OEM do Windows (`C_<cp>.NLS`, #901): por elas `ŠŠsrvŠx` (OEM 860: `\\srv\x`), `..ˊx` (`../x`) e `C…x` (OEM 866: `C:x`) também são recusados. Por isso um nome que **começa** com `Š` na raiz (`Škoda.pdf`) é recusado — dentro de uma pasta (`fotos/Škoda.pdf`) passa. O `createZip` recusa em vez de reescrever o nome — só você sabe qual era o caminho pretendido. Subpasta com `/` (`fotos/a.jpg`) segue valendo.
 - **`onProgress({ loaded, total })`** — em bytes de **entrada**. O `total` é conhecido antes de começar (tamanho do `Blob`, bytes UTF-8 da string), então a porcentagem é real desde a primeira chamada; a última sempre traz `loaded === total`.
 - **`level`** — deflate de `0` (só guarda) a `9`. Padrão `6`.
 - **`signal`** — um `AbortSignal` cancela no meio; a promise rejeita com o `reason` do sinal.
@@ -53933,6 +53965,26 @@ Com `defineConfig` do Vite, o plugin entra do mesmo jeito em `plugins`.
     O ONNX Runtime carrega `ort-wasm-simd-threaded.jsep.mjs` como módulo, e o `mime.types` padrão do **nginx** não conhece `.mjs`: o arquivo sai como `application/octet-stream`, o navegador recusa (`Failed to fetch dynamically imported module`) e o modelo não carrega. Achado servindo um app real pelo nginx. Adicione um `location ~* \.mjs$ { types { } default_type application/javascript; }`, ou `application/javascript mjs;` ao seu `mime.types`.
 
 Aponte o runtime para o mesmo caminho, uma vez no boot: `configureOrtAssets("/ort/")` (ou `ortAssetsUrl: "/ort/"` em cada modelo). Os arquivos (~25 MB) **não** entram no precache do PWA, para não pesar na instalação de quem nunca usa o modelo. Para inferência offline desde o primeiro uso, passe `ortAssetUrls("/ort/")` em `additionalUrls` do `tempestPwaManifest`.
+
+## Modelos como pacote npm: `tempestModelAssets`
+
+Os modelos do `/speech` têm dezenas de MB. Copiar à mão para `public/models/`, ou baixar do Hugging Face num script de build, deixa todo build de imagem dependendo de um terceiro no ar. Um **pacote de modelo** traz os arquivos numa pasta `model/`, numa revisão fixa e com SHA-256 conferido na publicação, e o plugin serve essa pasta da origem do app:
+
+```ts
+import { createViteConfig, tempestModelAssets, tempestOrtAssets } from "tempest-react-sdk/vite";
+
+export default createViteConfig({
+    plugins: [tempestOrtAssets(), tempestModelAssets({ from: "tempest-whisper-base" })],
+});
+```
+
+- **`from`:** o pacote, instalado no app (`npm install tempest-whisper-base`). Hoje existe o `tempest-whisper-base`, o modelo do [`/speech`](speech.md#1-sirva-o-modelo).
+- **`path`:** onde servir. Default `/models/<pacote sem tempest->/`, ou seja, `/models/whisper-base/`, o mesmo `baseUrl` dos exemplos do `loadWhisper`.
+- **`vite dev`:** responde só os arquivos que o pacote traz; qualquer outro caminho segue para o próximo middleware.
+- **Build:** emite os mesmos arquivos em `dist/models/whisper-base/`.
+- **Sem o pacote instalado:** falha no boot dizendo o que instalar. Pacote sem a pasta `model/` também falha no boot.
+
+Os arquivos **não** entram no precache do PWA, pelo mesmo motivo do runtime: quem nunca usa o modelo não paga o download. No nginx, sirva `/models/` sem o fallback da SPA (`try_files $uri =404;`): arquivo que falta precisa ser `404`, não o `index.html` no lugar do JSON.
 
 ## Referência das opções
 

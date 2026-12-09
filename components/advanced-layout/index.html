@@ -4992,6 +4992,9 @@
 <p class="admonition-title">Teclado</p>
 <p>Setas movem o foco por dia (←/→) ou por semana (↑/↓); Enter/Espaço seleciona o dia focado.</p>
 </div>
+<p><strong>A11y</strong>: o mês é um <code>grid</code> nomeado pelo título ("dezembro de 2026"), com o cabeçalho dos dias da
+semana e cada semana como <code>row</code>. O dia selecionado expõe <code>aria-selected="true"</code> (sem <code>aria-pressed</code>,
+que não é permitido em <code>gridcell</code>), e o dia de hoje, <code>aria-current="date"</code>.</p>
 <h2 id="scheduler"><code>Scheduler</code></h2>
 <!-- gallery:scheduler -->
 <p><a href="../../gallery/"><img alt="Scheduler (agenda) na gallery" src="../../assets/gallery/scheduler.webp" /></a></p>

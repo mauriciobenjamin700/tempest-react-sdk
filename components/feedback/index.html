@@ -5515,6 +5515,9 @@ classe com hash.</p>
 </tr>
 </tbody>
 </table>
+<p><strong>A11y</strong>: a barra é <code>role="progressbar"</code>, nomeada por <code>aria-labelledby</code>, depois <code>aria-label</code>, depois
+<code>label</code> e, sem nenhum deles, pelo texto localizado <code>tempest.progress.label</code> ("Progresso"). Passe
+<code>label</code> ou <code>aria-label</code> quando o nome genérico não diz o que está progredindo.</p>
 <h2 id="nprogress"><code>NProgress</code></h2>
 <p><strong>Quando usar:</strong> barra de carregamento fixa no topo da página para transições que não têm uma posição exata — navegação de rotas, requests em background. Para progresso determinístico de um upload, prefira <code>Progress</code>.</p>
 <p>Controlador imperativo (<code>nprogress</code>) + a barra visual (<code>&lt;NProgressBar&gt;</code>). Monte a barra uma vez perto da raiz do app e dirija o controlador de qualquer lugar (transições de rota, interceptors de fetch).</p>

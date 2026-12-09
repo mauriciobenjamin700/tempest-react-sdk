@@ -5000,7 +5000,7 @@
 <tr>
 <td>the model (<code>whisper-base</code> int8)</td>
 <td>77 MB</td>
-<td>you, from <code>public/models/</code> (step 1)</td>
+<td>the <code>tempest-whisper-base</code> package + the <code>tempestModelAssets()</code> plugin (step 1)</td>
 </tr>
 <tr>
 <td>the ONNX runtime (<code>.wasm</code> + <code>.mjs</code>)</td>
@@ -5016,13 +5016,26 @@
 </table>
 <p>The browser downloads the first two only when the model loads, and keeps them: the second time works offline.</p>
 <h2 id="1-serve-the-model">1. Serve the model</h2>
-<p>The SDK reads Hugging Face's ONNX export in the <code>onnx-community/whisper-*</code> layout. Download it once:</p>
-<div class="highlight"><pre><span></span><code><span class="nv">M</span><span class="o">=</span>public/models/whisper-base<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>mkdir<span class="w"> </span>-p<span class="w"> </span><span class="nv">$M</span>/onnx
+<p>The SDK reads Hugging Face's ONNX export in the <code>onnx-community/whisper-*</code> layout. <code>whisper-base</code> comes ready in the npm package <code>tempest-whisper-base</code>: the five files at a pinned Hugging Face revision, each with its size and SHA-256 in the package's <code>model.json</code>. The <a href="../vite-config/#models-as-npm-packages-tempestmodelassets"><code>tempestModelAssets()</code></a> plugin serves the package at <code>/models/whisper-base/</code>, in dev and in the build:</p>
+<div class="highlight"><pre><span></span><code>npm<span class="w"> </span>install<span class="w"> </span>tempest-whisper-base
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">createViteConfig</span><span class="p">,</span><span class="w"> </span><span class="nx">tempestModelAssets</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk/vite"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="k">default</span><span class="w"> </span><span class="nx">createViteConfig</span><span class="p">({</span>
+<span class="w">    </span><span class="nx">plugins</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="nx">tempestModelAssets</span><span class="p">({</span><span class="w"> </span><span class="kr">from</span><span class="o">:</span><span class="w"> </span><span class="s2">"tempest-whisper-base"</span><span class="w"> </span><span class="p">})],</span>
+<span class="p">});</span>
+</code></pre></div>
+<p>The build then depends only on the npm registry it already uses. No script downloads from Hugging Face and no 77 MB file goes into git.</p>
+<details class="info">
+<summary>Another model, or without the package</summary>
+<p>For another size (<code>whisper-tiny</code>) or your own model, serve the folder yourself from <code>public/models/</code> and pass the path to <code>loadWhisper({ baseUrl })</code>. Download it once:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">N</span><span class="o">=</span>whisper-tiny<span class="w"> </span><span class="nv">M</span><span class="o">=</span>public/models/whisper-tiny<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>mkdir<span class="w"> </span>-p<span class="w"> </span><span class="nv">$M</span>/onnx
 <span class="k">for</span><span class="w"> </span>f<span class="w"> </span><span class="k">in</span><span class="w"> </span>config.json<span class="w"> </span>generation_config.json<span class="w"> </span>tokenizer.json<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>onnx/encoder_model_int8.onnx<span class="w"> </span>onnx/decoder_model_merged_int8.onnx<span class="p">;</span><span class="w"> </span><span class="k">do</span>
-<span class="w">  </span>curl<span class="w"> </span>-sfL<span class="w"> </span>-o<span class="w"> </span><span class="nv">$M</span>/<span class="nv">$f</span><span class="w"> </span><span class="s2">"https://huggingface.co/onnx-community/whisper-base/resolve/main/</span><span class="nv">$f</span><span class="s2">"</span>
+<span class="w">  </span>curl<span class="w"> </span>-sfL<span class="w"> </span>-o<span class="w"> </span><span class="nv">$M</span>/<span class="nv">$f</span><span class="w"> </span><span class="s2">"https://huggingface.co/onnx-community/</span><span class="nv">$N</span><span class="s2">/resolve/main/</span><span class="nv">$f</span><span class="s2">"</span>
 <span class="k">done</span>
 </code></pre></div>
+</details>
 <table>
 <thead>
 <tr>
@@ -5357,7 +5370,7 @@
 </details>
 <h2 id="recap">Recap</h2>
 <ul>
-<li>Serve the model from <code>public/models/</code> (<code>whisper-base</code> int8: 77 MB, 15.9 % WER in Portuguese) and the runtime with <code>tempestOrtAssets()</code> (~25 MB). On nginx, <code>.mjs</code> needs a JavaScript MIME type.</li>
+<li>Serve the model with <code>tempest-whisper-base</code> + <code>tempestModelAssets()</code> (<code>whisper-base</code> int8: 77 MB, 15.9 % WER in Portuguese) and the runtime with <code>tempestOrtAssets()</code> (~25 MB). On nginx, <code>.mjs</code> needs a JavaScript MIME type.</li>
 <li><code>configureOrtAssets("/ort/")</code> once at boot. It holds for every model, including in the worker.</li>
 <li><code>loadWhisper({ baseUrl })</code> → <code>transcribe(blob, { language: "pt" })</code> → <code>{ text, degenerate, timings, … }</code>.</li>
 <li><code>loadWhisper({ worker })</code> with a one-line <code>exposeWhisperWorker()</code> file: the screen keeps drawing during the transcription (3 → 45 frames in ~720 ms).</li>

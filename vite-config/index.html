@@ -1482,6 +1482,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#modelos-como-pacote-npm-tempestmodelassets" class="md-nav__link">
+    <span class="md-ellipsis">
+      Modelos como pacote npm: tempestModelAssets
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#referencia-das-opcoes" class="md-nav__link">
     <span class="md-ellipsis">
       Referência das opções
@@ -4901,6 +4910,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#modelos-como-pacote-npm-tempestmodelassets" class="md-nav__link">
+    <span class="md-ellipsis">
+      Modelos como pacote npm: tempestModelAssets
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#referencia-das-opcoes" class="md-nav__link">
     <span class="md-ellipsis">
       Referência das opções
@@ -5324,6 +5342,22 @@ no build padrão, o <code>build:sw</code> separado fica redundante e pode sair d
 <p>O ONNX Runtime carrega <code>ort-wasm-simd-threaded.jsep.mjs</code> como módulo, e o <code>mime.types</code> padrão do <strong>nginx</strong> não conhece <code>.mjs</code>: o arquivo sai como <code>application/octet-stream</code>, o navegador recusa (<code>Failed to fetch dynamically imported module</code>) e o modelo não carrega. Achado servindo um app real pelo nginx. Adicione um <code>location ~* \.mjs$ { types { } default_type application/javascript; }</code>, ou <code>application/javascript mjs;</code> ao seu <code>mime.types</code>.</p>
 </div>
 <p>Aponte o runtime para o mesmo caminho, uma vez no boot: <code>configureOrtAssets("/ort/")</code> (ou <code>ortAssetsUrl: "/ort/"</code> em cada modelo). Os arquivos (~25 MB) <strong>não</strong> entram no precache do PWA, para não pesar na instalação de quem nunca usa o modelo. Para inferência offline desde o primeiro uso, passe <code>ortAssetUrls("/ort/")</code> em <code>additionalUrls</code> do <code>tempestPwaManifest</code>.</p>
+<h2 id="modelos-como-pacote-npm-tempestmodelassets">Modelos como pacote npm: <code>tempestModelAssets</code></h2>
+<p>Os modelos do <code>/speech</code> têm dezenas de MB. Copiar à mão para <code>public/models/</code>, ou baixar do Hugging Face num script de build, deixa todo build de imagem dependendo de um terceiro no ar. Um <strong>pacote de modelo</strong> traz os arquivos numa pasta <code>model/</code>, numa revisão fixa e com SHA-256 conferido na publicação, e o plugin serve essa pasta da origem do app:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">createViteConfig</span><span class="p">,</span><span class="w"> </span><span class="nx">tempestModelAssets</span><span class="p">,</span><span class="w"> </span><span class="nx">tempestOrtAssets</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk/vite"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="k">default</span><span class="w"> </span><span class="nx">createViteConfig</span><span class="p">({</span>
+<span class="w">    </span><span class="nx">plugins</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="nx">tempestOrtAssets</span><span class="p">(),</span><span class="w"> </span><span class="nx">tempestModelAssets</span><span class="p">({</span><span class="w"> </span><span class="kr">from</span><span class="o">:</span><span class="w"> </span><span class="s2">"tempest-whisper-base"</span><span class="w"> </span><span class="p">})],</span>
+<span class="p">});</span>
+</code></pre></div>
+<ul>
+<li><strong><code>from</code>:</strong> o pacote, instalado no app (<code>npm install tempest-whisper-base</code>). Hoje existe o <code>tempest-whisper-base</code>, o modelo do <a href="../speech/#1-sirva-o-modelo"><code>/speech</code></a>.</li>
+<li><strong><code>path</code>:</strong> onde servir. Default <code>/models/&lt;pacote sem tempest-&gt;/</code>, ou seja, <code>/models/whisper-base/</code>, o mesmo <code>baseUrl</code> dos exemplos do <code>loadWhisper</code>.</li>
+<li><strong><code>vite dev</code>:</strong> responde só os arquivos que o pacote traz; qualquer outro caminho segue para o próximo middleware.</li>
+<li><strong>Build:</strong> emite os mesmos arquivos em <code>dist/models/whisper-base/</code>.</li>
+<li><strong>Sem o pacote instalado:</strong> falha no boot dizendo o que instalar. Pacote sem a pasta <code>model/</code> também falha no boot.</li>
+</ul>
+<p>Os arquivos <strong>não</strong> entram no precache do PWA, pelo mesmo motivo do runtime: quem nunca usa o modelo não paga o download. No nginx, sirva <code>/models/</code> sem o fallback da SPA (<code>try_files $uri =404;</code>): arquivo que falta precisa ser <code>404</code>, não o <code>index.html</code> no lugar do JSON.</p>
 <h2 id="referencia-das-opcoes">Referência das opções</h2>
 <p>Todas as opções são opcionais.</p>
 <table>

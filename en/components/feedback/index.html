@@ -5529,6 +5529,9 @@ depend on a hashed class.</p>
 </tr>
 </tbody>
 </table>
+<p><strong>A11y</strong>: the bar is <code>role="progressbar"</code>, named by <code>aria-labelledby</code>, then <code>aria-label</code>, then
+<code>label</code>, and, with none of them, by the localized <code>tempest.progress.label</code> ("Progress"). Pass <code>label</code>
+or <code>aria-label</code> when the generic name does not say what is progressing.</p>
 <h2 id="nprogress"><code>NProgress</code></h2>
 <p><strong>When to use:</strong> a fixed top loading bar for transitions with no exact position —
 route navigation, background requests. For deterministic upload progress, prefer

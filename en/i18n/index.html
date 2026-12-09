@@ -6337,6 +6337,12 @@ language translates them by copying the keys into its own catalog:</p>
 <td><code>TimePicker</code></td>
 </tr>
 <tr>
+<td><code>tempest.progress.label</code></td>
+<td>Progresso</td>
+<td>Progress</td>
+<td><code>Progress</code></td>
+</tr>
+<tr>
 <td><code>tempest.wizard.next</code></td>
 <td>Avançar</td>
 <td>Next</td>
@@ -6626,8 +6632,8 @@ encontrado."; with <code>locale="en"</code> and no key, "CEP not found."; with n
 não encontrado.".</p>
 <div class="admonition info">
 <p class="admonition-title">What about the <code>detail</code> of the errors the SDK throws itself?</p>
-<p><code>uploadPresignedPost</code>, <code>createResumableUpload</code>, <code>uploadWithProgress</code> and
-<code>createApiClient</code> are pure functions — they run outside the React tree — and
+<p><code>uploadPresignedPost</code>, <code>createResumableUpload</code>, <code>uploadWithProgress</code>,
+<code>createApiClient</code> and <code>createTempestAuth</code> are pure functions — they run outside the React tree — and
 write <code>detail</code> in pt-BR, as they always did. <code>useDescribeApiError</code> recognises
 those errors (only the ones the SDK built, never a <code>detail</code> from the server) and
 re-reads the sentence in the active language, with the same values: "Arquivo de

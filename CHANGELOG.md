@@ -60,6 +60,14 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Testes
 
+- **`bin/create-tempest-app.e2e.test.mjs` não depende mais do timeout de 5 s**
+  (#907). Cada teste roda o CLI num processo filho: ~50 ms sem carga, 1,2 s com
+  48 loops ocupando 24 núcleos (`nice -n 10 npx vitest run
+bin/create-tempest-app.e2e.test.mjs --reporter=verbose`), e mais de 5 s num
+  `make check` com load average 107. O arquivo ganha um teto de 30 s, como os
+  outros testes de CLI, e cada `spawnSync` um `timeout` de 25 s: um CLI travado
+  reprova com o próprio status e a saída, não com um timeout sem contexto.
+
 - **`UPDATE_AXE_BASELINE=1` gravava nada e dizia "6 passed".** Com
   `fullyParallel`, cada célula do sweep caía num worker com o próprio
   `afterAll`, e nenhum deles tinha as quatro células, então o

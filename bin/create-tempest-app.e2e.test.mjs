@@ -14,9 +14,31 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), "create-tempest-app.mjs");
+
+/**
+ * Per-test budget for a real `create-tempest-app` run in a child process.
+ *
+ * Idle, each test takes ~50 ms. Under 48 busy loops on 24 cores with the file
+ * at `nice -n 10` the slowest took 1.2 s, and inside a `make check` at load
+ * average 107 one went past Vitest's default 5 s (#907): the child was waiting
+ * for a CPU, not working. The work cannot be made independent of wall time —
+ * the test *is* a process writing a template to disk — so the bound is set
+ * where only starvation or a real hang reaches it.
+ */
+const SCAFFOLD_TEST_TIMEOUT_MS = 30_000;
+
+/**
+ * How long one CLI run may take before `spawnSync` kills it.
+ *
+ * Shorter than {@link SCAFFOLD_TEST_TIMEOUT_MS}, so a CLI that hangs fails the
+ * assertion with its own exit status and output instead of a bare test timeout.
+ */
+const CLI_RUN_TIMEOUT_MS = 25_000;
+
+vi.setConfig({ testTimeout: SCAFFOLD_TEST_TIMEOUT_MS });
 
 let root;
 let proj;
@@ -45,6 +67,7 @@ function scaffoldHere() {
         cwd: proj,
         encoding: "utf8",
         env: { ...process.env, NO_COLOR: "1" },
+        timeout: CLI_RUN_TIMEOUT_MS,
     });
     return { status: result.status, stdout: result.stdout + result.stderr };
 }
@@ -57,6 +80,7 @@ describe("create-tempest-app new-folder mode refuses a destination that is a sym
             cwd: proj,
             encoding: "utf8",
             env: { ...process.env, NO_COLOR: "1" },
+            timeout: CLI_RUN_TIMEOUT_MS,
         });
 
         expect(result.status).toBe(1);
@@ -70,6 +94,7 @@ describe("create-tempest-app new-folder mode refuses a destination that is a sym
             cwd: proj,
             encoding: "utf8",
             env: { ...process.env, NO_COLOR: "1" },
+            timeout: CLI_RUN_TIMEOUT_MS,
         });
 
         expect(result.status).toBe(0);

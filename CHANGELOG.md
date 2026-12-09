@@ -54,6 +54,32 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
   app, e `PersonCycling` não existe num lucide anterior. `template/` e a gallery pedem
   `lucide-react` ^1.89.0 (o `test/scaffold-template.test.ts` exige o mesmo range do SDK).
 
+### Segurança
+
+- **`createTempestAuth` não deixa mais sessão instalada pela metade quando a resposta de
+  login ou de refresh é malformada** (#914). Medido na `f0a1e5fc` com
+  `npx vitest run src/auth/create-tempest-auth.malformed-response.test.ts` (12 de 15
+  reprovavam antes da correção):
+  - **`parseUser` que lança**: rodava fora do `try` que desfaz a entrada (#748), depois de o
+    token e o refresh token serem instalados. Um `UserSchema.parse(data.user)` recusando o
+    payload deixava `token: "tok-B"`, `user: null` e `"ref-B"` guardado — no `login()`, no
+    `restore()` e na troca de conta do `refresh()`. Agora cai no mesmo desfazer do `mePath`:
+    o refresh token é revogado (modo body), o store é limpo e o `onSessionEnd` roda
+    `"expired"`.
+  - **Resposta `2xx` sem `access_token` utilizável**: o `defaultParseTokens` fazia cast sem
+    conferir, e o token virava `undefined`. O `getToken() !== null` do preset lia isso como
+    logado: `sessionKey()` devolvia uma chave para ninguém, o refresh token do corpo era
+    guardado, e um refresh sem `access_token` repetia a request **sem `Authorization`**
+    (bearers medidos: `["Bearer tok-A", undefined]`). Agora access token ausente, vazio ou
+    não-string, ou `refresh_token` que não é string nem `null`, rejeita com
+    `TempestApiError` `status: 502`, `code: "INVALID_TOKEN_RESPONSE"`, antes de qualquer
+    instalação — a sessão anterior fica intacta. A checagem roda sobre o retorno do
+    `parseTokens`, então vale também para um `parseTokens` próprio; `refresh_token: null`
+    conta como ausente. Frase nova no catálogo: `tempest.error.invalidTokenResponse`.
+  - **Muda comportamento:** um login respondido com corpo vazio, que antes resolvia com o
+    token `undefined`, agora rejeita. O teste que fixava o comportamento antigo
+    (`create-tempest-auth.test.ts`) foi invertido, não apagado.
+
 ### Corrigido
 
 - **Acessibilidade: violações do axe na gallery caem de 347 para 16 por célula**
@@ -145,6 +171,8 @@ createZip` 5 940 → 6 200 B (teto 6,0 → 6,3 kB) e `slice: createZip + writeXl
   +171 B (`{ Icon }` com os 55 shards), todas dentro do teto.
 
 - **Budgets remedidos sobre a soma com a `main` ao mergear #915** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM, minified bytes` 674 424 B (teto 674.4 kB → 674.5 kB). O CJS (811 414 B) cabe no teto que estava.
+
+- **Tetos do barrel remedidos com a checagem de tokens do #914, sobre a soma com a `main` (#915)** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM, minified bytes` 674 909 B (teto 674.5 kB → 675 kB). O CJS (812 119 B) cabe no teto que estava (816.4 kB).
 
 ### Interno
 

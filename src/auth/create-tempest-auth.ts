@@ -8,7 +8,12 @@ import { createRotation, type Rotation } from "./tempest-auth-rotation";
 import { createSessionLifecycle, type SessionLifecycle } from "./tempest-auth-session";
 import { createSignIn, type RedemptionDeps } from "./tempest-auth-sign-in";
 import { createSessionSlots } from "./tempest-auth-storage";
-import { defaultParseTokens, newLineage, warnCookieWithoutLogout } from "./tempest-auth-support";
+import {
+    checkedTokens,
+    defaultParseTokens,
+    newLineage,
+    warnCookieWithoutLogout,
+} from "./tempest-auth-support";
 import type { CreateTempestAuthOptions, TempestAuth } from "./tempest-auth-types";
 
 export type {
@@ -159,7 +164,7 @@ export function createTempestAuth<TUser, TCredentials = { email: string; passwor
     const redemption: RedemptionDeps<TUser> = {
         api,
         refreshPath,
-        parseTokens,
+        parseTokens: (data) => checkedTokens(parseTokens(data)),
         refreshBody,
         state,
         getToken,

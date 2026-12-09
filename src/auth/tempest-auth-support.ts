@@ -1,3 +1,5 @@
+import { sdkApiError } from "../http/sdk-error";
+import { AUTH_SESSION_ERROR_MESSAGES } from "../i18n/messages/auth-session-error";
 import { isDevBuild } from "../utils/dev-mode";
 import { decodeJWT } from "./jwt";
 import type { TempestTokenResponse } from "./tempest-auth-types";
@@ -149,10 +151,63 @@ export interface ClaimedRedemption extends Redemption {
  * Read the tokens of a Tempest FastAPI SDK login or refresh response, the
  * default of `parseTokens`.
  *
+ * A cast, not a check: whatever it returns goes through {@link checkedTokens}
+ * before anything is installed, the same as a custom `parseTokens`.
+ *
  * @param data - The response body.
  * @returns The access token and, when the body carries one, the refresh token.
  */
 export function defaultParseTokens(data: unknown): { token: string; refreshToken?: string } {
     const d = (data ?? {}) as TempestTokenResponse;
     return { token: d.access_token, refreshToken: d.refresh_token };
+}
+
+/**
+ * The `code` of the error a login or refresh response without a usable
+ * access token rejects with, see {@link checkedTokens}.
+ */
+export const INVALID_TOKEN_RESPONSE = "INVALID_TOKEN_RESPONSE";
+
+/**
+ * Refuse the tokens a credential response brought unless they can be
+ * installed: an access token that is a non-empty string, and a refresh token
+ * that is a string or absent.
+ *
+ * Every sign-in and rotation installs what `parseTokens` returns, and the
+ * session checks read `getToken() !== null` as signed in. Up to 0.103.0 a
+ * `200` without `access_token` installed `undefined`, which that check reads
+ * as a session: `sessionKey()` minted a key for nobody, the refresh token the
+ * body carried was stored, and a refresh replayed the request with no bearer
+ * (#914, measured with `npx vitest run
+ * src/auth/create-tempest-auth.malformed-response.test.ts` on f0a1e5fc).
+ * Checked on the parsed result rather than inside `defaultParseTokens`, so a
+ * custom `parseTokens` — typed `string`, but free to return anything at
+ * runtime — is held to the same rule.
+ *
+ * A `null` refresh token counts as absent: a backend that keeps the refresh
+ * token in a cookie may still serialize the field. Status `502` because the
+ * client got a success it cannot use from the server it talks to — the
+ * meaning of a bad gateway — and a `200` would read as success to an app that
+ * maps errors by status.
+ *
+ * @param tokens - What `parseTokens` returned.
+ * @returns The same tokens, with a `null` refresh token turned into absent.
+ * @throws {TempestApiError} Status `502`, code
+ *   {@link INVALID_TOKEN_RESPONSE}, when the tokens cannot be installed.
+ */
+export function checkedTokens(tokens: { token: unknown; refreshToken?: unknown }): {
+    token: string;
+    refreshToken?: string;
+} {
+    const { token, refreshToken } = tokens;
+    const refreshUsable =
+        refreshToken === undefined || refreshToken === null || typeof refreshToken === "string";
+    if (typeof token !== "string" || token === "" || !refreshUsable) {
+        throw sdkApiError(
+            { status: 502, code: INVALID_TOKEN_RESPONSE },
+            AUTH_SESSION_ERROR_MESSAGES,
+            "tempest.error.invalidTokenResponse",
+        );
+    }
+    return typeof refreshToken === "string" ? { token, refreshToken } : { token };
 }

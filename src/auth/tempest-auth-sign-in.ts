@@ -19,7 +19,7 @@ export interface RedemptionDeps<TUser> {
     api: ApiClient;
     /** The refresh route. */
     refreshPath: string;
-    /** Reads the tokens of a login or refresh response. */
+    /** Reads the tokens of a login or refresh response, already held to `checkedTokens`. */
     parseTokens: (data: unknown) => { token: string; refreshToken?: string };
     /** Builds the refresh body from a refresh token. */
     refreshBody: (refreshToken: string | null) => unknown;
@@ -339,11 +339,20 @@ export function createSignIn<TUser, TCredentials>(
      * only the token let the app in. A {@link SessionSupersededError} is left
      * alone: whoever moved the session owns what is installed now.
      *
+     * A `parseUser` that throws is undone the same way (#914). Up to 0.103.0
+     * it ran outside the `try`, after the token and the refresh token were
+     * installed, so a consumer's schema rejecting the embedded user left
+     * exactly the half-installed session #748 undoes for `mePath`. It runs
+     * synchronously in the task that installed the tokens, before any
+     * `storage` event can be delivered, so what the undo revokes and clears
+     * is still this sign-in's own session — the guarantee `fetchUser` gets by
+     * following the shared storage before it rejects.
+     *
      * @param accepted - The credentials and the response they came in.
      * @returns The user of the new session, or null.
      * @throws {SessionSupersededError} When the session moved during the
      *   teardown or while the user was loading.
-     * @throws The `mePath` error, once the sign-in was undone.
+     * @throws The `parseUser` or `mePath` error, once the sign-in was undone.
      */
     async function replaceSession(accepted: Redemption): Promise<TUser | null> {
         const { done } = finish("switch");
@@ -353,12 +362,12 @@ export function createSignIn<TUser, TCredentials>(
         writeLineage(newLineage());
         state().setToken(accepted.token);
         writeRefreshToken(accepted.refreshToken ?? null);
-        const embedded = parseUser?.(accepted.data);
-        if (embedded != null) {
-            state().setUser(embedded);
-            return embedded;
-        }
         try {
+            const embedded = parseUser?.(accepted.data);
+            if (embedded != null) {
+                state().setUser(embedded);
+                return embedded;
+            }
             return await fetchUser();
         } catch (error) {
             if (!(error instanceof SessionSupersededError)) await undoSignIn();
@@ -378,7 +387,8 @@ export function createSignIn<TUser, TCredentials>(
      * Reached only after `fetchUser` followed the shared storage and found
      * the sign-in still there, within the same task: what `revoke()`
      * reads and `finish()` clears is this sign-in's own session, never one
-     * another tab installed.
+     * another tab installed. Or, for a `parseUser` that threw, within the
+     * task that installed the sign-in, which no `storage` event interrupts.
      */
     async function undoSignIn(): Promise<void> {
         const revocation = revoke();

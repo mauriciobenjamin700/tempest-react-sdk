@@ -206,11 +206,20 @@ describe("createTempestAuth — parsing, storage and refresh options", () => {
         expect(auth.getToken()).toBe("custom-tok");
     });
 
-    it("treats an empty login payload as an undefined token", async () => {
+    /**
+     * Inverted on purpose (#914). This used to pin that an empty login payload
+     * installed `undefined` as the token — which every `getToken() !== null`
+     * check reads as signed in, so `sessionKey()` minted a key for nobody. A
+     * `204` carries no access token, so the login is refused before anything
+     * is installed and the store keeps its `null`.
+     */
+    it("refuses an empty login payload instead of installing an undefined token", async () => {
         const fetcher = vi.fn(async () => new Response(null, { status: 204 }));
         const auth = createTempestAuth<User>({ baseURL: "https://api.test", fetcher });
-        await auth.login({ email: "a@b.c", password: "p" });
-        expect(auth.getToken()).toBeUndefined();
+        await expect(auth.login({ email: "a@b.c", password: "p" })).rejects.toMatchObject({
+            code: "INVALID_TOKEN_RESPONSE",
+        });
+        expect(auth.getToken()).toBeNull();
     });
 });
 

@@ -38,8 +38,11 @@ size-limit --json` sobre a `main` em `9db340f` e sobre este branch, em bytes bro
   própria do `size-limit`: menor 3 252 B (`shard-54`, 21 ícones), mediana 4 887 B. Descem dentro
   do teto: `{ Icon }` com todos os shards 161 319 → 158 014, superfície inteira de `/icons`
   170 666 → 167 780, `slice: VideoPlayer` 5 019 → 4 888 e a ponte Material Symbols 2 043 → 2 042.
-  Nenhuma outra das 71 checagens mudou um byte. As tabelas de custo de `docs/icons.md` (PT/EN)
-  foram remedidas pelo mesmo método.
+  As tabelas de custo de `docs/icons.md` (PT/EN) foram remedidas pelo mesmo método.
+- **`createZip` sobe com o `fflate` 0.8.4**, que traz escrita Zip64 nas APIs de stream e a
+  correção de compatibilidade com o descompactador do Windows Explorer (fflate#270, #297): `slice:
+createZip` 5 940 → 6 200 B (teto 6,0 → 6,3 kB) e `slice: createZip + writeXlsx` 7 030 → 7 315 B
+  (teto 7,1 → 7,4 kB), mesmo método e mesma base. Nenhuma outra das 71 checagens mudou um byte.
 
 ### Interno
 

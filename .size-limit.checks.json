@@ -667,7 +667,7 @@
     "import": {
       "./dist/tempest-react-sdk.js": "{ createZip }"
     },
-    "limit": "6.0 kB",
+    "limit": "6.3 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -688,7 +688,7 @@
     "import": {
       "./dist/tempest-react-sdk.js": "{ createZip, writeXlsx }"
     },
-    "limit": "7.1 kB",
+    "limit": "7.4 kB",
     "ignore": [
       "react",
       "react-dom",

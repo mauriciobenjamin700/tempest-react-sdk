@@ -4,7 +4,7 @@
  * the open panel in one place; splitting the halves would mean each one reaching
  * into the other's state to clamp itself.
  */
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useId, useMemo, useState } from "react";
 import type { HTMLAttributes } from "react";
 import { cn } from "@/utils/cn";
 import { useCalendarNames } from "../Calendar/calendar-names";
@@ -43,6 +43,9 @@ export interface DateRangePickerProps extends Omit<
 }
 
 const DAYS_IN_GRID = 42;
+
+/** Week indexes of the 6x7 grid, one ARIA `row` each. */
+const WEEKS: readonly number[] = [0, 1, 2, 3, 4, 5];
 
 function makeDate(year: number, month: number, day: number): Date {
     return new Date(year, month, day);
@@ -97,6 +100,11 @@ function buildGrid(month: Date, weekStartsOn: WeekStart): Date[] {
  *
  * Selection: first click sets `start` (clears `end`); the next click sets `end`
  * (auto-ordered if you click earlier than the start); a third click starts over.
+ *
+ * Each month is an ARIA `grid` named by its title, with the weekday header and
+ * each week as a `row` (`display: contents`, so the CSS grid layout is
+ * unchanged): axe's `aria-required-parent` fails a `gridcell` whose parent is
+ * the grid itself.
  */
 export function DateRangePicker({
     value,
@@ -118,6 +126,7 @@ export function DateRangePicker({
 
     const today = useMemo(() => startOfDay(new Date()), []);
     const names = useCalendarNames(locale);
+    const titleId = useId();
     const weekdayLabels = Array.from(
         { length: 7 },
         (_, i) => names.weekdays[(i + weekStartsOn) % 7],
@@ -187,51 +196,76 @@ export function DateRangePicker({
                     const cells = buildGrid(month, weekStartsOn);
                     return (
                         <div key={monthOffset} className={styles.month}>
-                            <div className={styles.title} aria-live="polite">
+                            <div
+                                id={`${titleId}-${monthOffset}`}
+                                className={styles.title}
+                                aria-live="polite"
+                            >
                                 {names.monthTitle(month)}
                             </div>
-                            <div className={styles.weekdays} role="row">
-                                {weekdayLabels.map((label) => (
-                                    <span
-                                        key={label}
-                                        className={styles.weekday}
-                                        role="columnheader"
-                                    >
-                                        {label}
-                                    </span>
-                                ))}
-                            </div>
-                            <div className={styles.grid} role="grid">
-                                {cells.map((date, index) => {
-                                    const inMonth = date.getMonth() === month.getMonth();
-                                    const disabled = isOutOfRange(date, minDate, maxDate);
-                                    const { selected, inRange, isStart, isEnd } = dayState(date);
-                                    const isToday = isSameDay(date, today);
-                                    return (
-                                        <button
-                                            key={index}
-                                            type="button"
-                                            role="gridcell"
-                                            className={cn(
-                                                styles.day,
-                                                !inMonth && styles.outside,
-                                                inRange && styles.inRange,
-                                                selected && styles.selected,
-                                                isStart && styles.rangeStart,
-                                                isEnd && styles.rangeEnd,
-                                                isToday && styles.today,
-                                            )}
-                                            aria-label={names.dayLabel(date)}
-                                            aria-selected={selected}
-                                            aria-current={isToday ? "date" : undefined}
-                                            disabled={disabled}
-                                            onClick={() => selectDate(date)}
-                                            onMouseEnter={() => setHovered(date)}
+                            <div
+                                className={styles.table}
+                                role="grid"
+                                aria-labelledby={`${titleId}-${monthOffset}`}
+                            >
+                                <div className={styles.weekdays} role="row">
+                                    {weekdayLabels.map((label) => (
+                                        <span
+                                            key={label}
+                                            className={styles.weekday}
+                                            role="columnheader"
                                         >
-                                            {date.getDate()}
-                                        </button>
-                                    );
-                                })}
+                                            {label}
+                                        </span>
+                                    ))}
+                                </div>
+                                <div className={styles.grid} role="rowgroup">
+                                    {WEEKS.map((week) => (
+                                        <div key={week} className={styles.week} role="row">
+                                            {cells
+                                                .slice(week * 7, week * 7 + 7)
+                                                .map((date, dayOfWeek) => {
+                                                    const index = week * 7 + dayOfWeek;
+                                                    const inMonth =
+                                                        date.getMonth() === month.getMonth();
+                                                    const disabled = isOutOfRange(
+                                                        date,
+                                                        minDate,
+                                                        maxDate,
+                                                    );
+                                                    const { selected, inRange, isStart, isEnd } =
+                                                        dayState(date);
+                                                    const isToday = isSameDay(date, today);
+                                                    return (
+                                                        <button
+                                                            key={index}
+                                                            type="button"
+                                                            role="gridcell"
+                                                            className={cn(
+                                                                styles.day,
+                                                                !inMonth && styles.outside,
+                                                                inRange && styles.inRange,
+                                                                selected && styles.selected,
+                                                                isStart && styles.rangeStart,
+                                                                isEnd && styles.rangeEnd,
+                                                                isToday && styles.today,
+                                                            )}
+                                                            aria-label={names.dayLabel(date)}
+                                                            aria-selected={selected}
+                                                            aria-current={
+                                                                isToday ? "date" : undefined
+                                                            }
+                                                            disabled={disabled}
+                                                            onClick={() => selectDate(date)}
+                                                            onMouseEnter={() => setHovered(date)}
+                                                        >
+                                                            {date.getDate()}
+                                                        </button>
+                                                    );
+                                                })}
+                                        </div>
+                                    ))}
+                                </div>
                             </div>
                         </div>
                     );

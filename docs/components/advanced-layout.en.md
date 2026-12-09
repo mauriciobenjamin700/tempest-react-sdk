@@ -99,6 +99,10 @@ const [date, setDate] = useState<Date>();
 !!! tip "Keyboard"
     Arrow keys move focus by day (←/→) or week (↑/↓); Enter/Space selects the focused day.
 
+**A11y**: the month is a `grid` named by its title ("December 2026"), with the weekday header and
+each week as a `row`. The selected day exposes `aria-selected="true"` (no `aria-pressed`, which is
+not allowed on `gridcell`), and today exposes `aria-current="date"`.
+
 ## `Scheduler`
 
 <!-- gallery:scheduler -->

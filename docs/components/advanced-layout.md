@@ -99,6 +99,10 @@ const [date, setDate] = useState<Date>();
 !!! tip "Teclado"
     Setas movem o foco por dia (←/→) ou por semana (↑/↓); Enter/Espaço seleciona o dia focado.
 
+**A11y**: o mês é um `grid` nomeado pelo título ("dezembro de 2026"), com o cabeçalho dos dias da
+semana e cada semana como `row`. O dia selecionado expõe `aria-selected="true"` (sem `aria-pressed`,
+que não é permitido em `gridcell`), e o dia de hoje, `aria-current="date"`.
+
 ## `Scheduler`
 
 <!-- gallery:scheduler -->

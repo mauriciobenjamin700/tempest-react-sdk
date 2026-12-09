@@ -4,6 +4,45 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Corrigido
+
+- **Acessibilidade: violações do axe na gallery caem de 347 para 16 por célula**
+  (light/dark × 1280/390 px), medido com:
+  `UPDATE_AXE_BASELINE=1 npx playwright test e2e/gallery.spec.ts -g "accessibility sweep"`.
+  O baseline do sweep travava a dívida sem nenhuma issue que a baixasse. Cinco componentes respondiam por
+  quase toda ela:
+  - **`Calendar` e `DateRangePicker`**: o `gridcell` era filho direto do
+    `grid` e o cabeçalho de dias ficava fora dele (`aria-required-parent`,
+    `aria-required-children`). O mês agora é um `grid` nomeado pelo título,
+    com o cabeçalho e cada semana como `row` (`display: contents`, então o
+    layout não muda). O dia do `Calendar` perde o `aria-pressed`, que não é
+    permitido em `gridcell` (`aria-allowed-attr`); a seleção fica em
+    `aria-selected`.
+  - **`TimePicker`**: cada coluna era um `<ul role="listbox">` com um `<li>`
+    em volta de cada `option` (`aria-required-parent`, `listitem`). Agora o
+    `option` é filho direto do `listbox`.
+  - **`BrazilMap`, `BrazilStateMap` e marcadores**: sem `onSelect`, o
+    `<path>` tinha `aria-label` sem `role`, o que é proibido e ignorado pelo
+    leitor de tela (`aria-prohibited-attr`). Agora é `role="img"`.
+  - **`Progress`** sem `label` nem `aria-label` renderizava um `progressbar`
+    sem nome (`aria-progressbar-name`). O último recurso agora é a chave nova
+    `tempest.progress.label` ("Progresso" / "Progress").
+
+  As 24 capturas de `Calendar`, `DateRangePicker` e `TimePicker` (claro/escuro,
+  1280/390 px) saem byte a byte iguais às da `main`. O que sobra no baseline é
+  da própria gallery (`<main>` aninhado da demo de layout, `h4` pulando nível).
+  **Muda comportamento:** quem consultava `aria-pressed` no dia do `Calendar`
+  passa a ler `aria-selected`. O `role` dos estados de um mapa só leitura passa
+  de nenhum para `img`.
+
+### Testes
+
+- **`UPDATE_AXE_BASELINE=1` gravava nada e dizia "6 passed".** Com
+  `fullyParallel`, cada célula do sweep caía num worker com o próprio
+  `afterAll`, e nenhum deles tinha as quatro células, então o
+  `axe-baseline.json` nunca era reescrito. No modo de atualização o sweep agora
+  roda em série.
+
 ## [0.103.0] — 2026-12-07
 
 ### Adicionado

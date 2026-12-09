@@ -84,6 +84,11 @@ export interface BrazilStateMapProps extends Omit<HTMLAttributes<HTMLDivElement>
  * geometry (~40-70 KB gzip) is loaded lazily per UF, so switching states fetches
  * only what is shown.
  *
+ * Each municipality is named by its `aria-label`. With `onSelect` it is a
+ * `button`; without, it is an `img`, because `aria-label` on a `<path>` with
+ * no role is prohibited and ignored by assistive tech (axe
+ * `aria-prohibited-attr`).
+ *
  * @example
  * const [city, setCity] = useState<string | null>(null);
  * <BrazilStateMap uf="SP" selected={city} onSelect={(m) => setCity(m.name)} />
@@ -197,7 +202,7 @@ export function BrazilStateMap({
                     data-city-id={shape.id}
                     data-city={shape.name}
                     tabIndex={onSelect ? 0 : undefined}
-                    role={onSelect ? "button" : undefined}
+                    role={onSelect ? "button" : "img"}
                     aria-label={shape.name}
                     aria-pressed={onSelect ? isSelected : undefined}
                     onClick={

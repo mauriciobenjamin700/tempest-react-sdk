@@ -22,7 +22,7 @@
  * a bundler from dropping it.
  *
  * The CommonJS twin is linked from the ESM file's mapping rather than read on its
- * own: the `.cjs` output carries no `//#region` comment to recover the source path
+ * own: the `.cjs` output carries no module marker comment to recover the source path
  * from, and deriving it from the file name instead would be a second, weaker
  * mapping that could disagree with the first.
  *
@@ -34,6 +34,8 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { cssModuleSource } from "./css-module-source.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(__dirname, "..");
@@ -126,8 +128,7 @@ function main() {
 
     for (const file of walk(DIST, ".module.js")) {
         const text = readFileSync(file, "utf8");
-        const source = /\/\/#region (\S+\.module\.css)/.exec(text)?.[1];
-        if (!source) continue;
+        const source = cssModuleSource(text, relative(DIST, file));
         const sheet = join(STYLES_DIR, "component", `${sheetFor(source)}.css`);
         if (!existsSync(sheet)) {
             missing.push(`${relative(DIST, file)} → styles/component/${sheetFor(source)}.css`);

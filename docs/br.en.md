@@ -193,7 +193,7 @@ export function MapPicker() {
 
 - `onSelect(uf)` fires on click (and on Enter/Space — states are focusable when `onSelect` is set).
 - `selected` accepts a single UF **or a list** — handy for multi-select.
-- Each state has an `aria-label` with the name — accessible by default.
+- Each state has an `aria-label` with the name — accessible by default: it is `role="button"` when `onSelect` is set and `role="img"` when the map is read-only (the same holds for `BrazilStateMap`'s municipalities and for markers with a `label`).
 
 !!! tip "Hover tooltip"
     By default (`showTooltip`, default `true`) a **floating tooltip** appears on hover: **name, acronym, region and city count** — plus the choropleth value when `values` is set (e.g. `São Paulo (SP) · Sudeste · 645 cidades`). Pass `showTooltip={false}` to disable, or `renderTooltip={(data) => ...}` to customize the content (`data` = `{ uf, name, value? }`).

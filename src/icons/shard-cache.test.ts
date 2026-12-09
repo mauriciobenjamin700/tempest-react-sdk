@@ -9,13 +9,13 @@ import { iconStatus, loadIcon, peekIcon, preloadIcons } from "./shard-cache";
 
 describe("generated tables", () => {
     it("covers every lucide slug, canonical plus alias", () => {
-        expect(iconNames.length).toBe(2409);
-        expect(Object.keys(iconAliases).length).toBe(311);
+        expect(iconNames.length).toBe(2505);
+        expect(Object.keys(iconAliases).length).toBe(324);
     });
     it("splits the icons into balanced shards instead of by initial letter", () => {
-        expect(iconShards.length).toBe(53);
+        expect(iconShards.length).toBe(55);
         for (const shard of iconShards) expect(shard.size).toBeLessThanOrEqual(40);
-        expect(iconShards.reduce((total, shard) => total + shard.size, 0)).toBe(2098);
+        expect(iconShards.reduce((total, shard) => total + shard.size, 0)).toBe(2181);
     });
 
     it("keeps the shard bounds ascending in the order the lookup compares them", () => {
@@ -37,7 +37,7 @@ describe("generated tables", () => {
         }
     });
     /**
-     * The only test that imports all 53 shards, and it has to: the property is
+     * The only test that imports all 55 shards, and it has to: the property is
      * about the union of every range. Vitest transforms each shard on first
      * import: ~0.5 s of this test on a 24-core machine already running other
      * suites, and past the 5 s default under heavier load (#869). The work is
@@ -60,7 +60,7 @@ describe("generated tables", () => {
             }
         }
 
-        expect(seen.size).toBe(2098);
+        expect(seen.size).toBe(2181);
         for (const slug of iconNames) expect(seen.has(resolveIconAlias(slug))).toBe(true);
     }, 30_000);
 });

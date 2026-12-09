@@ -155,10 +155,18 @@ describe("BrazilStateMap — choropleth and labels", () => {
         expect(labelled.querySelectorAll("text").length).toBeGreaterThan(0);
     });
 
-    it("stays non-interactive without onSelect", async () => {
+    /**
+     * Inverted on purpose: the static path used to have no role, which made its
+     * `aria-label` prohibited (axe `aria-prohibited-attr`) and ignored by
+     * assistive tech. It is now a named `img` — still not focusable, not
+     * pressable.
+     */
+    it("names a static municipality as an img without making it interactive", async () => {
         const { container } = await renderLoaded(<BrazilStateMap uf="AC" />);
         const el = container.querySelector("path[data-city-id]") as SVGPathElement;
-        expect(el.getAttribute("role")).toBeNull();
+        expect(el).toHaveAttribute("role", "img");
+        expect(el.getAttribute("aria-label")).toBeTruthy();
+        expect(el).not.toHaveAttribute("tabindex");
         expect(el.getAttribute("aria-pressed")).toBeNull();
     });
 

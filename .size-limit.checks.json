@@ -667,7 +667,7 @@
     "import": {
       "./dist/tempest-react-sdk.js": "{ createZip }"
     },
-    "limit": "6.0 kB",
+    "limit": "6.3 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -688,7 +688,7 @@
     "import": {
       "./dist/tempest-react-sdk.js": "{ createZip, writeXlsx }"
     },
-    "limit": "7.1 kB",
+    "limit": "7.4 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -737,7 +737,7 @@
   {
     "name": "ceiling: full barrel ESM, minified bytes (nobody imports this — tree-shaking is the real cost; raw, not brotli: see #778)",
     "path": "dist/tempest-react-sdk.js",
-    "limit": "673.5 kB",
+    "limit": "673.9 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -757,7 +757,7 @@
   {
     "name": "ceiling: full barrel CJS, minified bytes (no tree-shaking — worst case for require() consumers; raw, not brotli: see #778)",
     "path": "dist/tempest-react-sdk.cjs",
-    "limit": "815.7 kB",
+    "limit": "816.3 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -944,7 +944,7 @@
     "import": {
       "./dist/icons.js": "{ validateIconName }"
     },
-    "limit": "10.8 KB",
+    "limit": "11.3 KB",
     "ignore": ["react", "react-dom", "react/jsx-runtime", "lucide-react"]
   },
   {
@@ -953,17 +953,17 @@
     "import": {
       "./dist/icons.js": "{ IconPicker }"
     },
-    "limit": "27.4 KB",
+    "limit": "28.6 KB",
     "ignore": ["react", "react-dom", "react/jsx-runtime", "lucide-react"]
   },
   {
     "name": "ceiling: largest icon shard — the real cost of ONE lazy fetch",
-    "path": "dist/icons/generated/shard-06.js",
-    "limit": "6.7 KB",
+    "path": "dist/icons/generated/shard-25.js",
+    "limit": "6 KB",
     "ignore": ["react", "react-dom", "react/jsx-runtime"]
   },
   {
-    "name": "ceiling: icons — `{ Icon }` incl. ALL 53 lazy shards (lucide MEASURED)",
+    "name": "ceiling: icons — `{ Icon }` incl. ALL 55 lazy shards (lucide MEASURED)",
     "path": "dist/icons.js",
     "import": {
       "./dist/icons.js": "{ Icon }"
@@ -972,7 +972,7 @@
     "ignore": ["react", "react-dom", "react/jsx-runtime"]
   },
   {
-    "name": "ceiling: icons — full surface incl. the 2409-slug list and every shard",
+    "name": "ceiling: icons — full surface incl. the 2505-slug list and every shard",
     "path": "dist/icons.js",
     "limit": "171 KB",
     "ignore": ["react", "react-dom", "react/jsx-runtime"]

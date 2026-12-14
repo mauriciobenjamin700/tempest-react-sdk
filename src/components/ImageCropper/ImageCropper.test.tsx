@@ -504,17 +504,30 @@ describe("the preview image against an app's own reset", () => {
 
     /**
      * The image is sized inline from the zoom, so either `max-*` cap silently
-     * overrides it — and an app reset carrying `img { max-height: 100% }` is enough,
-     * since a 0-0-1 element rule meets no competition on this node.
+     * overrides it, and an app reset carrying `img { max-height: 100% }` is enough.
      *
      * The defect this pins was invisible by construction: `crop()` builds its
      * rectangle from `computeCropRect({ image: natural, ... })` and never reads the
      * rendered element, so the export stayed correct while the preview was squashed
-     * on one axis. Nothing pointed at the CSS — it took measuring `clientHeight`
-     * against `style.height` to find. jsdom computes no layout, so the assertion has
-     * to be on the declaration rather than on the rendered box.
+     * on one axis. Nothing pointed at the CSS: it took measuring `clientHeight`
+     * against `style.height` to find. jsdom computes no layout, so the assertions
+     * have to be on the declarations rather than on the rendered box.
+     *
+     * The first version of this test assumed a 0-0-1 element rule meets no
+     * competition on this node, so the class rule was enough. That stopped being
+     * true when the SDK CSS moved into `@layer tempest.components`: an unlayered
+     * app rule beats a layered one whatever the specificity. Measured in
+     * transport-frontend, whose global CSS carries `img { max-width: 100% }`: an
+     * 800x500 image at zoom 3 asked for 1709x1068 inline and rendered 356x1068.
+     * The caps now live inline too, which sits above every author layer.
      */
-    it("neutralises both caps, not just the width", () => {
+    it("sets both caps inline, where no app rule can override them", () => {
+        const { image } = renderCropper();
+        expect(image.style.maxWidth).toBe("none");
+        expect(image.style.maxHeight).toBe("none");
+    });
+
+    it("keeps both caps in the class rule for the scoped build", () => {
         const rule = /\.image\s*\{([\s\S]*?)\}/.exec(css)?.[1] ?? "";
         expect(rule).toMatch(/max-width:\s*none/);
         expect(rule).toMatch(/max-height:\s*none/);

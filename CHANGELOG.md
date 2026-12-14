@@ -4,6 +4,25 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Corrigido
+
+- **O preview do `ImageCropper` voltou a manter a proporção da imagem num app com
+  `img { max-width: 100% }` global** (#918). O componente dimensiona a `<img>` inline pelo zoom e
+  depende de `max-width: none` e `max-height: none`, que ficavam só na classe `.image`. Desde
+  que o CSS do SDK foi para `@layer tempest.components`, uma regra do app fora de layer vence
+  a do SDK seja qual for a especificidade: a largura travava na do quadro e só a altura
+  crescia com o zoom. A regressão do #310 voltou por outro caminho. Medido no
+  transport-frontend, cujo CSS global tem `img { max-width: 100% }`: uma imagem 800×500 no
+  zoom 3 pedia 1709×1068 inline e renderizava **356×1068** (proporção 0,33 em vez de 1,6);
+  no zoom 1 já saía 356×356. O `crop()` sempre exportou certo, porque lê as dimensões
+  naturais, mas o usuário enquadrava contra uma prévia deformada. Os dois limites agora vão
+  também no `style` inline, que fica acima de toda camada de autor; a classe mantém as
+  declarações para o build `scoped`. Medido com
+  `npx playwright test e2e/image-cropper-app-reset.spec.ts` (gallery com
+  `img { max-width: 100%; max-height: 100% }` injetado sem layer, 390 px e 1280 px): contra o
+  `dist` anterior reprova em `maxWidth === "none"`; com a correção, a proporção renderizada
+  bate com a natural nos zooms 1 e 3.
+
 ## [0.104.0] — 2026-12-09
 
 ### Segurança

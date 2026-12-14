@@ -358,6 +358,8 @@ export function ImageCropper({
                         style={{
                             width: displayed.width || undefined,
                             height: displayed.height || undefined,
+                            maxWidth: "none",
+                            maxHeight: "none",
                             transform: `translate(${offset.x}px, ${offset.y}px)`,
                         }}
                         onLoad={(event) => {

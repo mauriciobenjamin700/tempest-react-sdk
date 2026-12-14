@@ -52,6 +52,12 @@
      * rendered element, so the export stays correct while the preview is squashed
      * on one axis. The user drags against a distorted image and gets a framing they
      * never saw. A component that sizes itself inline owns neutralising both caps.
+     *
+     * This rule alone no longer does it: the SDK ships its CSS inside
+     * `@layer tempest.components`, and an unlayered app rule beats any layered one
+     * whatever the specificity, so `img { max-width: 100% }` in the app wins over
+     * this class. The component sets both caps inline as well; inline style sits
+     * above every author layer. The declarations stay here for the scoped build.
      */
     max-width: none;
     max-height: none;

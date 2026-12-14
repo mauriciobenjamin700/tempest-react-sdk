@@ -4,6 +4,8 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+## [0.104.1] — 2026-12-14
+
 ### Corrigido
 
 - **O preview do `ImageCropper` voltou a manter a proporção da imagem num app com

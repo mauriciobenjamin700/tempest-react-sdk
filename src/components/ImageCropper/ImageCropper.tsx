@@ -18,6 +18,7 @@ import {
     useState,
 } from "react";
 
+import { useLatestRef } from "@/hooks/use-latest-ref";
 import { IMAGE_CROPPER_MESSAGES } from "@/i18n/messages/image-cropper";
 import { richText } from "@/i18n/rich-text";
 import { useTempestText } from "@/i18n/use-tempest-text";
@@ -277,6 +278,31 @@ export function ImageCropper({
 
     useImperativeHandle(ref, () => ({ crop, reset }), [crop, reset]);
 
+    /** Latest zoom and zoom action, read by the native wheel listener below. */
+    const wheelRef = useLatestRef({ zoom, applyZoom });
+
+    /**
+     * Zoom on wheel through a native, non-passive listener.
+     *
+     * React attaches `wheel` as a passive listener at the root, so an `onWheel`
+     * prop cannot cancel the scroll: `preventDefault()` there is ignored, the
+     * browser logs "Unable to preventDefault inside passive event listener
+     * invocation", and the page (or the modal holding the cropper) scrolls while
+     * the image zooms. Registering on the frame with `{ passive: false }` is the
+     * only way to keep the wheel to the cropper.
+     */
+    useEffect(() => {
+        const element = frameRef.current;
+        if (!element) return;
+        const onWheel = (event: WheelEvent): void => {
+            event.preventDefault();
+            const { zoom: current, applyZoom: zoomTo } = wheelRef.current;
+            zoomTo(current + (event.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP));
+        };
+        element.addEventListener("wheel", onWheel, { passive: false });
+        return () => element.removeEventListener("wheel", onWheel);
+    }, [wheelRef]);
+
     const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>): void => {
         if (!natural) return;
         dragRef.current = {
@@ -343,10 +369,6 @@ export function ImageCropper({
                 onPointerUp={endDrag}
                 onPointerCancel={endDrag}
                 onKeyDown={onKeyDown}
-                onWheel={(event) => {
-                    event.preventDefault();
-                    applyZoom(zoom + (event.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP));
-                }}
             >
                 {url && (
                     <img

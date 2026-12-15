@@ -4,6 +4,15 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Corrigido
+
+- **O zoom pela roda do mouse no `ImageCropper` não rola mais a página.** O `onWheel` do React
+  é registrado como listener passivo na raiz, então o `preventDefault()` dele era ignorado: o
+  navegador logava "Unable to preventDefault inside passive event listener invocation" a cada
+  notch e a página (ou o modal que contém o cropper) rolava junto com o zoom. Visto no editor de
+  foto de perfil do transport-frontend. O zoom agora usa um listener nativo no quadro com
+  `{ passive: false }`; teste novo confere que o evento sai cancelado.
+
 ## [0.104.1] — 2026-12-14
 
 ### Corrigido

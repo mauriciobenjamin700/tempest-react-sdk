@@ -4,6 +4,31 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Corrigido
+
+- **O zoom pela roda do mouse no `ImageCropper` não rola mais a página.** O `onWheel` do React
+  é registrado como listener passivo na raiz, então o `preventDefault()` dele era ignorado: o
+  navegador logava "Unable to preventDefault inside passive event listener invocation" a cada
+  notch e a página (ou o modal que contém o cropper) rolava junto com o zoom. Visto no editor de
+  foto de perfil do transport-frontend. O zoom agora usa um listener nativo no quadro com
+  `{ passive: false }`; teste novo confere que o evento sai cancelado.
+
+### Testes
+
+- **`tempest gen component`: os testes que recusam `--out` fora do projeto não dependem mais
+  do `/tmp` compartilhado.** O projeto do teste ficava direto em `tmpdir()`, e os cinco casos
+  checavam que nada aparecia em `/tmp/x` (o `../x`) e em `/tmp/tempest-outside-abs`. Qualquer
+  outro processo da máquina que tivesse um `/tmp/x` reprovava os cinco, com o CLI recusando
+  certo: `make check` falhava na `main` em `6398e580`. O projeto agora fica dentro de um sandbox
+  privado, e os dois caminhos de fora são do sandbox.
+
+### Budgets
+
+- **Teto do barrel ESM sobe com o listener nativo de wheel do `ImageCropper`**
+  (`npm run build && npx size-limit --json`, contra a `main` em `6398e580`):
+  `ceiling: full barrel ESM, minified bytes` 674 942 → 675 155 B (teto 675 kB → 675.2 kB).
+  O barrel CJS foi de 812 152 para 812 388 B, dentro do teto de 816.4 kB. Nenhuma fatia mudou.
+
 ## [0.104.1] — 2026-12-14
 
 ### Corrigido

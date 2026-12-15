@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, createEvent, fireEvent, render, screen } from "@testing-library/react";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { createRef } from "react";
@@ -220,6 +220,13 @@ describe("ImageCropper — zoom", () => {
         expect(zoomedIn).toBeGreaterThan(600);
         fireEvent.wheel(frame(), { deltaY: 100 });
         expect(parseFloat(image.style.width)).toBeLessThan(zoomedIn);
+    });
+
+    it("cancels the wheel scroll, so the page does not scroll while zooming", () => {
+        renderCropper();
+        const event = createEvent.wheel(frame(), { deltaY: -100, cancelable: true });
+        fireEvent(frame(), event);
+        expect(event.defaultPrevented).toBe(true);
     });
 });
 

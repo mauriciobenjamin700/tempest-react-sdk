@@ -6,7 +6,8 @@ _Gerado automaticamente por `make releases-md` a partir das git tags._
 
 | Tag      | Data       | Commit   |
 | -------- | ---------- | -------- |
-| v0.104.1 | 2026-12-14 | f5ae8eb2 |
+| v0.104.2 | 2026-12-15 | a6adc4c2 |
+| v0.104.1 | 2026-12-14 | 6398e580 |
 | v0.104.0 | 2026-12-09 | 5ca7cb57 |
 | v0.103.0 | 2026-12-07 | 9db340fa |
 | v0.102.0 | 2026-12-06 | 704b3880 |

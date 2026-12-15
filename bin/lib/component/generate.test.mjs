@@ -190,15 +190,30 @@ describe("componentFiles", () => {
     );
 });
 
+/** Stands in, in a test's arguments, for the private sandbox that holds the project. */
+const SANDBOX = "<sandbox>";
+
 describe("tempest gen component (CLI)", () => {
+    let sandbox;
     let cwd;
 
+    /**
+     * The project lives one level inside a private sandbox, never directly in `tmpdir()`.
+     *
+     * The `--out` refusals assert that nothing appeared *outside* the project: at
+     * `../x` and at an absolute path. With the project straight in `/tmp`, those
+     * were `/tmp/x` and `/tmp/tempest-outside-abs`, shared by every process on the
+     * machine: an unrelated `/tmp/x` failed all five cases while the CLI refused
+     * correctly. Inside the sandbox, both paths belong to this test alone.
+     */
     beforeEach(() => {
-        cwd = mkdtempSync(join(tmpdir(), "tempest-component-cli-"));
+        sandbox = mkdtempSync(join(tmpdir(), "tempest-component-cli-"));
+        cwd = join(sandbox, "project");
+        mkdirSync(cwd);
     });
 
     afterEach(() => {
-        rmSync(cwd, { recursive: true, force: true });
+        rmSync(sandbox, { recursive: true, force: true });
     });
 
     /**
@@ -278,18 +293,18 @@ describe("tempest gen component (CLI)", () => {
 
     it.each([
         [["gen", "component", "Card", "--out", "../x"], /outside the project/],
-        [["gen", "component", "Card", "--out", "/tmp/tempest-outside-abs"], /outside the project/],
+        [["gen", "component", "Card", "--out", `${SANDBOX}/outside-abs`], /outside the project/],
         [["gen", "component", "Card", "--out", "--force"], /--out needs a folder/],
         [["gen", "component", "Card", "--out"], /--out needs a folder/],
         [["gen", "component", "Card", "--out", ""], /--out needs a folder/],
     ])("refuses an --out of %j", (args, message) => {
-        const { status, out } = tempest(...args);
+        const { status, out } = tempest(...args.map((arg) => arg.replace(SANDBOX, sandbox)));
         expect(status).toBe(1);
         expect(out).toMatch(message);
         expect(existsSync(join(cwd, "src"))).toBe(false);
         expect(existsSync(join(cwd, "--force"))).toBe(false);
-        expect(existsSync(join(dirname(cwd), "x"))).toBe(false);
-        expect(existsSync("/tmp/tempest-outside-abs")).toBe(false);
+        expect(existsSync(join(sandbox, "x"))).toBe(false);
+        expect(existsSync(join(sandbox, "outside-abs"))).toBe(false);
     });
 
     it("refuses an --out whose existing ancestor is a symlink leaving the project", () => {

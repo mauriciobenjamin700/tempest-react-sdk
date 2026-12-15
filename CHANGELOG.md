@@ -4,6 +4,8 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+## [0.104.2] — 2026-12-15
+
 ### Corrigido
 
 - **O zoom pela roda do mouse no `ImageCropper` não rola mais a página.** O `onWheel` do React

@@ -147,8 +147,8 @@ mais voltam:
   (0.1.0 → 0.104.2); até a 0.82.0 com provenance via OIDC, depois publicadas da
   máquina do mantenedor, sem provenance. Histórico em `RELEASES.md`
   (gerado por `make releases-md`) e `CHANGELOG.md` — **não duplicar aqui**.
-- **Superfície**: 43 módulos em `src/` (`ls -d src/*/`), 140 componentes
-  (`ls -d src/components/*/`), 55 hooks `useX` no barrel de `hooks/`, 21 subpaths
+- **Superfície**: 43 módulos em `src/` (`ls -d src/*/`), 141 componentes
+  (`ls -d src/components/*/`), 56 hooks `useX` no barrel de `hooks/`, 21 subpaths
   — os quatro aferidos por `test/docs-counts.test.ts`. Exports de runtime na
   raiz: **744 em 06/12/2026** (72 em `/br`, 21 em `/icons`); o método de
   contagem, e por que o `--import` não é opcional, está em

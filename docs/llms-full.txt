@@ -1881,6 +1881,11 @@ Um `login()` cuja sessão mudou enquanto a request dele estava em voo — um `lo
 
 E se o `GET` do `mePath` **falha** — um 500, um 401, a rede caindo —, o `login()` desfaz a entrada antes de rejeitar com esse erro: o refresh token que ela trouxe é revogado (`logoutPath`, no modo body), o store e o refresh token guardado são limpos e o `onSessionEnd` roda com `"expired"` para ela, já que o token chegou a notificar os ouvintes do store. Quando o `login()` rejeita, não sobra sessão nenhuma — nem a anterior, que já terminou com `"switch"` quando as credenciais novas foram aceitas. Até a 0.92.0 o token novo ficava instalado ao lado de um usuário `null`, com `isAuthenticated` `true` para ninguém (#748). Vale também para o `restore()` e para a troca de conta que um `refresh()` descobre. Antes de desfazer, a aba confere o armazenamento compartilhado, como o `logout()` faz: se outra aba entrou com outra conta enquanto o `mePath` respondia, a sessão desta aba terminou lá — o `onSessionEnd` roda com `"switch"` e `elsewhere: true`, o `login()` rejeita com `SessionSupersededError`, e a sessão da outra conta não é revogada nem limpa.
 
+O mesmo vale quando o usuário vem embutido na resposta e o **`parseUser` lança** — por exemplo, um `UserSchema.parse(data.user)` do zod recusando um payload que não reconhece: o `login()` desfaz a entrada do mesmo jeito (revoga o refresh token, limpa o store, `onSessionEnd` com `"expired"`) e rejeita com o erro do `parseUser`. Até a 0.103.0 o `parseUser` rodava fora desse desfazer, e um erro dele deixava o token novo instalado com usuário `null` (#914). Vale para `login()`, `restore()` e a troca de conta do `refresh()`.
+
+!!! warning "Resposta de token sem `access_token` é recusada"
+    Um login ou refresh que responde `2xx` sem um `access_token` utilizável — campo ausente, string vazia, número, corpo vazio — ou com um `refresh_token` que não é string nem `null` rejeita com `TempestApiError` de `status: 502` e `code: "INVALID_TOKEN_RESPONSE"`, e **nada** é instalado: a sessão anterior, se havia, continua como estava. Até a 0.103.0 o token virava `undefined`, que o `getToken() !== null` do preset lia como logado: `sessionKey()` devolvia uma chave para ninguém, o refresh token do corpo era guardado e um refresh repetia a request sem `Authorization` (#914). A checagem roda sobre o que o `parseTokens` devolve, então vale também para um `parseTokens` próprio. `refresh_token: null` conta como ausente — o formato de um backend que guarda o refresh token em cookie. O `detail` é escrito pelo SDK (`tempest.error.invalidTokenResponse`), então o `useDescribeApiError` o mostra no idioma ativo; para trocar a frase, mapeie o código em `codes`.
+
 ### Refresh em voo e troca de conta — `SessionSupersededError`
 
 Um refresh é uma ida e volta de rede, e a sessão pode acabar no meio dela. Cada refresh fica amarrado a uma **época de sessão**, que o `logout()` e um `login()` com credenciais aceitas incrementam. Um refresh que resolve depois que a época dele acabou descarta o que trouxe e rejeita com `SessionSupersededError` — e o cliente repassa esse erro **sem** chamar `onUnauthorized`, porque a sessão atual (talvez outra conta, que acabou de entrar) não fez nada de errado. Uma request que saiu durante uma sessão encerrada e volta 401 é recusada do mesmo jeito — inclusive a repetição depois de um refresh — em vez de ser repetida como a conta que está logada agora ou de encerrar a sessão dela. E uma request que saiu **sem** token e volta 401 depois que uma conta entrou só rejeita com o 401: não renova nem encerra a sessão nova.
@@ -2166,6 +2171,7 @@ export async function signOut(): Promise<void> {
 - O `logout()` explícito revoga, e a troca de conta (`"switch"`) também — **só no modo corpo**: o refresh token da sessão substituída ainda está no cliente, e o tempest-fastapi-sdk revoga por família de rotação, então a sessão nova não é afetada nem quando é a mesma conta. No modo cookie a troca não revoga, porque o cookie no navegador já é o da conta nova. No `"expired"` o servidor já recusou a sessão.
 - Dois `logout()` sobrepostos mandam cada um a sua revogação, e o `login()` espera **todas** — no máximo 10 segundos: uma revogação que nunca volta atrasa o login, não o trava.
 - Um `logout()` durante um `login()` ou refresh em voo: no modo cookie, a revogação espera a resposta dele (no mesmo limite de 10 segundos), porque é ela que grava o cookie da sessão que está acabando; no modo corpo, o refresh token que essa resposta superada traz é revogado à parte.
+- Isso vale para o refresh de **qualquer aba** da origem, não só da que chamou o `logout()` (#913). No modo cookie com `storage: "local"`, a revogação sai sob o mesmo [Web Lock](https://developer.mozilla.org/docs/Web/API/Web_Locks_API) de refresh que toda redenção segura: o refresh que outra aba já tem em voo responde primeiro, o `Set-Cookie` dele cai no jar compartilhado e a revogação leva o cookie rotacionado. Até a 0.103.0 a revogação levava o cookie de antes da rotação e, contra um backend que revoga só o cookie apresentado, o rotacionado sobrevivia: o `refresh()` do boot seguinte restaurava a conta que saiu. A espera fica no mesmo limite de 10 segundos; sem a API (SSR, navegador antigo), com `storage: "session"` ou depois desse limite, a revogação sai sem o lock e espera só as requests da própria aba, como antes. Reproduzido em `src/auth/create-tempest-auth.cross-tab-logout.test.ts` (`npx vitest run src/auth/create-tempest-auth.cross-tab-logout.test.ts`).
 - Uma revogação que falha chama `onLogoutError(error)` e, em build de dev, avisa no console — o `logout()` resolve do mesmo jeito.
 
 !!! warning "Sem revogação no servidor, a conta que saiu continua restaurável pelo `refresh()` do boot"
@@ -6995,7 +7001,7 @@ O catálogo foi dividido por categoria para facilitar navegação. Cada arquivo 
 - **[Overlay](./components/overlay.md)** — Modal, Drawer, BottomSheet, ModalsManager, Lightbox
 - **[Layout](./components/layout.md)** — AppShell, Footer, Page, Container, Stack, Grid, Divider, Spacer, Center, AspectRatio, SafeArea, Show, Hide, SectionHeader/Section
 - **[Dados](./components/data.md)** — Table, VirtualList, VirtualTable, DataTable, ListTile, Accordion, Timeline, TreeView, Sparkline, BarList
-- **[Status & feedback](./components/feedback.md)** — Alert, Banner, Badge, Tag, Stat, Progress, NProgress, Spinner, Skeleton, RefreshIndicator, Toast, EmptyState, ErrorState, OfflineIndicator, SyncStatusBadge, StorageUsage, UpdatePrompt, PerfHud, NotificationCenter (em [Web Push](./push.md#inbox-na-aplicacao-notificationcenter))
+- **[Status & feedback](./components/feedback.md)** — Alert, Banner, Badge, Tag, Stat, Progress, NProgress, Spinner, Skeleton, RefreshIndicator, Toast, EmptyState, ErrorState, PermissionPage, OfflineIndicator, SyncStatusBadge, StorageUsage, UpdatePrompt, PerfHud, NotificationCenter (em [Web Push](./push.md#inbox-na-aplicacao-notificationcenter))
 - **Mídia & captura** — AudioPlayer, AudioRecorder (em [Áudio](./audio.md)), VideoPlayer, BarcodeScanner (em [Captura do dispositivo](./device-capture.md))
 - **[Identidade & micro](./components/identity.md)** — Avatar, AvatarGroup, Card, Kbd
 - **[Utilitários & headless](./components/utility.md)** — CopyButton, RelativeTime, Money, TruncateText, VisuallyHidden, Reveal, Portal, ClickOutside, ConditionalWrapper, For, ErrorText, Image, DataList, DescriptionList, CodeBlock, QRCode
@@ -11698,7 +11704,7 @@ Componentes que **comunicam estado** ao usuário — o que aconteceu, o que est�
 - **Mensagens** (sucesso/erro/aviso): `Alert` (inline), `Banner` (topo da página), `Toast` (transiente) — três escopos do mesmo conceito.
 - **Rótulos de status**: `Badge` (status fixo), `Tag` (chip removível), `Stat` (KPI).
 - **Atividade/carregamento**: `Spinner`, `Progress`, `Skeleton`, `NProgressBar` (barra fixa no topo).
-- **Estados vazios/erro de tela**: `EmptyState`, `ErrorState`.
+- **Estados vazios/erro de tela**: `EmptyState`, `ErrorState`, `PermissionPage` (permissão do navegador).
 
 **Quando usar:** sempre que o usuário precisar saber o resultado de uma ação ou o estado de um dado. A regra de ouro: **nunca deixe uma ação assíncrona sem feedback** — mostre `Spinner`/`Skeleton` durante, `Toast`/`Alert` ao terminar.
 
@@ -12329,6 +12335,109 @@ export function Pedidos({ carregar }: { carregar: () => Promise<string[]> }) {
 }
 ```
 
+## `PermissionPage`
+
+<!-- gallery:device-capture -->
+[![Captura de dispositivo na gallery](../assets/gallery/device-capture.webp)](../gallery.md)
+
+*Seção `device-capture` da [gallery](../gallery.md) — rode localmente para interagir.*
+<!-- /gallery -->
+
+**Quando usar:** a tela depende de câmera, microfone, localização ou notificações
+e precisa explicar o porquê antes de pedir — e dizer o que fazer quando a pessoa
+bloqueou. Com a permissão concedida, renderiza `children`; antes disso, ocupa o
+lugar deles.
+
+```tsx
+import { PermissionPage } from "tempest-react-sdk";
+
+export function LerIngresso() {
+    return (
+        <PermissionPage
+            permission="camera"
+            rationale="Precisamos da câmera para ler o QR do seu ingresso."
+            onGranted={() => console.info("câmera liberada")}
+        >
+            <p>Aponte a câmera para o QR.</p>
+        </PermissionPage>
+    );
+}
+```
+
+Uma tela por estado, lido pela Permissions API **sem** disparar o prompt:
+
+| Estado | O que aparece |
+| --- | --- |
+| carregando | `Spinner` — nada de `children` antes da primeira leitura |
+| `prompt` | título, motivo e o botão **Permitir** (o pedido real: `getUserMedia`, `getCurrentPosition` ou `Notification.requestPermission`) |
+| `unknown` | igual a `prompt`: sem a Permissions API, pedir é o único jeito de saber |
+| `granted` | `children`; `onGranted` dispara uma vez por transição |
+| `denied` | o motivo, os passos para liberar **neste navegador** e **Verificar de novo** |
+| sem suporte | por que não dá (sem HTTPS para a câmera; notificação no iPhone fora do app instalado), sem botão |
+| erro | câmera ausente ou em uso: texto de erro e **Tentar de novo** |
+
+O prompt só abre pelo botão, nunca na montagem: pedir antes de a pessoa saber por
+quê é o jeito mais certo de ganhar um bloqueio permanente. Câmera e microfone abrem
+o stream e **encerram as faixas na hora** — a luz da câmera apaga, e o seu
+componente abre o stream dele quando montar.
+
+`denied` é pegajoso: o navegador não pergunta de novo, e uma página não abre as
+configurações do site. Por isso a tela mostra os passos da família detectada pelo
+user agent (`chromium`, `firefox`, `safari`, `ios`, `other`; force com `browser`
+ou troque a lista inteira com `instructions`). Ela volta sozinha quando a pessoa
+libera: escuta o evento `change` da permissão e relê quando a aba volta a ficar
+visível — o Safari aceita `onchange` mas nunca o dispara (WebKit 259432).
+
+Props com o mesmo nome no native SDK (`tempest-react-native-sdk`):
+`permission`, `children`, `onGranted`, `title`, `rationale`, `icon`, `allowLabel`,
+`errorTitle`, `errorDescription`, `retryLabel`. O que muda na Web:
+
+- `permission` aceita `"geolocation"` (o nome da Web) e `"location"` (o do native) —
+  as duas pedem a mesma coisa.
+- No lugar de `settingsLabel` (que abre os ajustes do sistema no native) há
+  `recheckLabel`, porque nenhuma página abre as configurações do navegador.
+- `style` é `CSSProperties`; há também `className`, `instructions` e `browser`.
+
+Os textos padrão vêm do [i18n](../i18n.md#textos-padrao-dos-componentes)
+(`tempest.permission.*`): pt-BR sem provider, inglês com locale `en`.
+
+### Só o estado: `usePermissionStatus`
+
+Para montar a sua tela, o hook entrega o mesmo estado que a `PermissionPage` usa:
+
+```tsx
+import { Button, usePermissionStatus } from "tempest-react-sdk";
+
+export function BotaoLocalizacao() {
+    const local = usePermissionStatus("geolocation");
+    if (local.isLoading) return null;
+    if (local.status === "denied") return <p>Libere a localização nas configurações do site.</p>;
+    if (local.granted) return <p>Localização liberada.</p>;
+    return (
+        <Button loading={local.isRequesting} onClick={() => void local.request()}>
+            Usar minha localização
+        </Button>
+    );
+}
+```
+
+`status` é `"prompt" | "granted" | "denied" | "unknown"`. Duas correções sobre o que
+o navegador informa: um prompt **dispensado** (fechado sem escolher) rejeita com o
+mesmo `NotAllowedError` de um bloqueio, então o hook relê a permissão e só marca
+`"denied"` se ela disser `denied`; e um pedido aceito não volta a `"prompt"` numa
+releitura, só a `"denied"`. Notificações leem `Notification.permission` primeiro,
+que existe até onde a Permissions API não existe.
+
+Suporte dos nomes na Permissions API (`@mdn/browser-compat-data` 8.1.14, conferido
+no Chromium 159 com Playwright); versão mais antiga lê `"unknown"`:
+
+| nome | Chrome | Firefox | Safari |
+| --- | --- | --- | --- |
+| `camera` | 64 | 132 | 16 |
+| `microphone` | 64 | 132 | 16 |
+| `geolocation` | 43 | 46 | 16 |
+| `notifications` | 43 | 46 | 16.4 |
+
 ## `OfflineIndicator`
 
 **Quando usar:** avisar que o app está offline e confirmar quando a conexão volta. Guiado por `useOnline` — não renderiza nada online, então monte na raiz sem `if`.
@@ -12491,6 +12600,7 @@ Renderiza nada com `open={false}`. `onDismiss` (opcional) mostra o botão de dis
 - Mensagens por escopo: `Alert` (inline/contextual), `Banner` (global/topo), `Toast` (transiente).
 - `EmptyState` = sucesso sem dados; `ErrorState` = falha com retry. Não troque um pelo outro.
 - `Toast` só para feedback descartável; erros acionáveis ficam em `Alert`/`ErrorState`.
+- `PermissionPage` explica antes de pedir e, se bloqueado, ensina a liberar no navegador da pessoa.
 
 Páginas relacionadas:
 
@@ -23190,6 +23300,7 @@ granulares, testados e independentes — importe só o que precisar.
 | `useFullscreen(ref?)`                             | `{ isFullscreen, supported, enter, exit, toggle }` — modo imersivo com estado dirigido por `fullscreenchange`, então `Esc` e o botão do próprio browser atualizam a UI. Par puro: `isFullscreenSupported`. |
 | `usePushToTalk({ code, onDown, onUp })`           | Segure para transmitir. `blur` solta (alt-tab não entrega o `keyup`), auto-repeat é ignorado e campo de texto ganha. Pares: `pushToTalkKeyLabel`, `PUSH_TO_TALK_KEYS`.                                    |
 | `useGeolocation(opts?)`                           | Position + erro + loading.                                                                                   |
+| `usePermissionStatus(permission)`               | `{ status, granted, canAskAgain, supported, isLoading, isRequesting, error, refresh, request }` de câmera, microfone, localização ou notificações — lê sem disparar o prompt e acompanha a mudança nas configurações do site. Usado pela [`PermissionPage`](./components/feedback.md#permissionpage). |
 | `useClickOutside(handler)`                        | Retorna um ref; chama `handler` em `mousedown`/`touchstart` fora do elemento. safe sem `window`.                      |
 | `useDocumentTitle(title)`                         | Seta `document.title` enquanto montado, restaurando o anterior no unmount. safe sem `window`.                         |
 | `useFavicon(href)`                                | Troca o favicon via `<link rel="icon">` (cria o elemento se faltar). safe sem `window`.                               |
@@ -25875,6 +25986,19 @@ As chaves, com o padrão em pt-BR / en:
 | `tempest.wizard.back` | Voltar | Back | `Wizard` |
 | `tempest.wizard.finish` | Concluir | Finish | `Wizard` |
 | `tempest.wizard.optional` | (opcional) | (optional) | `Wizard` |
+| `tempest.permission.<permissão>.title` | Acesso à câmera (por permissão) | Camera access (per permission) | `PermissionPage` |
+| `tempest.permission.<permissão>.rationale` | Precisamos da câmera para capturar fotos e escanear códigos. | We need the camera to take photos and scan codes. | `PermissionPage` |
+| `tempest.permission.<permissão>.denied` | O acesso à câmera está bloqueado neste navegador. Libere nas configurações do site para continuar. | Camera access is blocked in this browser. Allow it in the site settings to continue. | `PermissionPage` |
+| `tempest.permission.<permissão>.unsupported` | Este navegador não dá acesso à câmera. Confira se a página está em HTTPS ou use outro navegador. | This browser has no camera access. Check that the page is on HTTPS or try another browser. | `PermissionPage` |
+| `tempest.permission.<permissão>.name` | Câmera | Camera | `PermissionPage` (o `{permission}` dos passos) |
+| `tempest.permission.allow` | Permitir | Allow | `PermissionPage` |
+| `tempest.permission.recheck` | Verificar de novo | Check again | `PermissionPage` |
+| `tempest.permission.retry` | Tentar de novo | Try again | `PermissionPage` |
+| `tempest.permission.loading` | Verificando a permissão | Checking the permission | `PermissionPage` |
+| `tempest.permission.errorTitle` | Não foi possível pedir a permissão | Couldn't ask for the permission | `PermissionPage` |
+| `tempest.permission.howTo` | Como liberar | How to allow it | `PermissionPage` |
+| `tempest.permission.<navegador>.1` / `.2` | passos de `chromium`, `firefox`, `safari`, `ios`, `other` | steps for each family | `PermissionPage` |
+| `tempest.permission.back` | Volte para esta página e toque em “{recheck}”. | Come back to this page and tap “{recheck}”. | `PermissionPage` |
 
 ### Componentes que antes falavam inglês
 
@@ -26062,8 +26186,8 @@ encontrado."; com `locale="en"` e sem a chave, "CEP not found."; sem provider, "
 não encontrado.".
 
 !!! info "E o `detail` dos erros que o próprio SDK lança?"
-    `uploadPresignedPost`, `createResumableUpload`, `uploadWithProgress` e
-    `createApiClient` são funções puras — rodam fora da árvore React — e escrevem o
+    `uploadPresignedPost`, `createResumableUpload`, `uploadWithProgress`,
+    `createApiClient` e `createTempestAuth` são funções puras — rodam fora da árvore React — e escrevem o
     `detail` em pt-BR, como sempre. O `useDescribeApiError` reconhece esses erros
     (só os que o SDK montou, nunca um `detail` vindo do servidor) e relê a frase no
     idioma ativo, com os mesmos valores: "Arquivo de 150 bytes excede o limite de
@@ -46731,7 +46855,7 @@ o app não alcança.
     faz.
 
 !!! info "`styles.css` continua publicado — e overrides do app vencem sempre via `@layer`"
-    Uma linha, todos os 140 componentes, e nada quebra. Como `styles.css` e os
+    Uma linha, todos os 141 componentes, e nada quebra. Como `styles.css` e os
     `styles/component/*.css` são arquivos distintos, o CSS do componente pode entrar
     no documento depois do CSS do seu app (por exemplo, numa rota lazy). Para que uma
     classe sua passada em `className` ou `wrapperClassName` sempre vença com a mesma
@@ -49551,7 +49675,7 @@ const theme = createTheme({ primary: "#7c3aed" });
 applyTheme(theme);
 ```
 
-Pronto: os 140 componentes passam a usar a marca nova, no claro e no escuro.
+Pronto: os 141 componentes passam a usar a marca nova, no claro e no escuro.
 
 ### O que ele gera
 

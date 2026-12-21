@@ -9,7 +9,7 @@ Componentes que **comunicam estado** ao usuário — o que aconteceu, o que est�
 - **Mensagens** (sucesso/erro/aviso): `Alert` (inline), `Banner` (topo da página), `Toast` (transiente) — três escopos do mesmo conceito.
 - **Rótulos de status**: `Badge` (status fixo), `Tag` (chip removível), `Stat` (KPI).
 - **Atividade/carregamento**: `Spinner`, `Progress`, `Skeleton`, `NProgressBar` (barra fixa no topo).
-- **Estados vazios/erro de tela**: `EmptyState`, `ErrorState`.
+- **Estados vazios/erro de tela**: `EmptyState`, `ErrorState`, `PermissionPage` (permissão do navegador).
 
 **Quando usar:** sempre que o usuário precisar saber o resultado de uma ação ou o estado de um dado. A regra de ouro: **nunca deixe uma ação assíncrona sem feedback** — mostre `Spinner`/`Skeleton` durante, `Toast`/`Alert` ao terminar.
 
@@ -640,6 +640,109 @@ export function Pedidos({ carregar }: { carregar: () => Promise<string[]> }) {
 }
 ```
 
+## `PermissionPage`
+
+<!-- gallery:device-capture -->
+[![Captura de dispositivo na gallery](../assets/gallery/device-capture.webp)](../gallery.md)
+
+*Seção `device-capture` da [gallery](../gallery.md) — rode localmente para interagir.*
+<!-- /gallery -->
+
+**Quando usar:** a tela depende de câmera, microfone, localização ou notificações
+e precisa explicar o porquê antes de pedir — e dizer o que fazer quando a pessoa
+bloqueou. Com a permissão concedida, renderiza `children`; antes disso, ocupa o
+lugar deles.
+
+```tsx
+import { PermissionPage } from "tempest-react-sdk";
+
+export function LerIngresso() {
+    return (
+        <PermissionPage
+            permission="camera"
+            rationale="Precisamos da câmera para ler o QR do seu ingresso."
+            onGranted={() => console.info("câmera liberada")}
+        >
+            <p>Aponte a câmera para o QR.</p>
+        </PermissionPage>
+    );
+}
+```
+
+Uma tela por estado, lido pela Permissions API **sem** disparar o prompt:
+
+| Estado | O que aparece |
+| --- | --- |
+| carregando | `Spinner` — nada de `children` antes da primeira leitura |
+| `prompt` | título, motivo e o botão **Permitir** (o pedido real: `getUserMedia`, `getCurrentPosition` ou `Notification.requestPermission`) |
+| `unknown` | igual a `prompt`: sem a Permissions API, pedir é o único jeito de saber |
+| `granted` | `children`; `onGranted` dispara uma vez por transição |
+| `denied` | o motivo, os passos para liberar **neste navegador** e **Verificar de novo** |
+| sem suporte | por que não dá (sem HTTPS para a câmera; notificação no iPhone fora do app instalado), sem botão |
+| erro | câmera ausente ou em uso: texto de erro e **Tentar de novo** |
+
+O prompt só abre pelo botão, nunca na montagem: pedir antes de a pessoa saber por
+quê é o jeito mais certo de ganhar um bloqueio permanente. Câmera e microfone abrem
+o stream e **encerram as faixas na hora** — a luz da câmera apaga, e o seu
+componente abre o stream dele quando montar.
+
+`denied` é pegajoso: o navegador não pergunta de novo, e uma página não abre as
+configurações do site. Por isso a tela mostra os passos da família detectada pelo
+user agent (`chromium`, `firefox`, `safari`, `ios`, `other`; force com `browser`
+ou troque a lista inteira com `instructions`). Ela volta sozinha quando a pessoa
+libera: escuta o evento `change` da permissão e relê quando a aba volta a ficar
+visível — o Safari aceita `onchange` mas nunca o dispara (WebKit 259432).
+
+Props com o mesmo nome no native SDK (`tempest-react-native-sdk`):
+`permission`, `children`, `onGranted`, `title`, `rationale`, `icon`, `allowLabel`,
+`errorTitle`, `errorDescription`, `retryLabel`. O que muda na Web:
+
+- `permission` aceita `"geolocation"` (o nome da Web) e `"location"` (o do native) —
+  as duas pedem a mesma coisa.
+- No lugar de `settingsLabel` (que abre os ajustes do sistema no native) há
+  `recheckLabel`, porque nenhuma página abre as configurações do navegador.
+- `style` é `CSSProperties`; há também `className`, `instructions` e `browser`.
+
+Os textos padrão vêm do [i18n](../i18n.md#textos-padrao-dos-componentes)
+(`tempest.permission.*`): pt-BR sem provider, inglês com locale `en`.
+
+### Só o estado: `usePermissionStatus`
+
+Para montar a sua tela, o hook entrega o mesmo estado que a `PermissionPage` usa:
+
+```tsx
+import { Button, usePermissionStatus } from "tempest-react-sdk";
+
+export function BotaoLocalizacao() {
+    const local = usePermissionStatus("geolocation");
+    if (local.isLoading) return null;
+    if (local.status === "denied") return <p>Libere a localização nas configurações do site.</p>;
+    if (local.granted) return <p>Localização liberada.</p>;
+    return (
+        <Button loading={local.isRequesting} onClick={() => void local.request()}>
+            Usar minha localização
+        </Button>
+    );
+}
+```
+
+`status` é `"prompt" | "granted" | "denied" | "unknown"`. Duas correções sobre o que
+o navegador informa: um prompt **dispensado** (fechado sem escolher) rejeita com o
+mesmo `NotAllowedError` de um bloqueio, então o hook relê a permissão e só marca
+`"denied"` se ela disser `denied`; e um pedido aceito não volta a `"prompt"` numa
+releitura, só a `"denied"`. Notificações leem `Notification.permission` primeiro,
+que existe até onde a Permissions API não existe.
+
+Suporte dos nomes na Permissions API (`@mdn/browser-compat-data` 8.1.14, conferido
+no Chromium 159 com Playwright); versão mais antiga lê `"unknown"`:
+
+| nome | Chrome | Firefox | Safari |
+| --- | --- | --- | --- |
+| `camera` | 64 | 132 | 16 |
+| `microphone` | 64 | 132 | 16 |
+| `geolocation` | 43 | 46 | 16 |
+| `notifications` | 43 | 46 | 16.4 |
+
 ## `OfflineIndicator`
 
 **Quando usar:** avisar que o app está offline e confirmar quando a conexão volta. Guiado por `useOnline` — não renderiza nada online, então monte na raiz sem `if`.
@@ -802,6 +905,7 @@ Renderiza nada com `open={false}`. `onDismiss` (opcional) mostra o botão de dis
 - Mensagens por escopo: `Alert` (inline/contextual), `Banner` (global/topo), `Toast` (transiente).
 - `EmptyState` = sucesso sem dados; `ErrorState` = falha com retry. Não troque um pelo outro.
 - `Toast` só para feedback descartável; erros acionáveis ficam em `Alert`/`ErrorState`.
+- `PermissionPage` explica antes de pedir e, se bloqueado, ensina a liberar no navegador da pessoa.
 
 Páginas relacionadas:
 

@@ -136,5 +136,7 @@ export type {
     MediaPermissionState,
     UseMediaPermissionResult,
 } from "./use-media-permission";
+export { usePermissionStatus } from "./use-permission-status";
+export type { PermissionKind, PermissionState, PermissionStatus } from "./use-permission-status";
 export { useMediaDevices } from "./use-media-devices";
 export type { MediaDeviceOption, UseMediaDevicesResult } from "./use-media-devices";

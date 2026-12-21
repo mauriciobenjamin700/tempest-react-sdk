@@ -353,7 +353,8 @@ export const SECTIONS: SectionEntry[] = [
         id: "device-capture",
         label: "Captura de dispositivo",
         keywords:
-            "barcode codigo de barras ean13 qr code128 scanner leitor barcodedetector camera lanterna torch video gravar tela screen getdisplaymedia compartilhar fala voz speech ditar dictation reconhecimento webspeech",
+            "barcode codigo de barras ean13 qr code128 scanner leitor barcodedetector camera lanterna torch video gravar tela screen getdisplaymedia compartilhar fala voz speech ditar dictation reconhecimento webspeech " +
+            "permissionpage usepermissionstatus permissao permission microfone localizacao notificacoes",
         group: "Componentes",
         Component: DeviceCaptureSection,
     },

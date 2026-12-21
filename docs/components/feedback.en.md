@@ -13,7 +13,7 @@ happening, and what isn't there. They group by intent:
   (KPI).
 - **Activity/loading**: `Spinner`, `Progress`, `Skeleton`, `NProgressBar` (fixed
   top bar).
-- **Empty/error screen states**: `EmptyState`, `ErrorState`.
+- **Empty/error screen states**: `EmptyState`, `ErrorState`, `PermissionPage` (browser permission).
 
 **When to use:** whenever the user needs to know the outcome of an action or the
 state of some data. The golden rule: **never leave an async action without
@@ -695,6 +695,109 @@ export function Orders({ load }: { load: () => Promise<string[]> }) {
 }
 ```
 
+## `PermissionPage`
+
+<!-- gallery:device-capture -->
+[![Captura de dispositivo in the gallery](../assets/gallery/device-capture.webp)](../gallery.md)
+
+*Section `device-capture` of the [gallery](../gallery.md) — run it locally to interact.*
+<!-- /gallery -->
+
+**When to use:** the screen depends on the camera, microphone, location or
+notifications and has to explain why before asking — and say what to do once the
+person blocked it. With the permission granted it renders `children`; until then it
+takes their place.
+
+```tsx
+import { PermissionPage } from "tempest-react-sdk";
+
+export function ScanTicket() {
+    return (
+        <PermissionPage
+            permission="camera"
+            rationale="We need the camera to read your ticket's QR code."
+            onGranted={() => console.info("camera allowed")}
+        >
+            <p>Point the camera at the QR code.</p>
+        </PermissionPage>
+    );
+}
+```
+
+One screen per status, read from the Permissions API **without** firing the prompt:
+
+| Status | What shows |
+| --- | --- |
+| loading | `Spinner` — no `children` before the first read |
+| `prompt` | title, rationale and the **Allow** button (the real request: `getUserMedia`, `getCurrentPosition` or `Notification.requestPermission`) |
+| `unknown` | same as `prompt`: without the Permissions API, asking is the only way to find out |
+| `granted` | `children`; `onGranted` fires once per transition |
+| `denied` | the rationale, the steps to unblock **in this browser** and **Check again** |
+| unsupported | why not (no HTTPS for the camera; notifications on iPhone outside the installed app), no button |
+| error | camera missing or in use: error text and **Try again** |
+
+The prompt only opens from the button, never on mount: asking before the person
+knows why is the surest way to earn a permanent block. Camera and microphone open
+the stream and **stop its tracks at once** — the camera light goes off, and your
+component opens its own stream when it mounts.
+
+`denied` is sticky: the browser will not ask again, and a page cannot open the site
+settings. So the screen shows the steps for the family detected from the user agent
+(`chromium`, `firefox`, `safari`, `ios`, `other`; force one with `browser` or replace
+the whole list with `instructions`). It reopens by itself once the person allows it:
+it listens to the permission's `change` event and re-reads when the tab becomes
+visible again — Safari accepts `onchange` but never fires it (WebKit 259432).
+
+Props with the same name in the native SDK (`tempest-react-native-sdk`):
+`permission`, `children`, `onGranted`, `title`, `rationale`, `icon`, `allowLabel`,
+`errorTitle`, `errorDescription`, `retryLabel`. What differs on the Web:
+
+- `permission` takes `"geolocation"` (the Web name) and `"location"` (the native
+  one) — both ask for the same thing.
+- Instead of `settingsLabel` (which opens the system settings on native) there is
+  `recheckLabel`, because no page can open the browser's settings.
+- `style` is `CSSProperties`; there are also `className`, `instructions` and `browser`.
+
+The default texts come from [i18n](../i18n.md#component-default-texts)
+(`tempest.permission.*`): pt-BR without a provider, English with an `en` locale.
+
+### Just the status: `usePermissionStatus`
+
+To build your own screen, the hook hands over the same state `PermissionPage` uses:
+
+```tsx
+import { Button, usePermissionStatus } from "tempest-react-sdk";
+
+export function LocationButton() {
+    const location = usePermissionStatus("geolocation");
+    if (location.isLoading) return null;
+    if (location.status === "denied") return <p>Allow location in the site settings.</p>;
+    if (location.granted) return <p>Location allowed.</p>;
+    return (
+        <Button loading={location.isRequesting} onClick={() => void location.request()}>
+            Use my location
+        </Button>
+    );
+}
+```
+
+`status` is `"prompt" | "granted" | "denied" | "unknown"`. Two corrections over what
+the browser reports: a **dismissed** prompt (closed without a choice) rejects with the
+same `NotAllowedError` as a block, so the hook re-reads the permission and only marks
+`"denied"` when it says `denied`; and a granted request does not fall back to
+`"prompt"` on a re-read, only to `"denied"`. Notifications read
+`Notification.permission` first, which exists even where the Permissions API does not.
+
+Support of the names in the Permissions API (`@mdn/browser-compat-data` 8.1.14,
+checked in Chromium 159 with Playwright); older versions read `"unknown"`:
+
+| name | Chrome | Firefox | Safari |
+| --- | --- | --- | --- |
+| `camera` | 64 | 132 | 16 |
+| `microphone` | 64 | 132 | 16 |
+| `geolocation` | 43 | 46 | 16 |
+| `notifications` | 43 | 46 | 16.4 |
+
 ## `OfflineIndicator`
 
 **When to use:** warn that the app is offline and confirm when the connection returns. Driven by `useOnline` — renders nothing while online, so mount it at the root without an `if`.
@@ -869,6 +972,8 @@ Renders nothing when `open={false}`. `onDismiss` (optional) shows the dismiss bu
   (transient).
 - `EmptyState` = success with no data; `ErrorState` = failure with retry. Don't
   swap one for the other.
+- `PermissionPage` explains before asking and, once blocked, shows how to unblock
+  it in the person's browser.
 - `Toast` only for dismissible feedback; actionable errors stay in
   `Alert`/`ErrorState`.
 

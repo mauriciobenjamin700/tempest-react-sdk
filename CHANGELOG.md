@@ -4,6 +4,39 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Adicionado
+
+- **`PermissionPage` e `usePermissionStatus` (#925): explicar, pedir e tratar a recusa de
+  câmera, microfone, localização e notificações.** A página lê o estado pela Permissions API
+  **sem** disparar o prompt e mostra uma tela por estado: `prompt`/`unknown` (motivo + **Permitir**),
+  `granted` (`children` + `onGranted`, uma vez por transição), `denied` (motivo + passos para liberar
+  no navegador detectado — `chromium`, `firefox`, `safari`, `ios`, `other` — + **Verificar de
+  novo**), sem suporte (sem HTTPS, notificação no iPhone fora do app instalado) e erro (câmera
+  ausente ou em uso). O pedido é o real: `getUserMedia` com as faixas encerradas na hora,
+  `getCurrentPosition`, `Notification.requestPermission` (inclusive a forma de callback do Safari
+  antigo). O hook escuta `change` e relê quando a aba volta a ficar visível, porque o Safari aceita
+  `onchange` mas nunca o dispara (WebKit 259432); os dois listeners saem no unmount. Mesmos nomes
+  de props do `PermissionPage` do native SDK; na Web `permission` aceita `"geolocation"` e o
+  `"location"` do native, e `settingsLabel` vira `recheckLabel` (página não abre as configurações
+  do navegador). Textos em `tempest.permission.*`, pt-BR sem provider e inglês com `en`.
+- **O que a medição mudou na issue.** Suporte dos nomes medido em `@mdn/browser-compat-data`
+  8.1.14 e conferido no Chromium 159 com Playwright (`navigator.permissions.query` nos quatro
+  nomes, `grantPermissions` e o evento `change`): `camera`/`microphone` existem no Firefox desde
+  a 132 e no Safari desde a 16, então "Firefox não suporta" já não vale; `"location"` lança
+  `TypeError` no Chromium (por isso o alias é traduzido antes da consulta). Um prompt **dispensado**
+  rejeita com o mesmo `NotAllowedError` de um bloqueio e deixa a consulta em `prompt`: o hook relê
+  e só marca `denied` quando ela diz `denied`. Notificações leem `Notification.permission` primeiro,
+  que existe onde a Permissions API não existe.
+
+### Budgets
+
+- **`PermissionPage` ganha fatia própria e os tetos sobem com ela** (`npm run build && npx
+size-limit --json`, contra a `main` em `b55353ae`): `slice: PermissionPage` mede 5 382 B brotli
+  (teto 5.5 kB) — página, hook, `Button`, `Spinner` e as duas tabelas de texto. Barrel ESM
+  675 155 → 688 402 B minificados (teto 675.2 → 688.5 kB), CJS 812 388 → 826 561 B (teto 816.4 →
+  826.7 kB); ~7 kB do delta são as 44 frases pt-BR/en. `styles.css` 34 143 B → 34.33 kB brotli
+  (teto 34.2 → 34.4 kB). Nenhuma outra fatia mudou mais que ±30 B (ruído do brotli).
+
 ## [0.104.2] — 2026-12-15
 
 ### Corrigido

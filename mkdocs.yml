@@ -148,6 +148,7 @@ plugins:
                     Identidade & micro: Identity & micro
                     Utilitários & headless: Utility & headless
                     Telas de autenticação: Auth screens
+                    Telas de estado: Status pages
                     Overlays & avançados: Overlays & advanced
                     Visão geral: Overview
                     Essenciais: Essentials
@@ -306,6 +307,7 @@ nav:
           - Identidade & micro: components/identity.md
           - Utilitários & headless: components/utility.md
           - Telas de autenticação: components/auth-screens.md
+          - Telas de estado: components/status-pages.md
           - Overlays & avançados:
                 - Visão geral: components/advanced.md
                 - Essenciais: components/advanced-essentials.md

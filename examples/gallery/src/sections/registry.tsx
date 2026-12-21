@@ -41,6 +41,7 @@ import { NotificationCenterSection } from "./NotificationCenterSection";
 import { MaterialSection } from "./MaterialSection";
 import { FormsSection } from "./FormsSection";
 import { AuthScreensSection } from "./AuthScreensSection";
+import { StatusPagesSection } from "./StatusPagesSection";
 import { BRFormsSection } from "./BRFormsSection";
 import { FoundationSection } from "./FoundationSection";
 import { ThemeI18nSection } from "./ThemeI18nSection";
@@ -442,6 +443,14 @@ export const SECTIONS: SectionEntry[] = [
             "default_auth_form_labels login_fields sign_up_fields forgot_password_fields reset_password_fields",
         group: "Componentes",
         Component: AuthScreensSection,
+    },
+    {
+        id: "status-pages",
+        label: "Telas de estado",
+        keywords:
+            "statuspage notfoundpage errorpage forceupdatepage maintenancepage 404 manutenção atualização",
+        group: "Componentes",
+        Component: StatusPagesSection,
     },
     {
         id: "br-forms",

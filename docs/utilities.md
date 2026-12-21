@@ -792,6 +792,22 @@ Mesma política best-effort do par JSON: SSR-safe, nunca lança, silencia erro d
 
 ---
 
+## Versões — `compareVersions`
+
+Compara duas versões `x.y.z` e devolve `-1` (mais velha), `0` (igual) ou `1`
+(mais nova). É o teste que decide quando mostrar a
+[`ForceUpdatePage`](./components/status-pages.md#forceupdatepage-e-compareversions):
+
+```ts
+import { compareVersions } from "tempest-react-sdk";
+
+compareVersions("1.10.0", "1.9.9"); // 1 — compara número, não texto
+compareVersions("1.2", "1.2.0"); // 0 — segmento que falta vale 0
+compareVersions("2.0.0-beta.1", "2.0.0"); // 0 — sufixo -…/+… é ignorado, como no SDK nativo
+```
+
+---
+
 ## Recap
 
 - Importe qualquer helper direto de `tempest-react-sdk` — todos são exports nomeados, puros e tree-shakable.

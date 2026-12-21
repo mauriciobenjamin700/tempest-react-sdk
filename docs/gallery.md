@@ -118,31 +118,32 @@ Cada seção é um arquivo em [`examples/gallery/src/sections/`](https://github.
 | 44 | Material (ListTile · FAB · Rail) | `#material` | Componentes |
 | 45 | Forms (zod) | `#forms` | Componentes |
 | 46 | Telas de autenticação | `#auth-screens` | Componentes |
-| 47 | BR Forms (CPF/CNPJ/CEP) | `#br-forms` | Componentes |
-| 48 | Hooks — estado | `#hooks-state` | Hooks |
-| 49 | Hooks — DOM & timing | `#hooks-dom` | Hooks |
-| 50 | Network · Clipboard · Share | `#meta` | Hooks |
-| 51 | Formatters | `#utils` | Hooks |
-| 52 | HTTP client | `#recipe-http` | Receitas |
-| 53 | Upload resumível (tus) | `#recipe-resumable-upload` | Receitas |
-| 54 | Passkeys (WebAuthn) | `#recipe-passkeys` | Receitas |
-| 55 | Data fetching (TanStack Query) | `#recipe-query` | Receitas |
-| 56 | Tempo real (WebSocket) | `#recipe-realtime` | Receitas |
-| 57 | Geolocalização (mapas & trajetória) | `#geo` | Receitas |
-| 58 | Mapa do Brasil (UF + cidades) | `#brazil-map` | Receitas |
-| 59 | Pagamentos BR (Pix · boleto · NFe) | `#br-payments` | Receitas |
-| 60 | Checkout (Pix e cartão · Mercado Pago) | `#payments-checkout` | Receitas |
-| 61 | Auth & Access Control | `#recipe-auth` | Receitas |
-| 62 | SSE · Push · Audio | `#integrations` | Receitas |
-| 63 | NotificationCenter (inbox) | `#notification-center` | Receitas |
-| 64 | PWA: Install · Push | `#pwa` | Receitas |
-| 65 | Desempenho: etapas · CPU · bateria | `#perf` | Receitas |
-| 66 | Store (Zustand) | `#foundation` | Fundação |
-| 67 | Escalas contínuas (heatmap) | `#dataviz-scales` | Fundação |
-| 68 | createTheme · presets · tokens de gráfico | `#theme-factory` | Fundação |
-| 69 | Ícones por slug (/icons) | `#icons` | Fundação |
-| 70 | utilities.css (camada opt-in) | `#utilities-css` | Fundação |
-| 71 | Tema + i18n | `#theme-i18n` | Fundação |
+| 47 | Telas de estado | `#status-pages` | Componentes |
+| 48 | BR Forms (CPF/CNPJ/CEP) | `#br-forms` | Componentes |
+| 49 | Hooks — estado | `#hooks-state` | Hooks |
+| 50 | Hooks — DOM & timing | `#hooks-dom` | Hooks |
+| 51 | Network · Clipboard · Share | `#meta` | Hooks |
+| 52 | Formatters | `#utils` | Hooks |
+| 53 | HTTP client | `#recipe-http` | Receitas |
+| 54 | Upload resumível (tus) | `#recipe-resumable-upload` | Receitas |
+| 55 | Passkeys (WebAuthn) | `#recipe-passkeys` | Receitas |
+| 56 | Data fetching (TanStack Query) | `#recipe-query` | Receitas |
+| 57 | Tempo real (WebSocket) | `#recipe-realtime` | Receitas |
+| 58 | Geolocalização (mapas & trajetória) | `#geo` | Receitas |
+| 59 | Mapa do Brasil (UF + cidades) | `#brazil-map` | Receitas |
+| 60 | Pagamentos BR (Pix · boleto · NFe) | `#br-payments` | Receitas |
+| 61 | Checkout (Pix e cartão · Mercado Pago) | `#payments-checkout` | Receitas |
+| 62 | Auth & Access Control | `#recipe-auth` | Receitas |
+| 63 | SSE · Push · Audio | `#integrations` | Receitas |
+| 64 | NotificationCenter (inbox) | `#notification-center` | Receitas |
+| 65 | PWA: Install · Push | `#pwa` | Receitas |
+| 66 | Desempenho: etapas · CPU · bateria | `#perf` | Receitas |
+| 67 | Store (Zustand) | `#foundation` | Fundação |
+| 68 | Escalas contínuas (heatmap) | `#dataviz-scales` | Fundação |
+| 69 | createTheme · presets · tokens de gráfico | `#theme-factory` | Fundação |
+| 70 | Ícones por slug (/icons) | `#icons` | Fundação |
+| 71 | utilities.css (camada opt-in) | `#utilities-css` | Fundação |
+| 72 | Tema + i18n | `#theme-i18n` | Fundação |
 <!-- /gallery -->
 
 ## Matriz de variantes
@@ -214,7 +215,7 @@ Cada exemplo aparece **lado a lado com o código-fonte** (botão "Copiar"), ent�
 gallery é também uma referência copia-e-cola. Capturas do app rodando:
 
 <!-- gallery:screenshots -->
-Cada seção tem a própria captura ao lado do componente que documenta; os pares abaixo são aqueles em que o tema é o assunto. As 81 imagens são regeneradas por `npm run docs:shots`.
+Cada seção tem a própria captura ao lado do componente que documenta; os pares abaixo são aqueles em que o tema é o assunto. As 82 imagens são regeneradas por `npm run docs:shots`.
 
 ### Buttons
 
@@ -283,7 +284,7 @@ Cada seção tem a própria captura ao lado do componente que documenta; os pare
   o papel de Storybook.
 - Rode com `npm run build` na raiz, depois `npm run dev` em `examples/gallery`
   (porta `5173`).
-- 71 seções cobrem componentes, overlays, mídia/imagens, inputs avançados,
+- 72 seções cobrem componentes, overlays, mídia/imagens, inputs avançados,
   DataTable, store, tema/i18n, integrações ao vivo, PWA e utils — cada exemplo
   com código copia-e-cola ao lado. A tabela acima sai do registry, então não
   envelhece.

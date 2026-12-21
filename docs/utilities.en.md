@@ -792,6 +792,22 @@ Same best-effort policy as the JSON pair: SSR-safe, never throws, swallows quota
 
 ---
 
+## Versions — `compareVersions`
+
+Compares two `x.y.z` versions and returns `-1` (older), `0` (equal) or `1`
+(newer). It is the check that decides when to show
+[`ForceUpdatePage`](./components/status-pages.md#forceupdatepage-and-compareversions):
+
+```ts
+import { compareVersions } from "tempest-react-sdk";
+
+compareVersions("1.10.0", "1.9.9"); // 1 — compares numbers, not text
+compareVersions("1.2", "1.2.0"); // 0 — a missing segment counts as 0
+compareVersions("2.0.0-beta.1", "2.0.0"); // 0 — a -…/+… suffix is ignored, as in the native SDK
+```
+
+---
+
 ## Recap
 
 - Import any helper straight from `tempest-react-sdk` — they are all named, pure, tree-shakable exports.

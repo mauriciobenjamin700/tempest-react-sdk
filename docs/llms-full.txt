@@ -1881,6 +1881,11 @@ Um `login()` cuja sessão mudou enquanto a request dele estava em voo — um `lo
 
 E se o `GET` do `mePath` **falha** — um 500, um 401, a rede caindo —, o `login()` desfaz a entrada antes de rejeitar com esse erro: o refresh token que ela trouxe é revogado (`logoutPath`, no modo body), o store e o refresh token guardado são limpos e o `onSessionEnd` roda com `"expired"` para ela, já que o token chegou a notificar os ouvintes do store. Quando o `login()` rejeita, não sobra sessão nenhuma — nem a anterior, que já terminou com `"switch"` quando as credenciais novas foram aceitas. Até a 0.92.0 o token novo ficava instalado ao lado de um usuário `null`, com `isAuthenticated` `true` para ninguém (#748). Vale também para o `restore()` e para a troca de conta que um `refresh()` descobre. Antes de desfazer, a aba confere o armazenamento compartilhado, como o `logout()` faz: se outra aba entrou com outra conta enquanto o `mePath` respondia, a sessão desta aba terminou lá — o `onSessionEnd` roda com `"switch"` e `elsewhere: true`, o `login()` rejeita com `SessionSupersededError`, e a sessão da outra conta não é revogada nem limpa.
 
+O mesmo vale quando o usuário vem embutido na resposta e o **`parseUser` lança** — por exemplo, um `UserSchema.parse(data.user)` do zod recusando um payload que não reconhece: o `login()` desfaz a entrada do mesmo jeito (revoga o refresh token, limpa o store, `onSessionEnd` com `"expired"`) e rejeita com o erro do `parseUser`. Até a 0.103.0 o `parseUser` rodava fora desse desfazer, e um erro dele deixava o token novo instalado com usuário `null` (#914). Vale para `login()`, `restore()` e a troca de conta do `refresh()`.
+
+!!! warning "Resposta de token sem `access_token` é recusada"
+    Um login ou refresh que responde `2xx` sem um `access_token` utilizável — campo ausente, string vazia, número, corpo vazio — ou com um `refresh_token` que não é string nem `null` rejeita com `TempestApiError` de `status: 502` e `code: "INVALID_TOKEN_RESPONSE"`, e **nada** é instalado: a sessão anterior, se havia, continua como estava. Até a 0.103.0 o token virava `undefined`, que o `getToken() !== null` do preset lia como logado: `sessionKey()` devolvia uma chave para ninguém, o refresh token do corpo era guardado e um refresh repetia a request sem `Authorization` (#914). A checagem roda sobre o que o `parseTokens` devolve, então vale também para um `parseTokens` próprio. `refresh_token: null` conta como ausente — o formato de um backend que guarda o refresh token em cookie. O `detail` é escrito pelo SDK (`tempest.error.invalidTokenResponse`), então o `useDescribeApiError` o mostra no idioma ativo; para trocar a frase, mapeie o código em `codes`.
+
 ### Refresh em voo e troca de conta — `SessionSupersededError`
 
 Um refresh é uma ida e volta de rede, e a sessão pode acabar no meio dela. Cada refresh fica amarrado a uma **época de sessão**, que o `logout()` e um `login()` com credenciais aceitas incrementam. Um refresh que resolve depois que a época dele acabou descarta o que trouxe e rejeita com `SessionSupersededError` — e o cliente repassa esse erro **sem** chamar `onUnauthorized`, porque a sessão atual (talvez outra conta, que acabou de entrar) não fez nada de errado. Uma request que saiu durante uma sessão encerrada e volta 401 é recusada do mesmo jeito — inclusive a repetição depois de um refresh — em vez de ser repetida como a conta que está logada agora ou de encerrar a sessão dela. E uma request que saiu **sem** token e volta 401 depois que uma conta entrou só rejeita com o 401: não renova nem encerra a sessão nova.
@@ -2166,6 +2171,7 @@ export async function signOut(): Promise<void> {
 - O `logout()` explícito revoga, e a troca de conta (`"switch"`) também — **só no modo corpo**: o refresh token da sessão substituída ainda está no cliente, e o tempest-fastapi-sdk revoga por família de rotação, então a sessão nova não é afetada nem quando é a mesma conta. No modo cookie a troca não revoga, porque o cookie no navegador já é o da conta nova. No `"expired"` o servidor já recusou a sessão.
 - Dois `logout()` sobrepostos mandam cada um a sua revogação, e o `login()` espera **todas** — no máximo 10 segundos: uma revogação que nunca volta atrasa o login, não o trava.
 - Um `logout()` durante um `login()` ou refresh em voo: no modo cookie, a revogação espera a resposta dele (no mesmo limite de 10 segundos), porque é ela que grava o cookie da sessão que está acabando; no modo corpo, o refresh token que essa resposta superada traz é revogado à parte.
+- Isso vale para o refresh de **qualquer aba** da origem, não só da que chamou o `logout()` (#913). No modo cookie com `storage: "local"`, a revogação sai sob o mesmo [Web Lock](https://developer.mozilla.org/docs/Web/API/Web_Locks_API) de refresh que toda redenção segura: o refresh que outra aba já tem em voo responde primeiro, o `Set-Cookie` dele cai no jar compartilhado e a revogação leva o cookie rotacionado. Até a 0.103.0 a revogação levava o cookie de antes da rotação e, contra um backend que revoga só o cookie apresentado, o rotacionado sobrevivia: o `refresh()` do boot seguinte restaurava a conta que saiu. A espera fica no mesmo limite de 10 segundos; sem a API (SSR, navegador antigo), com `storage: "session"` ou depois desse limite, a revogação sai sem o lock e espera só as requests da própria aba, como antes. Reproduzido em `src/auth/create-tempest-auth.cross-tab-logout.test.ts` (`npx vitest run src/auth/create-tempest-auth.cross-tab-logout.test.ts`).
 - Uma revogação que falha chama `onLogoutError(error)` e, em build de dev, avisa no console — o `logout()` resolve do mesmo jeito.
 
 !!! warning "Sem revogação no servidor, a conta que saiu continua restaurável pelo `refresh()` do boot"
@@ -16114,6 +16120,347 @@ Relacionados: [actions](./actions.md) (`ConfirmDialog`, botões no `footer`) · 
 
 ---
 
+# components/status-pages.md
+
+# Telas de estado
+
+Todo app tem as mesmas quatro telas que ninguém quer desenhar: a rota que não
+existe, o erro que derrubou a tela, a versão velha que precisa atualizar e a API
+fora do ar para manutenção. Cada projeto acaba escrevendo as suas à mão — e cada
+uma sai um pouco diferente, sem `<h1>`, sem landmark, com o stack do erro
+vazando em produção.
+
+Esta página mostra as quatro páginas prontas e a casca que elas dividem:
+
+- **`NotFoundPage`** — a rota `*` do router.
+- **`ErrorPage`** — o `fallback` do `ErrorBoundary`.
+- **`ForceUpdatePage`** — "atualize para continuar", com o helper
+  **`compareVersions`**.
+- **`MaintenancePage`** — "estamos em manutenção", com previsão de volta.
+- **`StatusPage`** — o layout das quatro, para a sua própria tela de estado.
+
+As quatro têm **os mesmos nomes, props e textos padrão** do
+`tempest-react-native-sdk`. Onde a web é diferente (router, service worker, link
+externo), a diferença está escrita na seção da página. 🚀
+
+!!! info "Textos padrão em PT-BR e EN"
+    Sem `I18nProvider`, os textos saem em PT-BR. Com um provider em `en`/`en-*`,
+    saem em inglês. Para outro idioma, traduza as chaves `tempest.notFound.*`,
+    `tempest.errorPage.*`, `tempest.forceUpdate.*` e `tempest.maintenance.*` no seu
+    catálogo — ou passe as props de texto (`title`, `homeLabel`, …).
+
+## Primeiro passo: a rota que não existe
+
+Coloque a `NotFoundPage` na rota `*` e pronto:
+
+```tsx
+import { AppRouter, NotFoundPage, defineRoutes } from "tempest-react-sdk";
+
+function Home() {
+    return <h1>Início</h1>;
+}
+
+const routes = defineRoutes([
+    { path: "/", element: <Home /> },
+    { path: "*", element: <NotFoundPage showPath /> },
+]);
+
+export function App() {
+    return <AppRouter routes={routes} />;
+}
+```
+
+Pedaço por pedaço:
+
+- A página é o `<main>` da tela, com o título como `<h1>`. Dentro do `AppShell`,
+  cuja área de conteúdo já é o `<main>`, ela vira `<div>` sozinha.
+- **"Voltar ao início"** é um link de verdade (`<a href="/">`). O clique normal
+  navega pelo router, **sem recarregar a página**, e **substitui** a entrada
+  quebrada no histórico — o "voltar" do navegador não cai de novo no 404. Clique
+  do meio e Ctrl+clique continuam abrindo aba nova.
+- **"Voltar"** só aparece quando o router tem uma entrada do próprio app para
+  onde voltar. Quem chegou ao 404 por um link externo não ganha um botão que
+  sairia do app.
+- **`showPath`** mostra o endereço pedido, para o usuário mandar no suporte.
+
+| Prop | Tipo | Padrão | Descrição |
+| --- | --- | --- | --- |
+| `title` | `ReactNode` | "Página não encontrada" | Título (`<h1>`). |
+| `description` | `ReactNode` | "O endereço solicitado não existe ou foi movido." | Frase sob o título. |
+| `icon` | `ReactNode` | lupa riscada | `null` esconde. |
+| `homeHref` | `string` | `"/"` | Destino do "Voltar ao início". Passa pelo `safeLinkUrl`. |
+| `homeLabel` / `backLabel` | `string` | "Voltar ao início" / "Voltar" | Rótulos. |
+| `showPath` | `boolean` | `false` | Mostra o caminho pedido. |
+| `path` | `string` | `location.pathname` | Caminho mostrado. |
+| `onGoHome` / `onGoBack` | `() => void` | — | Substituem a navegação padrão. |
+| `showBack` | `boolean` | `true` | `false` nunca mostra "Voltar". |
+| `as` | `"main" \| "div"` | `"main"` (`"div"` no `AppShell`) | Elemento raiz. |
+| `headingLevel` | `1`–`6` | `1` | Nível do título. |
+
+!!! note "Fora de um router"
+    A página funciona sem router também: o início vira um link comum, o "Voltar"
+    chama `history.back()` e o caminho vem de `window.location`.
+
+## `ErrorPage` — o fallback do `ErrorBoundary`
+
+<!-- gallery:status-pages -->
+[![Telas de estado na gallery](../assets/gallery/status-pages.webp)](../gallery.md)
+
+*Seção `status-pages` da [gallery](../gallery.md) — rode localmente para interagir.*
+<!-- /gallery -->
+
+Passe a página direto para o `fallback`:
+
+```tsx
+import { ErrorBoundary, ErrorPage } from "tempest-react-sdk";
+
+function Dashboard() {
+    return <h1>Painel</h1>;
+}
+
+export function App() {
+    return (
+        <ErrorBoundary fallback={ErrorPage}>
+            <Dashboard />
+        </ErrorBoundary>
+    );
+}
+```
+
+O `ErrorBoundary` entrega `{ error, reset }`, e o "Tentar de novo" chama o
+`reset`. Para configurar, use a forma de função:
+
+```tsx
+import { ErrorBoundary, ErrorPage } from "tempest-react-sdk";
+
+function Dashboard() {
+    return <h1>Painel</h1>;
+}
+
+export function App() {
+    return (
+        <ErrorBoundary
+            fallback={(props) => <ErrorPage {...props} homeHref="/" showDetails={import.meta.env.DEV} />}
+        >
+            <Dashboard />
+        </ErrorBoundary>
+    );
+}
+```
+
+- O conteúdo é anunciado com **`role="alert"`**: o leitor de tela fala o erro
+  sem mover o foco.
+- **Detalhes técnicos** (nome, mensagem e stack, com botão "Copiar detalhes") só
+  aparecem com **`showDetails`** — desligado por padrão, porque stack e mensagem
+  do backend podem carregar dado que o usuário não deve ver. Ligue no
+  desenvolvimento ou num painel interno.
+- **Erro HTTP:** quando o `error` é um erro de API do SDK (`TempestApiError`, ou
+  qualquer objeto com `status` e `detail` — o que `isApiError` reconhece), a
+  página mostra `HTTP 503` numa pílula e troca o texto: **503** diz "Serviço
+  indisponível", **outro 5xx** diz "Erro no servidor". Status `0` (a requisição
+  nem chegou) não vira "HTTP 0". A prop `status` vence o do erro.
+
+```tsx
+import { ErrorPage, TempestApiError } from "tempest-react-sdk";
+
+export function Unavailable() {
+    return (
+        <ErrorPage
+            error={new TempestApiError({ status: 503, detail: "Service Unavailable" })}
+            onRetry={() => window.location.reload()}
+        />
+    );
+}
+```
+
+| Prop | Tipo | Padrão | Descrição |
+| --- | --- | --- | --- |
+| `error` | `Error \| null` | — | O erro capturado. Lido para o status e os detalhes. |
+| `reset` | `() => void` | — | O `reset` do boundary. |
+| `onRetry` | `() => void` | `reset` | Vence o `reset`. Sem os dois, sem botão. |
+| `onGoHome` | `() => void` | — | "Voltar ao início" como botão. |
+| `homeHref` | `string` | — | "Voltar ao início" como link comum (só web). |
+| `title` / `description` | `ReactNode` | pelo status | Textos. |
+| `icon` | `ReactNode` | triângulo de alerta | `null` esconde. |
+| `status` | `number` | `error.status` | Status HTTP mostrado. |
+| `showDetails` | `boolean` | `false` | Mostra nome, mensagem e stack. |
+| `retryLabel` / `homeLabel` | `string` | "Tentar de novo" / "Voltar ao início" | Rótulos. |
+| `copyLabel` / `copiedLabel` | `string` | "Copiar detalhes" / "Copiado!" | Rótulos do copiar. |
+| `as` / `headingLevel` | | `"main"` / `1` | Como na `NotFoundPage`. |
+
+??? info "Detalhes técnicos: por que `fallback={ErrorPage}` funciona"
+    O `ErrorBoundary` não renderiza um `fallback` função como componente: ele o
+    **chama** (`fallback({ error, reset })`) dentro do próprio `render`. Um
+    componente com hook passado assim quebra com "Invalid hook call" — medido com
+    um componente de `useState`, e há um teste que fixa isso. A `ErrorPage` é
+    uma função **sem hook** que devolve o elemento da página; os hooks ficam
+    nesse elemento. Se você escrever o seu próprio fallback com hook, use a forma
+    `fallback={(props) => <MeuFallback {...props} />}`.
+
+!!! warning "No `AppProviders`, o boundary fica fora do `I18nProvider`"
+    O `errorBoundary` do `AppProviders` é a camada **mais externa**, acima do
+    i18n. Ali a `ErrorPage` não enxerga o provider e fala pt-BR. Num app em outro
+    idioma, passe os textos (`title`, `description`, `retryLabel`, …) ou monte um
+    `ErrorBoundary` seu dentro do `I18nProvider`.
+
+!!! note "`homeHref` é link comum, não do router"
+    De propósito: o `ErrorBoundary` costuma ficar **acima** do router, e depois de
+    um crash um carregamento completo da página é o que joga fora a árvore
+    quebrada.
+
+## `ForceUpdatePage` e `compareVersions`
+
+O backend diz qual é a versão mínima; o app compara com a dele e, se estiver
+velho, mostra a página em vez do app:
+
+```tsx
+import { ForceUpdatePage, compareVersions, useServiceWorkerUpdate } from "tempest-react-sdk";
+
+const APP_VERSION = "1.4.2";
+
+function Shop() {
+    return <h1>Loja</h1>;
+}
+
+export function App({ minimumVersion }: { minimumVersion: string }) {
+    const { updateAvailable, applyUpdate } = useServiceWorkerUpdate({ url: "/sw.js" });
+
+    if (compareVersions(APP_VERSION, minimumVersion) < 0) {
+        return (
+            <ForceUpdatePage
+                currentVersion={APP_VERSION}
+                minimumVersion={minimumVersion}
+                onUpdate={updateAvailable ? applyUpdate : undefined}
+            />
+        );
+    }
+    return <Shop />;
+}
+```
+
+- **"Atualizar"** recarrega a página por padrão. Com service worker, passe o
+  `applyUpdate` do `useServiceWorkerUpdate` **só enquanto `updateAvailable`**:
+  sem worker novo esperando, o `applyUpdate` não faz nada, e o botão ficaria
+  morto. Enquanto a promessa de `onUpdate` corre, o botão mostra o spinner; se
+  ela rejeitar, `onError` recebe o erro.
+- **Bloqueante por padrão.** Com `dismissible` e `onDismiss`, aparece o "Agora
+  não", para um aviso que dá para adiar.
+- **`currentVersion` e `minimumVersion`** aparecem numa pílula ("Atual: 1.4.2 ·
+  Mínima: 2.0.0").
+
+`compareVersions(current, minimum)` devolve `-1` (mais velha), `0` (igual) ou
+`1` (mais nova):
+
+| Chamada | Resultado | Regra |
+| --- | --- | --- |
+| `compareVersions("1.2", "1.2.0")` | `0` | segmento que falta vale `0` |
+| `compareVersions("1.10.0", "1.9.9")` | `1` | compara número, não texto |
+| `compareVersions("v2.0.0", "2.0.0")` | `0` | `v` inicial e espaço são ignorados |
+| `compareVersions("2.0.0-beta.1", "2.0.0")` | `0` | sufixo `-…`/`+…` é ignorado |
+| `compareVersions("", "0.0.1")` | `-1` | vazio e segmento não numérico valem `0` |
+
+!!! warning "Pré-release é igual à versão final"
+    No semver estrito, `2.0.0-beta.1` vem **antes** de `2.0.0`. Aqui as duas são
+    iguais, exatamente como no SDK nativo: a mesma `minimumVersion` do backend
+    trava web e app do mesmo jeito, e um beta da versão exigida não é forçado a
+    atualizar.
+
+| Prop | Tipo | Padrão | Descrição |
+| --- | --- | --- | --- |
+| `title` / `description` / `icon` | | "Atualização necessária" / … / download | Textos e ícone. |
+| `currentVersion` / `minimumVersion` | `string` | — | Versões mostradas. |
+| `onUpdate` | `() => void \| Promise<void>` | `location.reload()` | A atualização. |
+| `onError` | `(error: unknown) => void` | — | `onUpdate` falhou. |
+| `dismissible` / `onDismiss` | `boolean` / `() => void` | `false` | O "Agora não". |
+| `updateLabel` / `dismissLabel` | `string` | "Atualizar" / "Agora não" | Rótulos. |
+| `as` / `headingLevel` | | `"main"` / `1` | Como na `NotFoundPage`. |
+
+## `MaintenancePage`
+
+```tsx
+import { MaintenancePage } from "tempest-react-sdk";
+
+export function Maintenance({ retryAt, recheck }: { retryAt: Date; recheck: () => void }) {
+    return <MaintenancePage until={retryAt} onRetry={recheck} statusUrl="https://status.example.com" />;
+}
+```
+
+- **`until`** vira "Previsão de retorno: 21/12/2026, 18:30" — formatado no locale
+  do `I18nProvider` (data e hora curtas), ou em pt-BR sem provider. Data inválida
+  esconde a linha.
+- **`onRetry`** é o "Tentar de novo": reconsulte a API.
+- **`statusUrl`** vira um link "Ver status do serviço" que abre em aba nova
+  (`rel="noopener noreferrer"`). Passa pelo `safeLinkUrl`.
+
+| Prop | Tipo | Padrão | Descrição |
+| --- | --- | --- | --- |
+| `title` / `description` / `icon` | | "Em manutenção" / … / chave inglesa | Textos e ícone. |
+| `until` | `Date \| string` | — | Previsão de volta. |
+| `onRetry` / `retryLabel` | `() => void` / `string` | — / "Tentar de novo" | Retry. |
+| `statusUrl` / `statusLabel` | `string` | — / "Ver status do serviço" | Página de status. |
+| `as` / `headingLevel` | | `"main"` / `1` | Como na `NotFoundPage`. |
+
+## `StatusPage` — a casca
+
+As quatro páginas são `StatusPage` com textos prontos. Use-a para a sua própria
+tela de estado, e ela fica com a mesma cara:
+
+```tsx
+import { Button, StatusPage } from "tempest-react-sdk";
+import { CloudOff } from "lucide-react";
+
+export function Offline({ retry }: { retry: () => void }) {
+    return (
+        <StatusPage
+            icon={<CloudOff />}
+            tone="warning"
+            title="Sem conexão"
+            description="Verifique sua internet e tente de novo."
+            actions={<Button onClick={retry}>Tentar de novo</Button>}
+        />
+    );
+}
+```
+
+| Prop | Tipo | Padrão | Descrição |
+| --- | --- | --- | --- |
+| `title` | `ReactNode` | — | Título (obrigatório). |
+| `description` | `ReactNode` | — | Frase sob o título. |
+| `icon` | `ReactNode` | — | Na bolha acima do título. |
+| `tone` | `"neutral" \| "danger" \| "warning"` | `"neutral"` | Cor da bolha. |
+| `meta` | `ReactNode` | — | Pílula sob a descrição (caminho, status, versões). |
+| `actions` | `ReactNode` | — | Botões, em linha; empilhados até 480 px. |
+| `alert` | `boolean` | `false` | `role="alert"` na coluna (a raiz continua `<main>`). |
+| `children` | `ReactNode` | — | Conteúdo extra sob as ações. |
+| `as` / `headingLevel` | | `"main"` / `1` | Como na `NotFoundPage`. |
+
+!!! tip "Por que não `EmptyState`?"
+    O título do `EmptyState` é `<h4>`, certo para um bloco dentro de uma tela.
+    Uma página que **é** a tela precisa do `<h1>`.
+
+## Diferenças em relação ao SDK nativo
+
+| Página | No nativo | Na web |
+| --- | --- | --- |
+| `NotFoundPage` | `router.replace` / `router.back` do Expo Router | link `<a>` do `react-router` com `replace`; `navigate(-1)`; funciona sem router |
+| `ErrorPage` | `onGoHome` | `onGoHome` **ou** `homeHref` (link comum) |
+| `ForceUpdatePage` | `storeUrl` (loja), `preferOta` (`expo-updates`), versão do `expo-application` | sem loja: `location.reload()` ou o `applyUpdate` do service worker; `currentVersion` vem do app |
+| `MaintenancePage` | `Linking.openURL` + `onError`; data sempre em pt-BR | link em aba nova, sem `onError`; data no locale do provider |
+| todas | `style` | `className`, `style`, `as`, `headingLevel` e atributos HTML |
+
+## Recap
+
+- `NotFoundPage` na rota `*`: `<h1>`, `<main>`, início sem recarregar, "Voltar"
+  só quando há para onde voltar.
+- `fallback={ErrorPage}` funciona; detalhes só com `showDetails`; 503 e 5xx têm
+  texto próprio.
+- `compareVersions` decide quando mostrar a `ForceUpdatePage`; ligue o
+  `applyUpdate` só com `updateAvailable`.
+- `MaintenancePage` formata `until` pelo i18n e linka a página de status.
+- `StatusPage` é a casca, para as suas próprias telas. ✅
+
+---
+
 # components/utility.md
 
 # Utilitários & headless
@@ -20814,6 +21161,9 @@ As três props que importam:
 - `onError(error, info)`: chamado no `componentDidCatch`. Encaminhe para seu rastreador (Sentry, Datadog, console). `info.componentStack` mostra onde estourou.
 - `resetKeys`: array observado por igualdade `Object.is`. Quando **qualquer** valor muda, o boundary reseta sozinho.
 
+!!! tip "Página de erro pronta: `fallback={ErrorPage}`"
+    A [`ErrorPage`](./components/status-pages.md#errorpage-o-fallback-do-errorboundary) é uma página de erro de tela cheia que recebe `{ error, reset }` direto. A render-prop é **chamada**, não renderizada como componente: um fallback seu com hook precisa da forma `fallback={(props) => <MeuFallback {...props} />}`, senão quebra com "Invalid hook call".
+
 !!! tip "`resetKeys` limpa o erro ao navegar"
     Passando `resetKeys={[location.pathname]}`, o boundary se recupera automaticamente quando o usuário troca de rota — sem isso, o fallback ficaria preso na tela até um `reset()` manual.
 
@@ -20881,6 +21231,7 @@ A ordem interna é `ErrorBoundary → QueryProvider → ThemeProvider → I18nPr
 ## Veja também
 
 - [Componentes — ErrorState](./components.md) — fallback pronto com retry
+- [Telas de estado — ErrorPage](./components/status-pages.md) — página de erro de tela cheia para o `fallback`
 - [App Providers](./app-providers.md) — onde o boundary global é montado
 - [Logger](./logger.md) / [Telemetry](./telemetry.md) — destinos para o `onError`
 
@@ -22109,31 +22460,32 @@ Cada seção é um arquivo em [`examples/gallery/src/sections/`](https://github.
 | 44 | Material (ListTile · FAB · Rail) | `#material` | Componentes |
 | 45 | Forms (zod) | `#forms` | Componentes |
 | 46 | Telas de autenticação | `#auth-screens` | Componentes |
-| 47 | BR Forms (CPF/CNPJ/CEP) | `#br-forms` | Componentes |
-| 48 | Hooks — estado | `#hooks-state` | Hooks |
-| 49 | Hooks — DOM & timing | `#hooks-dom` | Hooks |
-| 50 | Network · Clipboard · Share | `#meta` | Hooks |
-| 51 | Formatters | `#utils` | Hooks |
-| 52 | HTTP client | `#recipe-http` | Receitas |
-| 53 | Upload resumível (tus) | `#recipe-resumable-upload` | Receitas |
-| 54 | Passkeys (WebAuthn) | `#recipe-passkeys` | Receitas |
-| 55 | Data fetching (TanStack Query) | `#recipe-query` | Receitas |
-| 56 | Tempo real (WebSocket) | `#recipe-realtime` | Receitas |
-| 57 | Geolocalização (mapas & trajetória) | `#geo` | Receitas |
-| 58 | Mapa do Brasil (UF + cidades) | `#brazil-map` | Receitas |
-| 59 | Pagamentos BR (Pix · boleto · NFe) | `#br-payments` | Receitas |
-| 60 | Checkout (Pix e cartão · Mercado Pago) | `#payments-checkout` | Receitas |
-| 61 | Auth & Access Control | `#recipe-auth` | Receitas |
-| 62 | SSE · Push · Audio | `#integrations` | Receitas |
-| 63 | NotificationCenter (inbox) | `#notification-center` | Receitas |
-| 64 | PWA: Install · Push | `#pwa` | Receitas |
-| 65 | Desempenho: etapas · CPU · bateria | `#perf` | Receitas |
-| 66 | Store (Zustand) | `#foundation` | Fundação |
-| 67 | Escalas contínuas (heatmap) | `#dataviz-scales` | Fundação |
-| 68 | createTheme · presets · tokens de gráfico | `#theme-factory` | Fundação |
-| 69 | Ícones por slug (/icons) | `#icons` | Fundação |
-| 70 | utilities.css (camada opt-in) | `#utilities-css` | Fundação |
-| 71 | Tema + i18n | `#theme-i18n` | Fundação |
+| 47 | Telas de estado | `#status-pages` | Componentes |
+| 48 | BR Forms (CPF/CNPJ/CEP) | `#br-forms` | Componentes |
+| 49 | Hooks — estado | `#hooks-state` | Hooks |
+| 50 | Hooks — DOM & timing | `#hooks-dom` | Hooks |
+| 51 | Network · Clipboard · Share | `#meta` | Hooks |
+| 52 | Formatters | `#utils` | Hooks |
+| 53 | HTTP client | `#recipe-http` | Receitas |
+| 54 | Upload resumível (tus) | `#recipe-resumable-upload` | Receitas |
+| 55 | Passkeys (WebAuthn) | `#recipe-passkeys` | Receitas |
+| 56 | Data fetching (TanStack Query) | `#recipe-query` | Receitas |
+| 57 | Tempo real (WebSocket) | `#recipe-realtime` | Receitas |
+| 58 | Geolocalização (mapas & trajetória) | `#geo` | Receitas |
+| 59 | Mapa do Brasil (UF + cidades) | `#brazil-map` | Receitas |
+| 60 | Pagamentos BR (Pix · boleto · NFe) | `#br-payments` | Receitas |
+| 61 | Checkout (Pix e cartão · Mercado Pago) | `#payments-checkout` | Receitas |
+| 62 | Auth & Access Control | `#recipe-auth` | Receitas |
+| 63 | SSE · Push · Audio | `#integrations` | Receitas |
+| 64 | NotificationCenter (inbox) | `#notification-center` | Receitas |
+| 65 | PWA: Install · Push | `#pwa` | Receitas |
+| 66 | Desempenho: etapas · CPU · bateria | `#perf` | Receitas |
+| 67 | Store (Zustand) | `#foundation` | Fundação |
+| 68 | Escalas contínuas (heatmap) | `#dataviz-scales` | Fundação |
+| 69 | createTheme · presets · tokens de gráfico | `#theme-factory` | Fundação |
+| 70 | Ícones por slug (/icons) | `#icons` | Fundação |
+| 71 | utilities.css (camada opt-in) | `#utilities-css` | Fundação |
+| 72 | Tema + i18n | `#theme-i18n` | Fundação |
 <!-- /gallery -->
 
 ## Matriz de variantes
@@ -22274,7 +22626,7 @@ Cada seção tem a própria captura ao lado do componente que documenta; os pare
   o papel de Storybook.
 - Rode com `npm run build` na raiz, depois `npm run dev` em `examples/gallery`
   (porta `5173`).
-- 71 seções cobrem componentes, overlays, mídia/imagens, inputs avançados,
+- 72 seções cobrem componentes, overlays, mídia/imagens, inputs avançados,
   DataTable, store, tema/i18n, integrações ao vivo, PWA e utils — cada exemplo
   com código copia-e-cola ao lado. A tabela acima sai do registry, então não
   envelhece.
@@ -26062,8 +26414,8 @@ encontrado."; com `locale="en"` e sem a chave, "CEP not found."; sem provider, "
 não encontrado.".
 
 !!! info "E o `detail` dos erros que o próprio SDK lança?"
-    `uploadPresignedPost`, `createResumableUpload`, `uploadWithProgress` e
-    `createApiClient` são funções puras — rodam fora da árvore React — e escrevem o
+    `uploadPresignedPost`, `createResumableUpload`, `uploadWithProgress`,
+    `createApiClient` e `createTempestAuth` são funções puras — rodam fora da árvore React — e escrevem o
     `detail` em pt-BR, como sempre. O `useDescribeApiError` reconhece esses erros
     (só os que o SDK montou, nunca um `detail` vindo do servidor) e relê a frase no
     idioma ativo, com os mesmos valores: "Arquivo de 150 bytes excede o limite de
@@ -46731,7 +47083,7 @@ o app não alcança.
     faz.
 
 !!! info "`styles.css` continua publicado — e overrides do app vencem sempre via `@layer`"
-    Uma linha, todos os 140 componentes, e nada quebra. Como `styles.css` e os
+    Uma linha, todos os 145 componentes, e nada quebra. Como `styles.css` e os
     `styles/component/*.css` são arquivos distintos, o CSS do componente pode entrar
     no documento depois do CSS do seu app (por exemplo, numa rota lazy). Para que uma
     classe sua passada em `className` ou `wrapperClassName` sempre vença com a mesma
@@ -47069,7 +47421,7 @@ Aliases:
     build medido duas vezes não devolve sempre a mesma contagem. Medido: 87 e
     depois 88 nós de `color-contrast` em `incomplete`, sem nada mudar entre as
     duas execuções. É um ratchet, não uma allowlist: a gallery
-    renderiza 71 seções de demo e carrega dívida real de acessibilidade, e
+    renderiza 72 seções de demo e carrega dívida real de acessibilidade, e
     reprovar tudo deixaria o build vermelho para sempre — que é como um gate é
     deletado. Cair não falha; os números estão lá para serem baixados.
 
@@ -49551,7 +49903,7 @@ const theme = createTheme({ primary: "#7c3aed" });
 applyTheme(theme);
 ```
 
-Pronto: os 140 componentes passam a usar a marca nova, no claro e no escuro.
+Pronto: os 145 componentes passam a usar a marca nova, no claro e no escuro.
 
 ### O que ele gera
 
@@ -52386,6 +52738,22 @@ Mesma política best-effort do par JSON: SSR-safe, nunca lança, silencia erro d
 
 !!! note "Também vale para store com codec"
     `getRaw` num `compressedStorage` devolve a string comprimida com o marcador `~tgz1:`, sem descomprimir: cru quer dizer *sem codec*, não *sem compressão especificamente*.
+
+---
+
+## Versões — `compareVersions`
+
+Compara duas versões `x.y.z` e devolve `-1` (mais velha), `0` (igual) ou `1`
+(mais nova). É o teste que decide quando mostrar a
+[`ForceUpdatePage`](./components/status-pages.md#forceupdatepage-e-compareversions):
+
+```ts
+import { compareVersions } from "tempest-react-sdk";
+
+compareVersions("1.10.0", "1.9.9"); // 1 — compara número, não texto
+compareVersions("1.2", "1.2.0"); // 0 — segmento que falta vale 0
+compareVersions("2.0.0-beta.1", "2.0.0"); // 0 — sufixo -…/+… é ignorado, como no SDK nativo
+```
 
 ---
 

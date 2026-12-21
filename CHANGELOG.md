@@ -4,6 +4,55 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Adicionado
+
+- **Telas de estado prontas: `NotFoundPage`, `ErrorPage`, `ForceUpdatePage` e `MaintenancePage`**
+  (#923, #924, #926), sobre uma casca pública nova, **`StatusPage`** (ícone, `<h1>`, frase, pílula
+  de meta, ações), e o helper **`compareVersions(current, minimum)`**. Mesmos nomes, props e
+  textos padrão do `tempest-react-native-sdk`; textos em PT-BR/EN pelo i18n do SDK (chaves
+  `tempest.notFound.*`, `tempest.errorPage.*`, `tempest.forceUpdate.*`, `tempest.maintenance.*`,
+  também no `TEMPEST_MESSAGES`). Página nova na doc: _Componentes → Telas de estado_; seção
+  `status-pages` na gallery.
+  - `NotFoundPage`: `<main>` com `<h1>`; "Voltar ao início" é um `<a href>` do `react-router` cujo
+    clique navega sem recarregar e com `replace` (como o `router.replace` do nativo); "Voltar" só
+    aparece quando há entrada do próprio app (`location.key !== "default"`); `showPath`; funciona
+    fora de router.
+  - `ErrorPage`: `<ErrorBoundary fallback={ErrorPage}>` funciona. A issue pedia isso supondo que o
+    boundary renderiza o fallback; ele **chama** a função (`fallback({ error, reset })`), e um
+    componente com hook passado assim lança "Invalid hook call" — medido e fixado em teste. A
+    `ErrorPage` é uma função sem hook que devolve o elemento da página. `role="alert"`, detalhes
+    (nome, mensagem, stack, copiar) só com `showDetails`; erro de API (`isApiError` — o
+    `HttpError` citado na issue não existe, é `TempestApiError`) mostra `HTTP <status>` e texto
+    próprio para 503 e 5xx; status `0` não vira "HTTP 0". Web tem `homeHref` (link comum) além do
+    `onGoHome`.
+  - `ForceUpdatePage`: "Atualizar" recarrega, ou chama `onUpdate` (spinner enquanto a promessa
+    corre, `onError` se rejeitar); `dismissible` + `onDismiss` dão o "Agora não". Sem `storeUrl` e
+    `preferOta`, que são de loja. A doc liga o `applyUpdate` do `useServiceWorkerUpdate` só com
+    `updateAvailable`, porque sem worker esperando ele é no-op.
+  - `MaintenancePage`: `until` formatado no locale do `I18nProvider` (pt-BR sem provider), data
+    inválida esconde a linha; `onRetry`; `statusUrl` vira link em aba nova, vetado pelo
+    `safeLinkUrl`.
+  - `compareVersions`: portado regra por regra do nativo — `v` inicial, segmentos faltando valem 0,
+    comparação numérica, e sufixo `-…`/`+…` **ignorado** (`2.0.0-beta.1` = `2.0.0`, diferente do
+    semver estrito, de propósito para a mesma `minimumVersion` travar web e app igual).
+  - Todas aceitam `as` (`"div"` sozinho dentro do `AppShell`), `headingLevel`, `className` e
+    atributos HTML.
+
+### Budgets
+
+Medido com `npm run build && npx size-limit --json`, contra a `main` em `b55353ae`:
+
+- **Fatia nova** `slice: status pages` (as quatro páginas + `compareVersions`): 5 191 B brotli,
+  teto 5.3 kB.
+- **Tetos do barrel** sobem com os cinco componentes e as quatro tabelas de texto:
+  ESM 675 155 → 686 007 B minificado (teto 675.2 → 686.1 kB), CJS 812 388 → 825 134 B
+  (teto 816.4 → 825.2 kB).
+- **`styles.css`** 34 143 → 34 490 B (teto 34.2 → 34.6 kB): as folhas de `StatusPage` e
+  `ErrorPage`, agrupadas em `feedback` (`scripts/split-css.mjs`).
+- **`slice: Chat`** 12 077 → 12 115 B brotli, estourando o teto de 12.1 kB por 15 B, com os bytes
+  minificados **idênticos** nas duas árvores (37 570 B, mesma entrada com `"brotli": false`):
+  ruído do brotli, não código. Teto 12.1 → 12.2 kB.
+
 ## [0.104.2] — 2026-12-15
 
 ### Corrigido

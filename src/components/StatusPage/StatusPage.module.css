@@ -1,0 +1,126 @@
+/* ============================================================
+ * StatusPage — the full-screen layout shared by NotFoundPage,
+ * ErrorPage, ForceUpdatePage and MaintenancePage.
+ *
+ * One centered column: icon bubble, heading, description, a meta
+ * pill (path, HTTP status, versions, return time), the actions and
+ * any extra content. As the page's <main> it fills the viewport;
+ * inside AppShell (a <div>) it fills the content area instead.
+ * ============================================================ */
+.root {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 100%;
+    padding: calc(var(--tempest-space-10) + var(--tempest-safe-area-top, 0px))
+        calc(var(--tempest-space-5) + var(--tempest-safe-area-right, 0px))
+        calc(var(--tempest-space-10) + var(--tempest-safe-area-bottom, 0px))
+        calc(var(--tempest-space-5) + var(--tempest-safe-area-left, 0px));
+    background: var(--tempest-bg);
+    color: var(--tempest-text);
+    font-family: var(--tempest-font-sans);
+}
+
+.screen {
+    min-height: 100dvh;
+}
+
+.content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--tempest-space-4);
+    width: 100%;
+    max-width: 34rem;
+    text-align: center;
+}
+
+.icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    height: 64px;
+    border-radius: var(--tempest-radius-full);
+    background: var(--tempest-primary-soft);
+    color: var(--tempest-primary-on-soft);
+}
+
+.danger .icon {
+    background: var(--tempest-danger-bg);
+    color: var(--tempest-danger-fg);
+}
+
+.warning .icon {
+    background: var(--tempest-warning-bg);
+    color: var(--tempest-warning-fg);
+}
+
+.icon svg {
+    width: 28px;
+    height: 28px;
+}
+
+.title {
+    margin: 0;
+    color: var(--tempest-text);
+    font-size: var(--tempest-text-2xl);
+    font-weight: var(--tempest-weight-bold);
+    line-height: var(--tempest-leading-tight);
+}
+
+.description {
+    margin: 0;
+    color: var(--tempest-text-muted);
+    font-size: var(--tempest-text-md);
+    line-height: var(--tempest-leading-relaxed);
+}
+
+.meta {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--tempest-space-2);
+    max-width: 100%;
+    padding: var(--tempest-space-1) var(--tempest-space-3);
+    border: 1px solid var(--tempest-border);
+    border-radius: var(--tempest-radius-full);
+    background: var(--tempest-surface);
+    color: var(--tempest-text-muted);
+    font-size: var(--tempest-text-sm);
+    line-height: var(--tempest-leading-normal);
+    overflow-wrap: anywhere;
+}
+
+.meta code {
+    color: var(--tempest-text);
+    font-family: var(--tempest-font-mono);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--tempest-space-3);
+    margin-top: var(--tempest-space-2);
+}
+
+.extra {
+    width: 100%;
+}
+
+@media (min-width: 640px) {
+    .title {
+        font-size: var(--tempest-text-3xl);
+    }
+}
+
+@media (max-width: 480px) {
+    .actions {
+        flex-direction: column;
+        align-self: stretch;
+    }
+}

@@ -63,17 +63,17 @@ createAuthStore }` 6180 B, sem achar sessão nenhuma (o store é do app).
   812 388 → 816 461 B (816.4 → 816.6 kB); `styles.css` 34 380 B (34.2 → 34.5 kB);
   `styles/forms.css` 6744 B (6.5 → 6.8 kB) — a folha do `ProfilePage` cai no grupo `forms`
   porque a doc dele mora em `auth-screens`.
-  Medido com `npm run build && npx size-limit --json`, contra `origin/main` em `b55353ae`:
-
-- `slice: DataTable with inline editing + server mode` 7 988 → 9 359 B (teto 8.1 → 9.5 kB): as
-  duas features e os formatadores que o `format` alcança (`formatDurationMs`, `formatPercent`,
-  `formatCompactNumber`, `intl-cache`).
-- `slice: PerfHud (overlay + monitor)` 5 021 → 5 389 B (teto 5.1 → 5.5 kB): o `PerfHud` chama
-  `formatDurationMs`, que agora traz `Intl.NumberFormat` cacheado e a escada de unidades.
-- `slice: typical app` 13 671 → 13 744 B (teto 13.7 → 13.8 kB): o slot `renderExpanded` da `Table`.
-- `styles.css` 34 143 → 34 326 B (teto 34.2 → 34.4 kB): botão de expandir e linha de detalhe.
-- `ceiling: full barrel ESM, minified bytes` 675 155 → 678 191 B (teto 675.2 → 678.3 kB). O
-  barrel CJS foi de 812 388 para 816 076 B, dentro do teto de 816.4 kB.
+- **Tetos sobem com o `format` e a linha expansível do `DataTable`** (#931, #932), medidos com
+  `npm run build && npx size-limit --json` contra `origin/main` em `b55353ae`:
+  - `slice: DataTable with inline editing + server mode` 7 988 → 9 359 B (teto 8.1 → 9.5 kB): as
+    duas features e os formatadores que o `format` alcança (`formatDurationMs`, `formatPercent`,
+    `formatCompactNumber`, `intl-cache`).
+  - `slice: PerfHud (overlay + monitor)` 5 021 → 5 389 B (teto 5.1 → 5.5 kB): o `PerfHud` chama
+    `formatDurationMs`, que agora traz `Intl.NumberFormat` cacheado e a escada de unidades.
+  - `slice: typical app` 13 671 → 13 744 B (teto 13.7 → 13.8 kB): o slot `renderExpanded` da `Table`.
+  - `styles.css` 34 143 → 34 326 B (teto 34.2 → 34.4 kB): botão de expandir e linha de detalhe.
+  - `ceiling: full barrel ESM, minified bytes` 675 155 → 678 191 B (teto 675.2 → 678.3 kB). O
+    barrel CJS foi de 812 388 para 816 076 B, dentro do teto de 816.4 kB.
 
 ### Corrigido
 

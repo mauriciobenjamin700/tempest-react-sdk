@@ -159,3 +159,85 @@
     border-top-left-radius: 0;
     border-bottom-left-radius: 0;
 }
+
+.presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--tempest-space-2);
+}
+
+.preset {
+    min-height: 2rem;
+    padding: 0 var(--tempest-space-3);
+    border: 1px solid var(--tempest-border);
+    border-radius: var(--tempest-radius-full);
+    background-color: var(--tempest-surface);
+    color: var(--tempest-text);
+    font-family: inherit;
+    font-size: var(--tempest-text-sm);
+    cursor: pointer;
+    transition: background-color var(--tempest-duration-fast) var(--tempest-ease-out);
+}
+
+.preset:hover {
+    background-color: var(--tempest-surface-2);
+}
+
+.preset:focus-visible {
+    outline: var(--tempest-focus-ring-width) solid var(--tempest-focus-ring-color);
+    outline-offset: var(--tempest-focus-ring-offset);
+}
+
+.presetActive,
+.presetActive:hover {
+    background-color: var(--tempest-primary);
+    border-color: var(--tempest-primary);
+    color: var(--tempest-primary-foreground);
+}
+
+.times {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--tempest-space-3) var(--tempest-space-5);
+    padding-top: var(--tempest-space-2);
+    border-top: 1px solid var(--tempest-border);
+}
+
+.timeField {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--tempest-space-1);
+}
+
+.timeLabel {
+    min-width: 3rem;
+    font-size: var(--tempest-text-sm);
+    font-weight: var(--tempest-weight-semibold);
+    color: var(--tempest-text-muted);
+}
+
+.timeSeparator {
+    color: var(--tempest-text-muted);
+}
+
+.timeSelect {
+    min-height: 2rem;
+    padding: 0 var(--tempest-space-2);
+    border: 1px solid var(--tempest-border);
+    border-radius: var(--tempest-radius-md);
+    background-color: var(--tempest-surface);
+    color: var(--tempest-text);
+    font-family: inherit;
+    font-size: var(--tempest-text-sm);
+    font-variant-numeric: tabular-nums;
+}
+
+.timeSelect:focus-visible {
+    outline: var(--tempest-focus-ring-width) solid var(--tempest-focus-ring-color);
+    outline-offset: var(--tempest-focus-ring-offset);
+}
+
+.timeSelect:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}

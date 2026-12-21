@@ -759,7 +759,7 @@
   {
     "name": "ceiling: full barrel ESM, minified bytes (nobody imports this — tree-shaking is the real cost; raw, not brotli: see #778)",
     "path": "dist/tempest-react-sdk.js",
-    "limit": "678.6 kB",
+    "limit": "683.0 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -779,7 +779,7 @@
   {
     "name": "ceiling: full barrel CJS, minified bytes (no tree-shaking — worst case for require() consumers; raw, not brotli: see #778)",
     "path": "dist/tempest-react-sdk.cjs",
-    "limit": "816.6 kB",
+    "limit": "821.9 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -1134,7 +1134,7 @@
   {
     "name": "styles.css",
     "path": "dist/styles.css",
-    "limit": "34.5 kB"
+    "limit": "34.7 kB"
   },
   {
     "name": "styles/core.css (foundation alone — no component)",
@@ -1167,7 +1167,7 @@
   {
     "name": "styles/forms.css (the largest group)",
     "path": "dist/styles/forms.css",
-    "limit": "6.8 kB"
+    "limit": "7.0 kB"
   },
   {
     "name": "utilities.css (opt-in layer)",

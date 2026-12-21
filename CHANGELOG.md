@@ -25,6 +25,25 @@ size-limit --json` (checks temporários, mesmas opções da fatia `auth screens`
   `{ ProfilePage }` 5932 B brotli; `{ ProfilePage, createTempestAuth }` 14 435 B — acoplar
   ao `createTempestAuth` triplicaria a fatia de quem só desenha o perfil; `{ ProfilePage,
 createAuthStore }` 6180 B, sem achar sessão nenhuma (o store é do app).
+- **`DateRangePicker`: períodos relativos, hora do dia e o preset na URL** (#930). Telas de
+  monitoramento e de log montavam um `SegmentedControl` à mão e calculavam `start`/`end` em cada
+  tela, repetindo a conta de fuso.
+  - `presets` mostra botões de atalho acima do calendário; o intervalo é **calculado no
+    clique**, não congelado. `RELATIVE_RANGE_PRESETS` traz `1h`, `24h`, `7d` e `30d`, com
+    rótulo do i18n (tabela nova `tempest.dateRange.*`, pt-BR e inglês). `1h`/`24h` subtraem
+    duração (24 horas reais num dia de troca de horário); `7d`/`30d` subtraem dias de
+    calendário no fuso do navegador (às 10:00, "7 dias" começa às 10:00 — 167 h na semana em
+    que Nova York entra no horário de verão). Os dois casos têm teste com `TZ` trocado.
+  - `onChange` ganha um segundo argumento, `{ preset: string | null }`: o id é o valor
+    serializável (`?range=24h`), e `resolveDateRangePreset(presets, id)` recalcula as datas ao
+    abrir a página. `preset` marca o botão ativo (`aria-pressed`) a partir da URL.
+  - `withTime` mostra hora e minuto de início e fim em `<select>`s cujas horas saem do `Intl` no
+    `locale` do componente (`13` em pt-BR, `1 PM` em en-US); o `<input type="time">` formataria
+    no idioma do navegador. Dia de início começa às 00:00 e o de fim termina às 23:59:59.999.
+  - **Contestado da issue**: o valor relativo não virou o próprio `value` (`{ preset: "24h" }`).
+    Isso trocaria `value: DateRange` por uma união e quebraria quem lê `value.start`; e o
+    `useUrlState` guarda só `string | number | boolean` por parâmetro (`UrlStateValue`), então
+    o que vai para a URL é o id. Sem breaking change: `onChange={setRange}` continua compilando.
 
 ### Budgets
 
@@ -36,6 +55,11 @@ createAuthStore }` 6180 B, sem achar sessão nenhuma (o store é do app).
   812 388 → 816 461 B (816.4 → 816.6 kB); `styles.css` 34 380 B (34.2 → 34.5 kB);
   `styles/forms.css` 6744 B (6.5 → 6.8 kB) — a folha do `ProfilePage` cai no grupo `forms`
   porque a doc dele mora em `auth-screens`.
+- **Tetos sobem com presets, hora e a tabela de i18n do `DateRangePicker`**, remedidos sobre a
+  `main` com o `ProfilePage` (`npm run build && npx size-limit --json`): barrel ESM 682 906 B
+  minificados (teto 678.6 → 683.0 kB); barrel CJS 821 788 B (816.6 → 821.9 kB); `styles.css`
+  34 556 B brotli (34.5 → 34.7 kB); `styles/forms.css` 6914 B (6.8 → 7.0 kB). Nenhuma fatia JS
+  mudou além do ruído de ±35 B.
 
 ## [0.104.2] — 2026-12-15
 

@@ -178,3 +178,33 @@ describe("Table — stacked card label", () => {
         expect(container.querySelector("tbody td")).toHaveAttribute("data-label", "Alfa");
     });
 });
+
+describe("Table — renderExpanded", () => {
+    it("adds a full-width row only below the rows it returns content for", () => {
+        render(
+            <Table
+                columns={columns}
+                data={rows}
+                rowKey={(row) => row.id}
+                renderExpanded={(row) => (row.id === "1" ? <p>Detalhe {row.name}</p> : null)}
+            />,
+        );
+        const bodyRows = screen.getAllByRole("row").slice(1);
+        expect(bodyRows).toHaveLength(3);
+        expect(bodyRows[1]).toHaveTextContent("Detalhe Alice");
+        expect(bodyRows[1]!.querySelector("td")).toHaveAttribute("colspan", "2");
+        expect(bodyRows[2]).toHaveTextContent("Bob");
+    });
+
+    it("treats false and undefined as no detail", () => {
+        render(
+            <Table
+                columns={columns}
+                data={rows}
+                rowKey={(row) => row.id}
+                renderExpanded={(row) => (row.id === "1" ? false : undefined)}
+            />,
+        );
+        expect(screen.getAllByRole("row")).toHaveLength(3);
+    });
+});

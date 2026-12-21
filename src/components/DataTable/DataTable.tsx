@@ -13,13 +13,15 @@
  * adding a fifth job — every manual prop short-circuits one stage of the same
  * pipeline.
  *
- * Around the row model sit the props that only decorate it: the selection and
- * actions columns (selectable/selectedKeys/onSelectionChange, rowActions), the
- * search box's copy and debounce, and the Table props forwarded as they are
- * (stackOnMobile, onRowClick, scrollLabel).
+ * Around the row model sit the props that only decorate it: the selection,
+ * expand and actions columns (selectable/selectedKeys/onSelectionChange,
+ * renderExpanded/expandedKeys/onExpandedChange, rowActions), the search box's copy
+ * and debounce, and the Table props forwarded as they are (stackOnMobile,
+ * onRowClick, scrollLabel). The axis unions live in prop-axes.ts.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { HTMLAttributes, ReactNode } from "react";
+import { useOptionalI18n } from "@/i18n/i18n-context";
 import { DATA_TABLE_MESSAGES } from "@/i18n/messages/data-table";
 import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
@@ -36,17 +38,32 @@ import { LoadingRows } from "./LoadingRows";
 import { useDevWarnings } from "./use-dev-warnings";
 import { useSearchBox } from "./use-search-box";
 import { actionsColumn, selectionColumn, type DataTableRowKey } from "./row-columns";
+import { defaultAlign, formatCell, type DataTableColumnFormat } from "./column-format";
+import { expandColumn, expandedRegionId, useExpandedRows } from "./expand-column";
 import type { CellCommitMove, DataTableEditLabels } from "./edit-labels";
+import type {
+    DataTableExpandProps,
+    DataTablePageSizeProps,
+    DataTablePagingProps,
+    DataTableSearchProps,
+    DataTableSelectionProps,
+    DataTableSort,
+    DataTableSortProps,
+} from "./prop-axes";
 import styles from "./DataTable.module.css";
 
 export type { DataTableRowKey } from "./row-columns";
-
-export type SortDirection = "asc" | "desc";
-
-export interface DataTableSort<T> {
-    key: keyof T;
-    direction: SortDirection;
-}
+export type { DataTableColumnFormat, DataTableNumericFormat } from "./column-format";
+export type {
+    DataTableExpandProps,
+    DataTablePageSizeProps,
+    DataTablePagingProps,
+    DataTableSearchProps,
+    DataTableSelectionProps,
+    DataTableSort,
+    DataTableSortProps,
+    SortDirection,
+} from "./prop-axes";
 
 /** Input types an editable column can use. */
 export type DataTableEditorType = "text" | "number" | "date" | "email" | "tel" | "url";
@@ -75,8 +92,21 @@ export interface DataTableColumn<T> {
     key: keyof T;
     /** Column heading. */
     header: ReactNode;
-    /** Custom cell renderer. Defaults to `String(row[key])`. */
+    /** Custom cell renderer. Defaults to `String(row[key])`. Wins over `format`. */
     render?: (row: T) => ReactNode;
+    /**
+     * Declarative cell format, for the columns that would otherwise each need a
+     * `render` calling a formatter: `"duration-ms"` (`143 ms`, `4,32 s`, through
+     * `formatDurationMs`), `"percent"` (a 0–1 fraction, through `formatPercent`),
+     * `"compact"` (`1,2 mil`, through `formatCompactNumber`), `"number"`
+     * (`Intl.NumberFormat`), or a function of the value and the row.
+     *
+     * The four named formats read the active `I18nProvider`'s locale (pt-BR with
+     * none), print `"—"` for an absent or non-numeric value, and align the column
+     * right unless `align` says otherwise. Display only: sorting and searching
+     * keep using the raw value, so `143 ms` sorts before `4,32 s`.
+     */
+    format?: DataTableColumnFormat<T>;
     /** Enable click-to-sort on this column's header. */
     sortable?: boolean;
     /** Text alignment forwarded to the Table cell. */
@@ -198,225 +228,16 @@ export interface DataTableBaseProps<T> extends HTMLAttributes<HTMLDivElement> {
 }
 
 /**
- * Paging, as one of the three shapes that actually work.
- *
- * These used to be three optional props, so the compiler accepted
- * `totalItems` with no `page` — a table whose pager moves an internal page while
- * `data` keeps showing page one. Every prop was optional on its own, so the only
- * place left to catch it was a `console.warn` in dev, in the browser, with the
- * component mounted. As a union the same mistake is a build error at the call
- * site, for free, everywhere.
- */
-export type DataTablePagingProps =
-    | {
-          /** Not server mode. */
-          totalItems?: never;
-          /** The table owns the page. */
-          page?: never;
-          /** Nothing to report to. */
-          onPageChange?: never;
-      }
-    | {
-          /**
-           * Total row count across every page — the `total` of a paginated envelope.
-           *
-           * Passing it switches the table to **server mode**: `data` is read as the
-           * current page, the page count comes from this number instead of
-           * `data.length`, and sorting and searching are delegated to the caller
-           * (see `manualSort` / `manualSearch`, which are implied here). Pair it with
-           * `page` and `onPageChange`.
-           */
-          totalItems?: never;
-          /** Current page, 1-based. Controlled — required in server mode. */
-          page: number;
-          /** Called with the next page. Required whenever `page` is controlled. */
-          onPageChange: (page: number) => void;
-      }
-    | {
-          /**
-           * Total row count across every page — the `total` of a paginated envelope.
-           *
-           * Passing it switches the table to **server mode**: `data` is read as the
-           * current page, the page count comes from this number instead of
-           * `data.length`, and sorting and searching are delegated to the caller
-           * (see `manualSort` / `manualSearch`, which are implied here). `page` and
-           * `onPageChange` come with it — the type says so, because a server-mode
-           * table without them silently shows page one forever.
-           */
-          totalItems: number;
-          /** Current page, 1-based. Controlled, and required in server mode. */
-          page: number;
-          /** Called with the next page. */
-          onPageChange: (page: number) => void;
-      };
-
-/**
- * The items-per-page selector: owned by the caller, or absent.
- *
- * The footer is the SDK's own `Pagination`, which already renders a size
- * `<select>`; this is the channel that reaches it. Two shapes only, for the same
- * reason as {@link DataTablePagingProps}: `pageSizeOptions` with no
- * `onPageSizeChange` is a selector that changes nothing, and `onPageSizeChange`
- * with no `pageSize` is one whose choice never comes back — the table would keep
- * counting pages by the default 10 while the selector claims 50. Both are build
- * errors instead.
- */
-export type DataTablePageSizeProps =
-    | {
-          /** No selector: `pageSize` is fixed by the caller. */
-          onPageSizeChange?: never;
-          /** Nothing to choose from. */
-          pageSizeOptions?: never;
-      }
-    | {
-          /** The size currently shown. Required, since the selector reports and you feed it back. */
-          pageSize: number;
-          /**
-           * Called with the size the user picked. Passing it renders the selector in the
-           * footer, and keeps the footer on screen even when everything fits on one page
-           * — otherwise picking 100 for 40 rows would remove the only control that can
-           * pick 10 again.
-           *
-           * The table also moves back to page 1 (through `onPageChange` when the page
-           * is controlled), after this call. Page 7 of 10-per-page has no meaning at
-           * 100-per-page, and 1 is the only page guaranteed to exist under the new size.
-           */
-          onPageSizeChange: (size: number) => void;
-          /** Sizes offered. Default `[10, 25, 50, 100]`; the current `pageSize` is always included. */
-          pageSizeOptions?: number[];
-      };
-
-/**
- * Sorting: delegated, and therefore reported, or neither.
- *
- * `manualSort` without `onSortChange` renders a header that moves its arrow and
- * changes nothing else — the arrow is a lie the compiler can now catch. A
- * controlled `sort` without `onSortChange` is the same lie from the other side:
- * the arrow can never move, because nobody hears the click.
- */
-export type DataTableSortProps<T> =
-    | {
-          /** The table sorts the rows it has. */
-          manualSort?: false;
-          /** The table owns the sort state. */
-          sort?: never;
-          /** Called with the next sort state — `null` when the header cycles back to unsorted. */
-          onSortChange?: (sort: DataTableSort<T> | null) => void;
-      }
-    | {
-          /**
-           * Sorting is the caller's job: clicking a header reports through
-           * `onSortChange` and the rows are left in the order they arrived.
-           *
-           * Implied by `totalItems`, because sorting the page in memory would sort
-           * *that page only* while the header claims the whole table is ordered.
-           */
-          manualSort?: boolean;
-          /**
-           * The current sort, controlled — `null` for unsorted. The header arrow
-           * follows it on every render, so it tracks a sort that lives in the URL
-           * through the back button, which `initialSort` (read once) cannot.
-           */
-          sort?: DataTableSort<T> | null;
-          /** Where the click goes. Required, since nothing else acts on it. */
-          onSortChange: (sort: DataTableSort<T> | null) => void;
-      };
-
-/**
- * Searching: delegated, and therefore reported, or neither.
- *
- * `manualSearch` without `onSearchChange` renders a search box that filters
- * nothing and tells nobody — the same shape of lie as a header arrow that turns
- * without sorting.
- *
- * Independent of the paging axis on purpose, and that leaves one gap this type
- * does not close: `totalItems` *implies* `manualSearch`, so a server-mode table
- * with `searchable` and no `onSearchChange` falls into the same hole without ever
- * writing `manualSearch`. Closing it means the search axis has to read the paging
- * axis, which crosses two three-member unions into nine and turns every mismatch
- * into a wall of candidate shapes. That case is a dev warning instead — the one
- * spot where runtime really is the cheaper check, and `use-dev-warnings.ts` says
- * so at the call site.
- */
-export type DataTableSearchProps =
-    | {
-          /** The table filters the rows it has. */
-          manualSearch?: false;
-          /** The table owns the term. */
-          search?: never;
-          /** Called with the current search term (after `searchDebounceMs`, if set). */
-          onSearchChange?: (term: string) => void;
-      }
-    | {
-          /**
-           * Searching is the caller's job: typing reports through `onSearchChange`
-           * and the rows are left as they arrived.
-           *
-           * Implied by `totalItems`. Filtering the current page would hide the rows
-           * that do not match *on this page* and show nothing for a term that only
-           * matches on page three — an empty table that looks like "no results".
-           */
-          manualSearch?: boolean;
-          /**
-           * The current term, controlled. The box opens with it and follows it when
-           * it changes from outside — `/produtos?busca=café` shows "café" in the
-           * box, and so does the back button.
-           */
-          search?: string;
-          /** Where the typing goes. Required, since nothing else acts on it. */
-          onSearchChange: (term: string) => void;
-      };
-
-/**
- * Row selection: controlled, or absent.
- *
- * `selectable` with no `selectedKeys` would be a column of checkboxes that never
- * tick, and `selectedKeys` with no `onSelectionChange` a column that never
- * changes — so the three come together or not at all.
- */
-export type DataTableSelectionProps<T> =
-    | {
-          /** No selection column. */
-          selectable?: false;
-          /** Nothing to select. */
-          selectedKeys?: never;
-          /** Nothing to report. */
-          onSelectionChange?: never;
-          /** Not used without `selectable`. */
-          selectionLabel?: never;
-          /** Not used without `selectable`. */
-          selectAllLabel?: never;
-      }
-    | {
-          /**
-           * Prepend a checkbox column. Rows are identified by `rowKey` — pass one
-           * that returns the record's id, or the selection follows positions and
-           * moves to other records when the page or the sort changes.
-           */
-          selectable: true;
-          /** The selected row keys, across every page. */
-          selectedKeys: readonly DataTableRowKey[];
-          /**
-           * Receives the next full selection. The header checkbox adds or removes
-           * the rows **on screen** and keeps the keys selected on other pages.
-           */
-          onSelectionChange: (keys: DataTableRowKey[]) => void;
-          /** Accessible name of a row's checkbox. Default `tempest.dataTable.selectRow`. */
-          selectionLabel?: (row: T) => string;
-          /** Accessible name of the header checkbox. Default `tempest.dataTable.selectAll`. */
-          selectAllLabel?: string;
-      };
-
-/**
  * The table's props: the shared half, plus one valid shape per axis — paging,
- * page size, sorting, searching and selection.
+ * page size, sorting, searching, selection and expandable rows.
  */
 export type DataTableProps<T> = DataTableBaseProps<T> &
     DataTablePagingProps &
     DataTablePageSizeProps &
     DataTableSortProps<T> &
     DataTableSearchProps &
-    DataTableSelectionProps<T>;
+    DataTableSelectionProps<T> &
+    DataTableExpandProps<T>;
 
 /** Identity of one cell, stable across re-renders and pagination. */
 function cellId(rowKeyValue: string | number, columnKey: PropertyKey): string {
@@ -435,8 +256,11 @@ function headerText<T>(column: DataTableColumn<T>): string {
  * - Clicking a sortable header cycles asc → desc → unsorted.
  * - Search matches a substring across `searchKeys` (or every string/number
  *   column when not provided), ignoring case and accents.
- * - `selectable` prepends a checkbox column and `rowActions` appends an actions
- *   column; neither borrows a field of `T` for its `key`.
+ * - `selectable` prepends a checkbox column, `renderExpanded` a toggle column
+ *   whose open rows show their detail below them, and `rowActions` appends an
+ *   actions column; none borrows a field of `T` for its `key`.
+ * - A column's `format` renders its numbers in the active locale and aligns them
+ *   right; sorting still reads the raw value.
  * - Pagination is hidden when the result fits on a single page — unless
  *   `onPageSizeChange` is set, because the footer then carries the size selector.
  * - A column with `editable` renders a button that opens an inline editor;
@@ -494,11 +318,17 @@ export function DataTable<T>({
     onSelectionChange,
     selectionLabel,
     selectAllLabel,
+    renderExpanded,
+    expandedKeys,
+    onExpandedChange,
+    expandLabel,
     loading = false,
     className,
     ...rest
 }: DataTableProps<T>) {
     const copy = useTempestText(DATA_TABLE_MESSAGES);
+    const numberLocale = useOptionalI18n()?.locale ?? "pt-BR";
+    const expanded = useExpandedRows(expandedKeys, onExpandedChange);
     const pageSize = pageSizeProp ?? 10;
     const [internalSearch, setInternalSearch] = useState<string>("");
     const [internalSort, setInternalSort] = useState<DataTableSort<T> | null>(initialSort ?? null);
@@ -818,6 +648,9 @@ export function DataTable<T>({
 
                 const plainCell = (row: T): ReactNode => {
                     if (column.render) return column.render(row);
+                    if (column.format) {
+                        return formatCell(column.format, row[column.key], row, numberLocale);
+                    }
                     return (row[column.key] as ReactNode) ?? null;
                 };
 
@@ -829,11 +662,8 @@ export function DataTable<T>({
                  * the row — handing it the stale row would show the old number under a
                  * cell the user just changed.
                  */
-                const patchedCell = (row: T, value: unknown): ReactNode => {
-                    const patched = { ...row, [column.key]: value } as T;
-                    if (column.render) return column.render(patched);
-                    return (patched[column.key] as ReactNode) ?? null;
-                };
+                const patchedCell = (row: T, value: unknown): ReactNode =>
+                    plainCell({ ...row, [column.key]: value } as T);
 
                 const editable = editingEnabled && column.editable === true;
 
@@ -841,7 +671,7 @@ export function DataTable<T>({
                     key: String(column.key),
                     header,
                     label: typeof column.header === "string" ? column.header : undefined,
-                    align: column.align,
+                    align: column.align ?? defaultAlign(column.format),
                     priority: column.priority,
                     width: column.width,
                     className: column.className,
@@ -902,6 +732,7 @@ export function DataTable<T>({
             absoluteIndex,
             commit,
             copy,
+            numberLocale,
         ],
     );
 
@@ -921,6 +752,19 @@ export function DataTable<T>({
                   }),
               ]
             : []),
+        ...(renderExpanded
+            ? [
+                  expandColumn<T>({
+                      keyOf: (row, index) => rowKey(row, absoluteIndex(index)),
+                      expanded,
+                      headerLabel: copy.t("tempest.dataTable.details"),
+                      rowLabel: (row, index) =>
+                          expandLabel
+                              ? expandLabel(row)
+                              : copy.t("tempest.dataTable.expandRow", { row: index + 1 }),
+                  }),
+              ]
+            : []),
         ...tableColumns,
         ...(rowActions
             ? [actionsColumn<T>(rowActions, rowActionsLabel ?? copy.t("tempest.dataTable.actions"))]
@@ -928,6 +772,20 @@ export function DataTable<T>({
     ];
 
     const showSkeleton = loading && pageRows.length === 0;
+
+    /**
+     * The detail row of an open row, wrapped in the region its toggle names.
+     *
+     * @param row - A row on this page.
+     * @param index - Its index on the page.
+     * @returns The detail, or `null` when the row is closed or nothing expands.
+     */
+    function expandedContent(row: T, index: number): ReactNode {
+        if (!renderExpanded) return null;
+        const key = rowKey(row, absoluteIndex(index));
+        if (!expanded.isExpanded(key)) return null;
+        return <div id={expandedRegionId(key)}>{renderExpanded(row)}</div>;
+    }
 
     return (
         <div className={cn(styles.wrapper, className)} {...rest}>
@@ -956,6 +814,7 @@ export function DataTable<T>({
                         stackOnMobile={stackOnMobile}
                         onRowClick={onRowClick}
                         scrollLabel={scrollLabel}
+                        renderExpanded={renderExpanded ? expandedContent : undefined}
                     />
                 )}
             </div>

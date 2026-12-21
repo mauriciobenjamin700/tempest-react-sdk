@@ -4,6 +4,56 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Adicionado
+
+- **`formatDurationMs(value, { locale, maxUnit, decimals, fallback })`** (#932). Antes a função
+  usava `toFixed` e imprimia `"4.32 s"` mesmo numa tela pt-BR, ao lado de um `formatPercent`
+  que imprime `"12,5%"`, e três minutos saíam `"180.00 s"`. Agora o número passa por
+  `Intl.NumberFormat` (cacheado): `formatDurationMs(4321, { locale: "pt-BR" })` é `"4,32 s"` e
+  `formatDurationMs(180000, { maxUnit: "min" })` é `"3 min"` (`"h"` também existe). Sem opções a
+  saída é a de antes — teste compara com a implementação antiga em nove valores. Sem separador
+  de milhar em nenhum locale (`"3725,00 s"`). Aceita `null`/`undefined` (`"—"`), como os outros
+  formatadores. Tipos novos: `FormatDurationMsOptions`, `DurationMaxUnit`.
+- **`DataTable`: `format` declarativo de coluna** (#931): `"duration-ms"`, `"percent"`,
+  `"compact"`, `"number"` ou `(value, row) => ReactNode`. Os quatro nomeados usam o locale do
+  `I18nProvider` (pt-BR sem provider), alinham à direita por padrão e imprimem `"—"` para valor
+  ausente ou não numérico. A ordenação e a busca continuam pelo valor cru: `143 ms` vem antes de
+  `4,32 s`. `render` ganha de `format`. Tipos novos: `DataTableColumnFormat`,
+  `DataTableNumericFormat`.
+- **`DataTable`: linha expansível** (#931). `renderExpanded(row)` põe uma coluna com um
+  `<button>` (`aria-expanded`, `aria-controls` só enquanto o detalhe existe; `Enter`/`Espaço`
+  nativos; o clique não chega ao `onRowClick`) e desenha o detalhe numa linha de largura total
+  logo abaixo. Não controlado por padrão; `expandedKeys` + `onExpandedChange` para controlar
+  (o tipo `DataTableExpandProps` recusa `expandedKeys` sem `onExpandedChange`). A chave é o
+  `rowKey`, então no modo servidor a linha aberta sobrevive a ordenação e paginação. Com
+  `stackOnMobile` o detalhe continua o cartão da linha. Textos novos:
+  `tempest.dataTable.details` e `tempest.dataTable.expandRow`.
+- **`Table`: `renderExpanded(row, index)`**, o slot de linha de largura total abaixo de uma
+  linha que o `DataTable` usa. Sem a prop o markup é o de antes.
+- **`formatPercent(value, { locale })`**. A #932 dizia que `formatPercent` já respeitava locale;
+  não respeitava — era `"pt-BR"` fixo, e uma coluna `format: "percent"` sob `locale="en"`
+  imprimiria `"12,5%"`. O default continua `"pt-BR"`.
+
+### Corrigido
+
+- **`formatDurationMs` troca de unidade pelo valor impresso.** `999.6` arredondava para
+  `"1000 ms"`; agora sai `"1.00 s"`. É a única saída sem opções que mudou: a faixa
+  `[999.5, 1000)` ms. Com `maxUnit: "min"`, `59999` sai `"1 min"`, não `"60.00 s"`.
+
+### Budgets
+
+Medido com `npm run build && npx size-limit --json`, contra `origin/main` em `b55353ae`:
+
+- `slice: DataTable with inline editing + server mode` 7 988 → 9 359 B (teto 8.1 → 9.5 kB): as
+  duas features e os formatadores que o `format` alcança (`formatDurationMs`, `formatPercent`,
+  `formatCompactNumber`, `intl-cache`).
+- `slice: PerfHud (overlay + monitor)` 5 021 → 5 389 B (teto 5.1 → 5.5 kB): o `PerfHud` chama
+  `formatDurationMs`, que agora traz `Intl.NumberFormat` cacheado e a escada de unidades.
+- `slice: typical app` 13 671 → 13 744 B (teto 13.7 → 13.8 kB): o slot `renderExpanded` da `Table`.
+- `styles.css` 34 143 → 34 326 B (teto 34.2 → 34.4 kB): botão de expandir e linha de detalhe.
+- `ceiling: full barrel ESM, minified bytes` 675 155 → 678 191 B (teto 675.2 → 678.3 kB). O
+  barrel CJS foi de 812 388 para 816 076 B, dentro do teto de 816.4 kB.
+
 ## [0.104.2] — 2026-12-15
 
 ### Corrigido

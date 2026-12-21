@@ -3,6 +3,7 @@ import {
     Button,
     DataTable,
     Money,
+    Sparkline,
     useAnnounce,
     type DataTableColumn,
     type DataTableRowKey,
@@ -53,6 +54,58 @@ const editableColumns: DataTableColumn<Row>[] = [
         render: (row) => <Money cents={row.salary} />,
         validate: (value) => (Number(value) <= 0 ? "Precisa ser positivo." : null),
     },
+];
+
+type Stage = {
+    id: string;
+    name: string;
+    durationMs: number;
+    accuracy: number;
+    calls: number;
+    history: number[];
+};
+
+const stages: Stage[] = [
+    {
+        id: "download",
+        name: "Download do modelo",
+        durationMs: 4321,
+        accuracy: 1,
+        calls: 12,
+        history: [5200, 4800, 4400, 4321],
+    },
+    {
+        id: "warmup",
+        name: "Warm-up",
+        durationMs: 812.4,
+        accuracy: 0.998,
+        calls: 1280,
+        history: [900, 860, 840, 812],
+    },
+    {
+        id: "inference",
+        name: "Inferência",
+        durationMs: 142.6,
+        accuracy: 0.9874,
+        calls: 1_240_000,
+        history: [180, 160, 151, 143],
+    },
+    {
+        id: "batch",
+        name: "Lote noturno",
+        durationMs: 3_725_000,
+        accuracy: 0.912,
+        calls: 31,
+        history: [4_100_000, 3_900_000, 3_800_000, 3_725_000],
+    },
+];
+
+/** Metric columns: no `render`, only a declarative `format` per numeric column. */
+const stageColumns: DataTableColumn<Stage>[] = [
+    { key: "name", header: "Etapa", sortable: true },
+    { key: "durationMs", header: "Duração", format: "duration-ms", sortable: true },
+    { key: "accuracy", header: "Acerto", format: "percent", sortable: true },
+    { key: "calls", header: "Chamadas", format: "compact", sortable: true },
 ];
 
 /** Rows the fake backend owns, so a page can be sliced out of them. */
@@ -431,6 +484,68 @@ export function DataTableSection() {
                         tela.
                     </p>
                 </div>
+            </Example>
+
+            <Example
+                id="data-table-format-expand"
+                title="Formato de coluna e linha expansível"
+                note="Duração, acerto e chamadas sem nenhum render: cada coluna declara format e alinha à direita sozinha. Ordenar por Duração segue o número (143 ms antes de 4,32 s), não o texto. O botão à esquerda abre o detalhe logo abaixo da linha — Enter e Espaço funcionam, aria-expanded diz o estado. Abaixo de 768 px o detalhe continua o cartão da linha."
+                code={`const columns: DataTableColumn<Stage>[] = [
+  { key: "name", header: "Etapa", sortable: true },
+  { key: "durationMs", header: "Duração", format: "duration-ms", sortable: true },
+  { key: "accuracy", header: "Acerto", format: "percent", sortable: true },
+  { key: "calls", header: "Chamadas", format: "compact", sortable: true },
+];
+
+<DataTable
+  data={stages}
+  columns={columns}
+  rowKey={(row) => row.id}
+  stackOnMobile
+  renderExpanded={(row) => (
+    <Sparkline data={row.history} label={\`Duração recente de \${row.name}\`} />
+  )}
+/>`}
+                props={[
+                    {
+                        name: "format",
+                        type: '"duration-ms" | "percent" | "compact" | "number" | (value, row) => ReactNode',
+                        description:
+                            "Na coluna. Formata no locale do I18nProvider (pt-BR sem provider) e ordena pelo valor cru.",
+                    },
+                    {
+                        name: "renderExpanded",
+                        type: "(row: T) => ReactNode",
+                        description:
+                            "Liga a coluna do botão e desenha o detalhe numa linha de largura total abaixo.",
+                    },
+                    {
+                        name: "expandedKeys / onExpandedChange",
+                        type: "(string | number)[] / (keys) => void",
+                        description: "Opcionais: sem expandedKeys a tabela guarda o estado.",
+                    },
+                ]}
+            >
+                <DataTable<Stage>
+                    data={stages}
+                    columns={stageColumns}
+                    rowKey={(row) => row.id}
+                    stackOnMobile
+                    renderExpanded={(row) => (
+                        <div className="gallery-stack" style={{ maxWidth: "none" }}>
+                            <Sparkline
+                                data={row.history}
+                                variant="area"
+                                width={240}
+                                height={48}
+                                label={`Duração recente de ${row.name}`}
+                            />
+                            <p>
+                                Últimas {row.history.length} medições de {row.name}.
+                            </p>
+                        </div>
+                    )}
+                />
             </Example>
 
             <Example

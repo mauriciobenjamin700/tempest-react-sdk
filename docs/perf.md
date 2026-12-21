@@ -152,10 +152,46 @@ formatBytes(12582912); // "12 MB"
 
 O `"<1 ms"` existe de propósito: `"0 ms"` seria lido como "não medido".
 
+### Locale e unidades maiores
+
+Sem opções a saída é a de sempre, com ponto decimal e parando em segundos. Numa
+tela pt-BR, ao lado de um `formatPercent` que imprime `"12,5%"`, passe o locale;
+para uma duração de minutos, deixe a unidade subir:
+
+```typescript
+import { formatDurationMs } from "tempest-react-sdk";
+
+formatDurationMs(4321, { locale: "pt-BR" }); // "4,32 s"
+formatDurationMs(180000); // "180.00 s"  — o default para em segundos
+formatDurationMs(180000, { maxUnit: "min" }); // "3 min"
+formatDurationMs(5400000, { maxUnit: "h", locale: "pt-BR" }); // "1,5 h"
+formatDurationMs(4321, { decimals: 1, locale: "pt-BR" }); // "4,3 s"
+formatDurationMs(null); // "—"
+formatDurationMs(null, { fallback: "n/d" }); // "n/d"
+```
+
+| Opção | Default | O que faz |
+| --- | --- | --- |
+| `locale` | `"en"` | Separador decimal (`Intl.NumberFormat`). O default é o que a função imprimia antes de aceitar opções. |
+| `maxUnit` | `"s"` | Até onde a unidade sobe: `"s"`, `"min"` ou `"h"`. |
+| `decimals` | 2 em segundos; até 1 em minutos e horas | Casas fixas para toda unidade acima de milissegundo. |
+| `fallback` | `"—"` | Texto para valor ausente, não finito ou negativo. |
+
+- **A unidade troca pelo valor impresso, não pelo bruto.** `999.6` arredonda para
+  `1000`, então sai `"1.00 s"` — antes saía `"1000 ms"`. Com `maxUnit: "min"`,
+  `59999` sai `"1 min"`, não `"60.00 s"`.
+- **Sem separador de milhar**, em qualquer locale: `"3725,00 s"`. Em metade dos
+  locales o separador de milhar é o decimal da outra metade, e numa duração isso
+  se lê errado.
+- **O default é `"en"`, não o locale do `I18nProvider`.** A função é pura e não
+  enxerga contexto React. Quem enxerga é o componente: a coluna
+  [`format: "duration-ms"`](./components/data.md#formato-de-coluna) do `DataTable`
+  usa o locale do provider (pt-BR sem provider).
+
 ## Recap
 
 - `createInferenceProfiler()` → `stage` / `stageSync` / `mark` → `report()`. ✅
 - Etapas concorrentes somam mais que o `totalMs` — mostre isso na interface.
 - `results[0].speed` do `/vision` entra no relatório via `mark`.
 - Campos que a plataforma não expõe vêm `null`, para a UI mostrar "—".
-- `formatDurationMs` + `formatBytes` para exibir.
+- `formatDurationMs` + `formatBytes` para exibir; `{ locale, maxUnit }` para pt-BR e minutos.

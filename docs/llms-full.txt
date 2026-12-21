@@ -1881,6 +1881,11 @@ Um `login()` cuja sessão mudou enquanto a request dele estava em voo — um `lo
 
 E se o `GET` do `mePath` **falha** — um 500, um 401, a rede caindo —, o `login()` desfaz a entrada antes de rejeitar com esse erro: o refresh token que ela trouxe é revogado (`logoutPath`, no modo body), o store e o refresh token guardado são limpos e o `onSessionEnd` roda com `"expired"` para ela, já que o token chegou a notificar os ouvintes do store. Quando o `login()` rejeita, não sobra sessão nenhuma — nem a anterior, que já terminou com `"switch"` quando as credenciais novas foram aceitas. Até a 0.92.0 o token novo ficava instalado ao lado de um usuário `null`, com `isAuthenticated` `true` para ninguém (#748). Vale também para o `restore()` e para a troca de conta que um `refresh()` descobre. Antes de desfazer, a aba confere o armazenamento compartilhado, como o `logout()` faz: se outra aba entrou com outra conta enquanto o `mePath` respondia, a sessão desta aba terminou lá — o `onSessionEnd` roda com `"switch"` e `elsewhere: true`, o `login()` rejeita com `SessionSupersededError`, e a sessão da outra conta não é revogada nem limpa.
 
+O mesmo vale quando o usuário vem embutido na resposta e o **`parseUser` lança** — por exemplo, um `UserSchema.parse(data.user)` do zod recusando um payload que não reconhece: o `login()` desfaz a entrada do mesmo jeito (revoga o refresh token, limpa o store, `onSessionEnd` com `"expired"`) e rejeita com o erro do `parseUser`. Até a 0.103.0 o `parseUser` rodava fora desse desfazer, e um erro dele deixava o token novo instalado com usuário `null` (#914). Vale para `login()`, `restore()` e a troca de conta do `refresh()`.
+
+!!! warning "Resposta de token sem `access_token` é recusada"
+    Um login ou refresh que responde `2xx` sem um `access_token` utilizável — campo ausente, string vazia, número, corpo vazio — ou com um `refresh_token` que não é string nem `null` rejeita com `TempestApiError` de `status: 502` e `code: "INVALID_TOKEN_RESPONSE"`, e **nada** é instalado: a sessão anterior, se havia, continua como estava. Até a 0.103.0 o token virava `undefined`, que o `getToken() !== null` do preset lia como logado: `sessionKey()` devolvia uma chave para ninguém, o refresh token do corpo era guardado e um refresh repetia a request sem `Authorization` (#914). A checagem roda sobre o que o `parseTokens` devolve, então vale também para um `parseTokens` próprio. `refresh_token: null` conta como ausente — o formato de um backend que guarda o refresh token em cookie. O `detail` é escrito pelo SDK (`tempest.error.invalidTokenResponse`), então o `useDescribeApiError` o mostra no idioma ativo; para trocar a frase, mapeie o código em `codes`.
+
 ### Refresh em voo e troca de conta — `SessionSupersededError`
 
 Um refresh é uma ida e volta de rede, e a sessão pode acabar no meio dela. Cada refresh fica amarrado a uma **época de sessão**, que o `logout()` e um `login()` com credenciais aceitas incrementam. Um refresh que resolve depois que a época dele acabou descarta o que trouxe e rejeita com `SessionSupersededError` — e o cliente repassa esse erro **sem** chamar `onUnauthorized`, porque a sessão atual (talvez outra conta, que acabou de entrar) não fez nada de errado. Uma request que saiu durante uma sessão encerrada e volta 401 é recusada do mesmo jeito — inclusive a repetição depois de um refresh — em vez de ser repetida como a conta que está logada agora ou de encerrar a sessão dela. E uma request que saiu **sem** token e volta 401 depois que uma conta entrou só rejeita com o 401: não renova nem encerra a sessão nova.
@@ -2166,6 +2171,7 @@ export async function signOut(): Promise<void> {
 - O `logout()` explícito revoga, e a troca de conta (`"switch"`) também — **só no modo corpo**: o refresh token da sessão substituída ainda está no cliente, e o tempest-fastapi-sdk revoga por família de rotação, então a sessão nova não é afetada nem quando é a mesma conta. No modo cookie a troca não revoga, porque o cookie no navegador já é o da conta nova. No `"expired"` o servidor já recusou a sessão.
 - Dois `logout()` sobrepostos mandam cada um a sua revogação, e o `login()` espera **todas** — no máximo 10 segundos: uma revogação que nunca volta atrasa o login, não o trava.
 - Um `logout()` durante um `login()` ou refresh em voo: no modo cookie, a revogação espera a resposta dele (no mesmo limite de 10 segundos), porque é ela que grava o cookie da sessão que está acabando; no modo corpo, o refresh token que essa resposta superada traz é revogado à parte.
+- Isso vale para o refresh de **qualquer aba** da origem, não só da que chamou o `logout()` (#913). No modo cookie com `storage: "local"`, a revogação sai sob o mesmo [Web Lock](https://developer.mozilla.org/docs/Web/API/Web_Locks_API) de refresh que toda redenção segura: o refresh que outra aba já tem em voo responde primeiro, o `Set-Cookie` dele cai no jar compartilhado e a revogação leva o cookie rotacionado. Até a 0.103.0 a revogação levava o cookie de antes da rotação e, contra um backend que revoga só o cookie apresentado, o rotacionado sobrevivia: o `refresh()` do boot seguinte restaurava a conta que saiu. A espera fica no mesmo limite de 10 segundos; sem a API (SSR, navegador antigo), com `storage: "session"` ou depois desse limite, a revogação sai sem o lock e espera só as requests da própria aba, como antes. Reproduzido em `src/auth/create-tempest-auth.cross-tab-logout.test.ts` (`npx vitest run src/auth/create-tempest-auth.cross-tab-logout.test.ts`).
 - Uma revogação que falha chama `onLogoutError(error)` e, em build de dev, avisa no console — o `logout()` resolve do mesmo jeito.
 
 !!! warning "Sem revogação no servidor, a conta que saiu continua restaurável pelo `refresh()` do boot"
@@ -10729,6 +10735,7 @@ export function Orders({
 | `onRowClick`    | `(row: T) => void`                             | —                               |
 | `emptyMessage`  | `ReactNode` (exibido quando `data` está vazio) | `"Nenhum registro encontrado."` |
 | `stackOnMobile` | `boolean` (rows viram cards label/value < md)  | `false`                         |
+| `renderExpanded` | `(row: T, index: number) => ReactNode` (linha de largura total abaixo da linha; `null` = nenhuma) | — |
 
 `TableColumn<T>`:
 
@@ -11236,6 +11243,104 @@ export function ConsoleDeErros() {
     `‹` / `›` mais o resumo, e o tamanho escolhido no desktop continua valendo. É um
     trade-off de espaço, não um bug — veja
     [`Pagination`](./navigation.md#pagination).
+
+## `DataTable<T>` — formato de coluna e linha expansível
+
+> **Quando usar**: tabela de métricas. Colunas de duração, percentual e contagem
+> lado a lado, e o detalhe de uma linha (um gráfico, uma sublista) aberto ali
+> mesmo, sem painel separado nem outra rota.
+
+```tsx
+import { DataTable, Sparkline, type DataTableColumn } from "tempest-react-sdk";
+
+interface Etapa {
+  id: string;
+  nome: string;
+  duracaoMs: number;
+  acerto: number;
+  chamadas: number;
+  historico: number[];
+}
+
+const columns: DataTableColumn<Etapa>[] = [
+  { key: "nome", header: "Etapa" },
+  { key: "duracaoMs", header: "Duração", format: "duration-ms", sortable: true },
+  { key: "acerto", header: "Acerto", format: "percent", sortable: true },
+  { key: "chamadas", header: "Chamadas", format: "compact", sortable: true },
+];
+
+export function Metricas({ etapas }: { etapas: Etapa[] }) {
+  return (
+    <DataTable
+      data={etapas}
+      columns={columns}
+      rowKey={(row) => row.id}
+      stackOnMobile
+      renderExpanded={(row) => (
+        <Sparkline data={row.historico} label={`Duração recente de ${row.nome}`} />
+      )}
+    />
+  );
+}
+```
+
+### Formato de coluna
+
+`format` troca o `render` que cada coluna numérica precisava escrever:
+
+| `format` | Formatador | `4321` vira | Valor esperado |
+| --- | --- | --- | --- |
+| `"duration-ms"` | [`formatDurationMs`](../perf.md#locale-e-unidades-maiores) | `4,32 s` (e `143` vira `143 ms`) | milissegundos |
+| `"percent"` | [`formatPercent`](../utilities.md) | — | fração 0–1 (`0.125` → `12,5%`) |
+| `"compact"` | [`formatCompactNumber`](../utilities.md) | `4,3 mil` | contagem |
+| `"number"` | `Intl.NumberFormat` | `4.321` | qualquer número |
+| `(value, row) => ReactNode` | o seu | — | o que a coluna guarda |
+
+- **Ordena pelo valor cru.** `143 ms` vem antes de `4,32 s` porque `143 < 4321`,
+  não pelo texto. Busca também lê o valor cru.
+- **Alinha à direita** os quatro formatos nomeados, para os dígitos se alinharem;
+  `align` na coluna ganha.
+- **Locale do `I18nProvider`** (pt-BR sem provider): sob `locale="en"` a mesma coluna
+  imprime `4.32 s` e `12.5%`.
+- Valor ausente ou não numérico vira `"—"`. String numérica (`"4321"`, decimal
+  serializado como texto) é lida como número.
+- `"duration-ms"` para em segundos, como o default de `formatDurationMs`. Para
+  minutos, use a forma de função:
+  `format: (value) => formatDurationMs(Number(value), { maxUnit: "min", locale: "pt-BR" })`.
+- `render` ganha de `format` quando os dois existem. Numa coluna `editable`, o valor
+  otimista sai já formatado.
+
+### Linha expansível
+
+`renderExpanded` põe uma coluna de botão antes dos dados (depois da de seleção) e
+desenha o detalhe numa linha de largura total, logo abaixo da linha aberta.
+
+- **Teclado**: o botão é um `<button>` de verdade, então `Enter` e `Espaço` abrem e
+  fecham sem handler de tecla. O clique nele não chega ao `onRowClick`.
+- **Leitor de tela**: `aria-expanded` diz o estado; o nome (`"Mostrar detalhes da
+  linha 2"`, ou `expandLabel`) não muda entre aberto e fechado, para o estado não
+  ser anunciado duas vezes. `aria-controls` aponta para o detalhe só enquanto ele
+  existe.
+- **Controlado ou não**: sem `expandedKeys` a tabela guarda quais linhas estão
+  abertas e reporta por `onExpandedChange`; com `expandedKeys`, `onExpandedChange`
+  é obrigatório (o tipo recusa o botão que não abre nada).
+- **Chave é o `rowKey`**, como na seleção. No modo servidor a linha aberta continua
+  aberta depois de ordenar e reabre quando a página dela volta. Sem um `rowKey` que
+  devolva o id, a abertura segue a posição.
+- **`stackOnMobile`**: o detalhe continua o cartão da linha (o cartão perde a borda
+  de baixo e o detalhe a desenha), sem rótulo ao lado.
+
+| Prop | Tipo | Default |
+| --- | --- | --- |
+| `format` | `"duration-ms" \| "percent" \| "compact" \| "number" \| ((value, row) => ReactNode)` | — (coluna) |
+| `renderExpanded` | `(row: T) => ReactNode` | — |
+| `expandedKeys` | `readonly (string \| number)[]` | não controlado |
+| `onExpandedChange` | `(keys: (string \| number)[]) => void` | — |
+| `expandLabel` | `(row: T) => string` | `tempest.dataTable.expandRow` |
+
+A `Table` crua também aceita `renderExpanded(row, index)`: devolva o conteúdo da
+linha de detalhe, ou `null` para nenhuma. Quem decide quais linhas abrem, e o botão
+que abre, fica com você — o `DataTable` faz as duas coisas.
 
 ## `BarList`
 
@@ -25710,6 +25815,8 @@ As chaves, com o padrão em pt-BR / en:
 | `tempest.dataTable.editor` | {column}, linha {row} | {column}, row {row} | `DataTable` |
 | `tempest.dataTable.saved` | {column} salvo | {column} saved | `DataTable` |
 | `tempest.dataTable.saveFailed` | Não foi possível salvar {column}. | Couldn't save {column}. | `DataTable` |
+| `tempest.dataTable.details` | Detalhes | Details | `DataTable` |
+| `tempest.dataTable.expandRow` | Mostrar detalhes da linha {row} | Show details for row {row} | `DataTable` |
 | `tempest.picker.placeholder` | Selecione | Select | `Combobox`, `MultiSelect` |
 | `tempest.picker.empty` | Nenhuma opção encontrada | No options found | `Combobox`, `MultiSelect` |
 | `tempest.picker.remove` | Remover {label} | Remove {label} | `Combobox`, `MultiSelect` |
@@ -26062,8 +26169,8 @@ encontrado."; com `locale="en"` e sem a chave, "CEP not found."; sem provider, "
 não encontrado.".
 
 !!! info "E o `detail` dos erros que o próprio SDK lança?"
-    `uploadPresignedPost`, `createResumableUpload`, `uploadWithProgress` e
-    `createApiClient` são funções puras — rodam fora da árvore React — e escrevem o
+    `uploadPresignedPost`, `createResumableUpload`, `uploadWithProgress`,
+    `createApiClient` e `createTempestAuth` são funções puras — rodam fora da árvore React — e escrevem o
     `detail` em pt-BR, como sempre. O `useDescribeApiError` reconhece esses erros
     (só os que o SDK montou, nunca um `detail` vindo do servidor) e relê a frase no
     idioma ativo, com os mesmos valores: "Arquivo de 150 bytes excede o limite de
@@ -30795,13 +30902,49 @@ formatBytes(12582912); // "12 MB"
 
 O `"<1 ms"` existe de propósito: `"0 ms"` seria lido como "não medido".
 
+### Locale e unidades maiores
+
+Sem opções a saída é a de sempre, com ponto decimal e parando em segundos. Numa
+tela pt-BR, ao lado de um `formatPercent` que imprime `"12,5%"`, passe o locale;
+para uma duração de minutos, deixe a unidade subir:
+
+```typescript
+import { formatDurationMs } from "tempest-react-sdk";
+
+formatDurationMs(4321, { locale: "pt-BR" }); // "4,32 s"
+formatDurationMs(180000); // "180.00 s"  — o default para em segundos
+formatDurationMs(180000, { maxUnit: "min" }); // "3 min"
+formatDurationMs(5400000, { maxUnit: "h", locale: "pt-BR" }); // "1,5 h"
+formatDurationMs(4321, { decimals: 1, locale: "pt-BR" }); // "4,3 s"
+formatDurationMs(null); // "—"
+formatDurationMs(null, { fallback: "n/d" }); // "n/d"
+```
+
+| Opção | Default | O que faz |
+| --- | --- | --- |
+| `locale` | `"en"` | Separador decimal (`Intl.NumberFormat`). O default é o que a função imprimia antes de aceitar opções. |
+| `maxUnit` | `"s"` | Até onde a unidade sobe: `"s"`, `"min"` ou `"h"`. |
+| `decimals` | 2 em segundos; até 1 em minutos e horas | Casas fixas para toda unidade acima de milissegundo. |
+| `fallback` | `"—"` | Texto para valor ausente, não finito ou negativo. |
+
+- **A unidade troca pelo valor impresso, não pelo bruto.** `999.6` arredonda para
+  `1000`, então sai `"1.00 s"` — antes saía `"1000 ms"`. Com `maxUnit: "min"`,
+  `59999` sai `"1 min"`, não `"60.00 s"`.
+- **Sem separador de milhar**, em qualquer locale: `"3725,00 s"`. Em metade dos
+  locales o separador de milhar é o decimal da outra metade, e numa duração isso
+  se lê errado.
+- **O default é `"en"`, não o locale do `I18nProvider`.** A função é pura e não
+  enxerga contexto React. Quem enxerga é o componente: a coluna
+  [`format: "duration-ms"`](./components/data.md#formato-de-coluna) do `DataTable`
+  usa o locale do provider (pt-BR sem provider).
+
 ## Recap
 
 - `createInferenceProfiler()` → `stage` / `stageSync` / `mark` → `report()`. ✅
 - Etapas concorrentes somam mais que o `totalMs` — mostre isso na interface.
 - `results[0].speed` do `/vision` entra no relatório via `mark`.
 - Campos que a plataforma não expõe vêm `null`, para a UI mostrar "—".
-- `formatDurationMs` + `formatBytes` para exibir.
+- `formatDurationMs` + `formatBytes` para exibir; `{ locale, maxUnit }` para pt-BR e minutos.
 
 ---
 
@@ -51849,7 +51992,7 @@ pluralize(2, "person", "people"); // "people"
 | `formatBytes(bytes, decimals?)`    | `(bytes: number, decimals?: number) => string` | Tamanho legível em B/KB/MB/GB/TB (base 1024).              |
 | `formatCompactNumber(value, loc?)` | `(value: number, locale?: string) => string`   | Notação compacta (`1.2K`, `3.4M`) via `Intl.NumberFormat`. |
 | `percentOf(part, total)`           | `(part: number, total: number) => number`      | Percentual 0–100, com base zero devolvendo `0`.            |
-| `formatPercent(value, options?)`   | `(value: number, options?: { decimals?: number; mode?: "round" \| "truncate" }) => string` | Fração 0–1 como percentual pt-BR; `decimals` default `1`, `mode` default `"round"`.  |
+| `formatPercent(value, options?)`   | `(value: number, options?: { decimals?: number; mode?: "round" \| "truncate"; locale?: string }) => string` | Fração 0–1 como percentual; `decimals` default `1`, `mode` default `"round"`, `locale` default `"pt-BR"`.  |
 
 ```ts
 import { formatBytes, formatCompactNumber, clamp } from "tempest-react-sdk";
@@ -51864,6 +52007,7 @@ formatCompactNumber(1234, "pt-BR"); // "1,2 mil"
 
 formatPercent(0.9874); // "98,7%"
 formatPercent(0.9874, { decimals: 2 }); // "98,74%"
+formatPercent(0.125, { locale: "en" }); // "12.5%"
 formatPercent(0 / 0); // "—"
 ```
 

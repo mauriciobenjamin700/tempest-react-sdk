@@ -19,6 +19,7 @@ import { SELECT_MESSAGES } from "./messages/select";
 import { SIGNATURE_PAD_MESSAGES } from "./messages/signature-pad";
 import { SPARKLINE_MESSAGES } from "./messages/sparkline";
 import { STORAGE_USAGE_MESSAGES } from "./messages/storage-usage";
+import { PROFILE_PAGE_MESSAGES } from "./messages/profile-page";
 import { PROGRESS_MESSAGES } from "./messages/progress";
 import { TIME_PICKER_MESSAGES } from "./messages/time-picker";
 import { WIZARD_MESSAGES } from "./messages/wizard";
@@ -60,6 +61,7 @@ const TABLES = [
     COMMON_MESSAGES,
     ERROR_STATE_MESSAGES,
     CONFIRM_DIALOG_MESSAGES,
+    PROFILE_PAGE_MESSAGES,
     SPINNER_MESSAGES,
     PAGINATION_MESSAGES,
     NAVIGATION_MESSAGES,

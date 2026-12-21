@@ -3,24 +3,27 @@ import {
     AreaChart as RAreaChart,
     CartesianGrid,
     Legend,
-    ResponsiveContainer,
     Tooltip,
     XAxis,
     YAxis,
 } from "recharts";
-import { cn } from "@/utils/cn";
+import { referenceLineElements, seriesStrokeProps } from "./cartesian";
 import { CHART_TOOLTIP_STYLES, renderChartLegendText, useChartChrome } from "./chrome";
+import { ChartFrame } from "./frame";
 import { useChartColors } from "./use-chart-colors";
-import { seriesName, toTooltipFormatter } from "./types";
-import type { CartesianAxisChartProps } from "./types";
+import { seriesName, toTooltipFormatter, toTooltipLabelFormatter } from "./types";
+import type { AreaChartProps } from "./types";
 
 /**
  * AreaChart — themed wrapper over recharts `AreaChart`.
  *
  * Plots one filled area per entry in `categories`, colored from `colors`
  * (cycling the `--tempest-chart-*` theme tokens by default). When `stack` is set, all
- * areas share a stackId. When `width` is provided the chart renders at that
- * fixed size without a ResponsiveContainer; otherwise it fills its parent.
+ * areas share a stackId. `seriesStyle` draws a series' stroke dashed or thinner,
+ * and `referenceLines` marks fixed values such as a target. When `width` is
+ * provided the chart renders at that fixed size without a ResponsiveContainer;
+ * otherwise it fills its parent. `loading` swaps in a skeleton and an empty `data`
+ * the empty state, both at the chart's height.
  */
 export function AreaChart({
     data,
@@ -37,8 +40,14 @@ export function AreaChart({
     labels,
     yAxisWidth = "auto",
     yAxisFormatter,
+    xAxisFormatter,
+    tooltipLabelFormatter,
+    referenceLines,
+    seriesStyle,
+    loading,
+    emptyState,
     className,
-}: CartesianAxisChartProps) {
+}: AreaChartProps) {
     const palette = useChartColors(colors);
     const chrome = useChartChrome();
     const stackId = stack ? "stack" : undefined;
@@ -46,7 +55,12 @@ export function AreaChart({
     const chart = (
         <RAreaChart data={data} width={width} height={height}>
             {showGrid ? <CartesianGrid strokeDasharray="3 3" stroke={chrome.grid} /> : null}
-            <XAxis dataKey={index} stroke={chrome.axis} tick={{ fill: chrome.axis }} />
+            <XAxis
+                dataKey={index}
+                tickFormatter={xAxisFormatter}
+                stroke={chrome.axis}
+                tick={{ fill: chrome.axis }}
+            />
             <YAxis
                 width={yAxisWidth}
                 tickFormatter={yAxisFormatter ?? valueFormatter}
@@ -58,9 +72,13 @@ export function AreaChart({
                     {...CHART_TOOLTIP_STYLES}
                     cursor={{ stroke: chrome.axis }}
                     formatter={toTooltipFormatter(valueFormatter)}
+                    labelFormatter={toTooltipLabelFormatter(
+                        tooltipLabelFormatter ?? xAxisFormatter,
+                    )}
                 />
             ) : null}
             {showLegend ? <Legend formatter={renderChartLegendText} /> : null}
+            {referenceLineElements(referenceLines, chrome)}
             {categories.map((category, i) => {
                 const color = palette[i % palette.length];
                 return (
@@ -73,6 +91,7 @@ export function AreaChart({
                         stroke={color}
                         fill={color}
                         fillOpacity={0.3}
+                        {...seriesStrokeProps(seriesStyle?.[category])}
                     />
                 );
             })}
@@ -80,14 +99,15 @@ export function AreaChart({
     );
 
     return (
-        <div className={cn(className)}>
-            {width !== undefined ? (
-                chart
-            ) : (
-                <ResponsiveContainer width="100%" height={height}>
-                    {chart}
-                </ResponsiveContainer>
-            )}
-        </div>
+        <ChartFrame
+            empty={data.length === 0}
+            loading={loading}
+            emptyState={emptyState}
+            height={height}
+            width={width}
+            className={className}
+        >
+            {chart}
+        </ChartFrame>
     );
 }

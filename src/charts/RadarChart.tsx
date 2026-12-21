@@ -5,11 +5,10 @@ import {
     PolarRadiusAxis,
     RadarChart as RRadarChart,
     Radar,
-    ResponsiveContainer,
     Tooltip,
 } from "recharts";
-import { cn } from "@/utils/cn";
 import { CHART_TOOLTIP_STYLES, renderChartLegendText, useChartChrome } from "./chrome";
+import { ChartFrame } from "./frame";
 import { useChartColors } from "./use-chart-colors";
 import { seriesName, toTooltipFormatter } from "./types";
 import type { CartesianChartProps } from "./types";
@@ -20,7 +19,8 @@ import type { CartesianChartProps } from "./types";
  * Plots one radar polygon per entry in `categories`, colored from `colors`
  * (cycling the `--tempest-chart-*` theme tokens by default). `index` drives the angle
  * axis. When `width` is provided the chart renders at that fixed size without a
- * ResponsiveContainer; otherwise it fills its parent.
+ * ResponsiveContainer; otherwise it fills its parent. `loading` swaps in a
+ * skeleton and an empty `data` the empty state, both at the chart's height.
  */
 export function RadarChart({
     data,
@@ -33,6 +33,8 @@ export function RadarChart({
     showTooltip = true,
     valueFormatter,
     labels,
+    loading,
+    emptyState,
     className,
 }: CartesianChartProps) {
     const palette = useChartColors(colors);
@@ -67,14 +69,15 @@ export function RadarChart({
     );
 
     return (
-        <div className={cn(className)}>
-            {width !== undefined ? (
-                chart
-            ) : (
-                <ResponsiveContainer width="100%" height={height}>
-                    {chart}
-                </ResponsiveContainer>
-            )}
-        </div>
+        <ChartFrame
+            empty={data.length === 0}
+            loading={loading}
+            emptyState={emptyState}
+            height={height}
+            width={width}
+            className={className}
+        >
+            {chart}
+        </ChartFrame>
     );
 }

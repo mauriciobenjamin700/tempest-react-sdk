@@ -3,6 +3,7 @@ import { AVATAR_GROUP_MESSAGES } from "./messages/avatar-group";
 import { CALENDAR_MESSAGES } from "./messages/calendar";
 import { DATE_RANGE_MESSAGES } from "./messages/date-range";
 import { CAROUSEL_MESSAGES } from "./messages/carousel";
+import { CHARTS_MESSAGES } from "./messages/charts";
 import { IMAGE_CROPPER_MESSAGES } from "./messages/image-cropper";
 import { INSTALL_MESSAGES } from "./messages/install";
 import { KANBAN_MESSAGES } from "./messages/kanban";
@@ -88,6 +89,7 @@ const TABLES = [
     CALENDAR_MESSAGES,
     DATE_RANGE_MESSAGES,
     CAROUSEL_MESSAGES,
+    CHARTS_MESSAGES,
     IMAGE_CROPPER_MESSAGES,
     INSTALL_MESSAGES,
     KANBAN_MESSAGES,

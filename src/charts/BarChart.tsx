@@ -1,17 +1,9 @@
-import {
-    Bar,
-    BarChart as RBarChart,
-    CartesianGrid,
-    Legend,
-    ResponsiveContainer,
-    Tooltip,
-    XAxis,
-    YAxis,
-} from "recharts";
-import { cn } from "@/utils/cn";
+import { Bar, BarChart as RBarChart, CartesianGrid, Legend, Tooltip, XAxis, YAxis } from "recharts";
+import { referenceLineElements } from "./cartesian";
 import { CHART_TOOLTIP_STYLES, renderChartLegendText, useChartChrome } from "./chrome";
+import { ChartFrame } from "./frame";
 import { useChartColors } from "./use-chart-colors";
-import { seriesName, toTooltipFormatter } from "./types";
+import { seriesName, toTooltipFormatter, toTooltipLabelFormatter } from "./types";
 import type { CartesianAxisChartProps } from "./types";
 
 /**
@@ -19,8 +11,10 @@ import type { CartesianAxisChartProps } from "./types";
  *
  * Plots one bar series per entry in `categories`, colored from `colors`
  * (cycling the `--tempest-chart-*` theme tokens by default). When `stack` is set, all
- * bars share a stackId. When `width` is provided the chart renders at that
- * fixed size without a ResponsiveContainer; otherwise it fills its parent.
+ * bars share a stackId. `referenceLines` marks fixed values such as a target.
+ * When `width` is provided the chart renders at that fixed size without a
+ * ResponsiveContainer; otherwise it fills its parent. `loading` swaps in a
+ * skeleton and an empty `data` the empty state, both at the chart's height.
  */
 export function BarChart({
     data,
@@ -37,6 +31,11 @@ export function BarChart({
     labels,
     yAxisWidth = "auto",
     yAxisFormatter,
+    xAxisFormatter,
+    tooltipLabelFormatter,
+    referenceLines,
+    loading,
+    emptyState,
     className,
 }: CartesianAxisChartProps) {
     const palette = useChartColors(colors);
@@ -46,7 +45,12 @@ export function BarChart({
     const chart = (
         <RBarChart data={data} width={width} height={height}>
             {showGrid ? <CartesianGrid strokeDasharray="3 3" stroke={chrome.grid} /> : null}
-            <XAxis dataKey={index} stroke={chrome.axis} tick={{ fill: chrome.axis }} />
+            <XAxis
+                dataKey={index}
+                tickFormatter={xAxisFormatter}
+                stroke={chrome.axis}
+                tick={{ fill: chrome.axis }}
+            />
             <YAxis
                 width={yAxisWidth}
                 tickFormatter={yAxisFormatter ?? valueFormatter}
@@ -58,9 +62,13 @@ export function BarChart({
                     {...CHART_TOOLTIP_STYLES}
                     cursor={{ fill: chrome.grid }}
                     formatter={toTooltipFormatter(valueFormatter)}
+                    labelFormatter={toTooltipLabelFormatter(
+                        tooltipLabelFormatter ?? xAxisFormatter,
+                    )}
                 />
             ) : null}
             {showLegend ? <Legend formatter={renderChartLegendText} /> : null}
+            {referenceLineElements(referenceLines, chrome)}
             {categories.map((category, i) => (
                 <Bar
                     key={category}
@@ -74,14 +82,15 @@ export function BarChart({
     );
 
     return (
-        <div className={cn(className)}>
-            {width !== undefined ? (
-                chart
-            ) : (
-                <ResponsiveContainer width="100%" height={height}>
-                    {chart}
-                </ResponsiveContainer>
-            )}
-        </div>
+        <ChartFrame
+            empty={data.length === 0}
+            loading={loading}
+            emptyState={emptyState}
+            height={height}
+            width={width}
+            className={className}
+        >
+            {chart}
+        </ChartFrame>
     );
 }

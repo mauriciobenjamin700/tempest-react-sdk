@@ -5809,11 +5809,11 @@ export function VisitasSemanais() {
 }
 ```
 
-!!! note "`stack` não empilha linhas"
-    `CartesianChartProps` tem a prop `stack` por uniformidade, mas o `LineChart`
-    a **ignora** — linhas empilhadas raramente fazem sentido. Use `stack` no
-    `AreaChart` ou no `BarChart`, onde ele de fato empilha as séries num
-    `stackId` comum.
+!!! note "O `LineChart` não aceita `stack`"
+    O `Line` do recharts não tem `stackId`, então o `stack` que o `LineChart`
+    recebia era ignorado sem aviso. Desde o #928 a prop saiu do tipo
+    (`LineChartProps`): passá-la é erro de compilação, não um no-op. Para
+    empilhar, use o `AreaChart` ou o `BarChart`.
 
 ### AreaChart (com `stack`)
 
@@ -5852,7 +5852,7 @@ Com `stack`, as três áreas se empilham e o topo mostra o total por hora.
 | `colors`         | `string[]`                  | tokens `--tempest-chart-*` | Cores das séries, cicladas por categoria.                                       |
 | `height`         | `number`                    | `300`                  | Altura do gráfico em pixels.                                                     |
 | `width`          | `number`                    | —                      | Largura fixa em px. Quando definida, dispensa o `ResponsiveContainer`.          |
-| `stack`          | `boolean`                   | `false`                | Empilha as séries num `stackId` comum (ignorado pelo `LineChart`).              |
+| `stack`          | `boolean`                   | `false`                | Empilha as séries num `stackId` comum. Só Area e Bar.                           |
 | `showLegend`     | `boolean`                   | `true`                 | Renderiza a legenda.                                                            |
 | `showGrid`       | `boolean`                   | `true`                 | Renderiza o grid cartesiano.                                                    |
 | `showTooltip`    | `boolean`                   | `true`                 | Renderiza o tooltip.                                                            |
@@ -5860,6 +5860,12 @@ Com `stack`, as três áreas se empilham e o topo mostra o total por hora.
 | `labels`         | `Record<string, string>`    | —                      | Nome de cada série na legenda e no tooltip, por chave de `categories`.          |
 | `yAxisWidth`     | `number \| "auto"`          | `"auto"`               | Largura do eixo Y em px, ou `"auto"` para caber o maior rótulo. Não no Radar.   |
 | `yAxisFormatter` | `(value: number) => string` | `valueFormatter`       | Formata só os rótulos do eixo Y. Não no Radar.                                  |
+| `xAxisFormatter` | `(value: string \| number) => string` | —            | Formata os rótulos do eixo X a partir do valor cru de `index`. Não no Radar.    |
+| `tooltipLabelFormatter` | `(value: string \| number) => string` | `xAxisFormatter` | Formata o cabeçalho do tooltip. Não no Radar.                          |
+| `referenceLines` | `ChartReferenceLine[]`      | —                      | Linhas horizontais em valores fixos (meta, teto). Não no Radar.                 |
+| `seriesStyle`    | `Record<string, ChartSeriesStyle>` | —               | Traço por série (`dashed`, `strokeWidth`). Só Area e Line.                      |
+| `loading`        | `boolean`                   | `false`                | Mostra um skeleton na altura do gráfico.                                        |
+| `emptyState`     | `ReactNode`                 | `EmptyState` com texto do i18n | O que mostrar quando `data` está vazio.                                 |
 | `className`      | `string`                    | —                      | Classe extra aplicada ao wrapper do gráfico.                                    |
 
 `ChartData = Array<Record<string, string | number>>` — cada linha mapeia uma
@@ -5943,6 +5949,106 @@ O eixo mostra `R$ 186 mil`; o tooltip, `R$ 186.430,00`. Para alinhar as áreas d
 plotagem de gráficos empilhados, fixe a largura com um número
 (`yAxisWidth={72}`).
 
+### Série temporal: eixo X, linha de referência e estilo por série
+
+Um painel de latência tem timestamp no eixo X, uma meta a marcar e uma série de
+máximo que não deve dominar p50 e p95. Deixe o timestamp **numérico** nos dados
+(epoch ms) e formate na borda:
+
+- `xAxisFormatter` formata os rótulos do eixo X — curto, porque o espaço é pouco;
+- `tooltipLabelFormatter` formata o cabeçalho do tooltip — completo, com a data.
+  Sem ele, o tooltip usa o `xAxisFormatter`;
+- `referenceLines` desenha linhas horizontais em valores fixos;
+- `seriesStyle` deixa uma série tracejada ou mais fina, e a legenda acompanha.
+
+```tsx
+import { LineChart } from "tempest-react-sdk/charts";
+
+const hora = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
+const dataHora = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
+
+const inicio = Date.UTC(2026, 11, 21, 9);
+const latencia = [0, 1, 2, 3, 4, 5].map((h) => ({
+    em: inicio + h * 3_600_000,
+    p50: 120 + h * 8,
+    p95: 260 + h * 15,
+    max: 410 + h * 30,
+}));
+
+export function PainelLatencia() {
+    return (
+        <LineChart
+            data={latencia}
+            index="em"
+            categories={["p50", "p95", "max"]}
+            labels={{ p50: "p50", p95: "p95", max: "Máx." }}
+            valueFormatter={(v) => `${v} ms`}
+            xAxisFormatter={(v) => hora.format(Number(v))}
+            tooltipLabelFormatter={(v) => dataHora.format(Number(v))}
+            referenceLines={[{ y: 300, label: "Meta p95" }]}
+            seriesStyle={{ max: { dashed: true, strokeWidth: 1 } }}
+        />
+    );
+}
+```
+
+`ChartReferenceLine` é `{ y, label?, color?, dashed? }`:
+
+- **tracejada por padrão** (`dashed: false` para linha cheia), para nunca ser
+  lida como uma série;
+- **cor do tema por padrão**: linha e rótulo saem de `--tempest-chart-axis`,
+  relido quando o tema troca. `color` aceita uma cor literal — como em `colors`,
+  `var(...)` não funciona, porque o recharts escreve atributo SVG. O rótulo fica
+  sempre no token do eixo, mesmo com `color`: cor de série como texto reprova o
+  contraste de 4,5:1;
+- **sempre visível**: o eixo Y cresce para incluir a linha. O padrão do recharts
+  descarta uma linha fora do alcance dos dados, e uma meta que os dados nunca
+  alcançaram é justamente a que o leitor precisa ver.
+
+`ChartSeriesStyle` é `{ dashed?, strokeWidth? }`. A série tracejada ganha na
+legenda um traço tracejado no lugar do ícone padrão — é o único ícone do recharts
+que desenha o tracejado da série. Vale para `LineChart` e `AreaChart`; o
+`BarChart` não tem traço.
+
+## Carregando e vazio
+
+Com `data=[]`, o recharts desenha a linha do eixo, o grid e a legenda sem nada
+dentro — parece um gráfico quebrado. Os cinco gráficos tratam os dois estados:
+
+- `loading` troca o gráfico por um skeleton **na mesma altura** (e na mesma
+  largura, quando `width` é fixa), então nada abaixo dele pula quando os dados
+  chegam. Vence o estado vazio.
+- Com `data` vazio, aparece o `emptyState` — numa caixa da mesma altura. Sem a
+  prop, um `EmptyState` com o texto `tempest.charts.empty` do i18n: "Sem dados
+  para exibir" em pt-BR, "No data to display" em inglês.
+
+```tsx
+import { BarChart } from "tempest-react-sdk/charts";
+
+type Linha = {
+    dia: string;
+    pedidos: number;
+};
+
+export function PedidosDaSemana({ dados, carregando }: { dados: Linha[]; carregando: boolean }) {
+    return (
+        <BarChart
+            data={dados}
+            index="dia"
+            categories={["pedidos"]}
+            height={240}
+            loading={carregando}
+            emptyState={<p>Nenhum pedido no período.</p>}
+        />
+    );
+}
+```
+
+O ternário que cada página repetia
+(`isLoading ? <Skeleton /> : data.length ? <BarChart /> : <EmptyState />`) cabe
+nas duas props. O skeleton anuncia `role="status"` com o rótulo
+`tempest.charts.loading` ("Carregando gráfico" / "Loading chart").
+
 ## PieChart
 
 A `PieChart` tem uma forma de dados diferente: **uma linha por fatia**. Em vez de
@@ -5989,6 +6095,8 @@ centro fica vazio (raio interno de 60%) — ótimo pra colocar um total no meio.
 | `showLegend`     | `boolean`                   | `true`                 | Renderiza a legenda.                                                  |
 | `showTooltip`    | `boolean`                   | `true`                 | Renderiza o tooltip.                                                  |
 | `valueFormatter` | `(value: number) => string` | —                      | Formata valores numéricos no tooltip.                                 |
+| `loading`        | `boolean`                   | `false`                | Mostra um skeleton na altura do gráfico.                              |
+| `emptyState`     | `ReactNode`                 | `EmptyState` com texto do i18n | O que mostrar quando `data` está vazio.                       |
 | `className`      | `string`                    | —                      | Classe extra aplicada ao wrapper.                                     |
 
 !!! note "A `PieChart` não tem `showGrid` nem `stack`"
@@ -6308,9 +6416,14 @@ você passa `width`:
   injeta a dep pesada" dos adapters de telemetria/flags).
 - `AreaChart`, `BarChart` e `LineChart` compartilham `CartesianChartProps`:
   `data` + `index` (eixo X) + `categories` (séries). `stack` empilha em
-  Area/Bar; o `LineChart` o ignora.
+  Area/Bar; o `LineChart` não o aceita.
 - `labels` dá nome às séries sem trocar as chaves dos dados; o eixo Y se ajusta
   ao maior rótulo e `yAxisFormatter` formata só o eixo.
+- `xAxisFormatter` e `tooltipLabelFormatter` formatam o eixo X e o cabeçalho do
+  tooltip a partir do valor cru (epoch ms incluso); `referenceLines` marca metas
+  e `seriesStyle` deixa uma série tracejada ou mais fina.
+- `loading` mostra um skeleton e `data` vazio mostra o `emptyState` (ou o
+  `EmptyState` padrão, com texto do i18n), os dois na altura do gráfico.
 - `PieChart` usa `category` (valor) + `index` (rótulo), uma linha por fatia, com
   `donut` opcional.
 - `RadarChart` reusa `CartesianChartProps` (`index` = eixo angular); ignora
@@ -26162,6 +26275,8 @@ As chaves, com o padrão em pt-BR / en:
 | `tempest.carousel.slides` | Slides | Slides | `Carousel` |
 | `tempest.carousel.goTo` | Ir para o slide {index} | Go to slide {index} | `Carousel` |
 | `tempest.carousel.position` | {index} de {count} | {index} of {count} | `Carousel` |
+| `tempest.charts.loading` | Carregando gráfico | Loading chart | `AreaChart`, `BarChart`, `LineChart`, `PieChart`, `RadarChart` (`/charts`) |
+| `tempest.charts.empty` | Sem dados para exibir | No data to display | `AreaChart`, `BarChart`, `LineChart`, `PieChart`, `RadarChart` (`/charts`) |
 | `tempest.imageCropper.label` | Área de recorte | Crop area | `ImageCropper` |
 | `tempest.imageCropper.zoom` | Zoom | Zoom | `ImageCropper` |
 | `tempest.imageCropper.reset` | Centralizar | Center | `ImageCropper` |

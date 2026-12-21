@@ -132,11 +132,11 @@ export function WeeklyVisits() {
 }
 ```
 
-!!! note "`stack` does not stack lines"
-    `CartesianChartProps` carries the `stack` prop for uniformity, but
-    `LineChart` **ignores** it — stacked lines rarely make sense. Use `stack` on
-    `AreaChart` or `BarChart`, where it actually stacks the series on a shared
-    `stackId`.
+!!! note "`LineChart` does not take `stack`"
+    recharts' `Line` has no `stackId`, so the `stack` that `LineChart` used to
+    accept was silently ignored. Since #928 the prop is out of the type
+    (`LineChartProps`): passing it is a compile error, not a no-op. To stack,
+    use `AreaChart` or `BarChart`.
 
 ### AreaChart (with `stack`)
 
@@ -175,7 +175,7 @@ With `stack`, the three areas stack and the top shows the total per hour.
 | `colors`         | `string[]`                  | `--tempest-chart-*` tokens | Series colors, cycled per category.                                          |
 | `height`         | `number`                    | `300`                  | Chart height in pixels.                                                      |
 | `width`          | `number`                    | —                      | Fixed width in px. When set, bypasses the `ResponsiveContainer`.            |
-| `stack`          | `boolean`                   | `false`                | Stacks the series on a shared `stackId` (ignored by `LineChart`).            |
+| `stack`          | `boolean`                   | `false`                | Stacks the series on a shared `stackId`. Area and Bar only.                  |
 | `showLegend`     | `boolean`                   | `true`                 | Renders the legend.                                                          |
 | `showGrid`       | `boolean`                   | `true`                 | Renders the cartesian grid.                                                  |
 | `showTooltip`    | `boolean`                   | `true`                 | Renders the tooltip.                                                         |
@@ -183,6 +183,12 @@ With `stack`, the three areas stack and the top shows the total per hour.
 | `labels`         | `Record<string, string>`    | —                      | Each series' name in the legend and tooltip, keyed by `categories` entry.    |
 | `yAxisWidth`     | `number \| "auto"`          | `"auto"`               | Y axis width in px, or `"auto"` to fit the widest label. Not on Radar.        |
 | `yAxisFormatter` | `(value: number) => string` | `valueFormatter`       | Formats the Y axis labels only. Not on Radar.                                |
+| `xAxisFormatter` | `(value: string \| number) => string` | —            | Formats the X axis labels from the raw `index` value. Not on Radar.          |
+| `tooltipLabelFormatter` | `(value: string \| number) => string` | `xAxisFormatter` | Formats the tooltip header. Not on Radar.                           |
+| `referenceLines` | `ChartReferenceLine[]`      | —                      | Horizontal lines at fixed values (target, ceiling). Not on Radar.            |
+| `seriesStyle`    | `Record<string, ChartSeriesStyle>` | —               | Stroke per series (`dashed`, `strokeWidth`). Area and Line only.             |
+| `loading`        | `boolean`                   | `false`                | Shows a skeleton at the chart's height.                                      |
+| `emptyState`     | `ReactNode`                 | `EmptyState` with i18n text | What to show when `data` is empty.                                      |
 | `className`      | `string`                    | —                      | Extra class name applied to the chart wrapper.                              |
 
 `ChartData = Array<Record<string, string | number>>` — each row maps a column key
@@ -265,6 +271,106 @@ export function Revenue() {
 The axis shows `R$ 186 mil`; the tooltip, `R$ 186.430,00`. To line up the plot
 areas of stacked charts, pin the width with a number (`yAxisWidth={72}`).
 
+### Time series: X axis, reference line and per-series style
+
+A latency panel has a timestamp on the X axis, a target to mark, and a maximum
+series that should not dominate p50 and p95. Keep the timestamp **numeric** in the
+data (epoch ms) and format it at the edge:
+
+- `xAxisFormatter` formats the X axis labels — short, because room is scarce;
+- `tooltipLabelFormatter` formats the tooltip header — complete, with the date.
+  Without it, the tooltip uses `xAxisFormatter`;
+- `referenceLines` draws horizontal lines at fixed values;
+- `seriesStyle` makes a series dashed or thinner, and the legend follows.
+
+```tsx
+import { LineChart } from "tempest-react-sdk/charts";
+
+const time = new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit" });
+const dateTime = new Intl.DateTimeFormat("en-US", { dateStyle: "short", timeStyle: "short" });
+
+const start = Date.UTC(2026, 11, 21, 9);
+const latency = [0, 1, 2, 3, 4, 5].map((h) => ({
+    at: start + h * 3_600_000,
+    p50: 120 + h * 8,
+    p95: 260 + h * 15,
+    max: 410 + h * 30,
+}));
+
+export function LatencyPanel() {
+    return (
+        <LineChart
+            data={latency}
+            index="at"
+            categories={["p50", "p95", "max"]}
+            labels={{ p50: "p50", p95: "p95", max: "Max" }}
+            valueFormatter={(v) => `${v} ms`}
+            xAxisFormatter={(v) => time.format(Number(v))}
+            tooltipLabelFormatter={(v) => dateTime.format(Number(v))}
+            referenceLines={[{ y: 300, label: "p95 target" }]}
+            seriesStyle={{ max: { dashed: true, strokeWidth: 1 } }}
+        />
+    );
+}
+```
+
+`ChartReferenceLine` is `{ y, label?, color?, dashed? }`:
+
+- **dashed by default** (`dashed: false` for a solid line), so it never reads as
+  a series;
+- **theme color by default**: the line and its label come from
+  `--tempest-chart-axis`, re-read when the theme flips. `color` takes a literal
+  color — as with `colors`, `var(...)` does not work, because recharts writes an
+  SVG attribute. The label always stays in the axis token, even with `color`: a
+  series color as text fails the 4.5:1 contrast floor;
+- **always visible**: the Y axis grows to include the line. recharts' default
+  drops a line outside the data's range, and a target the data never reached is
+  exactly the one the reader needs to see.
+
+`ChartSeriesStyle` is `{ dashed?, strokeWidth? }`. The dashed series gets a dashed
+stroke in the legend instead of the default icon — it is the only recharts icon
+that draws the series' dash. Applies to `LineChart` and `AreaChart`; `BarChart`
+has no stroke.
+
+## Loading and empty
+
+With `data=[]`, recharts draws the axis line, the grid and the legend with nothing
+inside — it looks like a broken chart. All five charts handle both states:
+
+- `loading` swaps the chart for a skeleton **at the same height** (and the same
+  width, when `width` is fixed), so nothing below it jumps when the data arrives.
+  It wins over the empty state.
+- With empty `data`, the `emptyState` shows up — in a box of the same height.
+  Without the prop, an `EmptyState` with the `tempest.charts.empty` i18n text:
+  "Sem dados para exibir" in pt-BR, "No data to display" in English.
+
+```tsx
+import { BarChart } from "tempest-react-sdk/charts";
+
+type Row = {
+    day: string;
+    orders: number;
+};
+
+export function WeeklyOrders({ rows, isLoading }: { rows: Row[]; isLoading: boolean }) {
+    return (
+        <BarChart
+            data={rows}
+            index="day"
+            categories={["orders"]}
+            height={240}
+            loading={isLoading}
+            emptyState={<p>No orders in this period.</p>}
+        />
+    );
+}
+```
+
+The ternary every page used to repeat
+(`isLoading ? <Skeleton /> : data.length ? <BarChart /> : <EmptyState />`) fits in
+the two props. The skeleton announces `role="status"` labelled with
+`tempest.charts.loading` ("Carregando gráfico" / "Loading chart").
+
 ## PieChart
 
 `PieChart` has a different data shape: **one row per slice**. Instead of
@@ -311,6 +417,8 @@ center is hollow (60% inner radius) — great for putting a total in the middle.
 | `showLegend`     | `boolean`                   | `true`                 | Renders the legend.                                              |
 | `showTooltip`    | `boolean`                   | `true`                 | Renders the tooltip.                                             |
 | `valueFormatter` | `(value: number) => string` | —                      | Formats numeric values in the tooltip.                          |
+| `loading`        | `boolean`                   | `false`                | Shows a skeleton at the chart's height.                          |
+| `emptyState`     | `ReactNode`                 | `EmptyState` with i18n text | What to show when `data` is empty.                          |
 | `className`      | `string`                    | —                      | Extra class name applied to the wrapper.                        |
 
 !!! note "`PieChart` has no `showGrid` or `stack`"
@@ -631,9 +739,14 @@ tests, server-side rendering (SSR), exporting an exact-size PNG. Then you pass
   injects the heavy dep" pattern as the telemetry/flags adapters).
 - `AreaChart`, `BarChart`, and `LineChart` share `CartesianChartProps`: `data` +
   `index` (X axis) + `categories` (series). `stack` stacks in Area/Bar;
-  `LineChart` ignores it.
+  `LineChart` does not take it.
 - `labels` names the series without changing the data keys; the Y axis fits its
   widest label and `yAxisFormatter` formats the axis only.
+- `xAxisFormatter` and `tooltipLabelFormatter` format the X axis and the tooltip
+  header from the raw value (epoch ms included); `referenceLines` marks targets
+  and `seriesStyle` makes a series dashed or thinner.
+- `loading` shows a skeleton and empty `data` shows the `emptyState` (or the
+  default `EmptyState`, with i18n text), both at the chart's height.
 - `PieChart` uses `category` (value) + `index` (label), one row per slice, with
   optional `donut`.
 - `RadarChart` reuses `CartesianChartProps` (`index` = angle axis); ignores

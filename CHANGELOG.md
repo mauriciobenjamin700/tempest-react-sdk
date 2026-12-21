@@ -71,6 +71,26 @@ createAuthStore }` 6180 B, sem achar sessão nenhuma (o store é do app).
 - **`formatPercent(value, { locale })`**. A #932 dizia que `formatPercent` já respeitava locale;
   não respeitava — era `"pt-BR"` fixo, e uma coluna `format: "percent"` sob `locale="en"`
   imprimiria `"12,5%"`. O default continua `"pt-BR"`.
+- **Charts: eixo X formatado, linha de referência e estilo por série** (#928). `AreaChart`,
+  `BarChart` e `LineChart` ganham `xAxisFormatter` (rótulos do eixo X a partir do valor cru de
+  `index`, então um epoch ms fica numérico nos dados), `tooltipLabelFormatter` (cabeçalho do
+  tooltip; cai no `xAxisFormatter`) e `referenceLines` (`{ y, label?, color?, dashed? }`:
+  tracejada por padrão, linha e rótulo no `--tempest-chart-axis` relido na troca de tema, e
+  `ifOverflow="extendDomain"` — o padrão do recharts descartava uma meta acima dos dados).
+  `AreaChart` e `LineChart` ganham `seriesStyle` (`{ dashed?, strokeWidth? }` por série); a
+  série tracejada recebe o ícone `plainline` na legenda, o único que o recharts 3.11 desenha com
+  o `strokeDasharray` da série. Tipos novos em `/charts`: `AreaChartProps`, `LineChartProps`,
+  `CategoryAxisProps`, `ChartCategoryValue`, `ChartReferenceLine`, `ChartSeriesStyle`,
+  `SeriesStyleProps`, `ChartStateProps`.
+- **Charts: estados carregando e vazio** (#929). Os cinco gráficos ganham `loading` (skeleton
+  na altura do gráfico, e na largura quando `width` é fixa, com `role="status"`) e `emptyState`
+  (o que mostrar com `data` vazio, numa caixa da mesma altura). Sem a prop, um `EmptyState` com
+  `tempest.charts.empty` do i18n ("Sem dados para exibir" / "No data to display"). Antes, com
+  `data=[]`, Area/Bar/Line desenhavam a linha do eixo X, o grid e um item de legenda por série,
+  e o Radar a legenda (medido no jsdom, recharts 3.11, contando `.recharts-xAxis`,
+  `.recharts-cartesian-grid` e `.recharts-legend-item`); agora nenhum `svg.recharts-surface`
+  é montado. Chaves novas no `TEMPEST_MESSAGES`: `tempest.charts.loading` e
+  `tempest.charts.empty`.
 
 ### Budgets
 
@@ -98,12 +118,37 @@ createAuthStore }` 6180 B, sem achar sessão nenhuma (o store é do app).
   - Remedidos sobre a `main` com `ProfilePage` e `DateRangePicker`: `styles.css` 34 735 B
     brotli (teto 34.7 → 34.8 kB), pelo botão de expandir e a linha de detalhe; barrel ESM
     685 988 B minificados (683.0 → 686.1 kB); barrel CJS 825 530 B (821.9 → 825.6 kB).
+- **`charts entry (recharts external)` 3 kB → 3,4 kB** e **teto do barrel ESM 675,2 → 675,5 kB**
+  (`npm run build && npx size-limit --json`, contra a `main` em `b55353ae`). A fatia de `/charts`
+  foi de 2137 para 3333 B brotli: ~940 B são o estado vazio/carregando (`EmptyState`,
+  `Skeleton`, `useTempestText` e a tabela de texto, medidos juntos num bundle esbuild com CSS
+  vazio), o resto são as linhas de referência, os formatters e o `seriesStyle`. O barrel ESM
+  foi de 675155 para 675365 B minificados com a tabela `tempest.charts.*` no
+  `TEMPEST_MESSAGES`. Limites pela fórmula do `merge-queue` (`ceil((bytes + 50) / 100)`).
+  Remedidos sobre a `main` com `ProfilePage`, `DateRangePicker` e `DataTable`: barrel ESM
+  686 197 B (teto 686.1 → 686.3 kB); barrel CJS 825 821 B (825.6 → 825.9 kB).
+- **Baseline do axe (`e2e/axe-baseline.json`): `color-contrast` `incomplete` 128 → 154 nós
+  (1280 px) e 139 → 164 (390 px).** Os dois exemplos novos de gráfico na seção
+  `dataviz-scales` levam a seção de 22 para 50 nós, todos `tspan`/`span` de SVG com o motivo
+  "Element's background color could not be determined because element contains an image
+  node": o axe não resolve o fundo de texto dentro de `<svg>`, a mesma classe dos 22 nós que os
+  gráficos existentes já tinham. Medido listando os nós por `section[id]` com o mesmo
+  `axe-core` da varredura, nesta branch e na `main` em `f61a4aa2`. Regenerado com
+  `UPDATE_AXE_BASELINE=1 npx playwright test e2e/gallery.spec.ts -g "accessibility sweep"`.
 
 ### Corrigido
 
 - **`formatDurationMs` troca de unidade pelo valor impresso.** `999.6` arredondava para
   `"1000 ms"`; agora sai `"1.00 s"`. É a única saída sem opções que mudou: a faixa
   `[999.5, 1000)` ms. Com `maxUnit: "min"`, `59999` sai `"1 min"`, não `"60.00 s"`.
+
+### Alterado
+
+- **`LineChart` não aceita mais `stack` no tipo** (#928). O `Line` do recharts não tem
+  `stackId`, e a prop vinha do `CartesianChartProps` sendo ignorada em silêncio — a doc avisava,
+  o compilador não. `LineChartProps` é `Omit<AreaChartProps, "stack">`: `<LineChart stack />`
+  passa a ser erro de tipo. Em runtime nada muda (a prop nunca fez nada); um objeto
+  `CartesianAxisChartProps` espalhado com `{...props}` continua compilando.
 
 ## [0.104.2] — 2026-12-15
 

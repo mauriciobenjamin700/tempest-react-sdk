@@ -6,6 +6,25 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Adicionado
 
+- **`ProfilePage`: a tela de conta de um app autenticado** (#927). Avatar com foto ou
+  iniciais (`Avatar`), nome como título, e-mail e `subtitle`; `sections` de itens com ícone,
+  rótulo, valor e ação (`Card` + `ListTile`, como lista); "Editar perfil" (`onEdit`) e "Sair"
+  (`onSignOut`), com `ConfirmDialog` por padrão (`confirmSignOut`). Mesmo nome e props do
+  `ProfilePage` do SDK nativo, inclusive o `onPress` dos itens, para um array `sections` servir
+  às duas telas; a web acrescenta `headingLevel` e `as` (`div` sozinho dentro do `AppShell`).
+  `onSignOut` pode devolver promise: o `auth.logout` entra direto, a confirmação gira e fica
+  travada até ela assentar, fecha quando resolve e continua aberta (destravada, erro não
+  engolido) quando rejeita — o `loading` que a doc do `ConfirmDialog` mandava o app controlar à
+  mão. Textos `tempest.profilePage.*` em pt-BR/en. Doc em "Telas de autenticação" e demo na
+  seção `auth-screens` da gallery.
+- **Contestação registrada: o `ProfilePage` não lê a sessão sozinho.** A issue pedia integração
+  com `useAuth`, mas o SDK não tem `useAuth` global: `createAuthStore`/`createTempestAuth` são
+  tipados pelo modelo de usuário do app, e só o app sabe onde moram nome e foto. O app mapeia o
+  usuário para `user` e passa `onSignOut={auth.logout}`. Medido com `npm run build && npx
+size-limit --json` (checks temporários, mesmas opções da fatia `auth screens`):
+  `{ ProfilePage }` 5932 B brotli; `{ ProfilePage, createTempestAuth }` 14 435 B — acoplar
+  ao `createTempestAuth` triplicaria a fatia de quem só desenha o perfil; `{ ProfilePage,
+createAuthStore }` 6180 B, sem achar sessão nenhuma (o store é do app).
 - **`formatDurationMs(value, { locale, maxUnit, decimals, fallback })`** (#932). Antes a função
   usava `toFixed` e imprimia `"4.32 s"` mesmo numa tela pt-BR, ao lado de um `formatPercent`
   que imprime `"12,5%"`, e três minutos saíam `"180.00 s"`. Agora o número passa por
@@ -34,15 +53,17 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
   não respeitava — era `"pt-BR"` fixo, e uma coluna `format: "percent"` sob `locale="en"`
   imprimiria `"12,5%"`. O default continua `"pt-BR"`.
 
-### Corrigido
-
-- **`formatDurationMs` troca de unidade pelo valor impresso.** `999.6` arredondava para
-  `"1000 ms"`; agora sai `"1.00 s"`. É a única saída sem opções que mudou: a faixa
-  `[999.5, 1000)` ms. Com `maxUnit: "min"`, `59999` sai `"1 min"`, não `"60.00 s"`.
-
 ### Budgets
 
-Medido com `npm run build && npx size-limit --json`, contra `origin/main` em `b55353ae`:
+- **Fatia nova `slice: profile screen` (`{ ProfilePage }`)**: 5932 B brotli, teto 6 kB. A mesma
+  tela montada à mão com `{ Avatar, Button, Card, ConfirmDialog, ListTile }` mede 4936 B; o
+  +996 B é o layout, o estado assíncrono do "Sair" e a tabela de textos.
+- **Tetos sobem com o `ProfilePage`** (`npm run build && npx size-limit --json`; o antes é o da entrada
+  0.104.2 abaixo): barrel ESM 675 155 → 678 464 B (teto 675.2 → 678.6 kB); barrel CJS
+  812 388 → 816 461 B (816.4 → 816.6 kB); `styles.css` 34 380 B (34.2 → 34.5 kB);
+  `styles/forms.css` 6744 B (6.5 → 6.8 kB) — a folha do `ProfilePage` cai no grupo `forms`
+  porque a doc dele mora em `auth-screens`.
+  Medido com `npm run build && npx size-limit --json`, contra `origin/main` em `b55353ae`:
 
 - `slice: DataTable with inline editing + server mode` 7 988 → 9 359 B (teto 8.1 → 9.5 kB): as
   duas features e os formatadores que o `format` alcança (`formatDurationMs`, `formatPercent`,
@@ -53,6 +74,12 @@ Medido com `npm run build && npx size-limit --json`, contra `origin/main` em `b5
 - `styles.css` 34 143 → 34 326 B (teto 34.2 → 34.4 kB): botão de expandir e linha de detalhe.
 - `ceiling: full barrel ESM, minified bytes` 675 155 → 678 191 B (teto 675.2 → 678.3 kB). O
   barrel CJS foi de 812 388 para 816 076 B, dentro do teto de 816.4 kB.
+
+### Corrigido
+
+- **`formatDurationMs` troca de unidade pelo valor impresso.** `999.6` arredondava para
+  `"1000 ms"`; agora sai `"1.00 s"`. É a única saída sem opções que mudou: a faixa
+  `[999.5, 1000)` ms. Com `maxUnit: "min"`, `59999` sai `"1 min"`, não `"60.00 s"`.
 
 ## [0.104.2] — 2026-12-15
 

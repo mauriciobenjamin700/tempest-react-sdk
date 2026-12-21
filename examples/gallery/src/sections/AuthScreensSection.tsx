@@ -4,12 +4,14 @@ import {
     AuthPage,
     Button,
     LoginForm,
+    ProfilePage,
     SIGN_UP_FIELDS,
     SignUpForm,
     TempestApiError,
     signUpSchema,
     useToast,
 } from "tempest-react-sdk";
+import { Bell, CreditCard, Globe } from "lucide-react";
 import { z } from "zod";
 import { Example } from "../Example";
 
@@ -95,7 +97,32 @@ const SIGN_UP_SNIPPET = `const registerSchema = signUpSchema.extend({
     links={{ signIn: "/login" }}
 />`;
 
-/** Login (split), the admin card and sign-up with extra fields — the shapes of the auth screens. */
+const PROFILE_SNIPPET = `<ProfilePage
+    user={{ name: "Maria Silva", email: "maria@exemplo.com", subtitle: "Plano Pro" }}
+    sections={[
+        {
+            title: "Conta",
+            items: [
+                { id: "plan", label: "Plano", value: "Pro", icon: <CreditCard size={18} /> },
+                { id: "notifications", label: "Notificações", icon: <Bell size={18} />, onPress: openNotifications },
+                { id: "language", label: "Idioma", value: "Português", icon: <Globe size={18} />, onPress: openLanguage },
+            ],
+        },
+    ]}
+    onEdit={() => navigate("/perfil/editar")}
+    onSignOut={auth.logout}
+/>`;
+
+/**
+ * Sign out after a short delay, so the demo shows the locked confirmation.
+ *
+ * @returns Resolves when the fake request ends.
+ */
+async function fakeSignOut(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, 900));
+}
+
+/** Login (split), the admin card, sign-up with extra fields and the profile screen. */
 export function AuthScreensSection() {
     const toast = useToast();
 
@@ -106,7 +133,8 @@ export function AuthScreensSection() {
                 <code>AuthPage</code> é a casca — folha arredondada no celular, 50/50 a partir de
                 768 px, ou card. <code>LoginForm</code>, <code>SignUpForm</code> e os outros presets
                 geram o formulário de uma lista de campos. Tente <code>erro@exemplo.com</code> (422
-                no campo) ou <code>senha@exemplo.com</code> (401).
+                no campo) ou <code>senha@exemplo.com</code> (401). Depois do login,{" "}
+                <code>ProfilePage</code> é a tela de conta.
             </p>
 
             <MemoryRouter>
@@ -189,6 +217,52 @@ export function AuthScreensSection() {
                         links={{ signIn: "/login" }}
                     />
                 </Example>
+
+                <div style={FRAME}>
+                    <ProfilePage
+                        as="div"
+                        headingLevel={4}
+                        user={{
+                            name: "Maria Silva",
+                            email: "maria@exemplo.com",
+                            subtitle: "Plano Pro",
+                        }}
+                        sections={[
+                            {
+                                title: "Conta",
+                                items: [
+                                    {
+                                        id: "plan",
+                                        label: "Plano",
+                                        value: "Pro",
+                                        icon: <CreditCard size={18} />,
+                                    },
+                                    {
+                                        id: "notifications",
+                                        label: "Notificações",
+                                        icon: <Bell size={18} />,
+                                        onPress: () => toast.info("Abrir notificações"),
+                                    },
+                                    {
+                                        id: "language",
+                                        label: "Idioma",
+                                        value: "Português",
+                                        icon: <Globe size={18} />,
+                                        onPress: () => toast.info("Abrir idioma"),
+                                    },
+                                ],
+                            },
+                        ]}
+                        onEdit={() => toast.info("Editar perfil")}
+                        onSignOut={async () => {
+                            await fakeSignOut();
+                            toast.success("Sessão encerrada");
+                        }}
+                    />
+                </div>
+                <pre className="example-code" tabIndex={0} style={{ marginBottom: 24 }}>
+                    <code>{PROFILE_SNIPPET}</code>
+                </pre>
             </MemoryRouter>
         </section>
     );

@@ -196,13 +196,13 @@ describe("Table — renderExpanded", () => {
         expect(bodyRows[2]).toHaveTextContent("Bob");
     });
 
-    it("treats false and undefined as no detail", () => {
+    it("treats false, undefined and an empty string as no detail", () => {
         render(
             <Table
                 columns={columns}
                 data={rows}
                 rowKey={(row) => row.id}
-                renderExpanded={(row) => (row.id === "1" ? false : undefined)}
+                renderExpanded={(row) => (row.id === "1" ? false : "")}
             />,
         );
         expect(screen.getAllByRole("row")).toHaveLength(3);

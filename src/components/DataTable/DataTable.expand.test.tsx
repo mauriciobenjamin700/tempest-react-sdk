@@ -66,6 +66,59 @@ describe("DataTable — expandable rows", () => {
         expect(screen.queryByText("Detalhe de Pessoa 1")).toBeNull();
     });
 
+    it("points aria-controls at its own table's region when two tables share row keys", async () => {
+        render(
+            <>
+                <DataTable
+                    data={rows.slice(0, 1)}
+                    columns={columns}
+                    rowKey={(row) => row.id}
+                    renderExpanded={(row) => <p>Tabela A: {row.name}</p>}
+                />
+                <DataTable
+                    data={rows.slice(0, 1)}
+                    columns={columns}
+                    rowKey={(row) => row.id}
+                    renderExpanded={(row) => <p>Tabela B: {row.name}</p>}
+                />
+            </>,
+        );
+        const [first, second] = screen.getAllByRole("button", {
+            name: "Mostrar detalhes da linha 1",
+        });
+        await userEvent.click(first!);
+        await userEvent.click(second!);
+        const firstId = first!.getAttribute("aria-controls")!;
+        const secondId = second!.getAttribute("aria-controls")!;
+        expect(firstId).not.toBe(secondId);
+        expect(document.getElementById(firstId)).toHaveTextContent("Tabela A: Pessoa 1");
+        expect(document.getElementById(secondId)).toHaveTextContent("Tabela B: Pessoa 1");
+    });
+
+    it("keeps distinct ids for keys that differ only in punctuation or spaces", async () => {
+        const named = [
+            { id: "a/b", name: "Barra" },
+            { id: "a:b", name: "Dois pontos" },
+            { id: "a b", name: "Espaço" },
+        ];
+        render(
+            <DataTable
+                data={named}
+                columns={[{ key: "name" as const, header: "Nome" }]}
+                rowKey={(row) => row.id}
+                renderExpanded={(row) => <p>Detalhe {row.name}</p>}
+            />,
+        );
+        const buttons = screen.getAllByRole("button", { name: /Mostrar detalhes/ });
+        for (const button of buttons) await userEvent.click(button);
+        const ids = buttons.map((button) => button.getAttribute("aria-controls")!);
+        expect(new Set(ids).size).toBe(3);
+        ids.forEach((id) => expect(id).not.toMatch(/\s/));
+        expect(document.getElementById(ids[0]!)).toHaveTextContent("Detalhe Barra");
+        expect(document.getElementById(ids[1]!)).toHaveTextContent("Detalhe Dois pontos");
+        expect(document.getElementById(ids[2]!)).toHaveTextContent("Detalhe Espaço");
+    });
+
     it("opens and closes from the keyboard with Enter and Space", async () => {
         const user = userEvent.setup();
         render(

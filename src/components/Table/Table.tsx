@@ -135,7 +135,10 @@ export function Table<T>({
                         data.map((row, index) => {
                             const detail = renderExpanded?.(row, index);
                             const hasDetail =
-                                detail !== null && detail !== undefined && detail !== false;
+                                detail !== null &&
+                                detail !== undefined &&
+                                detail !== false &&
+                                detail !== "";
                             return (
                                 <Fragment key={rowKey(row, index)}>
                                     <tr

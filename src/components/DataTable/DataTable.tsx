@@ -19,7 +19,7 @@
  * and debounce, and the Table props forwarded as they are (stackOnMobile,
  * onRowClick, scrollLabel). The axis unions live in prop-axes.ts.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import type { HTMLAttributes, ReactNode } from "react";
 import { useOptionalI18n } from "@/i18n/i18n-context";
 import { DATA_TABLE_MESSAGES } from "@/i18n/messages/data-table";
@@ -329,6 +329,7 @@ export function DataTable<T>({
     const copy = useTempestText(DATA_TABLE_MESSAGES);
     const numberLocale = useOptionalI18n()?.locale ?? "pt-BR";
     const expanded = useExpandedRows(expandedKeys, onExpandedChange);
+    const expandIdPrefix = useId();
     const pageSize = pageSizeProp ?? 10;
     const [internalSearch, setInternalSearch] = useState<string>("");
     const [internalSort, setInternalSort] = useState<DataTableSort<T> | null>(initialSort ?? null);
@@ -762,6 +763,7 @@ export function DataTable<T>({
                           expandLabel
                               ? expandLabel(row)
                               : copy.t("tempest.dataTable.expandRow", { row: index + 1 }),
+                      idPrefix: expandIdPrefix,
                   }),
               ]
             : []),
@@ -784,7 +786,7 @@ export function DataTable<T>({
         if (!renderExpanded) return null;
         const key = rowKey(row, absoluteIndex(index));
         if (!expanded.isExpanded(key)) return null;
-        return <div id={expandedRegionId(key)}>{renderExpanded(row)}</div>;
+        return <div id={expandedRegionId(expandIdPrefix, key)}>{renderExpanded(row)}</div>;
     }
 
     return (

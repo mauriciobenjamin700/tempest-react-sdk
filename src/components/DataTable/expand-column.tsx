@@ -13,11 +13,17 @@ export const EXPAND_COLUMN_KEY = "__tempest_expand__";
 /**
  * The id of a row's expanded region, which its toggle names in `aria-controls`.
  *
+ * Scoped by the table's `useId` prefix, so two tables whose rows share keys do
+ * not repeat an id, and the key is percent-encoded rather than replaced, so two
+ * distinct keys (`"a/b"`, `"a:b"`) never map to the same id. Encoding also
+ * removes whitespace, which an IDREF in `aria-controls` cannot contain.
+ *
+ * @param prefix - The table's own id prefix, from `useId`.
  * @param key - The row's key, as `rowKey` returns it.
- * @returns An id safe for the DOM.
+ * @returns An id unique to this table and row.
  */
-export function expandedRegionId(key: DataTableRowKey): string {
-    return `tempest-row-detail-${String(key).replace(/[^\w-]/g, "_")}`;
+export function expandedRegionId(prefix: string, key: DataTableRowKey): string {
+    return `${prefix}-row-detail-${encodeURIComponent(String(key))}`;
 }
 
 /** What {@link useExpandedRows} returns. */
@@ -70,6 +76,8 @@ export interface ExpandColumnInput<T> {
     headerLabel: string;
     /** Accessible name of one row's toggle. */
     rowLabel: (row: T, pageIndex: number) => string;
+    /** The table's id prefix, passed to {@link expandedRegionId}. */
+    idPrefix: string;
 }
 
 /**
@@ -89,6 +97,7 @@ export function expandColumn<T>({
     expanded,
     headerLabel,
     rowLabel,
+    idPrefix,
 }: ExpandColumnInput<T>): TableColumn<T> {
     return {
         key: EXPAND_COLUMN_KEY,
@@ -103,7 +112,7 @@ export function expandColumn<T>({
                     type="button"
                     className={styles.expandButton}
                     aria-expanded={open}
-                    aria-controls={open ? expandedRegionId(key) : undefined}
+                    aria-controls={open ? expandedRegionId(idPrefix, key) : undefined}
                     aria-label={rowLabel(row, index)}
                     onClick={(event: MouseEvent) => {
                         event.stopPropagation();

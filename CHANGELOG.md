@@ -127,6 +127,14 @@ createAuthStore }` 6180 B, sem achar sessão nenhuma (o store é do app).
   `TEMPEST_MESSAGES`. Limites pela fórmula do `merge-queue` (`ceil((bytes + 50) / 100)`).
   Remedidos sobre a `main` com `ProfilePage`, `DateRangePicker` e `DataTable`: barrel ESM
   686 197 B (teto 686.1 → 686.3 kB); barrel CJS 825 821 B (825.6 → 825.9 kB).
+- **Baseline do axe (`e2e/axe-baseline.json`): `color-contrast` `incomplete` 128 → 154 nós
+  (1280 px) e 139 → 164 (390 px).** Os dois exemplos novos de gráfico na seção
+  `dataviz-scales` levam a seção de 22 para 50 nós, todos `tspan`/`span` de SVG com o motivo
+  "Element's background color could not be determined because element contains an image
+  node": o axe não resolve o fundo de texto dentro de `<svg>`, a mesma classe dos 22 nós que os
+  gráficos existentes já tinham. Medido listando os nós por `section[id]` com o mesmo
+  `axe-core` da varredura, nesta branch e na `main` em `f61a4aa2`. Regenerado com
+  `UPDATE_AXE_BASELINE=1 npx playwright test e2e/gallery.spec.ts -g "accessibility sweep"`.
 
 ### Corrigido
 

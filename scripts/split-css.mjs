@@ -116,6 +116,7 @@ const CATEGORY_GROUP = {
     identity: "identity",
     inputs: "forms",
     "auth-screens": "forms",
+    "status-pages": "feedback",
     layout: "layout",
     "advanced-layout": "layout",
     navigation: "navigation",

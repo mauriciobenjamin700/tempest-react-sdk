@@ -130,7 +130,7 @@ o app não alcança.
     faz.
 
 !!! info "`styles.css` continua publicado — e overrides do app vencem sempre via `@layer`"
-    Uma linha, todos os 142 componentes, e nada quebra. Como `styles.css` e os
+    Uma linha, todos os 147 componentes, e nada quebra. Como `styles.css` e os
     `styles/component/*.css` são arquivos distintos, o CSS do componente pode entrar
     no documento depois do CSS do seu app (por exemplo, numa rota lazy). Para que uma
     classe sua passada em `className` ou `wrapperClassName` sempre vença com a mesma
@@ -468,7 +468,7 @@ Aliases:
     build medido duas vezes não devolve sempre a mesma contagem. Medido: 87 e
     depois 88 nós de `color-contrast` em `incomplete`, sem nada mudar entre as
     duas execuções. É um ratchet, não uma allowlist: a gallery
-    renderiza 71 seções de demo e carrega dívida real de acessibilidade, e
+    renderiza 72 seções de demo e carrega dívida real de acessibilidade, e
     reprovar tudo deixaria o build vermelho para sempre — que é como um gate é
     deletado. Cair não falha; os números estão lá para serem baixados.
 

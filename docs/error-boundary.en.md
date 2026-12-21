@@ -39,6 +39,9 @@ The three props that matter:
 - `onError(error, info)`: called from `componentDidCatch`. Forward it to your tracker (Sentry, Datadog, console). `info.componentStack` shows where it blew up.
 - `resetKeys`: an array watched with `Object.is` equality. When **any** value changes, the boundary resets itself.
 
+!!! tip "A ready-made error page: `fallback={ErrorPage}`"
+    [`ErrorPage`](./components/status-pages.md#errorpage-the-errorboundary-fallback) is a full-screen error page that takes `{ error, reset }` directly. The render-prop is **called**, not rendered as a component: a fallback of your own with a hook needs the `fallback={(props) => <MyFallback {...props} />}` form, or it breaks with "Invalid hook call".
+
 !!! tip "`resetKeys` clears the error on navigation"
     By passing `resetKeys={[location.pathname]}`, the boundary recovers automatically when the user changes route — without it, the fallback would stay stuck on screen until a manual `reset()`.
 
@@ -106,5 +109,6 @@ The internal order is `ErrorBoundary → QueryProvider → ThemeProvider → I18
 ## See also
 
 - [Components — ErrorState](./components.md) — a ready-made fallback with retry
+- [Status pages — ErrorPage](./components/status-pages.md) — a full-screen error page for `fallback`
 - [App Providers](./app-providers.md) — where the global boundary is mounted
 - [Logger](./logger.md) / [Telemetry](./telemetry.md) — destinations for `onError`

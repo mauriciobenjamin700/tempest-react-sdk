@@ -133,6 +133,9 @@ export type { DropzoneProps, DropzoneRejection } from "./Dropzone";
 export { EmptyState } from "./EmptyState";
 export type { EmptyStateProps } from "./EmptyState";
 
+export { ErrorPage } from "./ErrorPage";
+export type { ErrorPageProps } from "./ErrorPage";
+
 export { ErrorState } from "./ErrorState";
 export type { ErrorStateProps } from "./ErrorState";
 export { PermissionPage } from "./PermissionPage";
@@ -632,3 +635,15 @@ export {
 
 export { FilterPanel } from "./FilterPanel";
 export type { FilterPanelLabels, FilterPanelProps } from "./FilterPanel";
+
+export { ForceUpdatePage } from "./ForceUpdatePage";
+export type { ForceUpdatePageProps } from "./ForceUpdatePage";
+
+export { MaintenancePage } from "./MaintenancePage";
+export type { MaintenancePageProps } from "./MaintenancePage";
+
+export { NotFoundPage } from "./NotFoundPage";
+export type { NotFoundPageProps } from "./NotFoundPage";
+
+export { StatusPage } from "./StatusPage";
+export type { StatusPageHeadingLevel, StatusPageProps, StatusPageTone } from "./StatusPage";

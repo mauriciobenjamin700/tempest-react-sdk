@@ -58,6 +58,12 @@ import { CAMERA_MESSAGES, MICROPHONE_MESSAGES, SCREEN_MESSAGES } from "./message
 import { SPEECH_RECOGNITION_MESSAGES } from "./messages/speech-recognition";
 import { VIACEP_MESSAGES } from "./messages/viacep";
 import { PERMISSION_PAGE_MESSAGES } from "./messages/permission-page";
+import {
+    ERROR_PAGE_MESSAGES,
+    FORCE_UPDATE_PAGE_MESSAGES,
+    MAINTENANCE_PAGE_MESSAGES,
+    NOT_FOUND_PAGE_MESSAGES,
+} from "./messages/status-pages";
 
 const TABLES = [
     COMMON_MESSAGES,
@@ -122,6 +128,10 @@ const TABLES = [
     SCREEN_MESSAGES,
     SPEECH_RECOGNITION_MESSAGES,
     PERMISSION_PAGE_MESSAGES,
+    NOT_FOUND_PAGE_MESSAGES,
+    ERROR_PAGE_MESSAGES,
+    FORCE_UPDATE_PAGE_MESSAGES,
+    MAINTENANCE_PAGE_MESSAGES,
 ] as const;
 
 /**

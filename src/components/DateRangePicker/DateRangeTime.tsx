@@ -50,7 +50,7 @@ export function DateRangeTime({ label, date, text, onChange }: DateRangeTimeProp
             </span>
             <select
                 className={styles.timeSelect}
-                aria-label={text.t("tempest.dateRange.hour")}
+                aria-label={`${label}: ${text.t("tempest.dateRange.hour")}`}
                 value={date ? date.getHours() : ""}
                 disabled={disabled}
                 onChange={change("hour")}
@@ -67,7 +67,7 @@ export function DateRangeTime({ label, date, text, onChange }: DateRangeTimeProp
             </span>
             <select
                 className={styles.timeSelect}
-                aria-label={text.t("tempest.dateRange.minute")}
+                aria-label={`${label}: ${text.t("tempest.dateRange.minute")}`}
                 value={date ? date.getMinutes() : ""}
                 disabled={disabled}
                 onChange={change("minute")}

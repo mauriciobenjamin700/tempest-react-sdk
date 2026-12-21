@@ -174,6 +174,21 @@ describe("DateRangePicker presets", () => {
         expect(presetButton("q1")).toBeInTheDocument();
     });
 
+    it("falls back to the id for unlabelled presets named like Object.prototype members", () => {
+        render(
+            <DateRangePicker
+                value={EMPTY}
+                onChange={() => {}}
+                presets={[
+                    { id: "toString", range: (now) => ({ start: now, end: now }) },
+                    { id: "constructor", range: (now) => ({ start: now, end: now }) },
+                ]}
+            />,
+        );
+        expect(presetButton("toString")).toBeInTheDocument();
+        expect(presetButton("constructor")).toBeInTheDocument();
+    });
+
     it("renders no preset group without presets", () => {
         render(<DateRangePicker value={EMPTY} onChange={() => {}} />);
         expect(screen.queryByRole("group", { name: "Períodos" })).toBeNull();
@@ -249,8 +264,8 @@ describe("DateRangePicker withTime", () => {
 
     it("disables the selects while the bound is empty", () => {
         render(<Harness withTime />);
-        expect(within(startGroup()).getByRole("combobox", { name: "Hora" })).toBeDisabled();
-        expect(within(endGroup()).getByRole("combobox", { name: "Minuto" })).toBeDisabled();
+        expect(within(startGroup()).getByRole("combobox", { name: "Início: Hora" })).toBeDisabled();
+        expect(within(endGroup()).getByRole("combobox", { name: "Fim: Minuto" })).toBeDisabled();
     });
 
     it("starts a clicked day at 00:00 and ends the end day at 23:59", () => {
@@ -286,10 +301,10 @@ describe("DateRangePicker withTime", () => {
                 initial={{ start: new Date(2026, 5, 10, 8, 0), end: new Date(2026, 5, 12, 18, 0) }}
             />,
         );
-        fireEvent.change(within(startGroup()).getByRole("combobox", { name: "Hora" }), {
+        fireEvent.change(within(startGroup()).getByRole("combobox", { name: "Início: Hora" }), {
             target: { value: "13" },
         });
-        fireEvent.change(within(endGroup()).getByRole("combobox", { name: "Minuto" }), {
+        fireEvent.change(within(endGroup()).getByRole("combobox", { name: "Fim: Minuto" }), {
             target: { value: "45" },
         });
         expect(screen.getByTestId("state")).toHaveTextContent("2026-06-10 13:00…2026-06-12 18:45");
@@ -303,25 +318,33 @@ describe("DateRangePicker withTime", () => {
                 initial={{ start: new Date(2026, 5, 10, 8, 0), end: new Date(2026, 5, 10, 9, 0) }}
             />,
         );
-        fireEvent.change(within(startGroup()).getByRole("combobox", { name: "Hora" }), {
+        fireEvent.change(within(startGroup()).getByRole("combobox", { name: "Início: Hora" }), {
             target: { value: "20" },
         });
         expect(screen.getByTestId("state")).toHaveTextContent("2026-06-10 09:00…2026-06-10 20:00");
     });
 
+    it("gives the four time selects distinct accessible names, prefixed by start or end", () => {
+        render(<Harness withTime initial={{ start: new Date(2026, 5, 10, 13, 5), end: null }} />);
+        const names = screen
+            .getAllByRole("combobox")
+            .map((select) => select.getAttribute("aria-label"));
+        expect(names).toEqual(["Início: Hora", "Início: Minuto", "Fim: Hora", "Fim: Minuto"]);
+    });
+
     it("writes the hours in the locale: 24h in pt-BR, AM/PM in en-US", () => {
         const initial = { start: new Date(2026, 5, 10, 13, 5), end: null };
         const { unmount } = render(<Harness withTime initial={initial} />);
-        const ptHour = within(startGroup()).getByRole("combobox", { name: "Hora" });
+        const ptHour = within(startGroup()).getByRole("combobox", { name: "Início: Hora" });
         expect(within(ptHour).getByRole("option", { selected: true })).toHaveTextContent("13");
         unmount();
         render(<Harness withTime locale="en-US" initial={initial} />);
         const enGroup = screen.getByRole("group", { name: "Start" });
-        const enHour = within(enGroup).getByRole("combobox", { name: "Hour" });
+        const enHour = within(enGroup).getByRole("combobox", { name: "Start: Hour" });
         expect(within(enHour).getByRole("option", { selected: true }).textContent).toMatch(
             /^1\sPM$/,
         );
-        const minute = within(enGroup).getByRole("combobox", { name: "Minute" });
+        const minute = within(enGroup).getByRole("combobox", { name: "Start: Minute" });
         expect(within(minute).getByRole("option", { selected: true })).toHaveTextContent("05");
     });
 

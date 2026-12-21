@@ -250,7 +250,6 @@ export function DateRangePicker({
         setVisibleMonth((current) => addMonths(current, offset));
     }, []);
 
-    // Effective end used for preview highlighting (hovered day while picking).
     const previewEnd = value.start && !value.end ? hovered : value.end;
 
     function dayState(date: Date): {
@@ -276,7 +275,9 @@ export function DateRangePicker({
                     aria-label={text.t("tempest.dateRange.presets")}
                 >
                     {presets.map((preset) => {
-                        const key = PRESET_LABEL_KEYS[preset.id as keyof typeof PRESET_LABEL_KEYS];
+                        const key = Object.hasOwn(PRESET_LABEL_KEYS, preset.id)
+                            ? PRESET_LABEL_KEYS[preset.id as keyof typeof PRESET_LABEL_KEYS]
+                            : undefined;
                         const active = preset.id === activePreset;
                         return (
                             <button

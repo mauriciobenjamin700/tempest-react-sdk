@@ -236,6 +236,15 @@ export type { PinInputProps, PinInputSize, PinInputType } from "./PinInput";
 export { Popover } from "./Popover";
 export type { PopoverPlacement, PopoverProps } from "./Popover";
 
+export { ProfilePage } from "./ProfilePage";
+export type {
+    ProfilePageHeadingLevel,
+    ProfilePageProps,
+    ProfileSection,
+    ProfileSectionItem,
+    ProfileUser,
+} from "./ProfilePage";
+
 export { Progress } from "./Progress";
 export type { ProgressProps, ProgressVariant } from "./Progress";
 

@@ -6,6 +6,25 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Adicionado
 
+- **`ProfilePage`: a tela de conta de um app autenticado** (#927). Avatar com foto ou
+  iniciais (`Avatar`), nome como título, e-mail e `subtitle`; `sections` de itens com ícone,
+  rótulo, valor e ação (`Card` + `ListTile`, como lista); "Editar perfil" (`onEdit`) e "Sair"
+  (`onSignOut`), com `ConfirmDialog` por padrão (`confirmSignOut`). Mesmo nome e props do
+  `ProfilePage` do SDK nativo, inclusive o `onPress` dos itens, para um array `sections` servir
+  às duas telas; a web acrescenta `headingLevel` e `as` (`div` sozinho dentro do `AppShell`).
+  `onSignOut` pode devolver promise: o `auth.logout` entra direto, a confirmação gira e fica
+  travada até ela assentar, fecha quando resolve e continua aberta (destravada, erro não
+  engolido) quando rejeita — o `loading` que a doc do `ConfirmDialog` mandava o app controlar à
+  mão. Textos `tempest.profilePage.*` em pt-BR/en. Doc em "Telas de autenticação" e demo na
+  seção `auth-screens` da gallery.
+- **Contestação registrada: o `ProfilePage` não lê a sessão sozinho.** A issue pedia integração
+  com `useAuth`, mas o SDK não tem `useAuth` global: `createAuthStore`/`createTempestAuth` são
+  tipados pelo modelo de usuário do app, e só o app sabe onde moram nome e foto. O app mapeia o
+  usuário para `user` e passa `onSignOut={auth.logout}`. Medido com `npm run build && npx
+size-limit --json` (checks temporários, mesmas opções da fatia `auth screens`):
+  `{ ProfilePage }` 5932 B brotli; `{ ProfilePage, createTempestAuth }` 14 435 B — acoplar
+  ao `createTempestAuth` triplicaria a fatia de quem só desenha o perfil; `{ ProfilePage,
+createAuthStore }` 6180 B, sem achar sessão nenhuma (o store é do app).
 - **`DateRangePicker`: períodos relativos, hora do dia e o preset na URL** (#930). Telas de
   monitoramento e de log montavam um `SegmentedControl` à mão e calculavam `start`/`end` em cada
   tela, repetindo a conta de fuso.
@@ -28,11 +47,19 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Budgets
 
-- **Tetos sobem com presets, hora e a tabela de i18n do `DateRangePicker`** (`npm run build &&
-npx size-limit --json`, contra a `main` em `b55353ae`): barrel ESM 675 155 → 679 540 B
-  minificados (teto 675.2 → 679.6 kB); barrel CJS 812 388 → 817 643 B (816.4 → 817.7 kB);
-  `styles.css` 34 143 → 34 270 B brotli (34.2 → 34.4 kB); `styles/forms.css` 6 406 → 6 595 B
-  (6.5 → 6.7 kB). Nenhuma fatia JS mudou além do ruído de ±35 B.
+- **Fatia nova `slice: profile screen` (`{ ProfilePage }`)**: 5932 B brotli, teto 6 kB. A mesma
+  tela montada à mão com `{ Avatar, Button, Card, ConfirmDialog, ListTile }` mede 4936 B; o
+  +996 B é o layout, o estado assíncrono do "Sair" e a tabela de textos.
+- **Tetos sobem com o `ProfilePage`** (`npm run build && npx size-limit --json`; o antes é o da entrada
+  0.104.2 abaixo): barrel ESM 675 155 → 678 464 B (teto 675.2 → 678.6 kB); barrel CJS
+  812 388 → 816 461 B (816.4 → 816.6 kB); `styles.css` 34 380 B (34.2 → 34.5 kB);
+  `styles/forms.css` 6744 B (6.5 → 6.8 kB) — a folha do `ProfilePage` cai no grupo `forms`
+  porque a doc dele mora em `auth-screens`.
+- **Tetos sobem com presets, hora e a tabela de i18n do `DateRangePicker`**, remedidos sobre a
+  `main` com o `ProfilePage` (`npm run build && npx size-limit --json`): barrel ESM 682 906 B
+  minificados (teto 678.6 → 683.0 kB); barrel CJS 821 788 B (816.6 → 821.9 kB); `styles.css`
+  34 556 B brotli (34.5 → 34.7 kB); `styles/forms.css` 6914 B (6.8 → 7.0 kB). Nenhuma fatia JS
+  mudou além do ruído de ±35 B.
 
 ## [0.104.2] — 2026-12-15
 

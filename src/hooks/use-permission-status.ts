@@ -228,6 +228,11 @@ async function askBrowser(kind: PermissionKind): Promise<PermissionStatus> {
  *   the same reason a request's answer wins over a re-read started while the
  *   prompt was open.
  *
+ * Changing `permission` resets the status to `"unknown"` and `isLoading` to
+ * `true` until the new name is read, so a gate never keeps showing what the
+ * previous permission granted. A `refresh()` or `request()` that settles after
+ * `permission` changed, or after a newer read started, leaves the state alone.
+ *
  * @param permission - Which permission to follow.
  * @returns The live state plus `refresh()` and `request()`.
  *
@@ -243,6 +248,7 @@ export function usePermissionStatus(permission: PermissionKind): PermissionState
     const [error, setError] = useState<Error | null>(null);
     const grantedByRequest = useRef(false);
     const readId = useRef(0);
+    const activePermission = useRef(permission);
 
     const apply = useCallback((next: PermissionStatus): PermissionStatus => {
         const kept = grantedByRequest.current && next !== "denied" ? "granted" : next;
@@ -254,9 +260,12 @@ export function usePermissionStatus(permission: PermissionKind): PermissionState
     const refresh = useCallback(async (): Promise<PermissionStatus> => {
         const id = ++readId.current;
         const read = await readPermission(permission);
+        if (id !== readId.current || activePermission.current !== permission) {
+            return read.status;
+        }
         setError(null);
         setIsLoading(false);
-        return id === readId.current ? apply(read.status) : read.status;
+        return apply(read.status);
     }, [permission, apply]);
 
     const request = useCallback(async (): Promise<PermissionStatus> => {
@@ -269,25 +278,29 @@ export function usePermissionStatus(permission: PermissionKind): PermissionState
                 const read = await readPermission(permission);
                 if (read.status === "prompt") next = "prompt";
             }
+            if (activePermission.current !== permission) return next;
             readId.current++;
             grantedByRequest.current = next === "granted";
             setStatus(next);
             return next;
         } catch (caught) {
-            setError(caught instanceof Error ? caught : new Error(String(caught)));
+            const id = ++readId.current;
             const read = await readPermission(permission);
-            readId.current++;
-            return apply(read.status);
+            if (activePermission.current !== permission) return read.status;
+            setError(caught instanceof Error ? caught : new Error(String(caught)));
+            return id === readId.current ? apply(read.status) : read.status;
         } finally {
             setIsRequesting(false);
-            setIsLoading(false);
+            if (activePermission.current === permission) setIsLoading(false);
         }
     }, [permission, status, apply]);
 
     useEffect(() => {
         let cancelled = false;
         let handle: BrowserPermissionStatus | null = null;
+        activePermission.current = permission;
         grantedByRequest.current = false;
+        setStatus("unknown");
         setIsLoading(true);
         setError(null);
 

@@ -1,4 +1,4 @@
-import { vi } from "vitest";
+import { vi, type Mock } from "vitest";
 
 import type { PermissionStatus } from "../src/hooks/use-permission-status";
 
@@ -17,6 +17,19 @@ export interface FakePermissionStatus {
     listeners: Set<() => void>;
     addEventListener: (type: string, listener: () => void) => void;
     removeEventListener: (type: string, listener: () => void) => void;
+}
+
+/** What {@link installPermissionQuery} returns. */
+export interface PermissionQueryStub {
+    query: Mock<(descriptor: { name: string }) => Promise<FakePermissionStatus>>;
+    status: (name: string) => FakePermissionStatus;
+    change: (name: string, next: PermissionStatus) => void;
+}
+
+/** What {@link fakeMediaStream} returns. */
+export interface FakeMediaStream {
+    stream: MediaStream;
+    tracks: Array<{ stop: Mock<() => void> }>;
 }
 
 const restores: Array<() => void> = [];
@@ -65,7 +78,9 @@ export function fakePermissionStatus(state: PermissionStatus): FakePermissionSta
  * @param states - State per query name.
  * @returns The `query` mock, a status getter and `change` to flip a state and fire `change`.
  */
-export function installPermissionQuery(states: Partial<Record<string, PermissionStatus>>) {
+export function installPermissionQuery(
+    states: Partial<Record<string, PermissionStatus>>,
+): PermissionQueryStub {
     const statuses = new Map<string, FakePermissionStatus>();
     for (const [name, state] of Object.entries(states)) {
         if (state) statuses.set(name, fakePermissionStatus(state));
@@ -95,7 +110,7 @@ export function installPermissionQuery(states: Partial<Record<string, Permission
  */
 export function installGetUserMedia(
     impl: (constraints: MediaStreamConstraints) => Promise<MediaStream>,
-) {
+): Mock<(constraints: MediaStreamConstraints) => Promise<MediaStream>> {
     const getUserMedia = vi.fn(impl);
     stubProperty(navigator, "mediaDevices", { getUserMedia });
     return getUserMedia;
@@ -106,8 +121,8 @@ export function installGetUserMedia(
  *
  * @returns The stream and its tracks.
  */
-export function fakeMediaStream() {
-    const tracks = [{ stop: vi.fn() }, { stop: vi.fn() }];
+export function fakeMediaStream(): FakeMediaStream {
+    const tracks = [{ stop: vi.fn<() => void>() }, { stop: vi.fn<() => void>() }];
     return { stream: { getTracks: () => tracks } as unknown as MediaStream, tracks };
 }
 

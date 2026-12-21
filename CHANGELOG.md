@@ -34,7 +34,7 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 size-limit --json`, contra a `main` em `b55353ae`): `slice: PermissionPage` mede 5 382 B brotli
   (teto 5.5 kB) — página, hook, `Button`, `Spinner` e as duas tabelas de texto. Barrel ESM
   675 155 → 688 402 B minificados (teto 675.2 → 688.5 kB), CJS 812 388 → 826 561 B (teto 816.4 →
-  826.7 kB); ~7 kB do delta são as 44 frases pt-BR/en. `styles.css` 34 143 B → 34.33 kB brotli
+  826.7 kB); ~7 kB do delta são as 38 chaves em pt-BR e en (76 frases). `styles.css` 34 143 B → 34.33 kB brotli
   (teto 34.2 → 34.4 kB). Nenhuma outra fatia mudou mais que ±30 B (ruído do brotli).
 
 ## [0.104.2] — 2026-12-15

@@ -38,6 +38,33 @@ function Probe({ permission }: { permission: PermissionKind }) {
     );
 }
 
+interface DeferredQuery {
+    resolveNext: (status: FakePermissionStatus) => void;
+}
+
+/**
+ * Replace the Permissions API with one whose answers the test releases in call
+ * order, to settle reads out of order with a prop change.
+ *
+ * @returns `resolveNext`, which answers the oldest pending query.
+ */
+function deferredQuery(): DeferredQuery {
+    const waiting: Array<(status: FakePermissionStatus) => void> = [];
+    stubProperty(navigator, "permissions", {
+        query: vi.fn(
+            () =>
+                new Promise<FakePermissionStatus>((resolve) => {
+                    waiting.push(resolve);
+                }),
+        ),
+    });
+    return {
+        resolveNext: (status: FakePermissionStatus): void => {
+            waiting.shift()?.(status);
+        },
+    };
+}
+
 async function settled(): Promise<void> {
     await waitFor(() => expect(screen.getByTestId("loading")).toHaveTextContent("false"));
 }
@@ -165,6 +192,45 @@ describe("usePermissionStatus — following changes", () => {
 
         expect(permissions.status("camera").listeners.size).toBe(0);
         expect(permissions.status("microphone").listeners.size).toBe(1);
+    });
+
+    it("drops a granted status and loads again when the permission prop changes", async () => {
+        installPermissionQuery({ camera: "granted" });
+        const { rerender } = render(<Probe permission="camera" />);
+        await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("granted"));
+
+        const pending = deferredQuery();
+        rerender(<Probe permission="microphone" />);
+        expect(screen.getByTestId("status")).toHaveTextContent("unknown");
+        expect(screen.getByTestId("loading")).toHaveTextContent("true");
+
+        await act(async () => pending.resolveNext(fakePermissionStatus("prompt")));
+        expect(screen.getByTestId("status")).toHaveTextContent("prompt");
+        expect(screen.getByTestId("loading")).toHaveTextContent("false");
+    });
+
+    it("ignores a refresh that settles after the permission prop changed", async () => {
+        installPermissionQuery({ camera: "granted" });
+        const { rerender } = render(<Probe permission="camera" />);
+        await settled();
+
+        const pending = deferredQuery();
+        let stale: Promise<PermissionStatus> | undefined;
+        act(() => {
+            stale = latest?.refresh();
+        });
+        rerender(<Probe permission="microphone" />);
+
+        await act(async () => {
+            pending.resolveNext(fakePermissionStatus("granted"));
+            await stale;
+        });
+        expect(screen.getByTestId("status")).toHaveTextContent("unknown");
+        expect(screen.getByTestId("loading")).toHaveTextContent("true");
+
+        await act(async () => pending.resolveNext(fakePermissionStatus("denied")));
+        expect(screen.getByTestId("status")).toHaveTextContent("denied");
+        expect(screen.getByTestId("loading")).toHaveTextContent("false");
     });
 
     it("does not subscribe when unmounted before the query answers", async () => {

@@ -132,7 +132,7 @@ reaches.
     what it does.
 
 !!! info "`styles.css` is still published — and app overrides always win via `@layer`"
-    One line, all 141 components, and nothing breaks. Because `styles.css` and
+    One line, all 142 components, and nothing breaks. Because `styles.css` and
     `styles/component/*.css` are distinct files, a component's stylesheet can land
     after your app's CSS in the document (for instance, on a lazy route). So a class
     you pass via `className` or `wrapperClassName` always wins on equal specificity,

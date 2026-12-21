@@ -1,0 +1,128 @@
+/* ============================================================
+ * ProfilePage — the account screen.
+ *
+ * One column capped at a readable width: header (avatar, name,
+ * e-mail, edit), the sections as flush cards of rows, sign-out
+ * at the end. At 480px and below the header stacks and centers, the
+ * shape of the account tab of a mobile app.
+ * ============================================================ */
+.root {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tempest-space-6);
+    width: 100%;
+    max-width: 640px;
+    margin-inline: auto;
+    padding: var(--tempest-space-6) var(--tempest-space-4);
+    box-sizing: border-box;
+    color: var(--tempest-text);
+    font-family: var(--tempest-font-sans);
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    gap: var(--tempest-space-4);
+}
+
+.avatar {
+    display: inline-flex;
+    flex: 0 0 auto;
+}
+
+.identity {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tempest-space-1);
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.name {
+    margin: 0;
+    color: var(--tempest-text);
+    font-size: var(--tempest-text-2xl);
+    font-weight: var(--tempest-weight-bold);
+    line-height: var(--tempest-leading-tight);
+    overflow-wrap: anywhere;
+}
+
+.email,
+.subtitle {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.email {
+    color: var(--tempest-text-muted);
+    font-size: var(--tempest-text-sm);
+}
+
+.subtitle {
+    color: var(--tempest-text-muted);
+    font-size: var(--tempest-text-xs);
+}
+
+.edit {
+    flex: 0 0 auto;
+}
+
+.section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tempest-space-2);
+}
+
+.sectionTitle {
+    margin: 0;
+    padding-inline: var(--tempest-space-1);
+    color: var(--tempest-text-muted);
+    font-size: var(--tempest-text-xs);
+    font-weight: var(--tempest-weight-semibold);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.row + .row {
+    border-top: 1px solid var(--tempest-border);
+}
+
+.list .tile {
+    background: transparent;
+    border-radius: 0;
+}
+
+.list .row:first-child .tile {
+    border-top-left-radius: var(--tempest-radius-lg);
+    border-top-right-radius: var(--tempest-radius-lg);
+}
+
+.list .row:last-child .tile {
+    border-bottom-left-radius: var(--tempest-radius-lg);
+    border-bottom-right-radius: var(--tempest-radius-lg);
+}
+
+.list button.tile:hover {
+    background: var(--tempest-surface-2);
+}
+
+.signOut {
+    align-self: stretch;
+}
+
+@media (max-width: 480px) {
+    .header {
+        flex-direction: column;
+        text-align: center;
+    }
+
+    .identity {
+        align-items: center;
+    }
+}

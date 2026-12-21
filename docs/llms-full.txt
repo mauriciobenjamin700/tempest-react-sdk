@@ -1881,6 +1881,11 @@ Um `login()` cuja sessão mudou enquanto a request dele estava em voo — um `lo
 
 E se o `GET` do `mePath` **falha** — um 500, um 401, a rede caindo —, o `login()` desfaz a entrada antes de rejeitar com esse erro: o refresh token que ela trouxe é revogado (`logoutPath`, no modo body), o store e o refresh token guardado são limpos e o `onSessionEnd` roda com `"expired"` para ela, já que o token chegou a notificar os ouvintes do store. Quando o `login()` rejeita, não sobra sessão nenhuma — nem a anterior, que já terminou com `"switch"` quando as credenciais novas foram aceitas. Até a 0.92.0 o token novo ficava instalado ao lado de um usuário `null`, com `isAuthenticated` `true` para ninguém (#748). Vale também para o `restore()` e para a troca de conta que um `refresh()` descobre. Antes de desfazer, a aba confere o armazenamento compartilhado, como o `logout()` faz: se outra aba entrou com outra conta enquanto o `mePath` respondia, a sessão desta aba terminou lá — o `onSessionEnd` roda com `"switch"` e `elsewhere: true`, o `login()` rejeita com `SessionSupersededError`, e a sessão da outra conta não é revogada nem limpa.
 
+O mesmo vale quando o usuário vem embutido na resposta e o **`parseUser` lança** — por exemplo, um `UserSchema.parse(data.user)` do zod recusando um payload que não reconhece: o `login()` desfaz a entrada do mesmo jeito (revoga o refresh token, limpa o store, `onSessionEnd` com `"expired"`) e rejeita com o erro do `parseUser`. Até a 0.103.0 o `parseUser` rodava fora desse desfazer, e um erro dele deixava o token novo instalado com usuário `null` (#914). Vale para `login()`, `restore()` e a troca de conta do `refresh()`.
+
+!!! warning "Resposta de token sem `access_token` é recusada"
+    Um login ou refresh que responde `2xx` sem um `access_token` utilizável — campo ausente, string vazia, número, corpo vazio — ou com um `refresh_token` que não é string nem `null` rejeita com `TempestApiError` de `status: 502` e `code: "INVALID_TOKEN_RESPONSE"`, e **nada** é instalado: a sessão anterior, se havia, continua como estava. Até a 0.103.0 o token virava `undefined`, que o `getToken() !== null` do preset lia como logado: `sessionKey()` devolvia uma chave para ninguém, o refresh token do corpo era guardado e um refresh repetia a request sem `Authorization` (#914). A checagem roda sobre o que o `parseTokens` devolve, então vale também para um `parseTokens` próprio. `refresh_token: null` conta como ausente — o formato de um backend que guarda o refresh token em cookie. O `detail` é escrito pelo SDK (`tempest.error.invalidTokenResponse`), então o `useDescribeApiError` o mostra no idioma ativo; para trocar a frase, mapeie o código em `codes`.
+
 ### Refresh em voo e troca de conta — `SessionSupersededError`
 
 Um refresh é uma ida e volta de rede, e a sessão pode acabar no meio dela. Cada refresh fica amarrado a uma **época de sessão**, que o `logout()` e um `login()` com credenciais aceitas incrementam. Um refresh que resolve depois que a época dele acabou descarta o que trouxe e rejeita com `SessionSupersededError` — e o cliente repassa esse erro **sem** chamar `onUnauthorized`, porque a sessão atual (talvez outra conta, que acabou de entrar) não fez nada de errado. Uma request que saiu durante uma sessão encerrada e volta 401 é recusada do mesmo jeito — inclusive a repetição depois de um refresh — em vez de ser repetida como a conta que está logada agora ou de encerrar a sessão dela. E uma request que saiu **sem** token e volta 401 depois que uma conta entrou só rejeita com o 401: não renova nem encerra a sessão nova.
@@ -2166,6 +2171,7 @@ export async function signOut(): Promise<void> {
 - O `logout()` explícito revoga, e a troca de conta (`"switch"`) também — **só no modo corpo**: o refresh token da sessão substituída ainda está no cliente, e o tempest-fastapi-sdk revoga por família de rotação, então a sessão nova não é afetada nem quando é a mesma conta. No modo cookie a troca não revoga, porque o cookie no navegador já é o da conta nova. No `"expired"` o servidor já recusou a sessão.
 - Dois `logout()` sobrepostos mandam cada um a sua revogação, e o `login()` espera **todas** — no máximo 10 segundos: uma revogação que nunca volta atrasa o login, não o trava.
 - Um `logout()` durante um `login()` ou refresh em voo: no modo cookie, a revogação espera a resposta dele (no mesmo limite de 10 segundos), porque é ela que grava o cookie da sessão que está acabando; no modo corpo, o refresh token que essa resposta superada traz é revogado à parte.
+- Isso vale para o refresh de **qualquer aba** da origem, não só da que chamou o `logout()` (#913). No modo cookie com `storage: "local"`, a revogação sai sob o mesmo [Web Lock](https://developer.mozilla.org/docs/Web/API/Web_Locks_API) de refresh que toda redenção segura: o refresh que outra aba já tem em voo responde primeiro, o `Set-Cookie` dele cai no jar compartilhado e a revogação leva o cookie rotacionado. Até a 0.103.0 a revogação levava o cookie de antes da rotação e, contra um backend que revoga só o cookie apresentado, o rotacionado sobrevivia: o `refresh()` do boot seguinte restaurava a conta que saiu. A espera fica no mesmo limite de 10 segundos; sem a API (SSR, navegador antigo), com `storage: "session"` ou depois desse limite, a revogação sai sem o lock e espera só as requests da própria aba, como antes. Reproduzido em `src/auth/create-tempest-auth.cross-tab-logout.test.ts` (`npx vitest run src/auth/create-tempest-auth.cross-tab-logout.test.ts`).
 - Uma revogação que falha chama `onLogoutError(error)` e, em build de dev, avisa no console — o `logout()` resolve do mesmo jeito.
 
 !!! warning "Sem revogação no servidor, a conta que saiu continua restaurável pelo `refresh()` do boot"
@@ -10036,6 +10042,9 @@ Esta página mostra os dois componentes que substituem esse trabalho:
   schema zod, com quatro presets prontos: `LoginForm`, `SignUpForm`,
   `ForgotPasswordForm` e `ResetPasswordForm`.
 
+E, para depois do login, o **`ProfilePage`** — a tela de conta com avatar, dados,
+"Editar perfil" e "Sair".
+
 O app passa só o que é dele: a marca, os campos e o que acontece no envio. 🚀
 
 !!! info "O que fica no app"
@@ -10487,9 +10496,123 @@ O token de redefinição fica fora dos campos: ele vem da URL, e o app o junta n
 `onSubmit`, onde também decide como fica um token expirado. `hints` vira uma lista
 acima do botão — o texto é seu, porque só o backend sabe as regras dele.
 
+## `ProfilePage` — depois do login
+
+> **Quando usar**: a tela de conta de um app autenticado — foto (ou iniciais), nome,
+> e-mail, "Editar perfil", alguns grupos de itens e "Sair".
+
+Toda tela de perfil era o mesmo `Avatar` + `Card` + `Button` montado à mão, mais o
+`ConfirmDialog` do "Sair" com o `loading` controlado no braço. O `ProfilePage` é
+essa tela: o app passa o usuário, as seções e as duas ações.
+
+```tsx
+import { Bell, CreditCard, Globe } from "lucide-react";
+import { useNavigate } from "react-router";
+import { ProfilePage, createTempestAuth } from "tempest-react-sdk";
+
+interface User {
+    id: string;
+    fullName: string;
+    email: string;
+    photoUrl: string | null;
+    plan: string;
+}
+
+export const auth = createTempestAuth<User>({ baseURL: "https://api.exemplo.com" });
+
+export function Perfil() {
+    const user = auth.useAuthStore((state) => state.user);
+    const navigate = useNavigate();
+    if (!user) return null;
+
+    return (
+        <ProfilePage
+            user={{
+                name: user.fullName,
+                email: user.email,
+                avatarUrl: user.photoUrl ?? undefined,
+                subtitle: `Plano ${user.plan}`,
+            }}
+            sections={[
+                {
+                    title: "Conta",
+                    items: [
+                        { id: "plan", label: "Plano", value: user.plan, icon: <CreditCard size={18} /> },
+                        {
+                            id: "notifications",
+                            label: "Notificações",
+                            icon: <Bell size={18} />,
+                            onPress: () => navigate("/perfil/notificacoes"),
+                        },
+                        {
+                            id: "language",
+                            label: "Idioma",
+                            value: "Português",
+                            icon: <Globe size={18} />,
+                            onPress: () => navigate("/perfil/idioma"),
+                        },
+                    ],
+                },
+            ]}
+            onEdit={() => navigate("/perfil/editar")}
+            onSignOut={auth.logout}
+        />
+    );
+}
+```
+
+| Prop                  | Tipo                                              | Default                          |
+| --------------------- | ------------------------------------------------- | -------------------------------- |
+| `user`                | `{ name; email?; avatarUrl?; subtitle? }`         | — (obrigatória)                  |
+| `sections`            | `{ title?; items: ProfileSectionItem[] }[]`       | `[]`                             |
+| `onEdit`              | `() => void` — sem ela, o botão não aparece       | —                                |
+| `editLabel`           | `string`                                          | `"Editar perfil"`                |
+| `onSignOut`           | `() => void \| Promise<void>` — sem ela, o botão não aparece | —                     |
+| `signOutLabel`        | `string`                                          | `"Sair"`                         |
+| `confirmSignOut`      | `boolean` — pergunta num `ConfirmDialog` antes    | `true`                           |
+| `signOutTitle`        | `string`                                          | `"Sair da conta?"`               |
+| `signOutDescription`  | `string`                                          | `"Você precisará entrar novamente para acessar sua conta."` |
+| `signOutConfirmLabel` | `string`                                          | o `signOutLabel`                 |
+| `signOutCancelLabel`  | `string`                                          | o do `ConfirmDialog` (`"Cancelar"`) |
+| `headingLevel`        | `1`–`6` — nível do nome; títulos de seção, o seguinte | `1`                          |
+| `as`                  | `"main" \| "div"`                                 | `"main"`, ou `"div"` dentro do `AppShell` |
+
+Cada item de seção (`ProfileSectionItem`) tem `id`, `label` e, opcionais,
+`subtitle`, `value` (à direita), `icon` (à esquerda, decorativo) e `onPress`. Com
+`onPress` a linha vira botão, com uma seta depois do valor; sem ele, é uma linha
+estática — bom para dado de conta ("Plano: Pro").
+
+!!! info "`onSignOut` pode devolver uma promise"
+    O `logout` do `createTempestAuth` entra direto: enquanto a promise está
+    pendente, o botão de confirmar gira e o diálogo fica travado — `Esc`, backdrop e
+    Cancelar não fecham, como no [`ConfirmDialog` com `loading`](./actions.md#com-loading-o-dialogo-nao-fecha).
+    Resolveu, o diálogo fecha. Rejeitou, ele continua aberto e destravado, para o
+    usuário tentar de novo — e o erro não é engolido: trate-o dentro do `onSignOut`
+    (um toast, por exemplo). Com `confirmSignOut={false}` é o próprio botão "Sair"
+    que gira.
+
+!!! note "Por que o `ProfilePage` não lê a sessão sozinho"
+    Não existe um `useAuth` global no SDK: o `createAuthStore` e o
+    `createTempestAuth` são tipados pelo modelo de usuário **do app**
+    (`createTempestAuth<User>`), e só o app sabe que o nome mora em `fullName` e a
+    foto em `photoUrl`. Então o app mapeia o usuário para `user` — três linhas,
+    como acima — e o componente funciona igual com qualquer store. Importar o
+    módulo `auth` aqui não acharia sessão nenhuma e ainda poria o store no bundle
+    de quem só desenha o perfil.
+
+O avatar fica escondido da tecnologia assistiva: o nome ao lado é o título da
+página, e ler as iniciais antes repetiria a mesma informação. Os títulos de seção
+são um nível abaixo do nome, e as linhas de cada seção são uma lista.
+
+!!! tip "Mesma API do SDK nativo"
+    Nome e props são os do `ProfilePage` do `tempest-react-native-sdk`, inclusive o
+    `onPress` dos itens (e não `onClick`): um array `sections` escrito em código
+    compartilhado serve às duas telas. A web acrescenta só `headingLevel` e `as`,
+    e troca o `style` do nativo pelos atributos HTML (`className`, `style`, `id`…).
+
 ## Em outro idioma
 
-Rótulos, botões, links e as mensagens do schema zod dos quatro presets são as chaves `tempest.auth.*` do [catálogo](../i18n.md#textos-padrao-dos-componentes): pt-BR sem provider, inglês com `I18nProvider locale="en"`, e qualquer outro idioma copiando as chaves. O zod grava a mensagem no schema quando ele é criado, então os schemas exportados (`loginSchema`, `signUpSchema`…) e as listas (`LOGIN_FIELDS`…) continuam em pt-BR; sem `schema`/`fields`, o preset monta os dele no idioma ativo. Para o schema num idioma fora de um formulário, use `createAuthSchemas`:
+Rótulos, botões, links e as mensagens do schema zod dos quatro presets são as chaves `tempest.auth.*` (e os textos do `ProfilePage`, as `tempest.profilePage.*`) do [catálogo](../i18n.md#textos-padrao-dos-componentes): pt-BR sem provider, inglês com `I18nProvider locale="en"`, e qualquer outro idioma copiando as chaves. O zod grava a mensagem no schema quando ele é criado, então os schemas exportados (`loginSchema`, `signUpSchema`…) e as listas (`LOGIN_FIELDS`…) continuam em pt-BR; sem `schema`/`fields`, o preset monta os dele no idioma ativo. Para o schema num idioma fora de um formulário, use `createAuthSchemas`:
 
 ```tsx
 import { createAuthSchemas } from "tempest-react-sdk";
@@ -10631,6 +10754,9 @@ O que saiu do app, e para onde foi:
   **`ResetPasswordForm`** são `AuthForm` com padrões em PT-BR; estenda o schema e
   a lista em vez de reescrever.
 - Sessão, redirecionamento, toast e chamada à API continuam no `onSubmit` do app.
+- **`ProfilePage`** é a tela de conta depois do login: `user` com avatar ou
+  iniciais, `sections` de itens, `onEdit` e `onSignOut` — que pode ser o
+  `auth.logout`, com a confirmação travada enquanto ele roda.
 
 ---
 
@@ -25774,6 +25900,10 @@ As chaves, com o padrão em pt-BR / en:
 | `tempest.auth.passwordMin` | A senha deve ter no mínimo 8 caracteres | The password must have at least 8 characters | `AuthForm`, presets, `AuthPage` |
 | `tempest.auth.nameRequired` | Informe seu nome completo | Enter your full name | `AuthForm`, presets, `AuthPage` |
 | `tempest.auth.passwordMismatch` | As senhas não coincidem | The passwords don't match | `AuthForm`, presets, `AuthPage` |
+| `tempest.profilePage.edit` | Editar perfil | Edit profile | `ProfilePage` |
+| `tempest.profilePage.signOut` | Sair | Sign out | `ProfilePage` |
+| `tempest.profilePage.signOutTitle` | Sair da conta? | Sign out? | `ProfilePage` |
+| `tempest.profilePage.signOutDescription` | Você precisará entrar novamente para acessar sua conta. | You will need to sign in again to access your account. | `ProfilePage` |
 | `tempest.avatarGroup.more` | Mais {count} | {count} more | `AvatarGroup` |
 | `tempest.calendar.previous` | Mês anterior | Previous month | `Calendar`, `DateRangePicker` |
 | `tempest.calendar.next` | Próximo mês | Next month | `Calendar`, `DateRangePicker` |
@@ -26062,8 +26192,8 @@ encontrado."; com `locale="en"` e sem a chave, "CEP not found."; sem provider, "
 não encontrado.".
 
 !!! info "E o `detail` dos erros que o próprio SDK lança?"
-    `uploadPresignedPost`, `createResumableUpload`, `uploadWithProgress` e
-    `createApiClient` são funções puras — rodam fora da árvore React — e escrevem o
+    `uploadPresignedPost`, `createResumableUpload`, `uploadWithProgress`,
+    `createApiClient` e `createTempestAuth` são funções puras — rodam fora da árvore React — e escrevem o
     `detail` em pt-BR, como sempre. O `useDescribeApiError` reconhece esses erros
     (só os que o SDK montou, nunca um `detail` vindo do servidor) e relê a frase no
     idioma ativo, com os mesmos valores: "Arquivo de 150 bytes excede o limite de

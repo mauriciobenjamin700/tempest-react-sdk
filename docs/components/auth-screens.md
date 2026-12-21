@@ -15,6 +15,9 @@ Esta página mostra os dois componentes que substituem esse trabalho:
   schema zod, com quatro presets prontos: `LoginForm`, `SignUpForm`,
   `ForgotPasswordForm` e `ResetPasswordForm`.
 
+E, para depois do login, o **`ProfilePage`** — a tela de conta com avatar, dados,
+"Editar perfil" e "Sair".
+
 O app passa só o que é dele: a marca, os campos e o que acontece no envio. 🚀
 
 !!! info "O que fica no app"
@@ -466,9 +469,125 @@ O token de redefinição fica fora dos campos: ele vem da URL, e o app o junta n
 `onSubmit`, onde também decide como fica um token expirado. `hints` vira uma lista
 acima do botão — o texto é seu, porque só o backend sabe as regras dele.
 
+## `ProfilePage` — depois do login
+
+> **Quando usar**: a tela de conta de um app autenticado — foto (ou iniciais), nome,
+> e-mail, "Editar perfil", alguns grupos de itens e "Sair".
+
+Toda tela de perfil era o mesmo `Avatar` + `Card` + `Button` montado à mão, mais o
+`ConfirmDialog` do "Sair" com o `loading` controlado no braço. O `ProfilePage` é
+essa tela: o app passa o usuário, as seções e as duas ações.
+
+```tsx
+import { Bell, CreditCard, Globe } from "lucide-react";
+import { useNavigate } from "react-router";
+import { ProfilePage, createTempestAuth } from "tempest-react-sdk";
+
+interface User {
+    id: string;
+    fullName: string;
+    email: string;
+    photoUrl: string | null;
+    plan: string;
+}
+
+export const auth = createTempestAuth<User>({ baseURL: "https://api.exemplo.com" });
+
+export function Perfil() {
+    const user = auth.useAuthStore((state) => state.user);
+    const navigate = useNavigate();
+    if (!user) return null;
+
+    return (
+        <ProfilePage
+            user={{
+                name: user.fullName,
+                email: user.email,
+                avatarUrl: user.photoUrl ?? undefined,
+                subtitle: `Plano ${user.plan}`,
+            }}
+            sections={[
+                {
+                    title: "Conta",
+                    items: [
+                        { id: "plan", label: "Plano", value: user.plan, icon: <CreditCard size={18} /> },
+                        {
+                            id: "notifications",
+                            label: "Notificações",
+                            icon: <Bell size={18} />,
+                            onPress: () => navigate("/perfil/notificacoes"),
+                        },
+                        {
+                            id: "language",
+                            label: "Idioma",
+                            value: "Português",
+                            icon: <Globe size={18} />,
+                            onPress: () => navigate("/perfil/idioma"),
+                        },
+                    ],
+                },
+            ]}
+            onEdit={() => navigate("/perfil/editar")}
+            onSignOut={auth.logout}
+        />
+    );
+}
+```
+
+| Prop                  | Tipo                                              | Default                          |
+| --------------------- | ------------------------------------------------- | -------------------------------- |
+| `user`                | `{ name; email?; avatarUrl?; subtitle? }`         | — (obrigatória)                  |
+| `sections`            | `{ title?; items: ProfileSectionItem[] }[]`       | `[]`                             |
+| `onEdit`              | `() => void` — sem ela, o botão não aparece       | —                                |
+| `editLabel`           | `string`                                          | `"Editar perfil"`                |
+| `onSignOut`           | `() => void \| Promise<void>` — sem ela, o botão não aparece | —                     |
+| `signOutLabel`        | `string`                                          | `"Sair"`                         |
+| `confirmSignOut`      | `boolean` — pergunta num `ConfirmDialog` antes    | `true`                           |
+| `signOutTitle`        | `string`                                          | `"Sair da conta?"`               |
+| `signOutDescription`  | `string`                                          | `"Você precisará entrar novamente para acessar sua conta."` |
+| `signOutConfirmLabel` | `string`                                          | o `signOutLabel`                 |
+| `signOutCancelLabel`  | `string`                                          | o do `ConfirmDialog` (`"Cancelar"`) |
+| `headingLevel`        | `1`–`6` — nível do nome; títulos de seção, o seguinte | `1`                          |
+| `as`                  | `"main" \| "div"`                                 | `"main"`, ou `"div"` dentro do `AppShell` |
+
+Cada item de seção (`ProfileSectionItem`) tem `id`, `label` e, opcionais,
+`subtitle`, `value` (à direita), `icon` (à esquerda, decorativo) e `onPress`. Com
+`onPress` a linha vira botão, com uma seta depois do valor; sem ele, é uma linha
+estática — bom para dado de conta ("Plano: Pro").
+
+!!! info "`onSignOut` pode devolver uma promise"
+    O `logout` do `createTempestAuth` entra direto: enquanto a promise está
+    pendente, o botão de confirmar gira e o diálogo fica travado — `Esc`, backdrop e
+    Cancelar não fecham, como no [`ConfirmDialog` com `loading`](./actions.md#com-loading-o-dialogo-nao-fecha).
+    Resolveu, o diálogo fecha. Rejeitou, ele continua aberto e destravado, para o
+    usuário tentar de novo — e o erro não é engolido: trate-o dentro do `onSignOut`
+    (um toast, por exemplo). Com `confirmSignOut={false}` é o próprio botão "Sair"
+    que gira.
+
+!!! note "Por que o `ProfilePage` não lê a sessão sozinho"
+    Não existe um `useAuth` global no SDK: o `createAuthStore` e o
+    `createTempestAuth` são tipados pelo modelo de usuário **do app**
+    (`createTempestAuth<User>`), e só o app sabe que o nome mora em `fullName` e a
+    foto em `photoUrl`. Então o app mapeia o usuário para `user` — três linhas,
+    como acima — e o componente funciona igual com qualquer store. Importar o
+    módulo `auth` aqui não acharia sessão nenhuma e ainda poria o store no bundle
+    de quem só desenha o perfil.
+
+O avatar fica escondido da tecnologia assistiva: o nome ao lado é o título da
+página, e ler as iniciais antes repetiria a mesma informação. Os títulos de seção
+são um nível abaixo do nome, e as linhas de cada seção são uma lista.
+
+!!! tip "Mesma API do SDK nativo"
+    Nome e props são os do `ProfilePage` do `tempest-react-native-sdk`, inclusive o
+    `onPress` dos itens (e não `onClick`): um array `sections` escrito em código
+    compartilhado serve às duas telas. A web acrescenta `headingLevel` e `as`,
+    troca o `style` do nativo pelos atributos HTML (`className`, `style`, `id`…) e
+    aceita `onSignOut` que devolve `Promise<void>` (no nativo é `() => void`): uma
+    função síncrona escrita para o nativo continua valendo aqui.
+
 ## Em outro idioma
 
-Rótulos, botões, links e as mensagens do schema zod dos quatro presets são as chaves `tempest.auth.*` do [catálogo](../i18n.md#textos-padrao-dos-componentes): pt-BR sem provider, inglês com `I18nProvider locale="en"`, e qualquer outro idioma copiando as chaves. O zod grava a mensagem no schema quando ele é criado, então os schemas exportados (`loginSchema`, `signUpSchema`…) e as listas (`LOGIN_FIELDS`…) continuam em pt-BR; sem `schema`/`fields`, o preset monta os dele no idioma ativo. Para o schema num idioma fora de um formulário, use `createAuthSchemas`:
+Rótulos, botões, links e as mensagens do schema zod dos quatro presets são as chaves `tempest.auth.*` (e os textos do `ProfilePage`, as `tempest.profilePage.*`) do [catálogo](../i18n.md#textos-padrao-dos-componentes): pt-BR sem provider, inglês com `I18nProvider locale="en"`, e qualquer outro idioma copiando as chaves. O zod grava a mensagem no schema quando ele é criado, então os schemas exportados (`loginSchema`, `signUpSchema`…) e as listas (`LOGIN_FIELDS`…) continuam em pt-BR; sem `schema`/`fields`, o preset monta os dele no idioma ativo. Para o schema num idioma fora de um formulário, use `createAuthSchemas`:
 
 ```tsx
 import { createAuthSchemas } from "tempest-react-sdk";
@@ -610,3 +729,6 @@ O que saiu do app, e para onde foi:
   **`ResetPasswordForm`** são `AuthForm` com padrões em PT-BR; estenda o schema e
   a lista em vez de reescrever.
 - Sessão, redirecionamento, toast e chamada à API continuam no `onSubmit` do app.
+- **`ProfilePage`** é a tela de conta depois do login: `user` com avatar ou
+  iniciais, `sections` de itens, `onEdit` e `onSignOut` — que pode ser o
+  `auth.logout`, com a confirmação travada enquanto ele roda.

@@ -252,7 +252,7 @@ pluralize(2, "person", "people"); // "people"
 | `formatBytes(bytes, decimals?)`    | `(bytes: number, decimals?: number) => string` | Human-readable size in B/KB/MB/GB/TB (base 1024).          |
 | `formatCompactNumber(value, loc?)` | `(value: number, locale?: string) => string`   | Compact notation (`1.2K`, `3.4M`) via `Intl.NumberFormat`. |
 | `percentOf(part, total)`           | `(part: number, total: number) => number`      | 0–100 percentage, with a zero base returning `0`.          |
-| `formatPercent(value, options?)`   | `(value: number, options?: { decimals?: number; mode?: "round" \| "truncate" }) => string` | 0–1 fraction as a pt-BR percentage; `decimals` defaults to `1`, `mode` to `"round"`. |
+| `formatPercent(value, options?)`   | `(value: number, options?: { decimals?: number; mode?: "round" \| "truncate"; locale?: string }) => string` | 0–1 fraction as a percentage; `decimals` defaults to `1`, `mode` to `"round"`, `locale` to `"pt-BR"`. |
 
 ```ts
 import { formatBytes, formatCompactNumber, clamp } from "tempest-react-sdk";
@@ -267,6 +267,7 @@ formatCompactNumber(1234, "pt-BR"); // "1,2 mil"
 
 formatPercent(0.9874); // "98,7%"
 formatPercent(0.9874, { decimals: 2 }); // "98,74%"
+formatPercent(0.125, { locale: "en" }); // "12.5%"
 formatPercent(0 / 0); // "—"
 ```
 

@@ -65,6 +65,16 @@
     text-align: center;
 }
 
+.expandedCell {
+    padding: var(--tempest-space-4);
+    background-color: var(--tempest-surface);
+    border-bottom: 1px solid var(--tempest-border);
+}
+
+.expandedRow:last-child .expandedCell {
+    border-bottom: none;
+}
+
 .emptyRow {
     padding: var(--tempest-space-6);
     text-align: center;
@@ -147,5 +157,28 @@
     .stackableRow .td:empty::before,
     .stackableRow .td:not([data-label])::before {
         display: none;
+    }
+    /*
+     * An open row's detail continues its card: the card loses its bottom edge
+     * and the detail draws it, so the two read as one record, not as the next.
+     */
+    .stackableRow:has(+ .expandedRow) {
+        margin-bottom: 0;
+        border-bottom: none;
+        border-bottom-left-radius: 0;
+        border-bottom-right-radius: 0;
+    }
+    .stackableRow:has(+ .expandedRow) .td:last-child {
+        border-bottom: 1px solid var(--tempest-border);
+    }
+    .stackable .expandedRow {
+        margin-bottom: var(--tempest-space-3);
+        border: 1px solid var(--tempest-border);
+        border-top: none;
+        border-radius: 0 0 var(--tempest-radius-lg) var(--tempest-radius-lg);
+        overflow: hidden;
+    }
+    .stackable .expandedCell {
+        border-bottom: none;
     }
 }

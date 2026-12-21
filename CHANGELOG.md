@@ -44,6 +44,33 @@ createAuthStore }` 6180 B, sem achar sessão nenhuma (o store é do app).
     Isso trocaria `value: DateRange` por uma união e quebraria quem lê `value.start`; e o
     `useUrlState` guarda só `string | number | boolean` por parâmetro (`UrlStateValue`), então
     o que vai para a URL é o id. Sem breaking change: `onChange={setRange}` continua compilando.
+- **`formatDurationMs(value, { locale, maxUnit, decimals, fallback })`** (#932). Antes a função
+  usava `toFixed` e imprimia `"4.32 s"` mesmo numa tela pt-BR, ao lado de um `formatPercent`
+  que imprime `"12,5%"`, e três minutos saíam `"180.00 s"`. Agora o número passa por
+  `Intl.NumberFormat` (cacheado): `formatDurationMs(4321, { locale: "pt-BR" })` é `"4,32 s"` e
+  `formatDurationMs(180000, { maxUnit: "min" })` é `"3 min"` (`"h"` também existe). Sem opções a
+  saída é a de antes — teste compara com a implementação antiga em nove valores. Sem separador
+  de milhar em nenhum locale (`"3725,00 s"`). Aceita `null`/`undefined` (`"—"`), como os outros
+  formatadores. Tipos novos: `FormatDurationMsOptions`, `DurationMaxUnit`.
+- **`DataTable`: `format` declarativo de coluna** (#931): `"duration-ms"`, `"percent"`,
+  `"compact"`, `"number"` ou `(value, row) => ReactNode`. Os quatro nomeados usam o locale do
+  `I18nProvider` (pt-BR sem provider), alinham à direita por padrão e imprimem `"—"` para valor
+  ausente ou não numérico. A ordenação e a busca continuam pelo valor cru: `143 ms` vem antes de
+  `4,32 s`. `render` ganha de `format`. Tipos novos: `DataTableColumnFormat`,
+  `DataTableNumericFormat`.
+- **`DataTable`: linha expansível** (#931). `renderExpanded(row)` põe uma coluna com um
+  `<button>` (`aria-expanded`, `aria-controls` só enquanto o detalhe existe; `Enter`/`Espaço`
+  nativos; o clique não chega ao `onRowClick`) e desenha o detalhe numa linha de largura total
+  logo abaixo. Não controlado por padrão; `expandedKeys` + `onExpandedChange` para controlar
+  (o tipo `DataTableExpandProps` recusa `expandedKeys` sem `onExpandedChange`). A chave é o
+  `rowKey`, então no modo servidor a linha aberta sobrevive a ordenação e paginação. Com
+  `stackOnMobile` o detalhe continua o cartão da linha. Textos novos:
+  `tempest.dataTable.details` e `tempest.dataTable.expandRow`.
+- **`Table`: `renderExpanded(row, index)`**, o slot de linha de largura total abaixo de uma
+  linha que o `DataTable` usa. Sem a prop o markup é o de antes.
+- **`formatPercent(value, { locale })`**. A #932 dizia que `formatPercent` já respeitava locale;
+  não respeitava — era `"pt-BR"` fixo, e uma coluna `format: "percent"` sob `locale="en"`
+  imprimiria `"12,5%"`. O default continua `"pt-BR"`.
 
 ### Budgets
 
@@ -60,6 +87,23 @@ createAuthStore }` 6180 B, sem achar sessão nenhuma (o store é do app).
   minificados (teto 678.6 → 683.0 kB); barrel CJS 821 788 B (816.6 → 821.9 kB); `styles.css`
   34 556 B brotli (34.5 → 34.7 kB); `styles/forms.css` 6914 B (6.8 → 7.0 kB). Nenhuma fatia JS
   mudou além do ruído de ±35 B.
+- **Tetos sobem com o `format` e a linha expansível do `DataTable`** (#931, #932), medidos com
+  `npm run build && npx size-limit --json` contra `origin/main` em `b55353ae`:
+  - `slice: DataTable with inline editing + server mode` 7 988 → 9 359 B (teto 8.1 → 9.5 kB): as
+    duas features e os formatadores que o `format` alcança (`formatDurationMs`, `formatPercent`,
+    `formatCompactNumber`, `intl-cache`).
+  - `slice: PerfHud (overlay + monitor)` 5 021 → 5 389 B (teto 5.1 → 5.5 kB): o `PerfHud` chama
+    `formatDurationMs`, que agora traz `Intl.NumberFormat` cacheado e a escada de unidades.
+  - `slice: typical app` 13 671 → 13 744 B (teto 13.7 → 13.8 kB): o slot `renderExpanded` da `Table`.
+  - Remedidos sobre a `main` com `ProfilePage` e `DateRangePicker`: `styles.css` 34 735 B
+    brotli (teto 34.7 → 34.8 kB), pelo botão de expandir e a linha de detalhe; barrel ESM
+    685 988 B minificados (683.0 → 686.1 kB); barrel CJS 825 530 B (821.9 → 825.6 kB).
+
+### Corrigido
+
+- **`formatDurationMs` troca de unidade pelo valor impresso.** `999.6` arredondava para
+  `"1000 ms"`; agora sai `"1.00 s"`. É a única saída sem opções que mudou: a faixa
+  `[999.5, 1000)` ms. Com `maxUnit: "min"`, `59999` sai `"1 min"`, não `"60.00 s"`.
 
 ## [0.104.2] — 2026-12-15
 

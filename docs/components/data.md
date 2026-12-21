@@ -91,6 +91,7 @@ export function Orders({
 | `onRowClick`    | `(row: T) => void`                             | —                               |
 | `emptyMessage`  | `ReactNode` (exibido quando `data` está vazio) | `"Nenhum registro encontrado."` |
 | `stackOnMobile` | `boolean` (rows viram cards label/value < md)  | `false`                         |
+| `renderExpanded` | `(row: T, index: number) => ReactNode` (linha de largura total abaixo da linha; `null` = nenhuma) | — |
 
 `TableColumn<T>`:
 
@@ -598,6 +599,104 @@ export function ConsoleDeErros() {
     `‹` / `›` mais o resumo, e o tamanho escolhido no desktop continua valendo. É um
     trade-off de espaço, não um bug — veja
     [`Pagination`](./navigation.md#pagination).
+
+## `DataTable<T>` — formato de coluna e linha expansível
+
+> **Quando usar**: tabela de métricas. Colunas de duração, percentual e contagem
+> lado a lado, e o detalhe de uma linha (um gráfico, uma sublista) aberto ali
+> mesmo, sem painel separado nem outra rota.
+
+```tsx
+import { DataTable, Sparkline, type DataTableColumn } from "tempest-react-sdk";
+
+interface Etapa {
+  id: string;
+  nome: string;
+  duracaoMs: number;
+  acerto: number;
+  chamadas: number;
+  historico: number[];
+}
+
+const columns: DataTableColumn<Etapa>[] = [
+  { key: "nome", header: "Etapa" },
+  { key: "duracaoMs", header: "Duração", format: "duration-ms", sortable: true },
+  { key: "acerto", header: "Acerto", format: "percent", sortable: true },
+  { key: "chamadas", header: "Chamadas", format: "compact", sortable: true },
+];
+
+export function Metricas({ etapas }: { etapas: Etapa[] }) {
+  return (
+    <DataTable
+      data={etapas}
+      columns={columns}
+      rowKey={(row) => row.id}
+      stackOnMobile
+      renderExpanded={(row) => (
+        <Sparkline data={row.historico} label={`Duração recente de ${row.nome}`} />
+      )}
+    />
+  );
+}
+```
+
+### Formato de coluna
+
+`format` troca o `render` que cada coluna numérica precisava escrever:
+
+| `format` | Formatador | `4321` vira | Valor esperado |
+| --- | --- | --- | --- |
+| `"duration-ms"` | [`formatDurationMs`](../perf.md#locale-e-unidades-maiores) | `4,32 s` (e `143` vira `143 ms`) | milissegundos |
+| `"percent"` | [`formatPercent`](../utilities.md) | — | fração 0–1 (`0.125` → `12,5%`) |
+| `"compact"` | [`formatCompactNumber`](../utilities.md) | `4,3 mil` | contagem |
+| `"number"` | `Intl.NumberFormat` | `4.321` | qualquer número |
+| `(value, row) => ReactNode` | o seu | — | o que a coluna guarda |
+
+- **Ordena pelo valor cru.** `143 ms` vem antes de `4,32 s` porque `143 < 4321`,
+  não pelo texto. Busca também lê o valor cru.
+- **Alinha à direita** os quatro formatos nomeados, para os dígitos se alinharem;
+  `align` na coluna ganha.
+- **Locale do `I18nProvider`** (pt-BR sem provider): sob `locale="en"` a mesma coluna
+  imprime `4.32 s` e `12.5%`.
+- Valor ausente ou não numérico vira `"—"`. String numérica (`"4321"`, decimal
+  serializado como texto) é lida como número.
+- `"duration-ms"` para em segundos, como o default de `formatDurationMs`. Para
+  minutos, use a forma de função:
+  `format: (value) => formatDurationMs(Number(value), { maxUnit: "min", locale: "pt-BR" })`.
+- `render` ganha de `format` quando os dois existem. Numa coluna `editable`, o valor
+  otimista sai já formatado.
+
+### Linha expansível
+
+`renderExpanded` põe uma coluna de botão antes dos dados (depois da de seleção) e
+desenha o detalhe numa linha de largura total, logo abaixo da linha aberta.
+
+- **Teclado**: o botão é um `<button>` de verdade, então `Enter` e `Espaço` abrem e
+  fecham sem handler de tecla. O clique nele não chega ao `onRowClick`.
+- **Leitor de tela**: `aria-expanded` diz o estado; o nome (`"Mostrar detalhes da
+  linha 2"`, ou `expandLabel`) não muda entre aberto e fechado, para o estado não
+  ser anunciado duas vezes. `aria-controls` aponta para o detalhe só enquanto ele
+  existe.
+- **Controlado ou não**: sem `expandedKeys` a tabela guarda quais linhas estão
+  abertas e reporta por `onExpandedChange`; com `expandedKeys`, `onExpandedChange`
+  é obrigatório (o tipo recusa o botão que não abre nada).
+- **Chave é o `rowKey`**, como na seleção. No modo servidor a linha aberta continua
+  aberta depois de ordenar e reabre quando a página dela volta. Sem um `rowKey` que
+  devolva o id, a abertura segue a posição.
+- **`stackOnMobile`**: o detalhe continua o cartão da linha (o cartão perde a borda
+  de baixo e o detalhe a desenha), sem rótulo ao lado.
+
+| Prop | Tipo | Default |
+| --- | --- | --- |
+| `format` | `"duration-ms" \| "percent" \| "compact" \| "number" \| ((value, row) => ReactNode)` | — (coluna) |
+| `renderExpanded` | `(row: T) => ReactNode` | — |
+| `expandedKeys` | `readonly (string \| number)[]` | não controlado |
+| `onExpandedChange` | `(keys: (string \| number)[]) => void` | — |
+| `expandLabel` | `(row: T) => string` | `tempest.dataTable.expandRow` |
+
+A `Table` crua também aceita `renderExpanded(row, index)`: devolva o conteúdo da
+linha de detalhe, ou `null` para nenhuma. Quem decide quais linhas abrem, e o botão
+que abre, fica com você — o `DataTable` faz as duas coisas.
 
 ## `BarList`
 

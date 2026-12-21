@@ -4,6 +4,8 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+## [0.105.0] — 2026-12-21
+
 ### Adicionado
 
 - **`ProfilePage`: a tela de conta de um app autenticado** (#927). Avatar com foto ou

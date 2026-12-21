@@ -4,6 +4,36 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Adicionado
+
+- **`DateRangePicker`: períodos relativos, hora do dia e o preset na URL** (#930). Telas de
+  monitoramento e de log montavam um `SegmentedControl` à mão e calculavam `start`/`end` em cada
+  tela, repetindo a conta de fuso.
+  - `presets` mostra botões de atalho acima do calendário; o intervalo é **calculado no
+    clique**, não congelado. `RELATIVE_RANGE_PRESETS` traz `1h`, `24h`, `7d` e `30d`, com
+    rótulo do i18n (tabela nova `tempest.dateRange.*`, pt-BR e inglês). `1h`/`24h` subtraem
+    duração (24 horas reais num dia de troca de horário); `7d`/`30d` subtraem dias de
+    calendário no fuso do navegador (às 10:00, "7 dias" começa às 10:00 — 167 h na semana em
+    que Nova York entra no horário de verão). Os dois casos têm teste com `TZ` trocado.
+  - `onChange` ganha um segundo argumento, `{ preset: string | null }`: o id é o valor
+    serializável (`?range=24h`), e `resolveDateRangePreset(presets, id)` recalcula as datas ao
+    abrir a página. `preset` marca o botão ativo (`aria-pressed`) a partir da URL.
+  - `withTime` mostra hora e minuto de início e fim em `<select>`s cujas horas saem do `Intl` no
+    `locale` do componente (`13` em pt-BR, `1 PM` em en-US); o `<input type="time">` formataria
+    no idioma do navegador. Dia de início começa às 00:00 e o de fim termina às 23:59:59.999.
+  - **Contestado da issue**: o valor relativo não virou o próprio `value` (`{ preset: "24h" }`).
+    Isso trocaria `value: DateRange` por uma união e quebraria quem lê `value.start`; e o
+    `useUrlState` guarda só `string | number | boolean` por parâmetro (`UrlStateValue`), então
+    o que vai para a URL é o id. Sem breaking change: `onChange={setRange}` continua compilando.
+
+### Budgets
+
+- **Tetos sobem com presets, hora e a tabela de i18n do `DateRangePicker`** (`npm run build &&
+npx size-limit --json`, contra a `main` em `b55353ae`): barrel ESM 675 155 → 679 540 B
+  minificados (teto 675.2 → 679.6 kB); barrel CJS 812 388 → 817 643 B (816.4 → 817.7 kB);
+  `styles.css` 34 143 → 34 270 B brotli (34.2 → 34.4 kB); `styles/forms.css` 6 406 → 6 595 B
+  (6.5 → 6.7 kB). Nenhuma fatia JS mudou além do ruído de ±35 B.
+
 ## [0.104.2] — 2026-12-15
 
 ### Corrigido

@@ -587,16 +587,158 @@ function Example() {
 | Prop             | Type                              | Default                  |
 | ---------------- | --------------------------------- | ------------------------ |
 | `value`          | `DateRange`                       | — (required, controlled) |
-| `onChange`       | `(range: DateRange) => void`      | — (required)             |
+| `onChange`       | `(range: DateRange, detail: DateRangeChangeDetail) => void` | — (required) |
 | `numberOfMonths` | `number`                          | `2`                      |
 | `defaultMonth`   | `Date`                            | —                        |
 | `minDate`        | `Date`                            | —                        |
 | `maxDate`        | `Date`                            | —                        |
 | `weekStartsOn`   | `0 \| 1`                          | `0`                      |
 | `locale`         | `string` (BCP 47)                 | the `I18nProvider`'s, or `"pt-BR"` |
+| `presets`        | `readonly DateRangePreset[]`      | —                        |
+| `preset`         | `string \| null`                  | the last preset clicked  |
+| `withTime`       | `boolean`                         | `false`                  |
 | `className`      | `string`                          | —                        |
 
-`DateRange` is `{ start: Date | null; end: Date | null }`.
+`DateRange` is `{ start: Date | null; end: Date | null }`. `DateRangeChangeDetail` is
+`{ preset: string | null }` — the id of the preset that produced the range, or `null` when the
+user picked days or changed a time.
+
+### Relative ranges: `presets` and `RELATIVE_RANGE_PRESETS`
+
+Monitoring and log screens filter by "last hour", "last 24 hours"… Instead of building a
+`SegmentedControl` and computing `start`/`end` on every screen, pass `presets`. The SDK ships the
+usual four in `RELATIVE_RANGE_PRESETS` (`1h`, `24h`, `7d`, `30d`), labelled through i18n
+(`tempest.dateRange.lastHour`, `last24Hours`, `last7Days`, `last30Days`):
+
+```tsx
+import { DateRangePicker, RELATIVE_RANGE_PRESETS, type DateRange } from "tempest-react-sdk";
+import { useState } from "react";
+
+function LogFilter() {
+  const [range, setRange] = useState<DateRange>({ start: null, end: null });
+
+  return (
+    <DateRangePicker
+      value={range}
+      onChange={(next) => setRange(next)}
+      presets={RELATIVE_RANGE_PRESETS}
+      numberOfMonths={1}
+    />
+  );
+}
+```
+
+The range is **computed on click**, not frozen: clicking "Last 24 hours" at 14:30 and again at
+16:00 gives two different ranges. Every preset ends at the instant of the choice.
+
+!!! info "Time zones and daylight saving"
+    `1h` and `24h` are **durations**: they subtract milliseconds, so "last 24 hours" is 24 real
+    hours even on a clock-change day. `7d` and `30d` are **calendar days** in the browser's time
+    zone, like Grafana's `now-7d`: at 10:00, "last 7 days" starts at 10:00 seven days ago, even
+    when that is 167 or 169 hours.
+
+A custom preset is `{ id, label, range }`. `range` receives the instant of the choice:
+
+```tsx
+import { DateRangePicker, type DateRange, type DateRangePreset } from "tempest-react-sdk";
+import { useState } from "react";
+
+const TODAY: DateRangePreset = {
+  id: "today",
+  label: "Today",
+  range: (now) => ({
+    start: new Date(now.getFullYear(), now.getMonth(), now.getDate()),
+    end: now,
+  }),
+};
+
+function Example() {
+  const [range, setRange] = useState<DateRange>({ start: null, end: null });
+
+  return <DateRangePicker value={range} onChange={(next) => setRange(next)} presets={[TODAY]} />;
+}
+```
+
+### The preset in the URL: `?range=24h`
+
+Keeping the dates in the URL freezes the filter: a "last 24 hours" link opened tomorrow would
+show yesterday. Keep the preset **id**, which `onChange` hands over as its second argument, and
+recompute it on load with `resolveDateRangePreset`:
+
+```tsx
+import {
+  DateRangePicker,
+  RELATIVE_RANGE_PRESETS,
+  resolveDateRangePreset,
+  useUrlState,
+  type DateRange,
+} from "tempest-react-sdk";
+import { useState } from "react";
+
+function Logs() {
+  const { state, set } = useUrlState({ range: "24h" });
+  const [range, setRange] = useState<DateRange>(
+    () =>
+      resolveDateRangePreset(RELATIVE_RANGE_PRESETS, state.range) ?? { start: null, end: null },
+  );
+
+  return (
+    <DateRangePicker
+      value={range}
+      onChange={(next, { preset }) => {
+        setRange(next);
+        set({ range: preset ?? "" });
+      }}
+      presets={RELATIVE_RANGE_PRESETS}
+      preset={state.range || null}
+    />
+  );
+}
+```
+
+`?range=24h` opens with the preset pressed (`aria-pressed`) and the dates recomputed at that
+instant. An unknown id (`?range=abc`) returns `null`, so the screen opens on its default instead
+of breaking. Picking days clears the preset (`detail.preset === null`).
+
+??? note "Why `value` did not become `{ preset: "24h" }`"
+    Issue #930 proposed putting the relative value in `value` itself. That would turn
+    `value: DateRange` into a union and break every consumer that reads `value.start`. And
+    `useUrlState` keeps only `string | number | boolean` per parameter — what goes in the URL is
+    the id, not an object. So the value stays `{ start, end }` and the preset id comes alongside,
+    in `onChange`.
+
+### Time of day: `withTime`
+
+`withTime` shows hour and minute for the start and the end. Hours come from `Intl` in the
+component's `locale` — `13` in pt-BR, `1 PM` in en-US — instead of `<input type="time">`, which
+formats in the **browser's** language. A day clicked as the start begins at 00:00 (or keeps the
+time it had); the end finishes at 23:59:59.999. A time that puts the start after the end swaps
+the ends.
+
+```tsx
+import { DateRangePicker, RELATIVE_RANGE_PRESETS, type DateRange } from "tempest-react-sdk";
+import { useState } from "react";
+
+function Example() {
+  const [range, setRange] = useState<DateRange>({ start: null, end: null });
+
+  return (
+    <DateRangePicker
+      value={range}
+      onChange={(next) => setRange(next)}
+      presets={RELATIVE_RANGE_PRESETS}
+      withTime
+      numberOfMonths={1}
+    />
+  );
+}
+```
+
+!!! check "Recap"
+    - `presets` + `RELATIVE_RANGE_PRESETS`: range computed on click.
+    - The URL keeps the id (`detail.preset`); `resolveDateRangePreset` recomputes it on load.
+    - `withTime`: hour and minute in the component's `locale`.
+
 ## `TimePicker`
 
 <!-- gallery:material -->

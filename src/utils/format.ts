@@ -403,6 +403,11 @@ export interface FormatPercentOptions extends FormatFallbackOptions {
      * certainty the model never claimed; truncated it reads `"99,99%"`.
      */
     mode?: "round" | "truncate";
+    /**
+     * BCP 47 locale. Default `"pt-BR"`, which is what the function always
+     * printed: `"12,5%"`. `"en"` prints `"12.5%"`.
+     */
+    locale?: string;
 }
 
 /**
@@ -441,12 +446,13 @@ function truncateDecimal(value: number, digits: number): number {
  * formatPercent(0.9874, { decimals: 2 }); // "98,74%"
  * formatPercent(0.99996, { decimals: 2 }); // "100,00%"
  * formatPercent(0.99996, { decimals: 2, mode: "truncate" }); // "99,99%"
+ * formatPercent(0.125, { locale: "en" }); // "12.5%"
  * formatPercent(0 / 0);                 // "—"
  * ```
  *
  * @param value - Fraction between 0 and 1.
  * @param options - Rendering options; `decimals` defaults to 1, `mode` to
- *   `"round"`.
+ *   `"round"`, `locale` to `"pt-BR"`.
  * @returns Formatted percent string, e.g. "12,5%", or `"—"` for a non-finite input.
  */
 export function formatPercent(
@@ -456,7 +462,7 @@ export function formatPercent(
     if (isAbsent(value) || !Number.isFinite(value)) return fallbackText(options);
     const decimals = options.decimals ?? 1;
     const shown = options.mode === "truncate" ? truncateDecimal(value, decimals + 2) : value;
-    return numberFormat("pt-BR", {
+    return numberFormat(options.locale ?? "pt-BR", {
         style: "percent",
         minimumFractionDigits: decimals,
         maximumFractionDigits: decimals,

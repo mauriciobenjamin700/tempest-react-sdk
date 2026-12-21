@@ -478,8 +478,15 @@ export type { SliderProps } from "./Slider";
 export { MultiSelect } from "./MultiSelect";
 export type { MultiSelectOption, MultiSelectProps } from "./MultiSelect";
 
-export { DateRangePicker } from "./DateRangePicker";
-export type { DateRange, DateRangePickerProps } from "./DateRangePicker";
+export { DateRangePicker, RELATIVE_RANGE_PRESETS, resolveDateRangePreset } from "./DateRangePicker";
+export type {
+    DateRange,
+    DateRangeChangeDetail,
+    DateRangePickerProps,
+    DateRangePreset,
+    RelativeRangePresetId,
+    ResolvedDateRange,
+} from "./DateRangePicker";
 
 export { NavigationMenu } from "./NavigationMenu";
 export type { NavigationMenuItem, NavigationMenuProps } from "./NavigationMenu";
@@ -495,8 +502,11 @@ export type {
     DataTableBaseProps,
     DataTableCellChange,
     DataTableColumn,
+    DataTableColumnFormat,
     DataTableEditLabels,
     DataTableEditorType,
+    DataTableExpandProps,
+    DataTableNumericFormat,
     DataTablePageSizeProps,
     DataTablePagingProps,
     DataTableProps,

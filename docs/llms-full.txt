@@ -5809,11 +5809,11 @@ export function VisitasSemanais() {
 }
 ```
 
-!!! note "`stack` não empilha linhas"
-    `CartesianChartProps` tem a prop `stack` por uniformidade, mas o `LineChart`
-    a **ignora** — linhas empilhadas raramente fazem sentido. Use `stack` no
-    `AreaChart` ou no `BarChart`, onde ele de fato empilha as séries num
-    `stackId` comum.
+!!! note "O `LineChart` não aceita `stack`"
+    O `Line` do recharts não tem `stackId`, então o `stack` que o `LineChart`
+    recebia era ignorado sem aviso. Desde o #928 a prop saiu do tipo
+    (`LineChartProps`): passá-la é erro de compilação, não um no-op. Para
+    empilhar, use o `AreaChart` ou o `BarChart`.
 
 ### AreaChart (com `stack`)
 
@@ -5852,7 +5852,7 @@ Com `stack`, as três áreas se empilham e o topo mostra o total por hora.
 | `colors`         | `string[]`                  | tokens `--tempest-chart-*` | Cores das séries, cicladas por categoria.                                       |
 | `height`         | `number`                    | `300`                  | Altura do gráfico em pixels.                                                     |
 | `width`          | `number`                    | —                      | Largura fixa em px. Quando definida, dispensa o `ResponsiveContainer`.          |
-| `stack`          | `boolean`                   | `false`                | Empilha as séries num `stackId` comum (ignorado pelo `LineChart`).              |
+| `stack`          | `boolean`                   | `false`                | Empilha as séries num `stackId` comum. Só Area e Bar.                           |
 | `showLegend`     | `boolean`                   | `true`                 | Renderiza a legenda.                                                            |
 | `showGrid`       | `boolean`                   | `true`                 | Renderiza o grid cartesiano.                                                    |
 | `showTooltip`    | `boolean`                   | `true`                 | Renderiza o tooltip.                                                            |
@@ -5860,6 +5860,12 @@ Com `stack`, as três áreas se empilham e o topo mostra o total por hora.
 | `labels`         | `Record<string, string>`    | —                      | Nome de cada série na legenda e no tooltip, por chave de `categories`.          |
 | `yAxisWidth`     | `number \| "auto"`          | `"auto"`               | Largura do eixo Y em px, ou `"auto"` para caber o maior rótulo. Não no Radar.   |
 | `yAxisFormatter` | `(value: number) => string` | `valueFormatter`       | Formata só os rótulos do eixo Y. Não no Radar.                                  |
+| `xAxisFormatter` | `(value: string \| number) => string` | —            | Formata os rótulos do eixo X a partir do valor cru de `index`. Não no Radar.    |
+| `tooltipLabelFormatter` | `(value: string \| number) => string` | `xAxisFormatter` | Formata o cabeçalho do tooltip. Não no Radar.                          |
+| `referenceLines` | `ChartReferenceLine[]`      | —                      | Linhas horizontais em valores fixos (meta, teto). Não no Radar.                 |
+| `seriesStyle`    | `Record<string, ChartSeriesStyle>` | —               | Traço por série (`dashed`, `strokeWidth`). Só Area e Line.                      |
+| `loading`        | `boolean`                   | `false`                | Mostra um skeleton na altura do gráfico.                                        |
+| `emptyState`     | `ReactNode`                 | `EmptyState` com texto do i18n | O que mostrar quando `data` está vazio.                                 |
 | `className`      | `string`                    | —                      | Classe extra aplicada ao wrapper do gráfico.                                    |
 
 `ChartData = Array<Record<string, string | number>>` — cada linha mapeia uma
@@ -5943,6 +5949,106 @@ O eixo mostra `R$ 186 mil`; o tooltip, `R$ 186.430,00`. Para alinhar as áreas d
 plotagem de gráficos empilhados, fixe a largura com um número
 (`yAxisWidth={72}`).
 
+### Série temporal: eixo X, linha de referência e estilo por série
+
+Um painel de latência tem timestamp no eixo X, uma meta a marcar e uma série de
+máximo que não deve dominar p50 e p95. Deixe o timestamp **numérico** nos dados
+(epoch ms) e formate na borda:
+
+- `xAxisFormatter` formata os rótulos do eixo X — curto, porque o espaço é pouco;
+- `tooltipLabelFormatter` formata o cabeçalho do tooltip — completo, com a data.
+  Sem ele, o tooltip usa o `xAxisFormatter`;
+- `referenceLines` desenha linhas horizontais em valores fixos;
+- `seriesStyle` deixa uma série tracejada ou mais fina, e a legenda acompanha.
+
+```tsx
+import { LineChart } from "tempest-react-sdk/charts";
+
+const hora = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
+const dataHora = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
+
+const inicio = Date.UTC(2026, 11, 21, 9);
+const latencia = [0, 1, 2, 3, 4, 5].map((h) => ({
+    em: inicio + h * 3_600_000,
+    p50: 120 + h * 8,
+    p95: 260 + h * 15,
+    max: 410 + h * 30,
+}));
+
+export function PainelLatencia() {
+    return (
+        <LineChart
+            data={latencia}
+            index="em"
+            categories={["p50", "p95", "max"]}
+            labels={{ p50: "p50", p95: "p95", max: "Máx." }}
+            valueFormatter={(v) => `${v} ms`}
+            xAxisFormatter={(v) => hora.format(Number(v))}
+            tooltipLabelFormatter={(v) => dataHora.format(Number(v))}
+            referenceLines={[{ y: 300, label: "Meta p95" }]}
+            seriesStyle={{ max: { dashed: true, strokeWidth: 1 } }}
+        />
+    );
+}
+```
+
+`ChartReferenceLine` é `{ y, label?, color?, dashed? }`:
+
+- **tracejada por padrão** (`dashed: false` para linha cheia), para nunca ser
+  lida como uma série;
+- **cor do tema por padrão**: linha e rótulo saem de `--tempest-chart-axis`,
+  relido quando o tema troca. `color` aceita uma cor literal — como em `colors`,
+  `var(...)` não funciona, porque o recharts escreve atributo SVG. O rótulo fica
+  sempre no token do eixo, mesmo com `color`: cor de série como texto reprova o
+  contraste de 4,5:1;
+- **sempre visível**: o eixo Y cresce para incluir a linha. O padrão do recharts
+  descarta uma linha fora do alcance dos dados, e uma meta que os dados nunca
+  alcançaram é justamente a que o leitor precisa ver.
+
+`ChartSeriesStyle` é `{ dashed?, strokeWidth? }`. A série tracejada ganha na
+legenda um traço tracejado no lugar do ícone padrão — é o único ícone do recharts
+que desenha o tracejado da série. Vale para `LineChart` e `AreaChart`; o
+`BarChart` não tem traço.
+
+## Carregando e vazio
+
+Com `data=[]`, o recharts desenha a linha do eixo, o grid e a legenda sem nada
+dentro — parece um gráfico quebrado. Os cinco gráficos tratam os dois estados:
+
+- `loading` troca o gráfico por um skeleton **na mesma altura** (e na mesma
+  largura, quando `width` é fixa), então nada abaixo dele pula quando os dados
+  chegam. Vence o estado vazio.
+- Com `data` vazio, aparece o `emptyState` — numa caixa da mesma altura. Sem a
+  prop, um `EmptyState` com o texto `tempest.charts.empty` do i18n: "Sem dados
+  para exibir" em pt-BR, "No data to display" em inglês.
+
+```tsx
+import { BarChart } from "tempest-react-sdk/charts";
+
+type Linha = {
+    dia: string;
+    pedidos: number;
+};
+
+export function PedidosDaSemana({ dados, carregando }: { dados: Linha[]; carregando: boolean }) {
+    return (
+        <BarChart
+            data={dados}
+            index="dia"
+            categories={["pedidos"]}
+            height={240}
+            loading={carregando}
+            emptyState={<p>Nenhum pedido no período.</p>}
+        />
+    );
+}
+```
+
+O ternário que cada página repetia
+(`isLoading ? <Skeleton /> : data.length ? <BarChart /> : <EmptyState />`) cabe
+nas duas props. O skeleton anuncia `role="status"` com o rótulo
+`tempest.charts.loading` ("Carregando gráfico" / "Loading chart").
+
 ## PieChart
 
 A `PieChart` tem uma forma de dados diferente: **uma linha por fatia**. Em vez de
@@ -5989,6 +6095,8 @@ centro fica vazio (raio interno de 60%) — ótimo pra colocar um total no meio.
 | `showLegend`     | `boolean`                   | `true`                 | Renderiza a legenda.                                                  |
 | `showTooltip`    | `boolean`                   | `true`                 | Renderiza o tooltip.                                                  |
 | `valueFormatter` | `(value: number) => string` | —                      | Formata valores numéricos no tooltip.                                 |
+| `loading`        | `boolean`                   | `false`                | Mostra um skeleton na altura do gráfico.                              |
+| `emptyState`     | `ReactNode`                 | `EmptyState` com texto do i18n | O que mostrar quando `data` está vazio.                       |
 | `className`      | `string`                    | —                      | Classe extra aplicada ao wrapper.                                     |
 
 !!! note "A `PieChart` não tem `showGrid` nem `stack`"
@@ -6308,9 +6416,14 @@ você passa `width`:
   injeta a dep pesada" dos adapters de telemetria/flags).
 - `AreaChart`, `BarChart` e `LineChart` compartilham `CartesianChartProps`:
   `data` + `index` (eixo X) + `categories` (séries). `stack` empilha em
-  Area/Bar; o `LineChart` o ignora.
+  Area/Bar; o `LineChart` não o aceita.
 - `labels` dá nome às séries sem trocar as chaves dos dados; o eixo Y se ajusta
   ao maior rótulo e `yAxisFormatter` formata só o eixo.
+- `xAxisFormatter` e `tooltipLabelFormatter` formatam o eixo X e o cabeçalho do
+  tooltip a partir do valor cru (epoch ms incluso); `referenceLines` marca metas
+  e `seriesStyle` deixa uma série tracejada ou mais fina.
+- `loading` mostra um skeleton e `data` vazio mostra o `emptyState` (ou o
+  `EmptyState` padrão, com texto do i18n), os dois na altura do gráfico.
 - `PieChart` usa `category` (valor) + `index` (rótulo), uma linha por fatia, com
   `donut` opcional.
 - `RadarChart` reusa `CartesianChartProps` (`index` = eixo angular); ignora
@@ -10855,6 +10968,7 @@ export function Orders({
 | `onRowClick`    | `(row: T) => void`                             | —                               |
 | `emptyMessage`  | `ReactNode` (exibido quando `data` está vazio) | `"Nenhum registro encontrado."` |
 | `stackOnMobile` | `boolean` (rows viram cards label/value < md)  | `false`                         |
+| `renderExpanded` | `(row: T, index: number) => ReactNode` (linha de largura total abaixo da linha; `null` = nenhuma) | — |
 
 `TableColumn<T>`:
 
@@ -11362,6 +11476,104 @@ export function ConsoleDeErros() {
     `‹` / `›` mais o resumo, e o tamanho escolhido no desktop continua valendo. É um
     trade-off de espaço, não um bug — veja
     [`Pagination`](./navigation.md#pagination).
+
+## `DataTable<T>` — formato de coluna e linha expansível
+
+> **Quando usar**: tabela de métricas. Colunas de duração, percentual e contagem
+> lado a lado, e o detalhe de uma linha (um gráfico, uma sublista) aberto ali
+> mesmo, sem painel separado nem outra rota.
+
+```tsx
+import { DataTable, Sparkline, type DataTableColumn } from "tempest-react-sdk";
+
+interface Etapa {
+  id: string;
+  nome: string;
+  duracaoMs: number;
+  acerto: number;
+  chamadas: number;
+  historico: number[];
+}
+
+const columns: DataTableColumn<Etapa>[] = [
+  { key: "nome", header: "Etapa" },
+  { key: "duracaoMs", header: "Duração", format: "duration-ms", sortable: true },
+  { key: "acerto", header: "Acerto", format: "percent", sortable: true },
+  { key: "chamadas", header: "Chamadas", format: "compact", sortable: true },
+];
+
+export function Metricas({ etapas }: { etapas: Etapa[] }) {
+  return (
+    <DataTable
+      data={etapas}
+      columns={columns}
+      rowKey={(row) => row.id}
+      stackOnMobile
+      renderExpanded={(row) => (
+        <Sparkline data={row.historico} label={`Duração recente de ${row.nome}`} />
+      )}
+    />
+  );
+}
+```
+
+### Formato de coluna
+
+`format` troca o `render` que cada coluna numérica precisava escrever:
+
+| `format` | Formatador | `4321` vira | Valor esperado |
+| --- | --- | --- | --- |
+| `"duration-ms"` | [`formatDurationMs`](../perf.md#locale-e-unidades-maiores) | `4,32 s` (e `143` vira `143 ms`) | milissegundos |
+| `"percent"` | [`formatPercent`](../utilities.md) | — | fração 0–1 (`0.125` → `12,5%`) |
+| `"compact"` | [`formatCompactNumber`](../utilities.md) | `4,3 mil` | contagem |
+| `"number"` | `Intl.NumberFormat` | `4.321` | qualquer número |
+| `(value, row) => ReactNode` | o seu | — | o que a coluna guarda |
+
+- **Ordena pelo valor cru.** `143 ms` vem antes de `4,32 s` porque `143 < 4321`,
+  não pelo texto. Busca também lê o valor cru.
+- **Alinha à direita** os quatro formatos nomeados, para os dígitos se alinharem;
+  `align` na coluna ganha.
+- **Locale do `I18nProvider`** (pt-BR sem provider): sob `locale="en"` a mesma coluna
+  imprime `4.32 s` e `12.5%`.
+- Valor ausente ou não numérico vira `"—"`. String numérica (`"4321"`, decimal
+  serializado como texto) é lida como número.
+- `"duration-ms"` para em segundos, como o default de `formatDurationMs`. Para
+  minutos, use a forma de função:
+  `format: (value) => formatDurationMs(Number(value), { maxUnit: "min", locale: "pt-BR" })`.
+- `render` ganha de `format` quando os dois existem. Numa coluna `editable`, o valor
+  otimista sai já formatado.
+
+### Linha expansível
+
+`renderExpanded` põe uma coluna de botão antes dos dados (depois da de seleção) e
+desenha o detalhe numa linha de largura total, logo abaixo da linha aberta.
+
+- **Teclado**: o botão é um `<button>` de verdade, então `Enter` e `Espaço` abrem e
+  fecham sem handler de tecla. O clique nele não chega ao `onRowClick`.
+- **Leitor de tela**: `aria-expanded` diz o estado; o nome (`"Mostrar detalhes da
+  linha 2"`, ou `expandLabel`) não muda entre aberto e fechado, para o estado não
+  ser anunciado duas vezes. `aria-controls` aponta para o detalhe só enquanto ele
+  existe.
+- **Controlado ou não**: sem `expandedKeys` a tabela guarda quais linhas estão
+  abertas e reporta por `onExpandedChange`; com `expandedKeys`, `onExpandedChange`
+  é obrigatório (o tipo recusa o botão que não abre nada).
+- **Chave é o `rowKey`**, como na seleção. No modo servidor a linha aberta continua
+  aberta depois de ordenar e reabre quando a página dela volta. Sem um `rowKey` que
+  devolva o id, a abertura segue a posição.
+- **`stackOnMobile`**: o detalhe continua o cartão da linha (o cartão perde a borda
+  de baixo e o detalhe a desenha), sem rótulo ao lado.
+
+| Prop | Tipo | Default |
+| --- | --- | --- |
+| `format` | `"duration-ms" \| "percent" \| "compact" \| "number" \| ((value, row) => ReactNode)` | — (coluna) |
+| `renderExpanded` | `(row: T) => ReactNode` | — |
+| `expandedKeys` | `readonly (string \| number)[]` | não controlado |
+| `onExpandedChange` | `(keys: (string \| number)[]) => void` | — |
+| `expandLabel` | `(row: T) => string` | `tempest.dataTable.expandRow` |
+
+A `Table` crua também aceita `renderExpanded(row, index)`: devolva o conteúdo da
+linha de detalhe, ou `null` para nenhuma. Quem decide quais linhas abrem, e o botão
+que abre, fica com você — o `DataTable` faz as duas coisas.
 
 ## `BarList`
 
@@ -13573,16 +13785,156 @@ function Example() {
 | Prop             | Tipo                              | Default                     |
 | ---------------- | --------------------------------- | --------------------------- |
 | `value`          | `DateRange`                       | — (obrigatório, controlled) |
-| `onChange`       | `(range: DateRange) => void`      | — (obrigatório)             |
+| `onChange`       | `(range: DateRange, detail: DateRangeChangeDetail) => void` | — (obrigatório) |
 | `numberOfMonths` | `number`                          | `2`                         |
 | `defaultMonth`   | `Date`                            | —                           |
 | `minDate`        | `Date`                            | —                           |
 | `maxDate`        | `Date`                            | —                           |
 | `weekStartsOn`   | `0 \| 1`                          | `0`                         |
 | `locale`         | `string` (BCP 47)                 | o do `I18nProvider`, ou `"pt-BR"` |
+| `presets`        | `readonly DateRangePreset[]`      | —                           |
+| `preset`         | `string \| null`                  | o último preset clicado     |
+| `withTime`       | `boolean`                         | `false`                     |
 | `className`      | `string`                          | —                           |
 
-`DateRange` é `{ start: Date | null; end: Date | null }`.
+`DateRange` é `{ start: Date | null; end: Date | null }`. `DateRangeChangeDetail` é
+`{ preset: string | null }` — o id do preset que gerou o intervalo, ou `null` quando a pessoa
+escolheu dias ou mexeu na hora.
+
+### Períodos relativos: `presets` e `RELATIVE_RANGE_PRESETS`
+
+Tela de monitoramento e de log filtra por "última hora", "últimas 24 horas"… Em vez de montar
+um `SegmentedControl` e calcular `start`/`end` em cada tela, passe `presets`. O SDK traz os
+quatro de sempre em `RELATIVE_RANGE_PRESETS` (`1h`, `24h`, `7d`, `30d`), com rótulo do i18n
+(`tempest.dateRange.lastHour`, `last24Hours`, `last7Days`, `last30Days`):
+
+```tsx
+import { DateRangePicker, RELATIVE_RANGE_PRESETS, type DateRange } from "tempest-react-sdk";
+import { useState } from "react";
+
+function LogFilter() {
+  const [range, setRange] = useState<DateRange>({ start: null, end: null });
+
+  return (
+    <DateRangePicker
+      value={range}
+      onChange={(next) => setRange(next)}
+      presets={RELATIVE_RANGE_PRESETS}
+      numberOfMonths={1}
+    />
+  );
+}
+```
+
+O intervalo é **calculado no clique**, não congelado: clicar "Últimas 24 horas" às 14:30 e de
+novo às 16:00 dá dois intervalos diferentes. Todo preset termina no instante da escolha.
+
+!!! info "Fuso e horário de verão"
+    `1h` e `24h` são **duração**: subtraem milissegundos, então "últimas 24 horas" são 24 horas
+    reais mesmo num dia de troca de horário. `7d` e `30d` são **dias de calendário** no fuso do
+    navegador, como o `now-7d` do Grafana: às 10:00, "últimos 7 dias" começa às 10:00 de sete
+    dias atrás, mesmo que isso dê 167 ou 169 horas.
+
+Preset próprio é `{ id, label, range }`. O `range` recebe o instante da escolha:
+
+```tsx
+import { DateRangePicker, type DateRange, type DateRangePreset } from "tempest-react-sdk";
+import { useState } from "react";
+
+const TODAY: DateRangePreset = {
+  id: "hoje",
+  label: "Hoje",
+  range: (now) => ({
+    start: new Date(now.getFullYear(), now.getMonth(), now.getDate()),
+    end: now,
+  }),
+};
+
+function Example() {
+  const [range, setRange] = useState<DateRange>({ start: null, end: null });
+
+  return <DateRangePicker value={range} onChange={(next) => setRange(next)} presets={[TODAY]} />;
+}
+```
+
+### O preset na URL: `?range=24h`
+
+Guardar as datas na URL congela o filtro: o link "últimas 24 horas" aberto amanhã mostraria o
+dia de ontem. Guarde o **id** do preset, que o `onChange` entrega no segundo argumento, e
+recalcule ao abrir a página com `resolveDateRangePreset`:
+
+```tsx
+import {
+  DateRangePicker,
+  RELATIVE_RANGE_PRESETS,
+  resolveDateRangePreset,
+  useUrlState,
+  type DateRange,
+} from "tempest-react-sdk";
+import { useState } from "react";
+
+function Logs() {
+  const { state, set } = useUrlState({ range: "24h" });
+  const [range, setRange] = useState<DateRange>(
+    () =>
+      resolveDateRangePreset(RELATIVE_RANGE_PRESETS, state.range) ?? { start: null, end: null },
+  );
+
+  return (
+    <DateRangePicker
+      value={range}
+      onChange={(next, { preset }) => {
+        setRange(next);
+        set({ range: preset ?? "" });
+      }}
+      presets={RELATIVE_RANGE_PRESETS}
+      preset={state.range || null}
+    />
+  );
+}
+```
+
+`?range=24h` abre com o preset marcado (`aria-pressed`) e as datas recalculadas naquele instante.
+Id desconhecido (`?range=abc`) devolve `null`, e a tela abre no default em vez de quebrar.
+Escolher dias limpa o preset (`detail.preset === null`).
+
+??? note "Por que o `value` não virou `{ preset: "24h" }`"
+    A issue #930 propunha o valor relativo no próprio `value`. Isso trocaria `value: DateRange`
+    por uma união e quebraria todo consumidor que lê `value.start`. E o `useUrlState` guarda
+    só `string | number | boolean` por parâmetro — o que vai para a URL é o id, não um objeto.
+    Por isso o valor continua `{ start, end }` e o id do preset vem ao lado, no `onChange`.
+
+### Hora do dia: `withTime`
+
+`withTime` mostra hora e minuto do início e do fim. As horas saem do `Intl` no `locale` do
+componente — `13` em pt-BR, `1 PM` em en-US — em vez do `<input type="time">`, que formata no
+idioma do **navegador**. O dia clicado como início começa às 00:00 (ou mantém a hora que já
+tinha); o fim termina às 23:59:59.999. Uma hora que põe o início depois do fim troca as pontas.
+
+```tsx
+import { DateRangePicker, RELATIVE_RANGE_PRESETS, type DateRange } from "tempest-react-sdk";
+import { useState } from "react";
+
+function Example() {
+  const [range, setRange] = useState<DateRange>({ start: null, end: null });
+
+  return (
+    <DateRangePicker
+      value={range}
+      onChange={(next) => setRange(next)}
+      presets={RELATIVE_RANGE_PRESETS}
+      withTime
+      numberOfMonths={1}
+    />
+  );
+}
+```
+
+!!! check "Recap"
+    - `presets` + `RELATIVE_RANGE_PRESETS`: intervalo calculado no clique.
+    - Na URL vai o id (`detail.preset`); `resolveDateRangePreset` recalcula ao abrir.
+    - `withTime`: hora e minuto no `locale` do componente.
+
 ## `TimePicker`
 
 <!-- gallery:material -->
@@ -25941,6 +26293,8 @@ As chaves, com o padrão em pt-BR / en:
 | `tempest.dataTable.editor` | {column}, linha {row} | {column}, row {row} | `DataTable` |
 | `tempest.dataTable.saved` | {column} salvo | {column} saved | `DataTable` |
 | `tempest.dataTable.saveFailed` | Não foi possível salvar {column}. | Couldn't save {column}. | `DataTable` |
+| `tempest.dataTable.details` | Detalhes | Details | `DataTable` |
+| `tempest.dataTable.expandRow` | Mostrar detalhes da linha {row} | Show details for row {row} | `DataTable` |
 | `tempest.picker.placeholder` | Selecione | Select | `Combobox`, `MultiSelect` |
 | `tempest.picker.empty` | Nenhuma opção encontrada | No options found | `Combobox`, `MultiSelect` |
 | `tempest.picker.remove` | Remover {label} | Remove {label} | `Combobox`, `MultiSelect` |
@@ -26012,11 +26366,22 @@ As chaves, com o padrão em pt-BR / en:
 | `tempest.avatarGroup.more` | Mais {count} | {count} more | `AvatarGroup` |
 | `tempest.calendar.previous` | Mês anterior | Previous month | `Calendar`, `DateRangePicker` |
 | `tempest.calendar.next` | Próximo mês | Next month | `Calendar`, `DateRangePicker` |
+| `tempest.dateRange.presets` | Períodos | Ranges | `DateRangePicker` |
+| `tempest.dateRange.lastHour` | Última hora | Last hour | `DateRangePicker` |
+| `tempest.dateRange.last24Hours` | Últimas 24 horas | Last 24 hours | `DateRangePicker` |
+| `tempest.dateRange.last7Days` | Últimos 7 dias | Last 7 days | `DateRangePicker` |
+| `tempest.dateRange.last30Days` | Últimos 30 dias | Last 30 days | `DateRangePicker` |
+| `tempest.dateRange.start` | Início | Start | `DateRangePicker` |
+| `tempest.dateRange.end` | Fim | End | `DateRangePicker` |
+| `tempest.dateRange.hour` | Hora | Hour | `DateRangePicker` |
+| `tempest.dateRange.minute` | Minuto | Minute | `DateRangePicker` |
 | `tempest.carousel.previous` | Slide anterior | Previous slide | `Carousel` |
 | `tempest.carousel.next` | Próximo slide | Next slide | `Carousel` |
 | `tempest.carousel.slides` | Slides | Slides | `Carousel` |
 | `tempest.carousel.goTo` | Ir para o slide {index} | Go to slide {index} | `Carousel` |
 | `tempest.carousel.position` | {index} de {count} | {index} of {count} | `Carousel` |
+| `tempest.charts.loading` | Carregando gráfico | Loading chart | `AreaChart`, `BarChart`, `LineChart`, `PieChart`, `RadarChart` (`/charts`) |
+| `tempest.charts.empty` | Sem dados para exibir | No data to display | `AreaChart`, `BarChart`, `LineChart`, `PieChart`, `RadarChart` (`/charts`) |
 | `tempest.imageCropper.label` | Área de recorte | Crop area | `ImageCropper` |
 | `tempest.imageCropper.zoom` | Zoom | Zoom | `ImageCropper` |
 | `tempest.imageCropper.reset` | Centralizar | Center | `ImageCropper` |
@@ -31043,13 +31408,49 @@ formatBytes(12582912); // "12 MB"
 
 O `"<1 ms"` existe de propósito: `"0 ms"` seria lido como "não medido".
 
+### Locale e unidades maiores
+
+Sem opções a saída é a de sempre, com ponto decimal e parando em segundos. Numa
+tela pt-BR, ao lado de um `formatPercent` que imprime `"12,5%"`, passe o locale;
+para uma duração de minutos, deixe a unidade subir:
+
+```typescript
+import { formatDurationMs } from "tempest-react-sdk";
+
+formatDurationMs(4321, { locale: "pt-BR" }); // "4,32 s"
+formatDurationMs(180000); // "180.00 s"  — o default para em segundos
+formatDurationMs(180000, { maxUnit: "min" }); // "3 min"
+formatDurationMs(5400000, { maxUnit: "h", locale: "pt-BR" }); // "1,5 h"
+formatDurationMs(4321, { decimals: 1, locale: "pt-BR" }); // "4,3 s"
+formatDurationMs(null); // "—"
+formatDurationMs(null, { fallback: "n/d" }); // "n/d"
+```
+
+| Opção | Default | O que faz |
+| --- | --- | --- |
+| `locale` | `"en"` | Separador decimal (`Intl.NumberFormat`). O default é o que a função imprimia antes de aceitar opções. |
+| `maxUnit` | `"s"` | Até onde a unidade sobe: `"s"`, `"min"` ou `"h"`. |
+| `decimals` | 2 em segundos; até 1 em minutos e horas | Casas fixas para toda unidade acima de milissegundo. |
+| `fallback` | `"—"` | Texto para valor ausente, não finito ou negativo. |
+
+- **A unidade troca pelo valor impresso, não pelo bruto.** `999.6` arredonda para
+  `1000`, então sai `"1.00 s"` — antes saía `"1000 ms"`. Com `maxUnit: "min"`,
+  `59999` sai `"1 min"`, não `"60.00 s"`.
+- **Sem separador de milhar**, em qualquer locale: `"3725,00 s"`. Em metade dos
+  locales o separador de milhar é o decimal da outra metade, e numa duração isso
+  se lê errado.
+- **O default é `"en"`, não o locale do `I18nProvider`.** A função é pura e não
+  enxerga contexto React. Quem enxerga é o componente: a coluna
+  [`format: "duration-ms"`](./components/data.md#formato-de-coluna) do `DataTable`
+  usa o locale do provider (pt-BR sem provider).
+
 ## Recap
 
 - `createInferenceProfiler()` → `stage` / `stageSync` / `mark` → `report()`. ✅
 - Etapas concorrentes somam mais que o `totalMs` — mostre isso na interface.
 - `results[0].speed` do `/vision` entra no relatório via `mark`.
 - Campos que a plataforma não expõe vêm `null`, para a UI mostrar "—".
-- `formatDurationMs` + `formatBytes` para exibir.
+- `formatDurationMs` + `formatBytes` para exibir; `{ locale, maxUnit }` para pt-BR e minutos.
 
 ---
 
@@ -52097,7 +52498,7 @@ pluralize(2, "person", "people"); // "people"
 | `formatBytes(bytes, decimals?)`    | `(bytes: number, decimals?: number) => string` | Tamanho legível em B/KB/MB/GB/TB (base 1024).              |
 | `formatCompactNumber(value, loc?)` | `(value: number, locale?: string) => string`   | Notação compacta (`1.2K`, `3.4M`) via `Intl.NumberFormat`. |
 | `percentOf(part, total)`           | `(part: number, total: number) => number`      | Percentual 0–100, com base zero devolvendo `0`.            |
-| `formatPercent(value, options?)`   | `(value: number, options?: { decimals?: number; mode?: "round" \| "truncate" }) => string` | Fração 0–1 como percentual pt-BR; `decimals` default `1`, `mode` default `"round"`.  |
+| `formatPercent(value, options?)`   | `(value: number, options?: { decimals?: number; mode?: "round" \| "truncate"; locale?: string }) => string` | Fração 0–1 como percentual; `decimals` default `1`, `mode` default `"round"`, `locale` default `"pt-BR"`.  |
 
 ```ts
 import { formatBytes, formatCompactNumber, clamp } from "tempest-react-sdk";
@@ -52112,6 +52513,7 @@ formatCompactNumber(1234, "pt-BR"); // "1,2 mil"
 
 formatPercent(0.9874); // "98,7%"
 formatPercent(0.9874, { decimals: 2 }); // "98,74%"
+formatPercent(0.125, { locale: "en" }); // "12.5%"
 formatPercent(0 / 0); // "—"
 ```
 

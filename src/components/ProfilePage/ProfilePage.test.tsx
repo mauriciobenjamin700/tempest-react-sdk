@@ -80,6 +80,23 @@ describe("ProfilePage", () => {
         expect(onPress).toHaveBeenCalledTimes(1);
     });
 
+    it("renders every section when two share a title, without a duplicate-key warning", () => {
+        const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        render(
+            <ProfilePage
+                user={{ name: "Ana" }}
+                sections={[
+                    { title: "Conta", items: [{ id: "a", label: "Primeira" }] },
+                    { title: "Conta", items: [{ id: "b", label: "Segunda" }] },
+                ]}
+            />,
+        );
+        expect(screen.getByText("Primeira")).toBeInTheDocument();
+        expect(screen.getByText("Segunda")).toBeInTheDocument();
+        expect(error).not.toHaveBeenCalled();
+        error.mockRestore();
+    });
+
     it("keeps a row without onPress static", () => {
         render(<ProfilePage user={{ name: "Ana" }} sections={SECTIONS} />);
         expect(screen.queryByRole("button", { name: /Plano/ })).toBeNull();

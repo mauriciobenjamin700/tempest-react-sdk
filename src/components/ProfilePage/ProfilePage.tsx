@@ -3,7 +3,8 @@
  * one for one (user, sections, the edit action and its label, the sign-out action,
  * its label and the four texts of its confirmation), so a screen written for one
  * SDK reads the same on the other. The web adds only `headingLevel` and `as`, the
- * two things a page needs to sit inside another layout.
+ * two things a page needs to sit inside another layout, and widens `onSignOut` to
+ * accept a returned promise.
  */
 import { createElement, useContext, useState } from "react";
 import type { HTMLAttributes, ReactNode } from "react";
@@ -195,7 +196,7 @@ export function ProfilePage({
             )}
         </header>,
         sections.map((section, index) => (
-            <section key={section.title ?? `section-${index}`} className={styles.section}>
+            <section key={`${section.title ?? "section"}-${index}`} className={styles.section}>
                 {section.title &&
                     createElement(
                         `h${sectionLevel}`,

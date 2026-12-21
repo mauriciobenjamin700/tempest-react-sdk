@@ -583,8 +583,10 @@ titles are one level below the name, and each section's rows are a list.
 !!! tip "Same API as the native SDK"
     Name and props are those of `tempest-react-native-sdk`'s `ProfilePage`,
     including the rows' `onPress` (not `onClick`): one `sections` array written in
-    shared code serves both screens. The web adds only `headingLevel` and `as`, and
-    swaps the native `style` for the HTML attributes (`className`, `style`, `id`…).
+    shared code serves both screens. The web adds `headingLevel` and `as`, swaps the
+    native `style` for the HTML attributes (`className`, `style`, `id`…) and accepts
+    an `onSignOut` that returns `Promise<void>` (native takes `() => void`): a
+    synchronous function written for native still works here.
 
 ## In another language
 

@@ -580,8 +580,10 @@ são um nível abaixo do nome, e as linhas de cada seção são uma lista.
 !!! tip "Mesma API do SDK nativo"
     Nome e props são os do `ProfilePage` do `tempest-react-native-sdk`, inclusive o
     `onPress` dos itens (e não `onClick`): um array `sections` escrito em código
-    compartilhado serve às duas telas. A web acrescenta só `headingLevel` e `as`,
-    e troca o `style` do nativo pelos atributos HTML (`className`, `style`, `id`…).
+    compartilhado serve às duas telas. A web acrescenta `headingLevel` e `as`,
+    troca o `style` do nativo pelos atributos HTML (`className`, `style`, `id`…) e
+    aceita `onSignOut` que devolve `Promise<void>` (no nativo é `() => void`): uma
+    função síncrona escrita para o nativo continua valendo aqui.
 
 ## Em outro idioma
 

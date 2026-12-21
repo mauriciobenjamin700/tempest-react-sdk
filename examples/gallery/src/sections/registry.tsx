@@ -129,7 +129,7 @@ export const SECTIONS: SectionEntry[] = [
         id: "inputs-extra",
         label: "Inputs avançados (Date · Pin · Slider)",
         keywords:
-            "datepicker daterangepicker calendar passwordinput pininput slider multiselect stepperinput label errortext kbd dropzone",
+            "datepicker daterangepicker relative_range_presets calendar passwordinput pininput slider multiselect stepperinput label errortext kbd dropzone",
         group: "Componentes",
         Component: InputsExtraSection,
     },
@@ -354,7 +354,8 @@ export const SECTIONS: SectionEntry[] = [
         id: "device-capture",
         label: "Captura de dispositivo",
         keywords:
-            "barcode codigo de barras ean13 qr code128 scanner leitor barcodedetector camera lanterna torch video gravar tela screen getdisplaymedia compartilhar fala voz speech ditar dictation reconhecimento webspeech",
+            "barcode codigo de barras ean13 qr code128 scanner leitor barcodedetector camera lanterna torch video gravar tela screen getdisplaymedia compartilhar fala voz speech ditar dictation reconhecimento webspeech " +
+            "permissionpage usepermissionstatus permissao permission microfone localizacao notificacoes",
         group: "Componentes",
         Component: DeviceCaptureSection,
     },

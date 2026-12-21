@@ -138,6 +138,8 @@ export type { ErrorPageProps } from "./ErrorPage";
 
 export { ErrorState } from "./ErrorState";
 export type { ErrorStateProps } from "./ErrorState";
+export { PermissionPage } from "./PermissionPage";
+export type { PermissionBrowser, PermissionPageProps } from "./PermissionPage";
 
 export { FileUpload } from "./FileUpload";
 export type { FileUploadProps } from "./FileUpload";
@@ -479,8 +481,15 @@ export type { SliderProps } from "./Slider";
 export { MultiSelect } from "./MultiSelect";
 export type { MultiSelectOption, MultiSelectProps } from "./MultiSelect";
 
-export { DateRangePicker } from "./DateRangePicker";
-export type { DateRange, DateRangePickerProps } from "./DateRangePicker";
+export { DateRangePicker, RELATIVE_RANGE_PRESETS, resolveDateRangePreset } from "./DateRangePicker";
+export type {
+    DateRange,
+    DateRangeChangeDetail,
+    DateRangePickerProps,
+    DateRangePreset,
+    RelativeRangePresetId,
+    ResolvedDateRange,
+} from "./DateRangePicker";
 
 export { NavigationMenu } from "./NavigationMenu";
 export type { NavigationMenuItem, NavigationMenuProps } from "./NavigationMenu";
@@ -496,8 +505,11 @@ export type {
     DataTableBaseProps,
     DataTableCellChange,
     DataTableColumn,
+    DataTableColumnFormat,
     DataTableEditLabels,
     DataTableEditorType,
+    DataTableExpandProps,
+    DataTableNumericFormat,
     DataTablePageSizeProps,
     DataTablePagingProps,
     DataTableProps,

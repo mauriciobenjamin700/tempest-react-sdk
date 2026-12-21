@@ -10,6 +10,7 @@ import {
     MultiSelect,
     PasswordInput,
     PinInput,
+    RELATIVE_RANGE_PRESETS,
     Slider,
     StepperInput,
     estimatePasswordStrength,
@@ -36,6 +37,8 @@ const MULTISELECT_OPTIONS: MultiSelectOption[] = [
 export function InputsExtraSection() {
     const [date, setDate] = useState<string>("");
     const [range, setRange] = useState<DateRange>({ start: null, end: null });
+    const [logRange, setLogRange] = useState<DateRange>({ start: null, end: null });
+    const [logPreset, setLogPreset] = useState<string | null>(null);
     const [calendarDate, setCalendarDate] = useState<Date | undefined>(undefined);
     const [password, setPassword] = useState<string>("");
     const [pin, setPin] = useState<string>("");
@@ -50,6 +53,12 @@ export function InputsExtraSection() {
 
     const formatRange = (value: DateRange): string => {
         const fmt = (d: Date | null): string => (d ? d.toLocaleDateString("pt-BR") : "—");
+        return `${fmt(value.start)} → ${fmt(value.end)}`;
+    };
+
+    const formatRangeWithTime = (value: DateRange): string => {
+        const fmt = (d: Date | null): string =>
+            d ? d.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—";
         return `${fmt(value.start)} → ${fmt(value.end)}`;
     };
 
@@ -157,6 +166,60 @@ export function InputsExtraSection() {
                         weekStartsOn={1}
                     />
                     <p className="description">Selecionado: {formatRange(range)}</p>
+                </div>
+            </Example>
+
+            <Example
+                title="DateRangePicker · presets + withTime"
+                id="ex-date-range-presets"
+                note="Períodos relativos calculados no clique (1h, 24h, 7d, 30d) e hora/minuto no locale. O id do preset é o que vai para a URL (?range=24h); resolveDateRangePreset recalcula ao abrir."
+                code={`const [range, setRange] = useState<DateRange>({ start: null, end: null });
+const [preset, setPreset] = useState<string | null>(null);
+
+<DateRangePicker
+    value={range}
+    onChange={(next, detail) => {
+        setRange(next);
+        setPreset(detail.preset);
+    }}
+    presets={RELATIVE_RANGE_PRESETS}
+    withTime
+    numberOfMonths={1}
+/>`}
+                props={[
+                    {
+                        name: "presets",
+                        type: "readonly DateRangePreset[]",
+                        description:
+                            "Atalhos acima do calendário; o intervalo é calculado no clique.",
+                    },
+                    {
+                        name: "preset",
+                        type: "string | null",
+                        description: "Id do preset ativo (aria-pressed), ex.: o lido da URL.",
+                    },
+                    {
+                        name: "withTime",
+                        type: "boolean",
+                        default: "false",
+                        description: "Hora e minuto de início e fim, formatados no locale.",
+                    },
+                ]}
+            >
+                <div className="gallery-stack">
+                    <DateRangePicker
+                        value={logRange}
+                        onChange={(next, detail) => {
+                            setLogRange(next);
+                            setLogPreset(detail.preset);
+                        }}
+                        presets={RELATIVE_RANGE_PRESETS}
+                        withTime
+                        numberOfMonths={1}
+                    />
+                    <p className="description" data-testid="range-presets-output">
+                        Preset: {logPreset ?? "—"} · {formatRangeWithTime(logRange)}
+                    </p>
                 </div>
             </Example>
 

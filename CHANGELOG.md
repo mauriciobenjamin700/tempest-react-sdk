@@ -25,6 +25,93 @@ size-limit --json` (checks temporários, mesmas opções da fatia `auth screens`
   `{ ProfilePage }` 5932 B brotli; `{ ProfilePage, createTempestAuth }` 14 435 B — acoplar
   ao `createTempestAuth` triplicaria a fatia de quem só desenha o perfil; `{ ProfilePage,
 createAuthStore }` 6180 B, sem achar sessão nenhuma (o store é do app).
+- **`DateRangePicker`: períodos relativos, hora do dia e o preset na URL** (#930). Telas de
+  monitoramento e de log montavam um `SegmentedControl` à mão e calculavam `start`/`end` em cada
+  tela, repetindo a conta de fuso.
+  - `presets` mostra botões de atalho acima do calendário; o intervalo é **calculado no
+    clique**, não congelado. `RELATIVE_RANGE_PRESETS` traz `1h`, `24h`, `7d` e `30d`, com
+    rótulo do i18n (tabela nova `tempest.dateRange.*`, pt-BR e inglês). `1h`/`24h` subtraem
+    duração (24 horas reais num dia de troca de horário); `7d`/`30d` subtraem dias de
+    calendário no fuso do navegador (às 10:00, "7 dias" começa às 10:00 — 167 h na semana em
+    que Nova York entra no horário de verão). Os dois casos têm teste com `TZ` trocado.
+  - `onChange` ganha um segundo argumento, `{ preset: string | null }`: o id é o valor
+    serializável (`?range=24h`), e `resolveDateRangePreset(presets, id)` recalcula as datas ao
+    abrir a página. `preset` marca o botão ativo (`aria-pressed`) a partir da URL.
+  - `withTime` mostra hora e minuto de início e fim em `<select>`s cujas horas saem do `Intl` no
+    `locale` do componente (`13` em pt-BR, `1 PM` em en-US); o `<input type="time">` formataria
+    no idioma do navegador. Dia de início começa às 00:00 e o de fim termina às 23:59:59.999.
+  - **Contestado da issue**: o valor relativo não virou o próprio `value` (`{ preset: "24h" }`).
+    Isso trocaria `value: DateRange` por uma união e quebraria quem lê `value.start`; e o
+    `useUrlState` guarda só `string | number | boolean` por parâmetro (`UrlStateValue`), então
+    o que vai para a URL é o id. Sem breaking change: `onChange={setRange}` continua compilando.
+- **`formatDurationMs(value, { locale, maxUnit, decimals, fallback })`** (#932). Antes a função
+  usava `toFixed` e imprimia `"4.32 s"` mesmo numa tela pt-BR, ao lado de um `formatPercent`
+  que imprime `"12,5%"`, e três minutos saíam `"180.00 s"`. Agora o número passa por
+  `Intl.NumberFormat` (cacheado): `formatDurationMs(4321, { locale: "pt-BR" })` é `"4,32 s"` e
+  `formatDurationMs(180000, { maxUnit: "min" })` é `"3 min"` (`"h"` também existe). Sem opções a
+  saída é a de antes — teste compara com a implementação antiga em nove valores. Sem separador
+  de milhar em nenhum locale (`"3725,00 s"`). Aceita `null`/`undefined` (`"—"`), como os outros
+  formatadores. Tipos novos: `FormatDurationMsOptions`, `DurationMaxUnit`.
+- **`DataTable`: `format` declarativo de coluna** (#931): `"duration-ms"`, `"percent"`,
+  `"compact"`, `"number"` ou `(value, row) => ReactNode`. Os quatro nomeados usam o locale do
+  `I18nProvider` (pt-BR sem provider), alinham à direita por padrão e imprimem `"—"` para valor
+  ausente ou não numérico. A ordenação e a busca continuam pelo valor cru: `143 ms` vem antes de
+  `4,32 s`. `render` ganha de `format`. Tipos novos: `DataTableColumnFormat`,
+  `DataTableNumericFormat`.
+- **`DataTable`: linha expansível** (#931). `renderExpanded(row)` põe uma coluna com um
+  `<button>` (`aria-expanded`, `aria-controls` só enquanto o detalhe existe; `Enter`/`Espaço`
+  nativos; o clique não chega ao `onRowClick`) e desenha o detalhe numa linha de largura total
+  logo abaixo. Não controlado por padrão; `expandedKeys` + `onExpandedChange` para controlar
+  (o tipo `DataTableExpandProps` recusa `expandedKeys` sem `onExpandedChange`). A chave é o
+  `rowKey`, então no modo servidor a linha aberta sobrevive a ordenação e paginação. Com
+  `stackOnMobile` o detalhe continua o cartão da linha. Textos novos:
+  `tempest.dataTable.details` e `tempest.dataTable.expandRow`.
+- **`Table`: `renderExpanded(row, index)`**, o slot de linha de largura total abaixo de uma
+  linha que o `DataTable` usa. Sem a prop o markup é o de antes.
+- **`formatPercent(value, { locale })`**. A #932 dizia que `formatPercent` já respeitava locale;
+  não respeitava — era `"pt-BR"` fixo, e uma coluna `format: "percent"` sob `locale="en"`
+  imprimiria `"12,5%"`. O default continua `"pt-BR"`.
+- **Charts: eixo X formatado, linha de referência e estilo por série** (#928). `AreaChart`,
+  `BarChart` e `LineChart` ganham `xAxisFormatter` (rótulos do eixo X a partir do valor cru de
+  `index`, então um epoch ms fica numérico nos dados), `tooltipLabelFormatter` (cabeçalho do
+  tooltip; cai no `xAxisFormatter`) e `referenceLines` (`{ y, label?, color?, dashed? }`:
+  tracejada por padrão, linha e rótulo no `--tempest-chart-axis` relido na troca de tema, e
+  `ifOverflow="extendDomain"` — o padrão do recharts descartava uma meta acima dos dados).
+  `AreaChart` e `LineChart` ganham `seriesStyle` (`{ dashed?, strokeWidth? }` por série); a
+  série tracejada recebe o ícone `plainline` na legenda, o único que o recharts 3.11 desenha com
+  o `strokeDasharray` da série. Tipos novos em `/charts`: `AreaChartProps`, `LineChartProps`,
+  `CategoryAxisProps`, `ChartCategoryValue`, `ChartReferenceLine`, `ChartSeriesStyle`,
+  `SeriesStyleProps`, `ChartStateProps`.
+- **Charts: estados carregando e vazio** (#929). Os cinco gráficos ganham `loading` (skeleton
+  na altura do gráfico, e na largura quando `width` é fixa, com `role="status"`) e `emptyState`
+  (o que mostrar com `data` vazio, numa caixa da mesma altura). Sem a prop, um `EmptyState` com
+  `tempest.charts.empty` do i18n ("Sem dados para exibir" / "No data to display"). Antes, com
+  `data=[]`, Area/Bar/Line desenhavam a linha do eixo X, o grid e um item de legenda por série,
+  e o Radar a legenda (medido no jsdom, recharts 3.11, contando `.recharts-xAxis`,
+  `.recharts-cartesian-grid` e `.recharts-legend-item`); agora nenhum `svg.recharts-surface`
+  é montado. Chaves novas no `TEMPEST_MESSAGES`: `tempest.charts.loading` e
+  `tempest.charts.empty`.
+- **`PermissionPage` e `usePermissionStatus` (#925): explicar, pedir e tratar a recusa de
+  câmera, microfone, localização e notificações.** A página lê o estado pela Permissions API
+  **sem** disparar o prompt e mostra uma tela por estado: `prompt`/`unknown` (motivo + **Permitir**),
+  `granted` (`children` + `onGranted`, uma vez por transição), `denied` (motivo + passos para liberar
+  no navegador detectado — `chromium`, `firefox`, `safari`, `ios`, `other` — + **Verificar de
+  novo**), sem suporte (sem HTTPS, notificação no iPhone fora do app instalado) e erro (câmera
+  ausente ou em uso). O pedido é o real: `getUserMedia` com as faixas encerradas na hora,
+  `getCurrentPosition`, `Notification.requestPermission` (inclusive a forma de callback do Safari
+  antigo). O hook escuta `change` e relê quando a aba volta a ficar visível, porque o Safari aceita
+  `onchange` mas nunca o dispara (WebKit 259432); os dois listeners saem no unmount. Mesmos nomes
+  de props do `PermissionPage` do native SDK; na Web `permission` aceita `"geolocation"` e o
+  `"location"` do native, e `settingsLabel` vira `recheckLabel` (página não abre as configurações
+  do navegador). Textos em `tempest.permission.*`, pt-BR sem provider e inglês com `en`.
+- **O que a medição mudou na issue.** Suporte dos nomes medido em `@mdn/browser-compat-data`
+  8.1.14 e conferido no Chromium 159 com Playwright (`navigator.permissions.query` nos quatro
+  nomes, `grantPermissions` e o evento `change`): `camera`/`microphone` existem no Firefox desde
+  a 132 e no Safari desde a 16, então "Firefox não suporta" já não vale; `"location"` lança
+  `TypeError` no Chromium (por isso o alias é traduzido antes da consulta). Um prompt **dispensado**
+  rejeita com o mesmo `NotAllowedError` de um bloqueio e deixa a consulta em `prompt`: o hook relê
+  e só marca `denied` quando ela diz `denied`. Notificações leem `Notification.permission` primeiro,
+  que existe onde a Permissions API não existe.
 - **Telas de estado prontas: `NotFoundPage`, `ErrorPage`, `ForceUpdatePage` e `MaintenancePage`**
   (#923, #924, #926), sobre uma casca pública nova, **`StatusPage`** (ícone, `<h1>`, frase, pílula
   de meta, ações), e o helper **`compareVersions(current, minimum)`**. Mesmos nomes, props e
@@ -67,18 +154,76 @@ createAuthStore }` 6180 B, sem achar sessão nenhuma (o store é do app).
   812 388 → 816 461 B (816.4 → 816.6 kB); `styles.css` 34 380 B (34.2 → 34.5 kB);
   `styles/forms.css` 6744 B (6.5 → 6.8 kB) — a folha do `ProfilePage` cai no grupo `forms`
   porque a doc dele mora em `auth-screens`.
-  Medido com `npm run build && npx size-limit --json`, contra a `main` em `b55353ae`:
+- **Tetos sobem com presets, hora e a tabela de i18n do `DateRangePicker`**, remedidos sobre a
+  `main` com o `ProfilePage` (`npm run build && npx size-limit --json`): barrel ESM 682 906 B
+  minificados (teto 678.6 → 683.0 kB); barrel CJS 821 788 B (816.6 → 821.9 kB); `styles.css`
+  34 556 B brotli (34.5 → 34.7 kB); `styles/forms.css` 6914 B (6.8 → 7.0 kB). Nenhuma fatia JS
+  mudou além do ruído de ±35 B.
+- **Tetos sobem com o `format` e a linha expansível do `DataTable`** (#931, #932), medidos com
+  `npm run build && npx size-limit --json` contra `origin/main` em `b55353ae`:
+  - `slice: DataTable with inline editing + server mode` 7 988 → 9 359 B (teto 8.1 → 9.5 kB): as
+    duas features e os formatadores que o `format` alcança (`formatDurationMs`, `formatPercent`,
+    `formatCompactNumber`, `intl-cache`).
+  - `slice: PerfHud (overlay + monitor)` 5 021 → 5 389 B (teto 5.1 → 5.5 kB): o `PerfHud` chama
+    `formatDurationMs`, que agora traz `Intl.NumberFormat` cacheado e a escada de unidades.
+  - `slice: typical app` 13 671 → 13 744 B (teto 13.7 → 13.8 kB): o slot `renderExpanded` da `Table`.
+  - Remedidos sobre a `main` com `ProfilePage` e `DateRangePicker`: `styles.css` 34 735 B
+    brotli (teto 34.7 → 34.8 kB), pelo botão de expandir e a linha de detalhe; barrel ESM
+    685 988 B minificados (683.0 → 686.1 kB); barrel CJS 825 530 B (821.9 → 825.6 kB).
+- **`charts entry (recharts external)` 3 kB → 3,4 kB** e **teto do barrel ESM 675,2 → 675,5 kB**
+  (`npm run build && npx size-limit --json`, contra a `main` em `b55353ae`). A fatia de `/charts`
+  foi de 2137 para 3333 B brotli: ~940 B são o estado vazio/carregando (`EmptyState`,
+  `Skeleton`, `useTempestText` e a tabela de texto, medidos juntos num bundle esbuild com CSS
+  vazio), o resto são as linhas de referência, os formatters e o `seriesStyle`. O barrel ESM
+  foi de 675155 para 675365 B minificados com a tabela `tempest.charts.*` no
+  `TEMPEST_MESSAGES`. Limites pela fórmula do `merge-queue` (`ceil((bytes + 50) / 100)`).
+  Remedidos sobre a `main` com `ProfilePage`, `DateRangePicker` e `DataTable`: barrel ESM
+  686 197 B (teto 686.1 → 686.3 kB); barrel CJS 825 821 B (825.6 → 825.9 kB).
+- **Baseline do axe (`e2e/axe-baseline.json`): `color-contrast` `incomplete` 128 → 154 nós
+  (1280 px) e 139 → 164 (390 px).** Os dois exemplos novos de gráfico na seção
+  `dataviz-scales` levam a seção de 22 para 50 nós, todos `tspan`/`span` de SVG com o motivo
+  "Element's background color could not be determined because element contains an image
+  node": o axe não resolve o fundo de texto dentro de `<svg>`, a mesma classe dos 22 nós que os
+  gráficos existentes já tinham. Medido listando os nós por `section[id]` com o mesmo
+  `axe-core` da varredura, nesta branch e na `main` em `f61a4aa2`. Regenerado com
+  `UPDATE_AXE_BASELINE=1 npx playwright test e2e/gallery.spec.ts -g "accessibility sweep"`.
+- **`PermissionPage` ganha fatia própria e os tetos sobem com ela** (`npm run build && npx
+size-limit --json`, contra a `main` em `b55353ae`): `slice: PermissionPage` mede 5 382 B brotli
+  (teto 5.5 kB) — página, hook, `Button`, `Spinner` e as duas tabelas de texto. Barrel ESM
+  675 155 → 688 402 B minificados (teto 675.2 → 688.5 kB), CJS 812 388 → 826 561 B (teto 816.4 →
+  826.7 kB); ~7 kB do delta são as 38 chaves em pt-BR e en (76 frases). `styles.css` 34 143 B → 34.33 kB brotli
+  (teto 34.2 → 34.4 kB). Nenhuma outra fatia mudou mais que ±30 B (ruído do brotli).
+  Remedidos sobre a `main` com `ProfilePage`, `DateRangePicker`, `DataTable` e charts: barrel
+  ESM 699 576 B (teto 699.7 kB), CJS 840 123 B (840.2 kB), `styles.css` 34 921 B (35.0 kB).
 
-- **Fatia nova** `slice: status pages` (as quatro páginas + `compareVersions`): 5 191 B brotli,
-  teto 5.3 kB.
-- **Tetos do barrel** sobem com os cinco componentes e as quatro tabelas de texto:
-  ESM 675 155 → 686 007 B minificado (teto 675.2 → 686.1 kB), CJS 812 388 → 825 134 B
-  (teto 816.4 → 825.2 kB).
-- **`styles.css`** 34 143 → 34 490 B (teto 34.2 → 34.6 kB): as folhas de `StatusPage` e
-  `ErrorPage`, agrupadas em `feedback` (`scripts/split-css.mjs`).
-- **`slice: Chat`** 12 077 → 12 115 B brotli, estourando o teto de 12.1 kB por 15 B, com os bytes
-  minificados **idênticos** nas duas árvores (37 570 B, mesma entrada com `"brotli": false`):
-  ruído do brotli, não código. Teto 12.1 → 12.2 kB.
+- **Tetos sobem com as telas de estado** (#923, #924, #926), medidos com `npm run build && npx
+size-limit --json` contra a `main` em `b55353ae`:
+  - **Fatia nova** `slice: status pages` (as quatro páginas + `compareVersions`): 5 191 B brotli,
+    teto 5.3 kB.
+  - **Tetos do barrel** sobem com os cinco componentes e as quatro tabelas de texto:
+    ESM 675 155 → 686 007 B minificado (teto 675.2 → 686.1 kB), CJS 812 388 → 825 134 B
+    (teto 816.4 → 825.2 kB).
+  - **`styles.css`** 34 143 → 34 490 B (teto 34.2 → 34.6 kB): as folhas de `StatusPage` e
+    `ErrorPage`, agrupadas em `feedback` (`scripts/split-css.mjs`).
+  - **`slice: Chat`** 12 077 → 12 115 B brotli, estourando o teto de 12.1 kB por 15 B, com os bytes
+    minificados **idênticos** nas duas árvores (37 570 B, mesma entrada com `"brotli": false`):
+    ruído do brotli, não código. Teto 12.1 → 12.2 kB.
+  - Remedidos sobre a `main` com as outras cinco entregas deste ciclo: barrel ESM 710 464 B
+    (teto 710.6 kB), CJS 852 898 B (853.0 kB), `styles.css` 35 284 B brotli (35.4 kB).
+
+### Corrigido
+
+- **`formatDurationMs` troca de unidade pelo valor impresso.** `999.6` arredondava para
+  `"1000 ms"`; agora sai `"1.00 s"`. É a única saída sem opções que mudou: a faixa
+  `[999.5, 1000)` ms. Com `maxUnit: "min"`, `59999` sai `"1 min"`, não `"60.00 s"`.
+
+### Alterado
+
+- **`LineChart` não aceita mais `stack` no tipo** (#928). O `Line` do recharts não tem
+  `stackId`, e a prop vinha do `CartesianChartProps` sendo ignorada em silêncio — a doc avisava,
+  o compilador não. `LineChartProps` é `Omit<AreaChartProps, "stack">`: `<LineChart stack />`
+  passa a ser erro de tipo. Em runtime nada muda (a prop nunca fez nada); um objeto
+  `CartesianAxisChartProps` espalhado com `{...props}` continua compilando.
 
 ## [0.104.2] — 2026-12-15
 

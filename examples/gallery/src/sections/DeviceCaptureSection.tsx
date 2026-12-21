@@ -17,6 +17,7 @@ import {
     type BarcodeScanResult,
 } from "tempest-react-sdk";
 import { Example } from "../Example";
+import { PermissionPageExample } from "./PermissionPageExample";
 
 /** Muted preview of a live stream, so the share is visible while it records. */
 function Preview({ stream }: { stream: MediaStream | null }) {
@@ -325,6 +326,8 @@ const speech = useSpeechRecognition({
                     </div>
                 </div>
             </Example>
+
+            <PermissionPageExample />
         </section>
     );
 }

@@ -1,7 +1,9 @@
 import { AUTH_MESSAGES } from "./messages/auth";
 import { AVATAR_GROUP_MESSAGES } from "./messages/avatar-group";
 import { CALENDAR_MESSAGES } from "./messages/calendar";
+import { DATE_RANGE_MESSAGES } from "./messages/date-range";
 import { CAROUSEL_MESSAGES } from "./messages/carousel";
+import { CHARTS_MESSAGES } from "./messages/charts";
 import { IMAGE_CROPPER_MESSAGES } from "./messages/image-cropper";
 import { INSTALL_MESSAGES } from "./messages/install";
 import { KANBAN_MESSAGES } from "./messages/kanban";
@@ -55,6 +57,7 @@ import { UPLOAD_ERROR_MESSAGES } from "./messages/upload-error";
 import { CAMERA_MESSAGES, MICROPHONE_MESSAGES, SCREEN_MESSAGES } from "./messages/media-access";
 import { SPEECH_RECOGNITION_MESSAGES } from "./messages/speech-recognition";
 import { VIACEP_MESSAGES } from "./messages/viacep";
+import { PERMISSION_PAGE_MESSAGES } from "./messages/permission-page";
 import {
     ERROR_PAGE_MESSAGES,
     FORCE_UPDATE_PAGE_MESSAGES,
@@ -91,7 +94,9 @@ const TABLES = [
     AUTH_MESSAGES,
     AVATAR_GROUP_MESSAGES,
     CALENDAR_MESSAGES,
+    DATE_RANGE_MESSAGES,
     CAROUSEL_MESSAGES,
+    CHARTS_MESSAGES,
     IMAGE_CROPPER_MESSAGES,
     INSTALL_MESSAGES,
     KANBAN_MESSAGES,
@@ -122,6 +127,7 @@ const TABLES = [
     CAMERA_MESSAGES,
     SCREEN_MESSAGES,
     SPEECH_RECOGNITION_MESSAGES,
+    PERMISSION_PAGE_MESSAGES,
     NOT_FOUND_PAGE_MESSAGES,
     ERROR_PAGE_MESSAGES,
     FORCE_UPDATE_PAGE_MESSAGES,

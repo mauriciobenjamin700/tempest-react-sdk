@@ -1,6 +1,6 @@
 import type { MessageTable } from "../use-tempest-text";
 
-/** `DataTable` defaults: search, row actions, selection, sorting and inline editing. */
+/** `DataTable` defaults: search, row actions, selection, expandable rows, sorting and inline editing. */
 export const DATA_TABLE_MESSAGES = {
     "pt-BR": {
         "tempest.dataTable.search": "Buscar na tabela",
@@ -12,6 +12,8 @@ export const DATA_TABLE_MESSAGES = {
         "tempest.dataTable.editor": "{column}, linha {row}",
         "tempest.dataTable.saved": "{column} salvo",
         "tempest.dataTable.saveFailed": "Não foi possível salvar {column}.",
+        "tempest.dataTable.details": "Detalhes",
+        "tempest.dataTable.expandRow": "Mostrar detalhes da linha {row}",
     },
     en: {
         "tempest.dataTable.search": "Search the table",
@@ -23,5 +25,7 @@ export const DATA_TABLE_MESSAGES = {
         "tempest.dataTable.editor": "{column}, row {row}",
         "tempest.dataTable.saved": "{column} saved",
         "tempest.dataTable.saveFailed": "Couldn't save {column}.",
+        "tempest.dataTable.details": "Details",
+        "tempest.dataTable.expandRow": "Show details for row {row}",
     },
 } as const satisfies MessageTable<string>;

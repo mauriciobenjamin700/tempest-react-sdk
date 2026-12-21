@@ -7,7 +7,7 @@ import {
     SEQUENTIAL_STEP_COUNT,
     sequentialScale,
 } from "tempest-react-sdk";
-import { BarChart, LineChart } from "tempest-react-sdk/charts";
+import { AreaChart, BarChart, LineChart } from "tempest-react-sdk/charts";
 import { Example } from "../Example";
 
 const HOURS = ["08", "10", "12", "14", "16", "18", "20"];
@@ -76,6 +76,26 @@ const WEEK = [
     { day: "sex", done: 22, noShow: 6 },
 ];
 
+/** Latency per hour, epoch ms on the X axis — the shape a monitoring panel receives. */
+const LATENCY_START = Date.UTC(2026, 11, 21, 9);
+const LATENCY = [0, 1, 2, 3, 4, 5, 6, 7].map((h) => ({
+    at: LATENCY_START + h * 3_600_000,
+    p50: 120 + ((h * 7) % 5) * 9,
+    p95: 240 + ((h * 11) % 7) * 14,
+    max: 380 + ((h * 13) % 9) * 26,
+}));
+
+const HOUR_TICK = new Intl.DateTimeFormat("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "UTC",
+});
+const FULL_DATE = new Intl.DateTimeFormat("pt-BR", {
+    dateStyle: "short",
+    timeStyle: "short",
+    timeZone: "UTC",
+});
+
 const BRL_FULL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const BRL_AXIS = new Intl.NumberFormat("pt-BR", {
     style: "currency",
@@ -91,6 +111,7 @@ const BRL_AXIS = new Intl.NumberFormat("pt-BR", {
  */
 export function DataVizScalesSection() {
     const [ordinal, setOrdinal] = useState(false);
+    const [chartState, setChartState] = useState<"data" | "loading" | "empty">("data");
     const [showTable, setShowTable] = useState(false);
 
     const heat = useMemo(() => sequentialScale({ min: 0, max: 100, ordinal }), [ordinal]);
@@ -319,6 +340,71 @@ scaleSteps("diverging");  // ${DIVERGING_STEP_COUNT} passos (5 = meio neutro)`}
                         stack
                         height={240}
                     />
+                </div>
+            </Example>
+
+            <Example
+                title="LineChart — série temporal, meta e série tracejada"
+                id="ex-chart-time-series"
+                note="O índice é epoch ms: xAxisFormatter mostra a hora no eixo e tooltipLabelFormatter a data completa no tooltip. A meta fica tracejada no token do eixo, e o máximo, tracejado e fino, não domina p50 e p95."
+                code={`<LineChart
+    data={latency}
+    index="at"
+    categories={["p50", "p95", "max"]}
+    labels={{ max: "Máx." }}
+    valueFormatter={(v) => \`\${v} ms\`}
+    xAxisFormatter={(v) => hour.format(Number(v))}
+    tooltipLabelFormatter={(v) => full.format(Number(v))}
+    referenceLines={[{ y: 300, label: "Meta p95" }]}
+    seriesStyle={{ max: { dashed: true, strokeWidth: 1 } }}
+/>`}
+            >
+                <div style={{ width: "100%" }}>
+                    <LineChart
+                        data={LATENCY}
+                        index="at"
+                        categories={["p50", "p95", "max"]}
+                        labels={{ max: "Máx." }}
+                        valueFormatter={(value) => `${value} ms`}
+                        xAxisFormatter={(value) => HOUR_TICK.format(Number(value))}
+                        tooltipLabelFormatter={(value) => FULL_DATE.format(Number(value))}
+                        referenceLines={[{ y: 300, label: "Meta p95" }]}
+                        seriesStyle={{ max: { dashed: true, strokeWidth: 1 } }}
+                        height={260}
+                    />
+                </div>
+            </Example>
+
+            <Example
+                title="Charts — carregando e vazio"
+                id="ex-chart-states"
+                note="loading mostra um skeleton e data=[] o EmptyState padrão (texto do i18n), os dois na altura do gráfico: trocar de estado não move o que está abaixo."
+                code={`<AreaChart data={rows} loading={isLoading} … />
+<AreaChart data={[]} … /> // "Sem dados para exibir"`}
+            >
+                <div style={{ display: "grid", gap: 12, width: "100%" }}>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                        {(["data", "loading", "empty"] as const).map((state) => (
+                            <Button
+                                key={state}
+                                variant={chartState === state ? "primary" : "secondary"}
+                                onClick={() => setChartState(state)}
+                            >
+                                {state}
+                            </Button>
+                        ))}
+                    </div>
+                    <AreaChart
+                        data={chartState === "empty" ? [] : WEEK}
+                        index="day"
+                        categories={["done", "noShow"]}
+                        labels={{ done: "Realizadas", noShow: "Faltas" }}
+                        loading={chartState === "loading"}
+                        height={220}
+                    />
+                    <p className="description" data-testid="chart-states-below">
+                        Este parágrafo não se mexe ao trocar de estado.
+                    </p>
                 </div>
             </Example>
         </section>

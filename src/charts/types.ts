@@ -13,6 +13,7 @@
  */
 export type ChartData = Array<Record<string, string | number>>;
 
+import type { ReactNode } from "react";
 import type {
     Formatter,
     NameType,
@@ -35,12 +36,54 @@ export function toTooltipFormatter(
 }
 
 /**
+ * Loading and empty states, shared by every chart.
+ *
+ * Every page that drew a chart composed the same ternary by hand —
+ * `isLoading ? <Skeleton /> : data.length ? <LineChart /> : <EmptyState />` —
+ * because with `data=[]` recharts still draws the axis line, the grid and the
+ * legend entries, which reads as a broken chart (#929, measured in jsdom on
+ * recharts 3.11: one x-axis line, one grid and one legend item per series).
+ */
+export interface ChartStateProps {
+    /**
+     * Render a skeleton in place of the chart, at the same `height` (and `width`,
+     * when fixed), so the page does not jump when the data arrives. Wins over the
+     * empty state.
+     */
+    loading?: boolean;
+    /**
+     * What to render when `data` is empty, in a box of the chart's height. Default:
+     * an `EmptyState` titled with `tempest.charts.empty` from the active
+     * `I18nProvider` ("Sem dados para exibir" / "No data to display").
+     */
+    emptyState?: ReactNode;
+}
+
+/**
+ * Adapt a category formatter into a recharts tooltip `labelFormatter`.
+ *
+ * recharts types the header as any `ReactNode`, while the caller's formatter
+ * takes the `index` value it wrote into the data. A string or number goes through
+ * the formatter; anything else recharts hands over is shown as it came.
+ *
+ * @param labelFormatter - `tooltipLabelFormatter`, or `xAxisFormatter` in its place.
+ * @returns A recharts-compatible label formatter, or undefined when none was given.
+ */
+export function toTooltipLabelFormatter(
+    labelFormatter?: (value: ChartCategoryValue) => string,
+): ((label: ReactNode) => ReactNode) | undefined {
+    if (!labelFormatter) return undefined;
+    return (label: ReactNode): ReactNode =>
+        typeof label === "string" || typeof label === "number" ? labelFormatter(label) : label;
+}
+
+/**
  * Shared props for the cartesian chart family (Area, Bar, Line) and Radar.
  *
  * Each chart plots one series per entry in `categories`, reading values from the
  * matching key on every row, and uses `index` for the category axis.
  */
-export interface CartesianChartProps {
+export interface CartesianChartProps extends ChartStateProps {
     /** Rows of data to plot. */
     data: ChartData;
     /** Row key used for the x-axis (cartesian) or angle axis (radar). */
@@ -106,11 +149,87 @@ export interface ValueAxisProps {
     yAxisFormatter?: (value: number) => string;
 }
 
+/** A raw value of the category (X) axis: the `index` column of a row. */
+export type ChartCategoryValue = string | number;
+
+/**
+ * A horizontal line at a fixed value, such as a latency target or an error
+ * ceiling.
+ */
+export interface ChartReferenceLine {
+    /** Position on the value axis. The axis domain grows to include it. */
+    y: number;
+    /** Text drawn at the right end of the line, above it. */
+    label?: string;
+    /**
+     * Line color, as a literal color. Default: the `--tempest-chart-axis` token,
+     * re-read when the theme flips. Like `colors`, `var(...)` does not work here:
+     * recharts writes it as an SVG presentation attribute.
+     */
+    color?: string;
+    /** Draw the line dashed. Default `true`, so it never reads as a series. */
+    dashed?: boolean;
+}
+
+/**
+ * Props for the category (X) axis and the overlays of the cartesian charts
+ * (Area, Bar, Line).
+ */
+export interface CategoryAxisProps {
+    /**
+     * Format the category-axis tick labels. Receives the raw `index` value, so an
+     * epoch-ms timestamp can stay a number in the data and be formatted here.
+     */
+    xAxisFormatter?: (value: ChartCategoryValue) => string;
+    /**
+     * Format the tooltip header — the category under the cursor. Defaults to
+     * `xAxisFormatter`.
+     *
+     * The tick and the header compete like the value axis and the tooltip do: the
+     * tick has room for `14h`, the header for `21/12/2026 14:00`.
+     */
+    tooltipLabelFormatter?: (value: ChartCategoryValue) => string;
+    /** Horizontal reference lines drawn over the plot area. */
+    referenceLines?: ChartReferenceLine[];
+}
+
 /**
  * Props for the cartesian charts — {@link CartesianChartProps} plus the value
- * axis settings.
+ * and category axis settings.
  */
-export type CartesianAxisChartProps = CartesianChartProps & ValueAxisProps;
+export type CartesianAxisChartProps = CartesianChartProps & ValueAxisProps & CategoryAxisProps;
+
+/** Stroke style of one line or area series. */
+export interface ChartSeriesStyle {
+    /** Draw the series stroke dashed; its legend icon turns into a dashed line too. */
+    dashed?: boolean;
+    /** Stroke width in pixels. recharts' default is 1. */
+    strokeWidth?: number;
+}
+
+/** Per-series stroke styles, for the charts that draw a stroke (Area, Line). */
+export interface SeriesStyleProps {
+    /**
+     * Stroke style per series, keyed by the entry in `categories`. A series with
+     * no entry keeps the default stroke.
+     *
+     * Made for the series that should not dominate the others: a maximum drawn
+     * dashed and thinner next to p50 and p95.
+     */
+    seriesStyle?: Record<string, ChartSeriesStyle>;
+}
+
+/** Props for {@link AreaChart}. */
+export type AreaChartProps = CartesianAxisChartProps & SeriesStyleProps;
+
+/**
+ * Props for {@link LineChart}: {@link AreaChartProps} without `stack`.
+ *
+ * recharts' `Line` has no `stackId`, so the `stack` the shared props used to
+ * carry was accepted and silently ignored (#928). Leaving it out of the type turns
+ * the no-op into a compile error.
+ */
+export type LineChartProps = Omit<AreaChartProps, "stack">;
 
 /**
  * Display name of one series: its entry in `labels`, or the key itself.
@@ -126,7 +245,7 @@ export function seriesName(labels: Record<string, string> | undefined, category:
 /**
  * Props for the {@link PieChart} component.
  */
-export interface PieChartProps {
+export interface PieChartProps extends ChartStateProps {
     /** Rows of data to plot, one slice each. */
     data: ChartData;
     /** Row key holding the numeric slice value. */

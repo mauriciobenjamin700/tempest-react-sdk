@@ -1881,6 +1881,11 @@ Um `login()` cuja sessão mudou enquanto a request dele estava em voo — um `lo
 
 E se o `GET` do `mePath` **falha** — um 500, um 401, a rede caindo —, o `login()` desfaz a entrada antes de rejeitar com esse erro: o refresh token que ela trouxe é revogado (`logoutPath`, no modo body), o store e o refresh token guardado são limpos e o `onSessionEnd` roda com `"expired"` para ela, já que o token chegou a notificar os ouvintes do store. Quando o `login()` rejeita, não sobra sessão nenhuma — nem a anterior, que já terminou com `"switch"` quando as credenciais novas foram aceitas. Até a 0.92.0 o token novo ficava instalado ao lado de um usuário `null`, com `isAuthenticated` `true` para ninguém (#748). Vale também para o `restore()` e para a troca de conta que um `refresh()` descobre. Antes de desfazer, a aba confere o armazenamento compartilhado, como o `logout()` faz: se outra aba entrou com outra conta enquanto o `mePath` respondia, a sessão desta aba terminou lá — o `onSessionEnd` roda com `"switch"` e `elsewhere: true`, o `login()` rejeita com `SessionSupersededError`, e a sessão da outra conta não é revogada nem limpa.
 
+O mesmo vale quando o usuário vem embutido na resposta e o **`parseUser` lança** — por exemplo, um `UserSchema.parse(data.user)` do zod recusando um payload que não reconhece: o `login()` desfaz a entrada do mesmo jeito (revoga o refresh token, limpa o store, `onSessionEnd` com `"expired"`) e rejeita com o erro do `parseUser`. Até a 0.103.0 o `parseUser` rodava fora desse desfazer, e um erro dele deixava o token novo instalado com usuário `null` (#914). Vale para `login()`, `restore()` e a troca de conta do `refresh()`.
+
+!!! warning "Resposta de token sem `access_token` é recusada"
+    Um login ou refresh que responde `2xx` sem um `access_token` utilizável — campo ausente, string vazia, número, corpo vazio — ou com um `refresh_token` que não é string nem `null` rejeita com `TempestApiError` de `status: 502` e `code: "INVALID_TOKEN_RESPONSE"`, e **nada** é instalado: a sessão anterior, se havia, continua como estava. Até a 0.103.0 o token virava `undefined`, que o `getToken() !== null` do preset lia como logado: `sessionKey()` devolvia uma chave para ninguém, o refresh token do corpo era guardado e um refresh repetia a request sem `Authorization` (#914). A checagem roda sobre o que o `parseTokens` devolve, então vale também para um `parseTokens` próprio. `refresh_token: null` conta como ausente — o formato de um backend que guarda o refresh token em cookie. O `detail` é escrito pelo SDK (`tempest.error.invalidTokenResponse`), então o `useDescribeApiError` o mostra no idioma ativo; para trocar a frase, mapeie o código em `codes`.
+
 ### Refresh em voo e troca de conta — `SessionSupersededError`
 
 Um refresh é uma ida e volta de rede, e a sessão pode acabar no meio dela. Cada refresh fica amarrado a uma **época de sessão**, que o `logout()` e um `login()` com credenciais aceitas incrementam. Um refresh que resolve depois que a época dele acabou descarta o que trouxe e rejeita com `SessionSupersededError` — e o cliente repassa esse erro **sem** chamar `onUnauthorized`, porque a sessão atual (talvez outra conta, que acabou de entrar) não fez nada de errado. Uma request que saiu durante uma sessão encerrada e volta 401 é recusada do mesmo jeito — inclusive a repetição depois de um refresh — em vez de ser repetida como a conta que está logada agora ou de encerrar a sessão dela. E uma request que saiu **sem** token e volta 401 depois que uma conta entrou só rejeita com o 401: não renova nem encerra a sessão nova.
@@ -2166,6 +2171,7 @@ export async function signOut(): Promise<void> {
 - O `logout()` explícito revoga, e a troca de conta (`"switch"`) também — **só no modo corpo**: o refresh token da sessão substituída ainda está no cliente, e o tempest-fastapi-sdk revoga por família de rotação, então a sessão nova não é afetada nem quando é a mesma conta. No modo cookie a troca não revoga, porque o cookie no navegador já é o da conta nova. No `"expired"` o servidor já recusou a sessão.
 - Dois `logout()` sobrepostos mandam cada um a sua revogação, e o `login()` espera **todas** — no máximo 10 segundos: uma revogação que nunca volta atrasa o login, não o trava.
 - Um `logout()` durante um `login()` ou refresh em voo: no modo cookie, a revogação espera a resposta dele (no mesmo limite de 10 segundos), porque é ela que grava o cookie da sessão que está acabando; no modo corpo, o refresh token que essa resposta superada traz é revogado à parte.
+- Isso vale para o refresh de **qualquer aba** da origem, não só da que chamou o `logout()` (#913). No modo cookie com `storage: "local"`, a revogação sai sob o mesmo [Web Lock](https://developer.mozilla.org/docs/Web/API/Web_Locks_API) de refresh que toda redenção segura: o refresh que outra aba já tem em voo responde primeiro, o `Set-Cookie` dele cai no jar compartilhado e a revogação leva o cookie rotacionado. Até a 0.103.0 a revogação levava o cookie de antes da rotação e, contra um backend que revoga só o cookie apresentado, o rotacionado sobrevivia: o `refresh()` do boot seguinte restaurava a conta que saiu. A espera fica no mesmo limite de 10 segundos; sem a API (SSR, navegador antigo), com `storage: "session"` ou depois desse limite, a revogação sai sem o lock e espera só as requests da própria aba, como antes. Reproduzido em `src/auth/create-tempest-auth.cross-tab-logout.test.ts` (`npx vitest run src/auth/create-tempest-auth.cross-tab-logout.test.ts`).
 - Uma revogação que falha chama `onLogoutError(error)` e, em build de dev, avisa no console — o `logout()` resolve do mesmo jeito.
 
 !!! warning "Sem revogação no servidor, a conta que saiu continua restaurável pelo `refresh()` do boot"
@@ -5803,11 +5809,11 @@ export function VisitasSemanais() {
 }
 ```
 
-!!! note "`stack` não empilha linhas"
-    `CartesianChartProps` tem a prop `stack` por uniformidade, mas o `LineChart`
-    a **ignora** — linhas empilhadas raramente fazem sentido. Use `stack` no
-    `AreaChart` ou no `BarChart`, onde ele de fato empilha as séries num
-    `stackId` comum.
+!!! note "O `LineChart` não aceita `stack`"
+    O `Line` do recharts não tem `stackId`, então o `stack` que o `LineChart`
+    recebia era ignorado sem aviso. Desde o #928 a prop saiu do tipo
+    (`LineChartProps`): passá-la é erro de compilação, não um no-op. Para
+    empilhar, use o `AreaChart` ou o `BarChart`.
 
 ### AreaChart (com `stack`)
 
@@ -5846,7 +5852,7 @@ Com `stack`, as três áreas se empilham e o topo mostra o total por hora.
 | `colors`         | `string[]`                  | tokens `--tempest-chart-*` | Cores das séries, cicladas por categoria.                                       |
 | `height`         | `number`                    | `300`                  | Altura do gráfico em pixels.                                                     |
 | `width`          | `number`                    | —                      | Largura fixa em px. Quando definida, dispensa o `ResponsiveContainer`.          |
-| `stack`          | `boolean`                   | `false`                | Empilha as séries num `stackId` comum (ignorado pelo `LineChart`).              |
+| `stack`          | `boolean`                   | `false`                | Empilha as séries num `stackId` comum. Só Area e Bar.                           |
 | `showLegend`     | `boolean`                   | `true`                 | Renderiza a legenda.                                                            |
 | `showGrid`       | `boolean`                   | `true`                 | Renderiza o grid cartesiano.                                                    |
 | `showTooltip`    | `boolean`                   | `true`                 | Renderiza o tooltip.                                                            |
@@ -5854,6 +5860,12 @@ Com `stack`, as três áreas se empilham e o topo mostra o total por hora.
 | `labels`         | `Record<string, string>`    | —                      | Nome de cada série na legenda e no tooltip, por chave de `categories`.          |
 | `yAxisWidth`     | `number \| "auto"`          | `"auto"`               | Largura do eixo Y em px, ou `"auto"` para caber o maior rótulo. Não no Radar.   |
 | `yAxisFormatter` | `(value: number) => string` | `valueFormatter`       | Formata só os rótulos do eixo Y. Não no Radar.                                  |
+| `xAxisFormatter` | `(value: string \| number) => string` | —            | Formata os rótulos do eixo X a partir do valor cru de `index`. Não no Radar.    |
+| `tooltipLabelFormatter` | `(value: string \| number) => string` | `xAxisFormatter` | Formata o cabeçalho do tooltip. Não no Radar.                          |
+| `referenceLines` | `ChartReferenceLine[]`      | —                      | Linhas horizontais em valores fixos (meta, teto). Não no Radar.                 |
+| `seriesStyle`    | `Record<string, ChartSeriesStyle>` | —               | Traço por série (`dashed`, `strokeWidth`). Só Area e Line.                      |
+| `loading`        | `boolean`                   | `false`                | Mostra um skeleton na altura do gráfico.                                        |
+| `emptyState`     | `ReactNode`                 | `EmptyState` com texto do i18n | O que mostrar quando `data` está vazio.                                 |
 | `className`      | `string`                    | —                      | Classe extra aplicada ao wrapper do gráfico.                                    |
 
 `ChartData = Array<Record<string, string | number>>` — cada linha mapeia uma
@@ -5937,6 +5949,106 @@ O eixo mostra `R$ 186 mil`; o tooltip, `R$ 186.430,00`. Para alinhar as áreas d
 plotagem de gráficos empilhados, fixe a largura com um número
 (`yAxisWidth={72}`).
 
+### Série temporal: eixo X, linha de referência e estilo por série
+
+Um painel de latência tem timestamp no eixo X, uma meta a marcar e uma série de
+máximo que não deve dominar p50 e p95. Deixe o timestamp **numérico** nos dados
+(epoch ms) e formate na borda:
+
+- `xAxisFormatter` formata os rótulos do eixo X — curto, porque o espaço é pouco;
+- `tooltipLabelFormatter` formata o cabeçalho do tooltip — completo, com a data.
+  Sem ele, o tooltip usa o `xAxisFormatter`;
+- `referenceLines` desenha linhas horizontais em valores fixos;
+- `seriesStyle` deixa uma série tracejada ou mais fina, e a legenda acompanha.
+
+```tsx
+import { LineChart } from "tempest-react-sdk/charts";
+
+const hora = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
+const dataHora = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
+
+const inicio = Date.UTC(2026, 11, 21, 9);
+const latencia = [0, 1, 2, 3, 4, 5].map((h) => ({
+    em: inicio + h * 3_600_000,
+    p50: 120 + h * 8,
+    p95: 260 + h * 15,
+    max: 410 + h * 30,
+}));
+
+export function PainelLatencia() {
+    return (
+        <LineChart
+            data={latencia}
+            index="em"
+            categories={["p50", "p95", "max"]}
+            labels={{ p50: "p50", p95: "p95", max: "Máx." }}
+            valueFormatter={(v) => `${v} ms`}
+            xAxisFormatter={(v) => hora.format(Number(v))}
+            tooltipLabelFormatter={(v) => dataHora.format(Number(v))}
+            referenceLines={[{ y: 300, label: "Meta p95" }]}
+            seriesStyle={{ max: { dashed: true, strokeWidth: 1 } }}
+        />
+    );
+}
+```
+
+`ChartReferenceLine` é `{ y, label?, color?, dashed? }`:
+
+- **tracejada por padrão** (`dashed: false` para linha cheia), para nunca ser
+  lida como uma série;
+- **cor do tema por padrão**: linha e rótulo saem de `--tempest-chart-axis`,
+  relido quando o tema troca. `color` aceita uma cor literal — como em `colors`,
+  `var(...)` não funciona, porque o recharts escreve atributo SVG. O rótulo fica
+  sempre no token do eixo, mesmo com `color`: cor de série como texto reprova o
+  contraste de 4,5:1;
+- **sempre visível**: o eixo Y cresce para incluir a linha. O padrão do recharts
+  descarta uma linha fora do alcance dos dados, e uma meta que os dados nunca
+  alcançaram é justamente a que o leitor precisa ver.
+
+`ChartSeriesStyle` é `{ dashed?, strokeWidth? }`. A série tracejada ganha na
+legenda um traço tracejado no lugar do ícone padrão — é o único ícone do recharts
+que desenha o tracejado da série. Vale para `LineChart` e `AreaChart`; o
+`BarChart` não tem traço.
+
+## Carregando e vazio
+
+Com `data=[]`, o recharts desenha a linha do eixo, o grid e a legenda sem nada
+dentro — parece um gráfico quebrado. Os cinco gráficos tratam os dois estados:
+
+- `loading` troca o gráfico por um skeleton **na mesma altura** (e na mesma
+  largura, quando `width` é fixa), então nada abaixo dele pula quando os dados
+  chegam. Vence o estado vazio.
+- Com `data` vazio, aparece o `emptyState` — numa caixa da mesma altura. Sem a
+  prop, um `EmptyState` com o texto `tempest.charts.empty` do i18n: "Sem dados
+  para exibir" em pt-BR, "No data to display" em inglês.
+
+```tsx
+import { BarChart } from "tempest-react-sdk/charts";
+
+type Linha = {
+    dia: string;
+    pedidos: number;
+};
+
+export function PedidosDaSemana({ dados, carregando }: { dados: Linha[]; carregando: boolean }) {
+    return (
+        <BarChart
+            data={dados}
+            index="dia"
+            categories={["pedidos"]}
+            height={240}
+            loading={carregando}
+            emptyState={<p>Nenhum pedido no período.</p>}
+        />
+    );
+}
+```
+
+O ternário que cada página repetia
+(`isLoading ? <Skeleton /> : data.length ? <BarChart /> : <EmptyState />`) cabe
+nas duas props. O skeleton anuncia `role="status"` com o rótulo
+`tempest.charts.loading` ("Carregando gráfico" / "Loading chart").
+
 ## PieChart
 
 A `PieChart` tem uma forma de dados diferente: **uma linha por fatia**. Em vez de
@@ -5983,6 +6095,8 @@ centro fica vazio (raio interno de 60%) — ótimo pra colocar um total no meio.
 | `showLegend`     | `boolean`                   | `true`                 | Renderiza a legenda.                                                  |
 | `showTooltip`    | `boolean`                   | `true`                 | Renderiza o tooltip.                                                  |
 | `valueFormatter` | `(value: number) => string` | —                      | Formata valores numéricos no tooltip.                                 |
+| `loading`        | `boolean`                   | `false`                | Mostra um skeleton na altura do gráfico.                              |
+| `emptyState`     | `ReactNode`                 | `EmptyState` com texto do i18n | O que mostrar quando `data` está vazio.                       |
 | `className`      | `string`                    | —                      | Classe extra aplicada ao wrapper.                                     |
 
 !!! note "A `PieChart` não tem `showGrid` nem `stack`"
@@ -6302,9 +6416,14 @@ você passa `width`:
   injeta a dep pesada" dos adapters de telemetria/flags).
 - `AreaChart`, `BarChart` e `LineChart` compartilham `CartesianChartProps`:
   `data` + `index` (eixo X) + `categories` (séries). `stack` empilha em
-  Area/Bar; o `LineChart` o ignora.
+  Area/Bar; o `LineChart` não o aceita.
 - `labels` dá nome às séries sem trocar as chaves dos dados; o eixo Y se ajusta
   ao maior rótulo e `yAxisFormatter` formata só o eixo.
+- `xAxisFormatter` e `tooltipLabelFormatter` formatam o eixo X e o cabeçalho do
+  tooltip a partir do valor cru (epoch ms incluso); `referenceLines` marca metas
+  e `seriesStyle` deixa uma série tracejada ou mais fina.
+- `loading` mostra um skeleton e `data` vazio mostra o `emptyState` (ou o
+  `EmptyState` padrão, com texto do i18n), os dois na altura do gráfico.
 - `PieChart` usa `category` (valor) + `index` (rótulo), uma linha por fatia, com
   `donut` opcional.
 - `RadarChart` reusa `CartesianChartProps` (`index` = eixo angular); ignora
@@ -25782,6 +25901,8 @@ As chaves, com o padrão em pt-BR / en:
 | `tempest.carousel.slides` | Slides | Slides | `Carousel` |
 | `tempest.carousel.goTo` | Ir para o slide {index} | Go to slide {index} | `Carousel` |
 | `tempest.carousel.position` | {index} de {count} | {index} of {count} | `Carousel` |
+| `tempest.charts.loading` | Carregando gráfico | Loading chart | `AreaChart`, `BarChart`, `LineChart`, `PieChart`, `RadarChart` (`/charts`) |
+| `tempest.charts.empty` | Sem dados para exibir | No data to display | `AreaChart`, `BarChart`, `LineChart`, `PieChart`, `RadarChart` (`/charts`) |
 | `tempest.imageCropper.label` | Área de recorte | Crop area | `ImageCropper` |
 | `tempest.imageCropper.zoom` | Zoom | Zoom | `ImageCropper` |
 | `tempest.imageCropper.reset` | Centralizar | Center | `ImageCropper` |
@@ -26062,8 +26183,8 @@ encontrado."; com `locale="en"` e sem a chave, "CEP not found."; sem provider, "
 não encontrado.".
 
 !!! info "E o `detail` dos erros que o próprio SDK lança?"
-    `uploadPresignedPost`, `createResumableUpload`, `uploadWithProgress` e
-    `createApiClient` são funções puras — rodam fora da árvore React — e escrevem o
+    `uploadPresignedPost`, `createResumableUpload`, `uploadWithProgress`,
+    `createApiClient` e `createTempestAuth` são funções puras — rodam fora da árvore React — e escrevem o
     `detail` em pt-BR, como sempre. O `useDescribeApiError` reconhece esses erros
     (só os que o SDK montou, nunca um `detail` vindo do servidor) e relê a frase no
     idioma ativo, com os mesmos valores: "Arquivo de 150 bytes excede o limite de

@@ -737,7 +737,7 @@
   {
     "name": "ceiling: full barrel ESM, minified bytes (nobody imports this — tree-shaking is the real cost; raw, not brotli: see #778)",
     "path": "dist/tempest-react-sdk.js",
-    "limit": "675.2 kB",
+    "limit": "675.5 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -782,7 +782,7 @@
   {
     "name": "charts entry (recharts external)",
     "path": "dist/charts.js",
-    "limit": "3 KB",
+    "limit": "3.4 kB",
     "ignore": ["react", "react-dom", "react/jsx-runtime", "recharts"]
   },
   {

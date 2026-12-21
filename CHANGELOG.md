@@ -4,6 +4,47 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Adicionado
+
+- **Charts: eixo X formatado, linha de referência e estilo por série** (#928). `AreaChart`,
+  `BarChart` e `LineChart` ganham `xAxisFormatter` (rótulos do eixo X a partir do valor cru de
+  `index`, então um epoch ms fica numérico nos dados), `tooltipLabelFormatter` (cabeçalho do
+  tooltip; cai no `xAxisFormatter`) e `referenceLines` (`{ y, label?, color?, dashed? }`:
+  tracejada por padrão, linha e rótulo no `--tempest-chart-axis` relido na troca de tema, e
+  `ifOverflow="extendDomain"` — o padrão do recharts descartava uma meta acima dos dados).
+  `AreaChart` e `LineChart` ganham `seriesStyle` (`{ dashed?, strokeWidth? }` por série); a
+  série tracejada recebe o ícone `plainline` na legenda, o único que o recharts 3.11 desenha com
+  o `strokeDasharray` da série. Tipos novos em `/charts`: `AreaChartProps`, `LineChartProps`,
+  `CategoryAxisProps`, `ChartCategoryValue`, `ChartReferenceLine`, `ChartSeriesStyle`,
+  `SeriesStyleProps`, `ChartStateProps`.
+- **Charts: estados carregando e vazio** (#929). Os cinco gráficos ganham `loading` (skeleton
+  na altura do gráfico, e na largura quando `width` é fixa, com `role="status"`) e `emptyState`
+  (o que mostrar com `data` vazio, numa caixa da mesma altura). Sem a prop, um `EmptyState` com
+  `tempest.charts.empty` do i18n ("Sem dados para exibir" / "No data to display"). Antes, com
+  `data=[]`, Area/Bar/Line desenhavam a linha do eixo X, o grid e um item de legenda por série,
+  e o Radar a legenda (medido no jsdom, recharts 3.11, contando `.recharts-xAxis`,
+  `.recharts-cartesian-grid` e `.recharts-legend-item`); agora nenhum `svg.recharts-surface`
+  é montado. Chaves novas no `TEMPEST_MESSAGES`: `tempest.charts.loading` e
+  `tempest.charts.empty`.
+
+### Alterado
+
+- **`LineChart` não aceita mais `stack` no tipo** (#928). O `Line` do recharts não tem
+  `stackId`, e a prop vinha do `CartesianChartProps` sendo ignorada em silêncio — a doc avisava,
+  o compilador não. `LineChartProps` é `Omit<AreaChartProps, "stack">`: `<LineChart stack />`
+  passa a ser erro de tipo. Em runtime nada muda (a prop nunca fez nada); um objeto
+  `CartesianAxisChartProps` espalhado com `{...props}` continua compilando.
+
+### Budgets
+
+- **`charts entry (recharts external)` 3 kB → 3,4 kB** e **teto do barrel ESM 675,2 → 675,5 kB**
+  (`npm run build && npx size-limit --json`, contra a `main` em `b55353ae`). A fatia de `/charts`
+  foi de 2137 para 3333 B brotli: ~940 B são o estado vazio/carregando (`EmptyState`,
+  `Skeleton`, `useTempestText` e a tabela de texto, medidos juntos num bundle esbuild com CSS
+  vazio), o resto são as linhas de referência, os formatters e o `seriesStyle`. O barrel ESM
+  foi de 675155 para 675365 B minificados com a tabela `tempest.charts.*` no
+  `TEMPEST_MESSAGES`. Limites pela fórmula do `merge-queue` (`ceil((bytes + 50) / 100)`).
+
 ## [0.104.2] — 2026-12-15
 
 ### Corrigido

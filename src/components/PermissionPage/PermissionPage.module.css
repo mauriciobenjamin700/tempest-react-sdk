@@ -1,0 +1,88 @@
+/* ============================================================
+ * PermissionPage — full-page gate for a browser permission.
+ *
+ * One centered column: icon, heading, text, optional steps, one
+ * action. The steps list keeps its numbers left-aligned even though
+ * the rest is centered, so a long step stays readable on a phone.
+ * `list-style` is restated because the reset strips it from `ol`.
+ * ============================================================ */
+.page {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100%;
+    width: 100%;
+    padding: var(--tempest-space-8) var(--tempest-space-4);
+    color: var(--tempest-text);
+    font-family: var(--tempest-font-sans);
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--tempest-space-3);
+    width: 100%;
+    max-width: 440px;
+    text-align: center;
+}
+
+.icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    border-radius: var(--tempest-radius-full);
+    background-color: var(--tempest-primary-soft);
+    color: var(--tempest-primary-on-soft);
+}
+
+.title {
+    margin: 0;
+    font-size: var(--tempest-text-xl);
+    font-weight: var(--tempest-weight-semibold);
+    line-height: var(--tempest-leading-snug);
+    color: var(--tempest-text);
+}
+
+.description {
+    margin: 0;
+    font-size: var(--tempest-text-base);
+    line-height: var(--tempest-leading-normal);
+    color: var(--tempest-text-muted);
+}
+
+.steps {
+    box-sizing: border-box;
+    width: 100%;
+    padding: var(--tempest-space-4);
+    border: 1px solid var(--tempest-border);
+    border-radius: var(--tempest-radius-lg);
+    background-color: var(--tempest-surface);
+    text-align: start;
+}
+
+.stepsTitle {
+    margin: 0 0 var(--tempest-space-2);
+    font-size: var(--tempest-text-sm);
+    font-weight: var(--tempest-weight-semibold);
+    color: var(--tempest-text);
+}
+
+.list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tempest-space-2);
+    margin: 0;
+    padding-inline-start: var(--tempest-space-5);
+    list-style: decimal;
+    font-size: var(--tempest-text-sm);
+    line-height: var(--tempest-leading-normal);
+    color: var(--tempest-text);
+}
+
+.action {
+    margin-top: var(--tempest-space-2);
+}

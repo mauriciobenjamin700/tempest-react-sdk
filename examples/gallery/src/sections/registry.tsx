@@ -440,7 +440,8 @@ export const SECTIONS: SectionEntry[] = [
         label: "Telas de autenticação",
         keywords:
             "authpage authform loginform signupform forgotpasswordform resetpasswordform login cadastro " +
-            "default_auth_form_labels login_fields sign_up_fields forgot_password_fields reset_password_fields",
+            "default_auth_form_labels login_fields sign_up_fields forgot_password_fields reset_password_fields " +
+            "profilepage perfil",
         group: "Componentes",
         Component: AuthScreensSection,
     },

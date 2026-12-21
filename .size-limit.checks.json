@@ -376,6 +376,28 @@
     ]
   },
   {
+    "name": "slice: profile screen (`ProfilePage` — avatar, rows, sign-out confirmation)",
+    "path": "dist/tempest-react-sdk.js",
+    "import": {
+      "./dist/tempest-react-sdk.js": "{ ProfilePage }"
+    },
+    "limit": "6 kB",
+    "ignore": [
+      "react",
+      "react-dom",
+      "react/jsx-runtime",
+      "zod",
+      "zustand",
+      "zustand/middleware",
+      "@tanstack/react-query",
+      "lucide-react",
+      "dexie",
+      "react-hook-form",
+      "react-router",
+      "fflate"
+    ]
+  },
+  {
     "name": "slice: status pages (`NotFoundPage` + `ErrorPage` + `ForceUpdatePage` + `MaintenancePage` + `compareVersions` — one shared `StatusPage` shell)",
     "path": "dist/tempest-react-sdk.js",
     "import": {
@@ -1167,7 +1189,7 @@
   {
     "name": "styles/forms.css (the largest group)",
     "path": "dist/styles/forms.css",
-    "limit": "6.5 kB"
+    "limit": "6.8 kB"
   },
   {
     "name": "utilities.css (opt-in layer)",

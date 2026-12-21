@@ -22,7 +22,7 @@ props, examples, and accessibility notes.
 - **Media & capture** — AudioPlayer, AudioRecorder (in [Audio](./audio.md)), VideoPlayer, BarcodeScanner (in [Device capture](./device-capture.md))
 - **[Identity & micro](./components/identity.md)** — Avatar, AvatarGroup, Card, Kbd
 - **[Utilities & headless](./components/utility.md)** — CopyButton, RelativeTime, Money, TruncateText, VisuallyHidden, Reveal, Portal, ClickOutside, ConditionalWrapper, For, ErrorText, Image, DataList, DescriptionList, CodeBlock, QRCode
-- **[Auth screens](./components/auth-screens.md)** — AuthPage, AuthForm, LoginForm, SignUpForm, ForgotPasswordForm, ResetPasswordForm
+- **[Auth screens](./components/auth-screens.md)** — AuthPage, AuthForm, LoginForm, SignUpForm, ForgotPasswordForm, ResetPasswordForm, ProfilePage
 - **[Status pages](./components/status-pages.md)** — NotFoundPage, ErrorPage, ForceUpdatePage, MaintenancePage, StatusPage
 - **Overlays & advanced** — the components at parity with shadcn/ui, across five pages ([overview](./components/advanced.md)):
     - **[Essentials](./components/advanced-essentials.md)** — Toggle, ToggleGroup, Label, Collapsible, ContextMenu, HoverCard, Command

@@ -57,9 +57,10 @@ describe.each(CHARTS)("%s — empty and loading states", (_name, chart) => {
         expect(container.querySelector(".recharts-legend-wrapper")).toBeNull();
     });
 
-    it("gives the empty box the chart's height so nothing below it moves", () => {
+    it("gives the empty box the chart's height, clipped, so nothing below it moves", () => {
         const { container } = render(chart([], {}));
         expect((container.firstElementChild as HTMLElement).style.height).toBe("240px");
+        expect((container.firstElementChild as HTMLElement).style.overflow).toBe("hidden");
     });
 
     it("renders the caller's emptyState in place of the default", () => {

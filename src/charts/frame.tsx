@@ -65,6 +65,7 @@ export function ChartFrame({
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
+                    overflow: "hidden",
                     width,
                     height,
                 }}

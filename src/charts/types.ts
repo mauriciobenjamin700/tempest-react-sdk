@@ -1,3 +1,10 @@
+import type { ReactNode } from "react";
+import type {
+    Formatter,
+    NameType,
+    ValueType,
+} from "recharts/types/component/DefaultTooltipContent";
+
 /**
  * @tempest-limits props-count — these are the recharts wrapper's surface, and each
  * prop maps to one recharts element the wrapper renders: data/index/categories to
@@ -12,13 +19,6 @@
  * column key to a string (label) or number (value).
  */
 export type ChartData = Array<Record<string, string | number>>;
-
-import type { ReactNode } from "react";
-import type {
-    Formatter,
-    NameType,
-    ValueType,
-} from "recharts/types/component/DefaultTooltipContent";
 
 /**
  * Recharts tooltip formatters receive a loosely-typed value. This adapts a

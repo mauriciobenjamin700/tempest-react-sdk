@@ -78,6 +78,11 @@ describe("formatPercent", () => {
         expect(formatPercent(0.125)).toBe("12,5%");
     });
 
+    it("follows the locale option, so a DataTable under an en provider prints 12.5%", () => {
+        expect(formatPercent(0.125, { locale: "en" })).toBe("12.5%");
+        expect(formatPercent(0.125, { locale: "pt-BR" })).toBe("12,5%");
+    });
+
     it("formats zero", () => {
         expect(formatPercent(0)).toBe("0,0%");
     });

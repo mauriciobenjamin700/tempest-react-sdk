@@ -96,6 +96,7 @@ export function Orders({
 | `onRowClick`    | `(row: T) => void`                             | —                               |
 | `emptyMessage`  | `ReactNode` (shown when `data` is empty)       | `"Nenhum registro encontrado."` |
 | `stackOnMobile` | `boolean` (rows become label/value cards < md) | `false`                         |
+| `renderExpanded` | `(row: T, index: number) => ReactNode` (full-width row below the row; `null` = none) | — |
 
 `TableColumn<T>`:
 
@@ -609,6 +610,103 @@ export function ErrorConsole() {
     That is the `Pagination` default (`compactOnMobile`): on a phone the footer is
     `‹` / `›` plus the summary, and the size picked on desktop keeps applying. It is
     a space trade-off, not a bug — see [`Pagination`](./navigation.md#pagination).
+
+## `DataTable<T>` — column format and expandable rows
+
+> **When to use**: a metrics table. Duration, percentage and count columns side by
+> side, and a row's detail (a chart, a sublist) opened right there, with no side
+> panel and no other route.
+
+```tsx
+import { DataTable, Sparkline, type DataTableColumn } from "tempest-react-sdk";
+
+interface Stage {
+  id: string;
+  name: string;
+  durationMs: number;
+  accuracy: number;
+  calls: number;
+  history: number[];
+}
+
+const columns: DataTableColumn<Stage>[] = [
+  { key: "name", header: "Stage" },
+  { key: "durationMs", header: "Duration", format: "duration-ms", sortable: true },
+  { key: "accuracy", header: "Accuracy", format: "percent", sortable: true },
+  { key: "calls", header: "Calls", format: "compact", sortable: true },
+];
+
+export function Metrics({ stages }: { stages: Stage[] }) {
+  return (
+    <DataTable
+      data={stages}
+      columns={columns}
+      rowKey={(row) => row.id}
+      stackOnMobile
+      renderExpanded={(row) => (
+        <Sparkline data={row.history} label={`Recent duration of ${row.name}`} />
+      )}
+    />
+  );
+}
+```
+
+### Column format
+
+`format` replaces the `render` every numeric column used to need:
+
+| `format` | Formatter | `4321` becomes (pt-BR) | Expected value |
+| --- | --- | --- | --- |
+| `"duration-ms"` | [`formatDurationMs`](../perf.md#locale-and-larger-units) | `4,32 s` (and `143` becomes `143 ms`) | milliseconds |
+| `"percent"` | [`formatPercent`](../utilities.md) | — | 0–1 fraction (`0.125` → `12,5%`) |
+| `"compact"` | [`formatCompactNumber`](../utilities.md) | `4,3 mil` | count |
+| `"number"` | `Intl.NumberFormat` | `4.321` | any number |
+| `(value, row) => ReactNode` | yours | — | whatever the column holds |
+
+- **Sorts by the raw value.** `143 ms` comes before `4,32 s` because `143 < 4321`,
+  not because of the text. Search reads the raw value too.
+- **Aligns right** for the four named formats, so the digits line up; `align` on the
+  column wins.
+- **The `I18nProvider`'s locale** (pt-BR with no provider): under `locale="en"` the
+  same column prints `4.32 s` and `12.5%`.
+- An absent or non-numeric value prints `"—"`. A numeric string (`"4321"`, a decimal
+  serialised as text) is read as a number.
+- `"duration-ms"` stops at seconds, like `formatDurationMs`'s default. For minutes,
+  use the function form:
+  `format: (value) => formatDurationMs(Number(value), { maxUnit: "min", locale: "en" })`.
+- `render` wins over `format` when both are set. In an `editable` column the
+  optimistic value is shown already formatted.
+
+### Expandable rows
+
+`renderExpanded` adds a button column before the data (after the selection one)
+and draws the detail in a full-width row right below the open row.
+
+- **Keyboard**: the toggle is a real `<button>`, so `Enter` and `Space` open and
+  close it with no key handler. Its click never reaches `onRowClick`.
+- **Screen reader**: `aria-expanded` carries the state; the name (`"Show details for
+  row 2"`, or `expandLabel`) stays the same open or closed, so the state is not
+  announced twice. `aria-controls` points at the detail only while it exists.
+- **Controlled or not**: without `expandedKeys` the table keeps the open rows and
+  reports them through `onExpandedChange`; with `expandedKeys`, `onExpandedChange`
+  is required (the type refuses a toggle that opens nothing).
+- **The key is `rowKey`**, as with selection. In server mode an open row stays open
+  after a sort and reopens when its page comes back. Without a `rowKey` that returns
+  the id, the open state follows positions.
+- **`stackOnMobile`**: the detail continues the row's card (the card drops its
+  bottom edge and the detail draws it), with no label beside it.
+
+| Prop | Type | Default |
+| --- | --- | --- |
+| `format` | `"duration-ms" \| "percent" \| "compact" \| "number" \| ((value, row) => ReactNode)` | — (column) |
+| `renderExpanded` | `(row: T) => ReactNode` | — |
+| `expandedKeys` | `readonly (string \| number)[]` | uncontrolled |
+| `onExpandedChange` | `(keys: (string \| number)[]) => void` | — |
+| `expandLabel` | `(row: T) => string` | `tempest.dataTable.expandRow` |
+
+The bare `Table` also takes `renderExpanded(row, index)`: return the detail row's
+content, or `null` for none. Which rows open, and the button that opens them, is
+yours — `DataTable` does both.
 
 ## `BarList`
 

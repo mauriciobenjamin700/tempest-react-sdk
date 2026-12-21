@@ -76,6 +76,68 @@
     white-space: nowrap;
 }
 
+/* ── Expandable rows ────────────────────────────────────────────────────────── */
+
+.expandCell {
+    white-space: nowrap;
+}
+
+.expandButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+    border: none;
+    border-radius: var(--tempest-radius-sm, 0.25rem);
+    background: none;
+    color: var(--tempest-text-muted);
+    cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .expandButton:hover {
+        background-color: var(--tempest-surface-2);
+        color: var(--tempest-text);
+    }
+}
+
+.expandButton:focus-visible {
+    outline: var(--tempest-focus-ring-width) solid var(--tempest-focus-ring-color);
+    outline-offset: 1px;
+}
+
+/*
+ * Touch: the 28px button grows its hit area to the cell's padding, the same trick
+ * as the editable cell below, so the target clears 44px inside a dense row.
+ */
+@media (pointer: coarse) {
+    .expandButton {
+        position: relative;
+    }
+    .expandButton::after {
+        content: "";
+        position: absolute;
+        inset-block: calc(-1 * var(--tempest-space-3, 0.75rem));
+        inset-inline: calc(-1 * var(--tempest-space-4, 1rem));
+    }
+}
+
+.expandIcon {
+    transition: transform var(--tempest-duration-fast, 120ms) var(--tempest-ease-out, ease-out);
+}
+
+.expandIconOpen {
+    transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .expandIcon {
+        transition: none;
+    }
+}
+
 /* ── Inline editing ─────────────────────────────────────────────────────────── */
 
 .cellWrap {

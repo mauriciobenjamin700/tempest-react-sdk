@@ -4,6 +4,20 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Corrigido
+
+- **`Avatar` não voltava a tentar a foto quando a `src` mudava (#936).** O erro de carga era um
+  `boolean` que nunca reiniciava: se a primeira URL falhasse, toda `src` seguinte mostrava as
+  iniciais. Agora o componente guarda a URL que falhou e compara com a `src` atual (estado
+  derivado, sem efeito extra): uma URL nova é tentada; voltar para a mesma URL que acabou de
+  falhar continua nas iniciais, sem nova requisição. Reproduzido com teste (`src` inválida →
+  `onError` → iniciais → `rerender` com outra `src` → continuava sem `<img>`).
+- **`Image` ignorava toda troca de `src`.** O mesmo padrão, mais grave: `src` era copiada para
+  um estado na montagem, então `<Image src={a} />` → `<Image src={b} />` continuava exibindo `a`,
+  com ou sem erro, e depois do `fallback` a nova `src` também não era tentada. Agora a fonte é
+  derivada da `src` atual e da última `src` que falhou; a proteção contra loop do `fallback` que
+  falha continua.
+
 ## [0.105.0] — 2026-12-21
 
 ### Adicionado

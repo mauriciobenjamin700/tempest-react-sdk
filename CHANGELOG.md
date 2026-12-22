@@ -17,6 +17,15 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
   com ou sem erro, e depois do `fallback` a nova `src` também não era tentada. Agora a fonte é
   derivada da `src` atual e da última `src` que falhou; a proteção contra loop do `fallback` que
   falha continua.
+- **`Modal`: o título é um `<h2>`, não mais um `<h3>` fixo** (#935). Todo `Modal` — e o
+  `ConfirmDialog` e o `useModals`, que o montam — aberto sobre uma página cujo último heading era
+  um `<h1>` reprovava a regra `heading-order` do axe (salto `h1 → h3`). Medido em jsdom
+  (axe-core 4.14.1, `document.body`, nós de `heading-order` por tag do título, `h3`/`h2`): página
+  só com `h1` 1/0, `AppShell` + `Page` 1/0, `ProfilePage` + `ConfirmDialog` 1/0, página sem
+  heading 0/0, `h1 > h2 > h3` 0/0 — o `<h2>` (padrão do WAI-ARIA APG) não reprova em caso
+  nenhum, então não entrou prop `headingLevel`. O visual não muda (tamanho, peso e margem vêm do
+  `.title`). O teste de axe do `ProfilePage` com a confirmação aberta volta a rodar com
+  `heading-order` ligado. Heading dentro do corpo do diálogo começa em `<h3>`.
 
 ## [0.105.0] — 2026-12-21
 

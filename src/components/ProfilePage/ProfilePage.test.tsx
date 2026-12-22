@@ -241,16 +241,14 @@ describe("ProfilePage", () => {
         expect(violations, formatA11yViolations(violations)).toEqual([]);
     });
 
-    it("passes axe with the sign-out confirmation open, except Modal's fixed h3 title", async () => {
+    it("passes axe with the sign-out confirmation open, heading-order included since Modal titles with an h2 (#935)", async () => {
         render(<ProfilePage user={{ name: "Ana" }} onSignOut={vi.fn()} />);
         fireEvent.click(screen.getByRole("button", { name: "Sair" }));
-        const violations = await findA11yViolations(screen.getByRole("dialog"), {
-            rules: {
-                "color-contrast": { enabled: false },
-                region: { enabled: false },
-                "heading-order": { enabled: false },
-            },
-        });
+        const violations = await findA11yViolations(document.body);
         expect(violations, formatA11yViolations(violations)).toEqual([]);
+        expect(screen.getByRole("heading", { level: 1, name: "Ana" })).toBeInTheDocument();
+        expect(screen.getByRole("dialog")).toContainElement(
+            screen.getByRole("heading", { level: 2 }),
+        );
     });
 });

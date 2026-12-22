@@ -70,6 +70,11 @@ export function EditarPerfil({ save }: { save: () => void }) {
 is a string. Focus is trapped inside the dialog and returns to the trigger on
 close.
 
+The title is an `<h2>`, as in the WAI-ARIA APG modal dialog pattern: a dialog is a context of its own, opened on top of whatever page is there. The same goes for `ConfirmDialog` and `useModals`, which mount a `Modal`. Up to 0.105.0 it was an `<h3>`, and any dialog opened over a page with an `<h1>` failed axe's `heading-order` rule (the `h1 → h3` jump); an `<h2>` does not fail after any heading. The look does not change: the title size comes from the component's CSS.
+
+!!! tip "Headings inside the dialog body"
+    If the `Modal` content has headings of its own, start at `<h3>`: an `<h4>` right under the title skips a level.
+
 ## `Drawer`
 
 <!-- gallery:navigation -->

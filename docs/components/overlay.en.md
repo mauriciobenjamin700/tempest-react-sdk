@@ -123,6 +123,9 @@ export function GavetaDeFiltros({ apply }: { apply: () => void }) {
 | `hideCloseButton` | `boolean`                                                  | `false`   |
 | `closeOnBackdrop` | `boolean`                                                  | `true`    |
 | `closeOnEsc`      | `boolean`                                                  | `true`    |
+| `aria-label`      | `string` (dialog name when there is no `title`)           | —         |
+
+The `title` is an `<h2>` that names the dialog through `aria-labelledby`, as in `Modal`. Without a `title`, pass `aria-label`; the heading is only rendered when there is a title, so a close-button-only header leaves no empty heading behind. Up to 0.105.0 the title was an `<h3>` with no link to the dialog: the `Drawer` had no accessible name, failed `heading-order` over a page with an `<h1>`, and left an empty `<h3>` without a `title`. The panel also changed from `<aside>` to `<div>`, because the `dialog` role is not allowed on `<aside>`. The look does not change.
 
 !!! note "Drawer sizes to its content, not a `size` prop"
     Unlike `Modal`, `Drawer` has no `size` prop — its width/height follows the content (and the placement CSS). For a mobile-first full-width, height-capped panel, prefer `BottomSheet` or `mobilePlacement="bottom"`.

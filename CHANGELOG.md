@@ -27,6 +27,22 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
   `.title`). O teste de axe do `ProfilePage` com a confirmação aberta volta a rodar com
   `heading-order` ligado. Heading dentro do corpo do diálogo começa em `<h3>`.
 
+- **`Drawer` sem nome acessível, com título `<h3>` fixo e `<h3>` vazio sem `title` (#947).** O
+  painel era um `<aside role="dialog">` sem `aria-labelledby`: leitor de tela anunciava só
+  "diálogo", o axe reprovava `aria-allowed-role` (o papel `dialog` não é permitido em `<aside>`) e,
+  sobre página com `<h1>`, `heading-order`; sem `title`, sobrava um `<h3>` vazio. Agora segue o
+  `Modal`: o painel é um `<div>`, o título é um `<h2>` ligado por `aria-labelledby`, nova prop
+  `aria-label` para o drawer sem título, e o heading só aparece com `title`. O botão de fechar
+  ganhou `margin-inline-start: auto` para continuar à direita sem o `<h3>` vazio que ocupava o
+  espaço. Medido em jsdom (`Drawer.a11y.test.tsx`, axe sobre `document.body` com `<h1>` atrás): os
+  5 testes novos reprovam sem a correção.
+- **`Modal` sem `title`: o botão de fechar ia para a esquerda (desde a 0.49.0).** O cabeçalho é
+  `flex` com `space-between`; desde que o heading deixou de ser renderizado sem título, o botão
+  ficava sozinho no início da linha. Medido no Chromium (1280 px, `Modal` com `aria-label` e sem
+  `title`): 20 px da borda esquerda e 514 px da direita. Agora o botão tem
+  `margin-inline-start: auto`, como o do `Drawer`, e fica a 20 px da direita (o padding do
+  cabeçalho); com título nada muda.
+
 ## [0.105.0] — 2026-12-21
 
 ### Adicionado

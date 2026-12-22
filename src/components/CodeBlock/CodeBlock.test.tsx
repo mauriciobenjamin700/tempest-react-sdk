@@ -2,6 +2,12 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import {
+    LINEAR_GROWTH_CEILING,
+    SCALING_TEST_TIMEOUT_MS,
+    growth,
+} from "../../../test/linear-growth";
+
 import { CodeBlock } from "./CodeBlock";
 
 const SNIPPET = 'const answer = 42;\n// why\nexport { answer };\nconsole.log("ok");';
@@ -154,35 +160,28 @@ describe("CodeBlock — layout", () => {
     });
 });
 
-/**
- * Run `work` and return how long it took, in milliseconds.
- *
- * The budget is well above what trimming a single block needs under coverage
- * instrumentation, and below what the trailing-whitespace regex took before
- * #476: `"a" + " ".repeat(80_000) + "x"` cost about 1.3 s, quadratic in the run.
- */
-function elapsed(work: () => unknown): number {
-    const start = performance.now();
-    work();
-    return performance.now() - start;
-}
+describe(
+    "CodeBlock — hostile input stays linear (#476)",
+    { timeout: SCALING_TEST_TIMEOUT_MS },
+    () => {
+        it("trims a long inner run of spaces without quadratic backtracking", () => {
+            expect(
+                growth(
+                    (factor) => `const a = 1;${" ".repeat(80_000 * factor)}x`,
+                    (code) =>
+                        render(
+                            <CodeBlock code={code} language="plain" copyable={false} />,
+                        ).unmount(),
+                ),
+            ).toBeLessThan(LINEAR_GROWTH_CEILING);
+        });
 
-/** Ceiling for one render of an adversarial input, in milliseconds. */
-const BUDGET_MS = 250;
-
-describe("CodeBlock — hostile input stays linear (#476)", () => {
-    it("trims a long inner run of spaces without quadratic backtracking", () => {
-        const code = `const a = 1;${" ".repeat(80_000)}x`;
-        expect(
-            elapsed(() => render(<CodeBlock code={code} language="plain" copyable={false} />)),
-        ).toBeLessThan(BUDGET_MS);
-    });
-
-    it("trims trailing whitespace including tabs and newlines", () => {
-        const { container } = render(<CodeBlock code={"const a = 1;\t \n\n"} language="ts" />);
-        expect(rendered(container)).toBe("const a = 1;");
-    });
-});
+        it("trims trailing whitespace including tabs and newlines", () => {
+            const { container } = render(<CodeBlock code={"const a = 1;\t \n\n"} language="ts" />);
+            expect(rendered(container)).toBe("const a = 1;");
+        });
+    },
+);
 
 describe("CodeBlock — locale", () => {
     it("keeps the Portuguese region name and the English button by default", () => {

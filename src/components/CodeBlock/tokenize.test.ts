@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import {
+    LINEAR_GROWTH_CEILING,
+    SCALING_TEST_TIMEOUT_MS,
+    growth,
+} from "../../../test/linear-growth";
+
 import { resolveLanguage, tokenize, tokenizeLines } from "./tokenize";
 import type { Token, TokenKind } from "./tokenize";
 
@@ -345,93 +351,10 @@ describe("tokenize — a `$` inside an identifier stays one plain token", () => 
     );
 });
 
-/**
- * Per-test timeout for the scaling checks below. Each one times up to three
- * attempts of five interleaved runs over inputs of tens of thousands of
- * characters; under the gate's coverage instrumentation on a loaded machine a
- * single case took over 5 s, the default timeout, without any regression.
- */
-const SCALING_TEST_TIMEOUT_MS = 30_000;
-
 describe(
     "tokenize — every token is consumed in one pass, so the scan is linear (#477)",
     { timeout: SCALING_TEST_TIMEOUT_MS },
     () => {
-        /** Highest growth that still reads as linear: halfway between 4× and 16×. */
-        const LINEAR_GROWTH_CEILING = 10;
-
-        /**
-         * One measurement of how much slower `work` gets when its input grows
-         * fourfold: the small and the large input run **interleaved**, five times
-         * each, and each keeps its fastest run. Load only ever adds time, and a
-         * burst now lands on both sizes instead of on one.
-         *
-         * @param make - Builds the input for a size factor: 1 is the full size, 0.25 a
-         *   quarter of it.
-         * @param work - Runs the scan on one input.
-         * @returns The ratio between the fastest large and the fastest small run.
-         */
-        const measureGrowth = (
-            make: (factor: number) => string,
-            work: (code: string) => unknown,
-        ): number => {
-            const small = make(0.25);
-            const large = make(1);
-            work(small);
-            let smallBest = Number.POSITIVE_INFINITY;
-            let largeBest = Number.POSITIVE_INFINITY;
-            for (let run = 0; run < 5; run += 1) {
-                let start = performance.now();
-                work(small);
-                smallBest = Math.min(smallBest, performance.now() - start);
-                start = performance.now();
-                work(large);
-                largeBest = Math.min(largeBest, performance.now() - start);
-            }
-            return largeBest / smallBest;
-        };
-
-        /**
-         * Run `measureGrowth` until one attempt lands on the expected side of
-         * `LINEAR_GROWTH_CEILING`, at most three times.
-         *
-         * A linear scan grows about 4×, the quadratic rescan of #477 about 16×. The
-         * ratio replaces a fixed wall-clock budget (250 ms), which a busy machine
-         * broke twice without any regression: 256 ms on 2026-11-01 and 268 ms in the
-         * gate of #938 (#939). Load slows both sizes alike, so it mostly cancels out;
-         * what is left is noise on one attempt, which the retry absorbs in either
-         * direction. Stopping at the first attempt on the expected side keeps the
-         * passing case at a single measurement: retrying the quadratic reference
-         * until it fell below the ceiling ran it three times and broke the 5 s test
-         * timeout under the gate's coverage instrumentation.
-         *
-         * Measured on 2026-12-21: every linear case between 1.7× and 5.1× in three
-         * plain runs and one under coverage; under 18 concurrent copies of this file,
-         * a single attempt reached 14.6× on a linear case.
-         *
-         * @param make - Builds the input for a size factor of 0.25 or 1.
-         * @param work - Runs the scan on one input.
-         * @param expected - Which side of the ceiling the ratio should land on.
-         * @returns The first ratio on the expected side, or the closest of three.
-         */
-        const growth = (
-            make: (factor: number) => string,
-            work: (code: string) => unknown,
-            expected: "linear" | "quadratic" = "linear",
-        ): number => {
-            const pick = expected === "linear" ? Math.min : Math.max;
-            let ratio = measureGrowth(make, work);
-            for (let attempt = 1; attempt < 3; attempt += 1) {
-                const settled =
-                    expected === "linear"
-                        ? ratio < LINEAR_GROWTH_CEILING
-                        : ratio > LINEAR_GROWTH_CEILING;
-                if (settled) break;
-                ratio = pick(ratio, measureGrowth(make, work));
-            }
-            return ratio;
-        };
-
         it("tells a quadratic scan apart, so the ratio would catch #477 coming back", () => {
             const quadratic = (code: string): number => {
                 let steps = 0;

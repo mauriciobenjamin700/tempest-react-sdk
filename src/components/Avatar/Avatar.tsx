@@ -25,6 +25,10 @@ function getInitials(name: string): string {
 /**
  * Round avatar. Falls back to colored initials when the image fails to load
  * or no `src` is provided. Optional status dot in the bottom-right corner.
+ *
+ * The failure is remembered per URL, not as a flag: a new `src` is tried
+ * again, while returning to the URL that just failed keeps the initials instead
+ * of re-requesting it.
  */
 export function Avatar({
     src,
@@ -35,10 +39,10 @@ export function Avatar({
     className,
     onClick,
 }: AvatarProps) {
-    const [errored, setErrored] = useState<boolean>(false);
+    const [failedSrc, setFailedSrc] = useState<string | undefined>(undefined);
     const initials = useMemo(() => getInitials(name), [name]);
 
-    const showImage = src && !errored;
+    const showImage = src && src !== failedSrc;
     const role = onClick ? "button" : undefined;
     const tabIndex = onClick ? 0 : undefined;
 
@@ -64,7 +68,7 @@ export function Avatar({
                     src={src}
                     alt={alt ?? name}
                     className={styles.image}
-                    onError={() => setErrored(true)}
+                    onError={() => setFailedSrc(src)}
                 />
             ) : (
                 <span aria-label={alt ?? name}>{initials}</span>

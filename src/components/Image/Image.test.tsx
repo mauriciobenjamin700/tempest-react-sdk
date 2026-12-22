@@ -40,4 +40,19 @@ describe("Image", () => {
         fireEvent.error(img);
         expect(onError).toHaveBeenCalledTimes(1);
     });
+
+    it("renders the new src when the prop changes", () => {
+        const { rerender } = render(<Image src="/a.jpg" alt="A photo" />);
+        rerender(<Image src="/b.jpg" alt="A photo" />);
+        expect(screen.getByAltText("A photo").getAttribute("src")).toBe("/b.jpg");
+    });
+
+    it("leaves the fallback and tries the new src when it changes after an error", () => {
+        const { rerender } = render(
+            <Image src="/broken.jpg" fallback="/fallback.jpg" alt="A photo" />,
+        );
+        fireEvent.error(screen.getByAltText("A photo"));
+        rerender(<Image src="/ok.jpg" fallback="/fallback.jpg" alt="A photo" />);
+        expect(screen.getByAltText("A photo").getAttribute("src")).toBe("/ok.jpg");
+    });
 });

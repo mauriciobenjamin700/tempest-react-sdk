@@ -18,7 +18,9 @@ export interface ImageProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, "s
  * Renders an `<img>` with native lazy loading and a one-shot fallback.
  *
  * On the first load error the source is swapped to `fallback` (when provided),
- * guarded so a failing fallback cannot loop the `onError` handler.
+ * guarded so a failing fallback cannot loop the `onError` handler. The failure
+ * is remembered per `src`, so a new `src` prop is rendered (and tried) as soon
+ * as it arrives, even after the fallback took over.
  *
  * @param src - The primary image source URL.
  * @param fallback - Optional source used once when `src` fails to load.
@@ -35,8 +37,8 @@ export function Image({
     onError,
     ...props
 }: ImageProps) {
-    const [currentSrc, setCurrentSrc] = useState<string>(src);
-    const [usedFallback, setUsedFallback] = useState<boolean>(false);
+    const [failedSrc, setFailedSrc] = useState<string | undefined>(undefined);
+    const currentSrc = fallback && failedSrc === src ? fallback : src;
 
     return (
         <img
@@ -45,9 +47,8 @@ export function Image({
             loading={lazy ? "lazy" : "eager"}
             className={cn(styles.image, className)}
             onError={(event) => {
-                if (fallback && !usedFallback && currentSrc !== fallback) {
-                    setUsedFallback(true);
-                    setCurrentSrc(fallback);
+                if (fallback && failedSrc !== src) {
+                    setFailedSrc(src);
                 }
                 onError?.(event);
             }}

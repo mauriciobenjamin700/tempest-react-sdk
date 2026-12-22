@@ -107,6 +107,7 @@
     color: var(--tempest-text-muted);
     padding: var(--tempest-space-1);
     border-radius: var(--tempest-radius-sm);
+    margin-inline-start: auto;
     display: flex;
     align-items: center;
     justify-content: center;

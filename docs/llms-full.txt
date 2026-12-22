@@ -16359,6 +16359,9 @@ export function GavetaDeFiltros({ apply }: { apply: () => void }) {
 | `hideCloseButton` | `boolean`                                                     | `false`   |
 | `closeOnBackdrop` | `boolean`                                                     | `true`    |
 | `closeOnEsc`      | `boolean`                                                     | `true`    |
+| `aria-label`      | `string` (nome do diálogo quando não há `title`)             | —         |
+
+O `title` é um `<h2>` que dá nome ao diálogo por `aria-labelledby`, como no `Modal`. Sem `title`, passe `aria-label`; o heading só é renderizado quando há título, então um cabeçalho só com o botão de fechar não deixa heading vazio. Até a 0.105.0 o título era um `<h3>` sem ligação com o diálogo: o `Drawer` não tinha nome acessível, reprovava `heading-order` sobre página com `<h1>` e deixava um `<h3>` vazio sem `title`. O painel também passou de `<aside>` para `<div>`, porque o papel `dialog` não é permitido em `<aside>`. O visual não muda.
 
 !!! note "Drawer dimensiona pelo conteúdo, não por `size`"
     Diferente do `Modal`, o `Drawer` não tem prop `size` — a largura/altura segue o conteúdo (e o CSS do placement). Para um painel mobile-first com largura total e altura limitada, prefira `BottomSheet` ou `mobilePlacement="bottom"`.

@@ -5,7 +5,7 @@
  * onClose, title, children, footer, closeOnBackdrop, closeOnEsc, hideCloseButton)
  * plus showHandle for the sheet affordance.
  */
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useEscapeLayer } from "@/components/Portal/escape-layer";
@@ -38,6 +38,11 @@ export interface DrawerProps {
     mobilePlacement?: DrawerPlacement;
     /** Render a drag handle indicator at the leading edge (bottom-sheet style). */
     showHandle?: boolean;
+    /**
+     * Accessible name for the dialog. Only needed when there is no `title` —
+     * with a `title` the dialog is named by it through `aria-labelledby`.
+     */
+    "aria-label"?: string;
 }
 
 /**
@@ -45,6 +50,16 @@ export interface DrawerProps {
  * an edge. Locks body scroll while open, and traps keyboard focus in the panel
  * the same way `Modal` does: focus enters on open, `Tab` cycles inside (portalled
  * panels opened from it included) and returns to the opener on close.
+ *
+ * Labelled like `Modal`: the `title` is an `h2` that names the dialog through
+ * `aria-labelledby`, as in the WAI-ARIA APG dialog pattern, and a titleless
+ * drawer should pass `aria-label`. The heading is only rendered when there is a
+ * title, so a close-button-only header leaves no empty heading behind. Up to
+ * 0.105.0 the title was an `h3` with no link to the dialog: the drawer had no
+ * accessible name, failed axe's `heading-order` over a page whose last heading
+ * was an `h1`, and left an empty `h3` when it had no title (#947). The panel is a
+ * `div`, not an `aside`: ARIA in HTML does not allow the `dialog` role on
+ * `aside`, and axe reported it as `aria-allowed-role`.
  */
 export function Drawer({
     open,
@@ -59,13 +74,15 @@ export function Drawer({
     className,
     mobilePlacement,
     showHandle = false,
+    "aria-label": ariaLabel,
 }: DrawerProps) {
     const text = useTempestText(COMMON_MESSAGES);
     const { isMobile } = useBreakpoint();
     const effectivePlacement: DrawerPlacement =
         isMobile && mobilePlacement ? mobilePlacement : placement;
 
-    const panelRef = useRef<HTMLElement>(null);
+    const titleId = useId();
+    const panelRef = useRef<HTMLDivElement>(null);
     useFocusTrap(panelRef, open);
     useEscapeLayer(open, closeOnEsc ? onClose : null);
     useEffect(() => {
@@ -89,10 +106,12 @@ export function Drawer({
                     if (closeOnBackdrop) onClose();
                 }}
             />
-            <aside
+            <div
                 ref={panelRef}
                 role="dialog"
                 aria-modal="true"
+                aria-labelledby={title ? titleId : undefined}
+                aria-label={title ? undefined : ariaLabel}
                 tabIndex={-1}
                 className={cn(styles.panel, styles[effectivePlacement], className)}
             >
@@ -108,7 +127,11 @@ export function Drawer({
                     )}
                 {(title || !hideCloseButton) && (
                     <header className={styles.header}>
-                        <h3 className={styles.title}>{title}</h3>
+                        {title && (
+                            <h2 id={titleId} className={styles.title}>
+                                {title}
+                            </h2>
+                        )}
                         {!hideCloseButton && (
                             <button
                                 type="button"
@@ -123,7 +146,7 @@ export function Drawer({
                 )}
                 <div className={styles.body}>{children}</div>
                 {footer && <footer className={styles.footer}>{footer}</footer>}
-            </aside>
+            </div>
         </>,
         portalHost,
     );

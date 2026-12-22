@@ -6,18 +6,40 @@ export const LINEAR_GROWTH_CEILING = 10;
 
 /**
  * Per-test timeout for the scaling checks. Each one times up to
- * `GROWTH_ATTEMPTS` attempts of five interleaved runs over inputs of tens of
- * thousands of characters; under the gate's coverage instrumentation on a
- * loaded machine a single case took over 5 s, the default timeout, without any
- * regression (#948).
+ * `GROWTH_ATTEMPTS` attempts of five interleaved runs; under the gate's coverage
+ * instrumentation on a loaded machine a single case at the old, eight times
+ * larger, size took over 5 s, the default timeout, without any regression
+ * (#948).
  */
 export const SCALING_TEST_TIMEOUT_MS = 30_000;
 
 /** Most measurements `growth` takes before it returns the closest ratio. */
 export const GROWTH_ATTEMPTS = 5;
 
-/** Builds the input of a scaling check for a size factor: 1 is the full size. */
+/**
+ * Builds the input of a scaling check for a size factor. Factor 1 is the
+ * **timed** size; `FULL_SIZE` is the size the check was written for.
+ */
 export type ScaledInput = (factor: number) => string;
+
+/**
+ * How many times larger than the timed input the original adversarial input
+ * is. The checks used to time inputs of tens of thousands of characters; a run
+ * of ~5 ms is longer than a scheduler slice, so on a machine with more runnable
+ * threads than cores — the gate itself runs one test worker per core — nearly
+ * every full-size run was preempted while the ~0.3 ms small runs slipped
+ * through, and the ratio of linear cases drifted to 11–37× in every attempt.
+ * Measured on 2026-12-22 under coverage with 30 busy loops beside it (load 55),
+ * ten `measureGrowth` per case: at the old size, linear 11.5–37.6× and the
+ * quadratic reference 8–104× (overlapping); at one eighth of it, linear
+ * 3.7–4.6× (one 10.2×) and quadratic 14.6–16.8×.
+ *
+ * The growth is a property of the algorithm, not of the absolute size, so the
+ * timed input is one eighth of the original; what only shows at the original
+ * size, such as a stack overflow, is asserted once on `make(FULL_SIZE)`
+ * without a clock.
+ */
+export const FULL_SIZE = 8;
 
 /**
  * One measurement of how much slower `work` gets when its input grows

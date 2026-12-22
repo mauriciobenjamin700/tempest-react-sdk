@@ -401,7 +401,7 @@ describe("tokenize — every token is consumed in one pass, so the scan is linea
             }
             return steps;
         };
-        expect(growth((factor) => "a".repeat(2_000 * factor), quadratic)).toBeGreaterThan(
+        expect(growth((factor) => "a".repeat(1_000 * factor), quadratic)).toBeGreaterThan(
             LINEAR_GROWTH_CEILING,
         );
     });

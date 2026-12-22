@@ -68,6 +68,14 @@ async function placeAt(page: Page, selector: string, top: number): Promise<numbe
 test.describe("Reveal", () => {
     test.use({ viewport: VIEWPORT });
 
+    /**
+     * The stagger is read from each item's opacity `CSSTransition`: its
+     * `startTime` on the document timeline plus its `delay`, the instant the
+     * browser schedules the fade. Polling `opacity > 0.02` in `requestAnimationFrame`
+     * read the frame in which the poller happened to run instead, and a dropped
+     * frame on a busy machine shortened one gap to exactly 50 ms against `> 50`
+     * (#942). The gallery staggers by `index * 90`.
+     */
     test("starts hidden below the fold and enters once, staggered by delay", async ({ page }) => {
         await page.goto("/");
         await page.waitForSelector(STAGGER_ITEMS);
@@ -78,14 +86,19 @@ test.describe("Reveal", () => {
         await page.evaluate((sel) => {
             const items = [...document.querySelectorAll<HTMLElement>(sel)];
             const starts: number[] = [];
-            const tick = (now: number): void => {
+            const tick = (): void => {
                 items.forEach((element, index) => {
-                    if (
-                        starts[index] === undefined &&
-                        Number(getComputedStyle(element).opacity) > 0.02
-                    ) {
-                        starts[index] = now;
-                    }
+                    if (starts[index] !== undefined) return;
+                    const fade = element
+                        .getAnimations()
+                        .find(
+                            (animation): animation is CSSTransition =>
+                                animation instanceof CSSTransition &&
+                                animation.transitionProperty === "opacity",
+                        );
+                    if (fade?.startTime === null || fade?.startTime === undefined) return;
+                    starts[index] =
+                        Number(fade.startTime) + Number(fade.effect?.getTiming().delay ?? 0);
                 });
                 if (starts.filter((start) => start !== undefined).length < items.length) {
                     requestAnimationFrame(tick);

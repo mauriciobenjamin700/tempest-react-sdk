@@ -345,39 +345,39 @@ describe("tokenize — a `$` inside an identifier stays one plain token", () => 
     );
 });
 
-describe("tokenize — every token is consumed in one pass, so the scan is linear (#477)", () => {
-    /** Highest growth that still reads as linear: halfway between 4× and 16×. */
-    const LINEAR_GROWTH_CEILING = 10;
+/**
+ * Per-test timeout for the scaling checks below. Each one times up to three
+ * attempts of five interleaved runs over inputs of tens of thousands of
+ * characters; under the gate's coverage instrumentation on a loaded machine a
+ * single case took over 5 s, the default timeout, without any regression.
+ */
+const SCALING_TEST_TIMEOUT_MS = 30_000;
 
-    /**
-     * How much slower `work` gets when its input grows fourfold.
-     *
-     * A linear scan grows about 4×, the quadratic rescan of #477 about 16×. The
-     * ratio replaces a fixed wall-clock budget (250 ms), which a busy machine
-     * broke twice without any regression: 256 ms on 2026-11-01 and 268 ms in the
-     * gate of #938 (#939). Load slows both sizes alike, so it mostly cancels out:
-     *
-     * - The small and the large input run **interleaved**, five times each, and
-     *   each keeps its fastest run — load only ever adds time, and a burst now
-     *   lands on both sizes instead of on one.
-     * - The lowest ratio of up to three attempts counts. Noise only pushes a
-     *   linear scan up, past 10× on a bad attempt; a quadratic one sits near 16×
-     *   on every attempt.
-     *
-     * Measured on 2026-12-21: every case between 1.7× and 5.1× in three plain
-     * runs and one under coverage; under 18 concurrent copies of this file, a
-     * single attempt reached 14.6× on a linear case, which the retry absorbs.
-     *
-     * @param make - Builds the input for a size factor of 1 or 4.
-     * @param work - Runs the scan on one input.
-     * @returns The lowest ratio between the large and the small run.
-     */
-    const growth = (make: (factor: number) => string, work: (code: string) => unknown): number => {
-        const small = make(1);
-        const large = make(4);
-        work(small);
-        let lowest = Number.POSITIVE_INFINITY;
-        for (let attempt = 0; attempt < 3 && lowest >= LINEAR_GROWTH_CEILING; attempt += 1) {
+describe(
+    "tokenize — every token is consumed in one pass, so the scan is linear (#477)",
+    { timeout: SCALING_TEST_TIMEOUT_MS },
+    () => {
+        /** Highest growth that still reads as linear: halfway between 4× and 16×. */
+        const LINEAR_GROWTH_CEILING = 10;
+
+        /**
+         * One measurement of how much slower `work` gets when its input grows
+         * fourfold: the small and the large input run **interleaved**, five times
+         * each, and each keeps its fastest run. Load only ever adds time, and a
+         * burst now lands on both sizes instead of on one.
+         *
+         * @param make - Builds the input for a size factor: 1 is the full size, 0.25 a
+         *   quarter of it.
+         * @param work - Runs the scan on one input.
+         * @returns The ratio between the fastest large and the fastest small run.
+         */
+        const measureGrowth = (
+            make: (factor: number) => string,
+            work: (code: string) => unknown,
+        ): number => {
+            const small = make(0.25);
+            const large = make(1);
+            work(small);
             let smallBest = Number.POSITIVE_INFINITY;
             let largeBest = Number.POSITIVE_INFINITY;
             for (let run = 0; run < 5; run += 1) {
@@ -388,81 +388,121 @@ describe("tokenize — every token is consumed in one pass, so the scan is linea
                 work(large);
                 largeBest = Math.min(largeBest, performance.now() - start);
             }
-            lowest = Math.min(lowest, largeBest / smallBest);
-        }
-        return lowest;
-    };
-
-    it("tells a quadratic scan apart, so the ratio would catch #477 coming back", () => {
-        const quadratic = (code: string): number => {
-            let steps = 0;
-            for (let i = 0; i < code.length; i += 1) {
-                for (let j = i; j < code.length; j += 1) steps += code.charCodeAt(j) & 1;
-            }
-            return steps;
+            return largeBest / smallBest;
         };
-        expect(growth((factor) => "a".repeat(1_000 * factor), quadratic)).toBeGreaterThan(
-            LINEAR_GROWTH_CEILING,
-        );
-    });
 
-    it.each([
-        ["json", (factor: number) => `"${'\\"'.repeat(40_000 * factor)}`],
-        ["typescript", (factor: number) => `"${'\\"'.repeat(40_000 * factor)}`],
-        ["javascript", (factor: number) => `"${'\\"'.repeat(40_000 * factor)}`],
-        ["tsx", (factor: number) => `"${'\\"'.repeat(40_000 * factor)}`],
-        ["css", (factor: number) => "/*x".repeat(40_000 * factor)],
-        ["html", (factor: number) => "<!--".repeat(40_000 * factor)],
-        ["bash", (factor: number) => `"${'\\"'.repeat(40_000 * factor)}`],
-        ["python", (factor: number) => `"${'\\"'.repeat(40_000 * factor)}`],
-        ["sql", (factor: number) => "/*x".repeat(40_000 * factor)],
-    ])("tokenizes %s with an unterminated opener in linear time", (language, make) => {
-        expect(growth(make, (code) => tokenize(code, language))).toBeLessThan(
-            LINEAR_GROWTH_CEILING,
-        );
-    });
+        /**
+         * Run `measureGrowth` until one attempt lands on the expected side of
+         * `LINEAR_GROWTH_CEILING`, at most three times.
+         *
+         * A linear scan grows about 4×, the quadratic rescan of #477 about 16×. The
+         * ratio replaces a fixed wall-clock budget (250 ms), which a busy machine
+         * broke twice without any regression: 256 ms on 2026-11-01 and 268 ms in the
+         * gate of #938 (#939). Load slows both sizes alike, so it mostly cancels out;
+         * what is left is noise on one attempt, which the retry absorbs in either
+         * direction. Stopping at the first attempt on the expected side keeps the
+         * passing case at a single measurement: retrying the quadratic reference
+         * until it fell below the ceiling ran it three times and broke the 5 s test
+         * timeout under the gate's coverage instrumentation.
+         *
+         * Measured on 2026-12-21: every linear case between 1.7× and 5.1× in three
+         * plain runs and one under coverage; under 18 concurrent copies of this file,
+         * a single attempt reached 14.6× on a linear case.
+         *
+         * @param make - Builds the input for a size factor of 0.25 or 1.
+         * @param work - Runs the scan on one input.
+         * @param expected - Which side of the ceiling the ratio should land on.
+         * @returns The first ratio on the expected side, or the closest of three.
+         */
+        const growth = (
+            make: (factor: number) => string,
+            work: (code: string) => unknown,
+            expected: "linear" | "quadratic" = "linear",
+        ): number => {
+            const pick = expected === "linear" ? Math.min : Math.max;
+            let ratio = measureGrowth(make, work);
+            for (let attempt = 1; attempt < 3; attempt += 1) {
+                const settled =
+                    expected === "linear"
+                        ? ratio < LINEAR_GROWTH_CEILING
+                        : ratio > LINEAR_GROWTH_CEILING;
+                if (settled) break;
+                ratio = pick(ratio, measureGrowth(make, work));
+            }
+            return ratio;
+        };
 
-    it("runs an unterminated string to the end of its line, not the input", () => {
-        const code = 'a = "sem fim\nb = 1';
-        expect(of(tokenize(code, "ts"), "string")).toEqual(['"sem fim']);
-        assertLossless(code, "ts");
-    });
+        it("tells a quadratic scan apart, so the ratio would catch #477 coming back", () => {
+            const quadratic = (code: string): number => {
+                let steps = 0;
+                for (let i = 0; i < code.length; i += 1) {
+                    for (let j = i; j < code.length; j += 1) steps += code.charCodeAt(j) & 1;
+                }
+                return steps;
+            };
+            expect(
+                growth((factor) => "a".repeat(2_000 * factor), quadratic, "quadratic"),
+            ).toBeGreaterThan(LINEAR_GROWTH_CEILING);
+        });
 
-    it("runs an unterminated block comment to the end of the input as one token", () => {
-        const code = "code\n/* sem fim\nmais";
-        expect(of(tokenize(code, "ts"), "comment")).toEqual(["/* sem fim\nmais"]);
-        assertLossless(code, "ts");
-    });
-
-    it.each([
-        ["typescript", (factor: number) => "a".repeat(80_000 * factor)],
-        ["tsx", (factor: number) => "a".repeat(80_000 * factor)],
-        ["css", (factor: number) => "-".repeat(80_000 * factor)],
-        ["html", (factor: number) => `<a ${"x".repeat(80_000 * factor)}`],
-        ["python", (factor: number) => "a".repeat(80_000 * factor)],
-    ])("consumes a long %s identifier run in one pass", (language, make) => {
-        expect(growth(make, (code) => tokenize(code, language))).toBeLessThan(
-            LINEAR_GROWTH_CEILING,
-        );
-    });
-
-    it.each([
-        ["typescript", (factor: number) => "$1".repeat(40_000 * factor)],
-        ["javascript", (factor: number) => "true$".repeat(16_000 * factor)],
-        ["tsx", (factor: number) => "if$".repeat(40_000 * factor)],
-        ["jsx", (factor: number) => "0x1$".repeat(20_000 * factor)],
-        ["typescript", (factor: number) => "$if".repeat(40_000 * factor)],
-        ["tsx", (factor: number) => "$this$".repeat(13_000 * factor)],
-    ])(
-        "reads a %s identifier run cut at every `$` a constant number of times (#498)",
-        (language, make) => {
+        it.each([
+            ["json", (factor: number) => `"${'\\"'.repeat(40_000 * factor)}`],
+            ["typescript", (factor: number) => `"${'\\"'.repeat(40_000 * factor)}`],
+            ["javascript", (factor: number) => `"${'\\"'.repeat(40_000 * factor)}`],
+            ["tsx", (factor: number) => `"${'\\"'.repeat(40_000 * factor)}`],
+            ["css", (factor: number) => "/*x".repeat(40_000 * factor)],
+            ["html", (factor: number) => "<!--".repeat(40_000 * factor)],
+            ["bash", (factor: number) => `"${'\\"'.repeat(40_000 * factor)}`],
+            ["python", (factor: number) => `"${'\\"'.repeat(40_000 * factor)}`],
+            ["sql", (factor: number) => "/*x".repeat(40_000 * factor)],
+        ])("tokenizes %s with an unterminated opener in linear time", (language, make) => {
             expect(growth(make, (code) => tokenize(code, language))).toBeLessThan(
                 LINEAR_GROWTH_CEILING,
             );
-            assertLossless(make(1), language);
-        },
-    );
-});
+        });
+
+        it("runs an unterminated string to the end of its line, not the input", () => {
+            const code = 'a = "sem fim\nb = 1';
+            expect(of(tokenize(code, "ts"), "string")).toEqual(['"sem fim']);
+            assertLossless(code, "ts");
+        });
+
+        it("runs an unterminated block comment to the end of the input as one token", () => {
+            const code = "code\n/* sem fim\nmais";
+            expect(of(tokenize(code, "ts"), "comment")).toEqual(["/* sem fim\nmais"]);
+            assertLossless(code, "ts");
+        });
+
+        it.each([
+            ["typescript", (factor: number) => "a".repeat(80_000 * factor)],
+            ["tsx", (factor: number) => "a".repeat(80_000 * factor)],
+            ["css", (factor: number) => "-".repeat(80_000 * factor)],
+            ["html", (factor: number) => `<a ${"x".repeat(80_000 * factor)}`],
+            ["python", (factor: number) => "a".repeat(80_000 * factor)],
+        ])("consumes a long %s identifier run in one pass", (language, make) => {
+            expect(growth(make, (code) => tokenize(code, language))).toBeLessThan(
+                LINEAR_GROWTH_CEILING,
+            );
+        });
+
+        it.each([
+            ["typescript", (factor: number) => "$1".repeat(40_000 * factor)],
+            ["javascript", (factor: number) => "true$".repeat(16_000 * factor)],
+            ["tsx", (factor: number) => "if$".repeat(40_000 * factor)],
+            ["jsx", (factor: number) => "0x1$".repeat(20_000 * factor)],
+            ["typescript", (factor: number) => "$if".repeat(40_000 * factor)],
+            ["tsx", (factor: number) => "$this$".repeat(13_000 * factor)],
+        ])(
+            "reads a %s identifier run cut at every `$` a constant number of times (#498)",
+            (language, make) => {
+                expect(growth(make, (code) => tokenize(code, language))).toBeLessThan(
+                    LINEAR_GROWTH_CEILING,
+                );
+                assertLossless(make(1), language);
+            },
+        );
+    },
+);
 
 describe("tokenizeLines", () => {
     it("splits tokens at newlines so each line stands alone", () => {

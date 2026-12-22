@@ -54,7 +54,31 @@ export interface ModalProps {
  * The `dialog` role needs an accessible name: a `title` supplies it via
  * `aria-labelledby`, and a titleless dialog should pass `aria-label`. The
  * header heading is only rendered when there is a title, so a close-button-only
- * header does not leave an empty `h3` behind.
+ * header does not leave an empty heading behind.
+ *
+ * The title is an `h2`, as in the WAI-ARIA APG modal dialog pattern: a dialog is
+ * a context of its own, opened on top of whatever page is there. It was an `h3`
+ * until issue #935, and axe's `heading-order` failed every `Modal` opened over a
+ * page whose last heading was an `h1` — the `h1 → h3` jump. `heading-order` only
+ * reports a level that rises by more than one, so an `h2` cannot fail it after
+ * any heading. Nodes `heading-order` reported in jsdom (axe-core 4.14.1, the
+ * whole `document.body`), per title tag:
+ *
+ * | Page behind the dialog              | `h3` | `h2` | `h1` | `div` |
+ * | ----------------------------------- | ---- | ---- | ---- | ----- |
+ * | `h1` only                           | 1    | 0    | 0    | 0     |
+ * | `h1 > h2 > h3`                      | 0    | 0    | 0    | 0     |
+ * | no heading                          | 0    | 0    | 0    | 0     |
+ * | `AppShell` + `Page title`           | 1    | 0    | 0    | 0     |
+ * | `ProfilePage` + its `ConfirmDialog` | 1    | 0    | 0    | 0     |
+ * | `h1`, dialog body with an `h3`      | 1    | 0    | 1    | 1     |
+ *
+ * An `h1` would make a second top-level heading and a `div` would drop the title
+ * from heading navigation, and both still fail a body that carries its own
+ * headings. Headings inside `children` start at `h3`: the one layout the `h3`
+ * title passed and the `h2` fails is a body starting at `h4` — and that body
+ * already failed over a page with only an `h1`. A `headingLevel` prop was not
+ * added, since no measured case needs a title level other than `h2`.
  */
 export function Modal({
     open,
@@ -116,9 +140,9 @@ export function Modal({
                 {(title || !hideCloseButton) && (
                     <header className={styles.header}>
                         {title && (
-                            <h3 id={titleId} className={styles.title}>
+                            <h2 id={titleId} className={styles.title}>
                                 {title}
-                            </h3>
+                            </h2>
                         )}
                         {!hideCloseButton && (
                             <button

@@ -68,6 +68,11 @@ export function EditarPerfil({ save }: { save: () => void }) {
 
 **A11y**: `role="dialog"` + `aria-modal="true"` + `aria-labelledby` quando `title` é string. O foco fica preso dentro do dialog e volta ao trigger ao fechar.
 
+O título é um `<h2>`, como no padrão de diálogo modal do WAI-ARIA APG: o diálogo é um contexto próprio, aberto por cima de qualquer página. Vale também para o `ConfirmDialog` e para o `useModals`, que montam um `Modal`. Até a 0.105.0 era um `<h3>`, e qualquer diálogo aberto sobre uma página com `<h1>` reprovava a regra `heading-order` do axe (salto `h1 → h3`); um `<h2>` não reprova depois de heading nenhum. O visual não muda, o tamanho do título vem do CSS do componente.
+
+!!! tip "Heading dentro do corpo do diálogo"
+    Se o conteúdo do `Modal` tiver seus próprios headings, comece em `<h3>`: um `<h4>` logo abaixo do título pula um nível.
+
 ## `Drawer`
 
 <!-- gallery:navigation -->

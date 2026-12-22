@@ -125,6 +125,7 @@
 - [Layout](https://mauriciobenjamin700.github.io/tempest-react-sdk/components/layout/): Shell completo + primitivos de espaçamento + utilitários responsivos.
 - [Navegação](https://mauriciobenjamin700.github.io/tempest-react-sdk/components/navigation/): Top bars, side navs, bottom nav, tabs, breadcrumbs, paginação, segmented control.
 - [Overlay](https://mauriciobenjamin700.github.io/tempest-react-sdk/components/overlay/): Componentes de overlay interrompem o fluxo principal para focar a atenção numa tarefa isolada — eles aparecem _por cima_ da página, com backdrop, e capturam o foco até serem fechados.
+- [Telas de estado](https://mauriciobenjamin700.github.io/tempest-react-sdk/components/status-pages/): Todo app tem as mesmas quatro telas que ninguém quer desenhar: a rota que não existe, o erro que derrubou a tela, a versão velha que precisa atualizar e a API fora do ar para manutenção.
 - [Utilitários & headless](https://mauriciobenjamin700.github.io/tempest-react-sdk/components/utility/): Componentes pequenos e focados: alguns renderizam pedaços de UI (Money, RelativeTime, CopyButton), outros são headless — controlam comportamento/lógica sem opinar sobre o visual (Portal, ClickOutside, For).
 
 ## Receitas

@@ -1897,6 +1897,8 @@
       
         
       
+        
+      
     
     
       
@@ -2201,6 +2203,39 @@
       DateRangePicker
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="DateRangePicker">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#periodos-relativos-presets-e-relative_range_presets" class="md-nav__link">
+    <span class="md-ellipsis">
+      Períodos relativos: presets e RELATIVE_RANGE_PRESETS
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-preset-na-url-range24h" class="md-nav__link">
+    <span class="md-ellipsis">
+      O preset na URL: ?range=24h
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hora-do-dia-withtime" class="md-nav__link">
+    <span class="md-ellipsis">
+      Hora do dia: withTime
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -2549,6 +2584,27 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../status-pages/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Telas de estado
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
       
@@ -2579,10 +2635,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_13" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_14" >
         
           
-          <label class="md-nav__link" for="__nav_5_13" id="__nav_5_13_label" tabindex="">
+          <label class="md-nav__link" for="__nav_5_14" id="__nav_5_14_label" tabindex="">
             
   
   <span class="md-ellipsis">
@@ -2593,8 +2649,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_13_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_13">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_14">
             <span class="md-nav__icon md-icon"></span>
             Overlays & avançados
           </label>
@@ -5164,6 +5220,39 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="DateRangePicker">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#periodos-relativos-presets-e-relative_range_presets" class="md-nav__link">
+    <span class="md-ellipsis">
+      Períodos relativos: presets e RELATIVE_RANGE_PRESETS
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-preset-na-url-range24h" class="md-nav__link">
+    <span class="md-ellipsis">
+      O preset na URL: ?range=24h
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hora-do-dia-withtime" class="md-nav__link">
+    <span class="md-ellipsis">
+      Hora do dia: withTime
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -6011,7 +6100,7 @@ e nenhum prop precisa existir para isso.</p>
 </tr>
 <tr>
 <td><code>onChange</code></td>
-<td><code>(range: DateRange) =&gt; void</code></td>
+<td><code>(range: DateRange, detail: DateRangeChangeDetail) =&gt; void</code></td>
 <td>— (obrigatório)</td>
 </tr>
 <tr>
@@ -6045,13 +6134,152 @@ e nenhum prop precisa existir para isso.</p>
 <td>o do <code>I18nProvider</code>, ou <code>"pt-BR"</code></td>
 </tr>
 <tr>
+<td><code>presets</code></td>
+<td><code>readonly DateRangePreset[]</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>preset</code></td>
+<td><code>string \| null</code></td>
+<td>o último preset clicado</td>
+</tr>
+<tr>
+<td><code>withTime</code></td>
+<td><code>boolean</code></td>
+<td><code>false</code></td>
+</tr>
+<tr>
 <td><code>className</code></td>
 <td><code>string</code></td>
 <td>—</td>
 </tr>
 </tbody>
 </table>
-<p><code>DateRange</code> é <code>{ start: Date | null; end: Date | null }</code>.</p>
+<p><code>DateRange</code> é <code>{ start: Date | null; end: Date | null }</code>. <code>DateRangeChangeDetail</code> é
+<code>{ preset: string | null }</code> — o id do preset que gerou o intervalo, ou <code>null</code> quando a pessoa
+escolheu dias ou mexeu na hora.</p>
+<h3 id="periodos-relativos-presets-e-relative_range_presets">Períodos relativos: <code>presets</code> e <code>RELATIVE_RANGE_PRESETS</code></h3>
+<p>Tela de monitoramento e de log filtra por "última hora", "últimas 24 horas"… Em vez de montar
+um <code>SegmentedControl</code> e calcular <code>start</code>/<code>end</code> em cada tela, passe <code>presets</code>. O SDK traz os
+quatro de sempre em <code>RELATIVE_RANGE_PRESETS</code> (<code>1h</code>, <code>24h</code>, <code>7d</code>, <code>30d</code>), com rótulo do i18n
+(<code>tempest.dateRange.lastHour</code>, <code>last24Hours</code>, <code>last7Days</code>, <code>last30Days</code>):</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">DateRangePicker</span><span class="p">,</span><span class="w"> </span><span class="nx">RELATIVE_RANGE_PRESETS</span><span class="p">,</span><span class="w"> </span><span class="kr">type</span><span class="w"> </span><span class="nx">DateRange</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+<span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">useState</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"react"</span><span class="p">;</span>
+
+<span class="kd">function</span><span class="w"> </span><span class="nx">LogFilter</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="p">[</span><span class="nx">range</span><span class="p">,</span><span class="w"> </span><span class="nx">setRange</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">useState</span><span class="p">&lt;</span><span class="nt">DateRange</span><span class="p">&gt;({</span><span class="w"> </span><span class="nx">start</span><span class="o">:</span><span class="w"> </span><span class="kt">null</span><span class="p">,</span><span class="w"> </span><span class="nx">end</span><span class="o">:</span><span class="w"> </span><span class="kt">null</span><span class="w"> </span><span class="p">});</span>
+
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">    </span><span class="p">&lt;</span><span class="nt">DateRangePicker</span>
+<span class="w">      </span><span class="na">value</span><span class="o">=</span><span class="p">{</span><span class="nx">range</span><span class="p">}</span>
+<span class="w">      </span><span class="na">onChange</span><span class="o">=</span><span class="p">{(</span><span class="nx">next</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">setRange</span><span class="p">(</span><span class="nx">next</span><span class="p">)}</span>
+<span class="w">      </span><span class="na">presets</span><span class="o">=</span><span class="p">{</span><span class="nx">RELATIVE_RANGE_PRESETS</span><span class="p">}</span>
+<span class="w">      </span><span class="na">numberOfMonths</span><span class="o">=</span><span class="p">{</span><span class="mf">1</span><span class="p">}</span>
+<span class="w">    </span><span class="p">/&gt;</span>
+<span class="w">  </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>O intervalo é <strong>calculado no clique</strong>, não congelado: clicar "Últimas 24 horas" às 14:30 e de
+novo às 16:00 dá dois intervalos diferentes. Todo preset termina no instante da escolha.</p>
+<div class="admonition info">
+<p class="admonition-title">Fuso e horário de verão</p>
+<p><code>1h</code> e <code>24h</code> são <strong>duração</strong>: subtraem milissegundos, então "últimas 24 horas" são 24 horas
+reais mesmo num dia de troca de horário. <code>7d</code> e <code>30d</code> são <strong>dias de calendário</strong> no fuso do
+navegador, como o <code>now-7d</code> do Grafana: às 10:00, "últimos 7 dias" começa às 10:00 de sete
+dias atrás, mesmo que isso dê 167 ou 169 horas.</p>
+</div>
+<p>Preset próprio é <code>{ id, label, range }</code>. O <code>range</code> recebe o instante da escolha:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">DateRangePicker</span><span class="p">,</span><span class="w"> </span><span class="kr">type</span><span class="w"> </span><span class="nx">DateRange</span><span class="p">,</span><span class="w"> </span><span class="kr">type</span><span class="w"> </span><span class="nx">DateRangePreset</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+<span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">useState</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"react"</span><span class="p">;</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">TODAY</span><span class="o">:</span><span class="w"> </span><span class="kt">DateRangePreset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">id</span><span class="o">:</span><span class="w"> </span><span class="s2">"hoje"</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s2">"Hoje"</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">range</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">now</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">({</span>
+<span class="w">    </span><span class="nx">start</span><span class="o">:</span><span class="w"> </span><span class="kt">new</span><span class="w"> </span><span class="nb">Date</span><span class="p">(</span><span class="nx">now</span><span class="p">.</span><span class="nx">getFullYear</span><span class="p">(),</span><span class="w"> </span><span class="nx">now</span><span class="p">.</span><span class="nx">getMonth</span><span class="p">(),</span><span class="w"> </span><span class="nx">now</span><span class="p">.</span><span class="nx">getDate</span><span class="p">()),</span>
+<span class="w">    </span><span class="nx">end</span><span class="o">:</span><span class="w"> </span><span class="kt">now</span><span class="p">,</span>
+<span class="w">  </span><span class="p">}),</span>
+<span class="p">};</span>
+
+<span class="kd">function</span><span class="w"> </span><span class="nx">Example</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="p">[</span><span class="nx">range</span><span class="p">,</span><span class="w"> </span><span class="nx">setRange</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">useState</span><span class="p">&lt;</span><span class="nt">DateRange</span><span class="p">&gt;({</span><span class="w"> </span><span class="nx">start</span><span class="o">:</span><span class="w"> </span><span class="kt">null</span><span class="p">,</span><span class="w"> </span><span class="nx">end</span><span class="o">:</span><span class="w"> </span><span class="kt">null</span><span class="w"> </span><span class="p">});</span>
+
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">DateRangePicker</span><span class="w"> </span><span class="na">value</span><span class="o">=</span><span class="p">{</span><span class="nx">range</span><span class="p">}</span><span class="w"> </span><span class="na">onChange</span><span class="o">=</span><span class="p">{(</span><span class="nx">next</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">setRange</span><span class="p">(</span><span class="nx">next</span><span class="p">)}</span><span class="w"> </span><span class="na">presets</span><span class="o">=</span><span class="p">{[</span><span class="nx">TODAY</span><span class="p">]}</span><span class="w"> </span><span class="p">/&gt;;</span>
+<span class="p">}</span>
+</code></pre></div>
+<h3 id="o-preset-na-url-range24h">O preset na URL: <code>?range=24h</code></h3>
+<p>Guardar as datas na URL congela o filtro: o link "últimas 24 horas" aberto amanhã mostraria o
+dia de ontem. Guarde o <strong>id</strong> do preset, que o <code>onChange</code> entrega no segundo argumento, e
+recalcule ao abrir a página com <code>resolveDateRangePreset</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">DateRangePicker</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">RELATIVE_RANGE_PRESETS</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">resolveDateRangePreset</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">useUrlState</span><span class="p">,</span>
+<span class="w">  </span><span class="kr">type</span><span class="w"> </span><span class="nx">DateRange</span><span class="p">,</span>
+<span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+<span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">useState</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"react"</span><span class="p">;</span>
+
+<span class="kd">function</span><span class="w"> </span><span class="nx">Logs</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">state</span><span class="p">,</span><span class="w"> </span><span class="nx">set</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">useUrlState</span><span class="p">({</span><span class="w"> </span><span class="nx">range</span><span class="o">:</span><span class="w"> </span><span class="s2">"24h"</span><span class="w"> </span><span class="p">});</span>
+<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="p">[</span><span class="nx">range</span><span class="p">,</span><span class="w"> </span><span class="nx">setRange</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">useState</span><span class="p">&lt;</span><span class="nt">DateRange</span><span class="p">&gt;(</span>
+<span class="w">    </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span>
+<span class="w">      </span><span class="nx">resolveDateRangePreset</span><span class="p">(</span><span class="nx">RELATIVE_RANGE_PRESETS</span><span class="p">,</span><span class="w"> </span><span class="nx">state</span><span class="p">.</span><span class="nx">range</span><span class="p">)</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">start</span><span class="o">:</span><span class="w"> </span><span class="kt">null</span><span class="p">,</span><span class="w"> </span><span class="nx">end</span><span class="o">:</span><span class="w"> </span><span class="kt">null</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="p">);</span>
+
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">    </span><span class="p">&lt;</span><span class="nt">DateRangePicker</span>
+<span class="w">      </span><span class="na">value</span><span class="o">=</span><span class="p">{</span><span class="nx">range</span><span class="p">}</span>
+<span class="w">      </span><span class="na">onChange</span><span class="o">=</span><span class="p">{(</span><span class="nx">next</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">preset</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">setRange</span><span class="p">(</span><span class="nx">next</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">set</span><span class="p">({</span><span class="w"> </span><span class="nx">range</span><span class="o">:</span><span class="w"> </span><span class="kt">preset</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="s2">""</span><span class="w"> </span><span class="p">});</span>
+<span class="w">      </span><span class="p">}}</span>
+<span class="w">      </span><span class="na">presets</span><span class="o">=</span><span class="p">{</span><span class="nx">RELATIVE_RANGE_PRESETS</span><span class="p">}</span>
+<span class="w">      </span><span class="na">preset</span><span class="o">=</span><span class="p">{</span><span class="nx">state</span><span class="p">.</span><span class="nx">range</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="kc">null</span><span class="p">}</span>
+<span class="w">    </span><span class="p">/&gt;</span>
+<span class="w">  </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p><code>?range=24h</code> abre com o preset marcado (<code>aria-pressed</code>) e as datas recalculadas naquele instante.
+Id desconhecido (<code>?range=abc</code>) devolve <code>null</code>, e a tela abre no default em vez de quebrar.
+Escolher dias limpa o preset (<code>detail.preset === null</code>).</p>
+<details class="note">
+<summary>Por que o <code>value</code> não virou <code>{ preset: "24h" }</code></summary>
+<p>A issue #930 propunha o valor relativo no próprio <code>value</code>. Isso trocaria <code>value: DateRange</code>
+por uma união e quebraria todo consumidor que lê <code>value.start</code>. E o <code>useUrlState</code> guarda
+só <code>string | number | boolean</code> por parâmetro — o que vai para a URL é o id, não um objeto.
+Por isso o valor continua <code>{ start, end }</code> e o id do preset vem ao lado, no <code>onChange</code>.</p>
+</details>
+<h3 id="hora-do-dia-withtime">Hora do dia: <code>withTime</code></h3>
+<p><code>withTime</code> mostra hora e minuto do início e do fim. As horas saem do <code>Intl</code> no <code>locale</code> do
+componente — <code>13</code> em pt-BR, <code>1 PM</code> em en-US — em vez do <code>&lt;input type="time"&gt;</code>, que formata no
+idioma do <strong>navegador</strong>. O dia clicado como início começa às 00:00 (ou mantém a hora que já
+tinha); o fim termina às 23:59:59.999. Uma hora que põe o início depois do fim troca as pontas.</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">DateRangePicker</span><span class="p">,</span><span class="w"> </span><span class="nx">RELATIVE_RANGE_PRESETS</span><span class="p">,</span><span class="w"> </span><span class="kr">type</span><span class="w"> </span><span class="nx">DateRange</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+<span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">useState</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"react"</span><span class="p">;</span>
+
+<span class="kd">function</span><span class="w"> </span><span class="nx">Example</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="p">[</span><span class="nx">range</span><span class="p">,</span><span class="w"> </span><span class="nx">setRange</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">useState</span><span class="p">&lt;</span><span class="nt">DateRange</span><span class="p">&gt;({</span><span class="w"> </span><span class="nx">start</span><span class="o">:</span><span class="w"> </span><span class="kt">null</span><span class="p">,</span><span class="w"> </span><span class="nx">end</span><span class="o">:</span><span class="w"> </span><span class="kt">null</span><span class="w"> </span><span class="p">});</span>
+
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">    </span><span class="p">&lt;</span><span class="nt">DateRangePicker</span>
+<span class="w">      </span><span class="na">value</span><span class="o">=</span><span class="p">{</span><span class="nx">range</span><span class="p">}</span>
+<span class="w">      </span><span class="na">onChange</span><span class="o">=</span><span class="p">{(</span><span class="nx">next</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">setRange</span><span class="p">(</span><span class="nx">next</span><span class="p">)}</span>
+<span class="w">      </span><span class="na">presets</span><span class="o">=</span><span class="p">{</span><span class="nx">RELATIVE_RANGE_PRESETS</span><span class="p">}</span>
+<span class="w">      </span><span class="na">withTime</span>
+<span class="w">      </span><span class="na">numberOfMonths</span><span class="o">=</span><span class="p">{</span><span class="mf">1</span><span class="p">}</span>
+<span class="w">    </span><span class="p">/&gt;</span>
+<span class="w">  </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<div class="admonition check">
+<p class="admonition-title">Recap</p>
+<ul>
+<li><code>presets</code> + <code>RELATIVE_RANGE_PRESETS</code>: intervalo calculado no clique.</li>
+<li>Na URL vai o id (<code>detail.preset</code>); <code>resolveDateRangePreset</code> recalcula ao abrir.</li>
+<li><code>withTime</code>: hora e minuto no <code>locale</code> do componente.</li>
+</ul>
+</div>
 <h2 id="timepicker"><code>TimePicker</code></h2>
 <!-- gallery:material -->
 <p><a href="../../gallery/"><img alt="Material (ListTile · FAB · Rail) na gallery" src="../../assets/gallery/material.webp" /></a></p>

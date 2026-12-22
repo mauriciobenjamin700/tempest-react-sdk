@@ -1897,6 +1897,8 @@
       
         
       
+        
+      
     
     
       
@@ -2310,6 +2312,30 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#permissionpage" class="md-nav__link">
+    <span class="md-ellipsis">
+      PermissionPage
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="PermissionPage">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#so-o-estado-usepermissionstatus" class="md-nav__link">
+    <span class="md-ellipsis">
+      Só o estado: usePermissionStatus
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#offlineindicator" class="md-nav__link">
     <span class="md-ellipsis">
       OfflineIndicator
@@ -2450,6 +2476,27 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../status-pages/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Telas de estado
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
       
@@ -2480,10 +2527,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_13" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_14" >
         
           
-          <label class="md-nav__link" for="__nav_5_13" id="__nav_5_13_label" tabindex="">
+          <label class="md-nav__link" for="__nav_5_14" id="__nav_5_14_label" tabindex="">
             
   
   <span class="md-ellipsis">
@@ -2494,8 +2541,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_13_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_13">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_14">
             <span class="md-nav__icon md-icon"></span>
             Overlays & avançados
           </label>
@@ -5047,6 +5094,30 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#permissionpage" class="md-nav__link">
+    <span class="md-ellipsis">
+      PermissionPage
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="PermissionPage">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#so-o-estado-usepermissionstatus" class="md-nav__link">
+    <span class="md-ellipsis">
+      Só o estado: usePermissionStatus
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#offlineindicator" class="md-nav__link">
     <span class="md-ellipsis">
       OfflineIndicator
@@ -5148,7 +5219,7 @@
 <li><strong>Mensagens</strong> (sucesso/erro/aviso): <code>Alert</code> (inline), <code>Banner</code> (topo da página), <code>Toast</code> (transiente) — três escopos do mesmo conceito.</li>
 <li><strong>Rótulos de status</strong>: <code>Badge</code> (status fixo), <code>Tag</code> (chip removível), <code>Stat</code> (KPI).</li>
 <li><strong>Atividade/carregamento</strong>: <code>Spinner</code>, <code>Progress</code>, <code>Skeleton</code>, <code>NProgressBar</code> (barra fixa no topo).</li>
-<li><strong>Estados vazios/erro de tela</strong>: <code>EmptyState</code>, <code>ErrorState</code>.</li>
+<li><strong>Estados vazios/erro de tela</strong>: <code>EmptyState</code>, <code>ErrorState</code>, <code>PermissionPage</code> (permissão do navegador).</li>
 </ul>
 <p><strong>Quando usar:</strong> sempre que o usuário precisar saber o resultado de uma ação ou o estado de um dado. A regra de ouro: <strong>nunca deixe uma ação assíncrona sem feedback</strong> — mostre <code>Spinner</code>/<code>Skeleton</code> durante, <code>Toast</code>/<code>Alert</code> ao terminar.</p>
 <div class="admonition tip">
@@ -6015,6 +6086,151 @@ acabou; "Algo deu errado" seria sobre nada que ela fez. O texto continua vindo d
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;{</span><span class="nx">pedidos</span><span class="p">.</span><span class="nx">data</span><span class="o">?</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="mf">0</span><span class="p">}</span><span class="w"> </span><span class="nx">pedidos</span><span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;;</span>
 <span class="p">}</span>
 </code></pre></div>
+<h2 id="permissionpage"><code>PermissionPage</code></h2>
+<!-- gallery:device-capture -->
+<p><a href="../../gallery/"><img alt="Captura de dispositivo na gallery" src="../../assets/gallery/device-capture.webp" /></a></p>
+<p><em>Seção <code>device-capture</code> da <a href="../../gallery/">gallery</a> — rode localmente para interagir.</em></p>
+<!-- /gallery -->
+
+<p><strong>Quando usar:</strong> a tela depende de câmera, microfone, localização ou notificações
+e precisa explicar o porquê antes de pedir — e dizer o que fazer quando a pessoa
+bloqueou. Com a permissão concedida, renderiza <code>children</code>; antes disso, ocupa o
+lugar deles.</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">PermissionPage</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">LerIngresso</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">        </span><span class="p">&lt;</span><span class="nt">PermissionPage</span>
+<span class="w">            </span><span class="na">permission</span><span class="o">=</span><span class="s">"camera"</span>
+<span class="w">            </span><span class="na">rationale</span><span class="o">=</span><span class="s">"Precisamos da câmera para ler o QR do seu ingresso."</span>
+<span class="w">            </span><span class="na">onGranted</span><span class="o">=</span><span class="p">{()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">console</span><span class="p">.</span><span class="nx">info</span><span class="p">(</span><span class="s2">"câmera liberada"</span><span class="p">)}</span>
+<span class="w">        </span><span class="p">&gt;</span>
+<span class="w">            </span><span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span><span class="nx">Aponte</span><span class="w"> </span><span class="nx">a</span><span class="w"> </span><span class="nx">câmera</span><span class="w"> </span><span class="nx">para</span><span class="w"> </span><span class="nx">o</span><span class="w"> </span><span class="nx">QR</span><span class="p">.&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+<span class="w">        </span><span class="p">&lt;/</span><span class="nt">PermissionPage</span><span class="p">&gt;</span>
+<span class="w">    </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Uma tela por estado, lido pela Permissions API <strong>sem</strong> disparar o prompt:</p>
+<table>
+<thead>
+<tr>
+<th>Estado</th>
+<th>O que aparece</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>carregando</td>
+<td><code>Spinner</code> — nada de <code>children</code> antes da primeira leitura</td>
+</tr>
+<tr>
+<td><code>prompt</code></td>
+<td>título, motivo e o botão <strong>Permitir</strong> (o pedido real: <code>getUserMedia</code>, <code>getCurrentPosition</code> ou <code>Notification.requestPermission</code>)</td>
+</tr>
+<tr>
+<td><code>unknown</code></td>
+<td>igual a <code>prompt</code>: sem a Permissions API, pedir é o único jeito de saber</td>
+</tr>
+<tr>
+<td><code>granted</code></td>
+<td><code>children</code>; <code>onGranted</code> dispara uma vez por transição</td>
+</tr>
+<tr>
+<td><code>denied</code></td>
+<td>o motivo, os passos para liberar <strong>neste navegador</strong> e <strong>Verificar de novo</strong></td>
+</tr>
+<tr>
+<td>sem suporte</td>
+<td>por que não dá (sem HTTPS para a câmera; notificação no iPhone fora do app instalado), sem botão</td>
+</tr>
+<tr>
+<td>erro</td>
+<td>câmera ausente ou em uso: texto de erro e <strong>Tentar de novo</strong></td>
+</tr>
+</tbody>
+</table>
+<p>O prompt só abre pelo botão, nunca na montagem: pedir antes de a pessoa saber por
+quê é o jeito mais certo de ganhar um bloqueio permanente. Câmera e microfone abrem
+o stream e <strong>encerram as faixas na hora</strong> — a luz da câmera apaga, e o seu
+componente abre o stream dele quando montar.</p>
+<p><code>denied</code> é pegajoso: o navegador não pergunta de novo, e uma página não abre as
+configurações do site. Por isso a tela mostra os passos da família detectada pelo
+user agent (<code>chromium</code>, <code>firefox</code>, <code>safari</code>, <code>ios</code>, <code>other</code>; force com <code>browser</code>
+ou troque a lista inteira com <code>instructions</code>). Ela volta sozinha quando a pessoa
+libera: escuta o evento <code>change</code> da permissão e relê quando a aba volta a ficar
+visível — o Safari aceita <code>onchange</code> mas nunca o dispara (WebKit 259432).</p>
+<p>Props com o mesmo nome no native SDK (<code>tempest-react-native-sdk</code>):
+<code>permission</code>, <code>children</code>, <code>onGranted</code>, <code>title</code>, <code>rationale</code>, <code>icon</code>, <code>allowLabel</code>,
+<code>errorTitle</code>, <code>errorDescription</code>, <code>retryLabel</code>. O que muda na Web:</p>
+<ul>
+<li><code>permission</code> aceita <code>"geolocation"</code> (o nome da Web) e <code>"location"</code> (o do native) —
+  as duas pedem a mesma coisa.</li>
+<li>No lugar de <code>settingsLabel</code> (que abre os ajustes do sistema no native) há
+  <code>recheckLabel</code>, porque nenhuma página abre as configurações do navegador.</li>
+<li><code>style</code> é <code>CSSProperties</code>; há também <code>className</code>, <code>instructions</code> e <code>browser</code>.</li>
+</ul>
+<p>Os textos padrão vêm do <a href="../../i18n/#textos-padrao-dos-componentes">i18n</a>
+(<code>tempest.permission.*</code>): pt-BR sem provider, inglês com locale <code>en</code>.</p>
+<h3 id="so-o-estado-usepermissionstatus">Só o estado: <code>usePermissionStatus</code></h3>
+<p>Para montar a sua tela, o hook entrega o mesmo estado que a <code>PermissionPage</code> usa:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Button</span><span class="p">,</span><span class="w"> </span><span class="nx">usePermissionStatus</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">BotaoLocalizacao</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">local</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">usePermissionStatus</span><span class="p">(</span><span class="s2">"geolocation"</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">local</span><span class="p">.</span><span class="nx">isLoading</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">local</span><span class="p">.</span><span class="nx">status</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s2">"denied"</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span><span class="nx">Libere</span><span class="w"> </span><span class="nx">a</span><span class="w"> </span><span class="nx">localização</span><span class="w"> </span><span class="nx">nas</span><span class="w"> </span><span class="nx">configurações</span><span class="w"> </span><span class="k">do</span><span class="w"> </span><span class="nx">site</span><span class="p">.&lt;/</span><span class="nt">p</span><span class="p">&gt;;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">local</span><span class="p">.</span><span class="nx">granted</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span><span class="nx">Localização</span><span class="w"> </span><span class="nx">liberada</span><span class="p">.&lt;/</span><span class="nt">p</span><span class="p">&gt;;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">        </span><span class="p">&lt;</span><span class="nt">Button</span><span class="w"> </span><span class="na">loading</span><span class="o">=</span><span class="p">{</span><span class="nx">local</span><span class="p">.</span><span class="nx">isRequesting</span><span class="p">}</span><span class="w"> </span><span class="na">onClick</span><span class="o">=</span><span class="p">{()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="ow">void</span><span class="w"> </span><span class="nx">local</span><span class="p">.</span><span class="nx">request</span><span class="p">()}&gt;</span>
+<span class="w">            </span><span class="nx">Usar</span><span class="w"> </span><span class="nx">minha</span><span class="w"> </span><span class="nx">localização</span>
+<span class="w">        </span><span class="p">&lt;/</span><span class="nt">Button</span><span class="p">&gt;</span>
+<span class="w">    </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p><code>status</code> é <code>"prompt" | "granted" | "denied" | "unknown"</code>. Duas correções sobre o que
+o navegador informa: um prompt <strong>dispensado</strong> (fechado sem escolher) rejeita com o
+mesmo <code>NotAllowedError</code> de um bloqueio, então o hook relê a permissão e só marca
+<code>"denied"</code> se ela disser <code>denied</code>; e um pedido aceito não volta a <code>"prompt"</code> numa
+releitura, só a <code>"denied"</code>. Notificações leem <code>Notification.permission</code> primeiro,
+que existe até onde a Permissions API não existe.</p>
+<p>Suporte dos nomes na Permissions API (<code>@mdn/browser-compat-data</code> 8.1.14, conferido
+no Chromium 159 com Playwright); versão mais antiga lê <code>"unknown"</code>:</p>
+<table>
+<thead>
+<tr>
+<th>nome</th>
+<th>Chrome</th>
+<th>Firefox</th>
+<th>Safari</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>camera</code></td>
+<td>64</td>
+<td>132</td>
+<td>16</td>
+</tr>
+<tr>
+<td><code>microphone</code></td>
+<td>64</td>
+<td>132</td>
+<td>16</td>
+</tr>
+<tr>
+<td><code>geolocation</code></td>
+<td>43</td>
+<td>46</td>
+<td>16</td>
+</tr>
+<tr>
+<td><code>notifications</code></td>
+<td>43</td>
+<td>46</td>
+<td>16.4</td>
+</tr>
+</tbody>
+</table>
 <h2 id="offlineindicator"><code>OfflineIndicator</code></h2>
 <p><strong>Quando usar:</strong> avisar que o app está offline e confirmar quando a conexão volta. Guiado por <code>useOnline</code> — não renderiza nada online, então monte na raiz sem <code>if</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">OfflineIndicator</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
@@ -6210,6 +6426,7 @@ acabou; "Algo deu errado" seria sobre nada que ela fez. O texto continua vindo d
 <li>Mensagens por escopo: <code>Alert</code> (inline/contextual), <code>Banner</code> (global/topo), <code>Toast</code> (transiente).</li>
 <li><code>EmptyState</code> = sucesso sem dados; <code>ErrorState</code> = falha com retry. Não troque um pelo outro.</li>
 <li><code>Toast</code> só para feedback descartável; erros acionáveis ficam em <code>Alert</code>/<code>ErrorState</code>.</li>
+<li><code>PermissionPage</code> explica antes de pedir e, se bloqueado, ensina a liberar no navegador da pessoa.</li>
 </ul>
 <p>Páginas relacionadas:</p>
 <ul>

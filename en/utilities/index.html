@@ -1895,6 +1895,8 @@
       
         
       
+        
+      
     
     
       
@@ -2186,6 +2188,27 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../components/status-pages/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Status pages
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
       
@@ -2213,10 +2236,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_13" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_14" >
         
           
-          <label class="md-nav__link" for="__nav_5_13" id="__nav_5_13_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_14" id="__nav_5_14_label" tabindex="0">
             
   
   <span class="md-ellipsis">
@@ -2227,8 +2250,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_13_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_13">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_14">
             <span class="md-nav__icon md-icon"></span>
             Overlays & advanced
           </label>
@@ -4760,6 +4783,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#versions-compareversions" class="md-nav__link">
+    <span class="md-ellipsis">
+      Versions — compareVersions
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#recap" class="md-nav__link">
     <span class="md-ellipsis">
       Recap
@@ -5128,6 +5160,15 @@
   <a href="#raw-strings-getraw-and-setraw" class="md-nav__link">
     <span class="md-ellipsis">
       Raw strings — getRaw and setRaw
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#versions-compareversions" class="md-nav__link">
+    <span class="md-ellipsis">
+      Versions — compareVersions
     </span>
   </a>
   
@@ -5578,8 +5619,8 @@
 </tr>
 <tr>
 <td><code>formatPercent(value, options?)</code></td>
-<td><code>(value: number, options?: { decimals?: number; mode?: "round" \| "truncate" }) =&gt; string</code></td>
-<td>0–1 fraction as a pt-BR percentage; <code>decimals</code> defaults to <code>1</code>, <code>mode</code> to <code>"round"</code>.</td>
+<td><code>(value: number, options?: { decimals?: number; mode?: "round" \| "truncate"; locale?: string }) =&gt; string</code></td>
+<td>0–1 fraction as a percentage; <code>decimals</code> defaults to <code>1</code>, <code>mode</code> to <code>"round"</code>, <code>locale</code> to <code>"pt-BR"</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -5595,6 +5636,7 @@
 
 <span class="nx">formatPercent</span><span class="p">(</span><span class="mf">0.9874</span><span class="p">);</span><span class="w"> </span><span class="c1">// "98,7%"</span>
 <span class="nx">formatPercent</span><span class="p">(</span><span class="mf">0.9874</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">decimals</span><span class="o">:</span><span class="w"> </span><span class="kt">2</span><span class="w"> </span><span class="p">});</span><span class="w"> </span><span class="c1">// "98,74%"</span>
+<span class="nx">formatPercent</span><span class="p">(</span><span class="mf">0.125</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">locale</span><span class="o">:</span><span class="w"> </span><span class="s2">"en"</span><span class="w"> </span><span class="p">});</span><span class="w"> </span><span class="c1">// "12.5%"</span>
 <span class="nx">formatPercent</span><span class="p">(</span><span class="mf">0</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span><span class="w"> </span><span class="c1">// "—"</span>
 </code></pre></div>
 <div class="admonition tip">
@@ -6240,6 +6282,17 @@ even JSON can represent (a cycle) loses the write.</p>
 <p class="admonition-title">It applies to a store with a codec too</p>
 <p><code>getRaw</code> on <code>compressedStorage</code> returns the compressed string with its <code>~tgz1:</code> marker, undecompressed: raw means <em>without the codec</em>, not <em>without compression specifically</em>.</p>
 </div>
+<hr />
+<h2 id="versions-compareversions">Versions — <code>compareVersions</code></h2>
+<p>Compares two <code>x.y.z</code> versions and returns <code>-1</code> (older), <code>0</code> (equal) or <code>1</code>
+(newer). It is the check that decides when to show
+<a href="../components/status-pages/#forceupdatepage-and-compareversions"><code>ForceUpdatePage</code></a>:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">compareVersions</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="nx">compareVersions</span><span class="p">(</span><span class="s2">"1.10.0"</span><span class="p">,</span><span class="w"> </span><span class="s2">"1.9.9"</span><span class="p">);</span><span class="w"> </span><span class="c1">// 1 — compares numbers, not text</span>
+<span class="nx">compareVersions</span><span class="p">(</span><span class="s2">"1.2"</span><span class="p">,</span><span class="w"> </span><span class="s2">"1.2.0"</span><span class="p">);</span><span class="w"> </span><span class="c1">// 0 — a missing segment counts as 0</span>
+<span class="nx">compareVersions</span><span class="p">(</span><span class="s2">"2.0.0-beta.1"</span><span class="p">,</span><span class="w"> </span><span class="s2">"2.0.0"</span><span class="p">);</span><span class="w"> </span><span class="c1">// 0 — a -…/+… suffix is ignored, as in the native SDK</span>
+</code></pre></div>
 <hr />
 <h2 id="recap">Recap</h2>
 <ul>

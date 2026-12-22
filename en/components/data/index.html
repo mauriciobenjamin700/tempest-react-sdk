@@ -1897,6 +1897,8 @@
       
         
       
+        
+      
     
     
       
@@ -2250,6 +2252,39 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#datatablet-column-format-and-expandable-rows" class="md-nav__link">
+    <span class="md-ellipsis">
+      DataTable&lt;T&gt; — column format and expandable rows
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="DataTable<T> — column format and expandable rows">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#column-format" class="md-nav__link">
+    <span class="md-ellipsis">
+      Column format
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#expandable-rows" class="md-nav__link">
+    <span class="md-ellipsis">
+      Expandable rows
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#barlist" class="md-nav__link">
     <span class="md-ellipsis">
       BarList
@@ -2444,6 +2479,27 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../status-pages/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Status pages
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
       
@@ -2474,10 +2530,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_13" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_14" >
         
           
-          <label class="md-nav__link" for="__nav_5_13" id="__nav_5_13_label" tabindex="">
+          <label class="md-nav__link" for="__nav_5_14" id="__nav_5_14_label" tabindex="">
             
   
   <span class="md-ellipsis">
@@ -2488,8 +2544,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_13_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_13">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_14">
             <span class="md-nav__icon md-icon"></span>
             Overlays & advanced
           </label>
@@ -5002,6 +5058,39 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#datatablet-column-format-and-expandable-rows" class="md-nav__link">
+    <span class="md-ellipsis">
+      DataTable&lt;T&gt; — column format and expandable rows
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="DataTable<T> — column format and expandable rows">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#column-format" class="md-nav__link">
+    <span class="md-ellipsis">
+      Column format
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#expandable-rows" class="md-nav__link">
+    <span class="md-ellipsis">
+      Expandable rows
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#barlist" class="md-nav__link">
     <span class="md-ellipsis">
       BarList
@@ -5250,6 +5339,11 @@ record use a <a href="../identity/"><code>Card</code></a>; for data entry, <a hr
 <td><code>stackOnMobile</code></td>
 <td><code>boolean</code> (rows become label/value cards &lt; md)</td>
 <td><code>false</code></td>
+</tr>
+<tr>
+<td><code>renderExpanded</code></td>
+<td><code>(row: T, index: number) =&gt; ReactNode</code> (full-width row below the row; <code>null</code> = none)</td>
+<td>—</td>
 </tr>
 </tbody>
 </table>
@@ -6034,6 +6128,160 @@ reach (plain JavaScript), the second case also warns in the dev <code>console</c
 <code>‹</code> / <code>›</code> plus the summary, and the size picked on desktop keeps applying. It is
 a space trade-off, not a bug — see <a href="../navigation/#pagination"><code>Pagination</code></a>.</p>
 </div>
+<h2 id="datatablet-column-format-and-expandable-rows"><code>DataTable&lt;T&gt;</code> — column format and expandable rows</h2>
+<blockquote>
+<p><strong>When to use</strong>: a metrics table. Duration, percentage and count columns side by
+side, and a row's detail (a chart, a sublist) opened right there, with no side
+panel and no other route.</p>
+</blockquote>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">DataTable</span><span class="p">,</span><span class="w"> </span><span class="nx">Sparkline</span><span class="p">,</span><span class="w"> </span><span class="kr">type</span><span class="w"> </span><span class="nx">DataTableColumn</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="kd">interface</span><span class="w"> </span><span class="nx">Stage</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">id</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">;</span>
+<span class="w">  </span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">;</span>
+<span class="w">  </span><span class="nx">durationMs</span><span class="o">:</span><span class="w"> </span><span class="kt">number</span><span class="p">;</span>
+<span class="w">  </span><span class="nx">accuracy</span><span class="o">:</span><span class="w"> </span><span class="kt">number</span><span class="p">;</span>
+<span class="w">  </span><span class="nx">calls</span><span class="o">:</span><span class="w"> </span><span class="kt">number</span><span class="p">;</span>
+<span class="w">  </span><span class="nx">history</span><span class="o">:</span><span class="w"> </span><span class="kt">number</span><span class="p">[];</span>
+<span class="p">}</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">columns</span><span class="o">:</span><span class="w"> </span><span class="kt">DataTableColumn</span><span class="p">&lt;</span><span class="nt">Stage</span><span class="p">&gt;[]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span>
+<span class="w">  </span><span class="p">{</span><span class="w"> </span><span class="nx">key</span><span class="o">:</span><span class="w"> </span><span class="s2">"name"</span><span class="p">,</span><span class="w"> </span><span class="nx">header</span><span class="o">:</span><span class="w"> </span><span class="s2">"Stage"</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="p">{</span><span class="w"> </span><span class="nx">key</span><span class="o">:</span><span class="w"> </span><span class="s2">"durationMs"</span><span class="p">,</span><span class="w"> </span><span class="nx">header</span><span class="o">:</span><span class="w"> </span><span class="s2">"Duration"</span><span class="p">,</span><span class="w"> </span><span class="nx">format</span><span class="o">:</span><span class="w"> </span><span class="s2">"duration-ms"</span><span class="p">,</span><span class="w"> </span><span class="nx">sortable</span><span class="o">:</span><span class="w"> </span><span class="kt">true</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="p">{</span><span class="w"> </span><span class="nx">key</span><span class="o">:</span><span class="w"> </span><span class="s2">"accuracy"</span><span class="p">,</span><span class="w"> </span><span class="nx">header</span><span class="o">:</span><span class="w"> </span><span class="s2">"Accuracy"</span><span class="p">,</span><span class="w"> </span><span class="nx">format</span><span class="o">:</span><span class="w"> </span><span class="s2">"percent"</span><span class="p">,</span><span class="w"> </span><span class="nx">sortable</span><span class="o">:</span><span class="w"> </span><span class="kt">true</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="p">{</span><span class="w"> </span><span class="nx">key</span><span class="o">:</span><span class="w"> </span><span class="s2">"calls"</span><span class="p">,</span><span class="w"> </span><span class="nx">header</span><span class="o">:</span><span class="w"> </span><span class="s2">"Calls"</span><span class="p">,</span><span class="w"> </span><span class="nx">format</span><span class="o">:</span><span class="w"> </span><span class="s2">"compact"</span><span class="p">,</span><span class="w"> </span><span class="nx">sortable</span><span class="o">:</span><span class="w"> </span><span class="kt">true</span><span class="w"> </span><span class="p">},</span>
+<span class="p">];</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">Metrics</span><span class="p">({</span><span class="w"> </span><span class="nx">stages</span><span class="w"> </span><span class="p">}</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">stages</span><span class="o">:</span><span class="w"> </span><span class="kt">Stage</span><span class="p">[]</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">    </span><span class="p">&lt;</span><span class="nt">DataTable</span>
+<span class="w">      </span><span class="na">data</span><span class="o">=</span><span class="p">{</span><span class="nx">stages</span><span class="p">}</span>
+<span class="w">      </span><span class="na">columns</span><span class="o">=</span><span class="p">{</span><span class="nx">columns</span><span class="p">}</span>
+<span class="w">      </span><span class="na">rowKey</span><span class="o">=</span><span class="p">{(</span><span class="nx">row</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">row</span><span class="p">.</span><span class="nx">id</span><span class="p">}</span>
+<span class="w">      </span><span class="na">stackOnMobile</span>
+<span class="w">      </span><span class="na">renderExpanded</span><span class="o">=</span><span class="p">{(</span><span class="nx">row</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">(</span>
+<span class="w">        </span><span class="p">&lt;</span><span class="nt">Sparkline</span><span class="w"> </span><span class="na">data</span><span class="o">=</span><span class="p">{</span><span class="nx">row</span><span class="p">.</span><span class="nx">history</span><span class="p">}</span><span class="w"> </span><span class="na">label</span><span class="o">=</span><span class="p">{</span><span class="sb">`Recent duration of </span><span class="si">${</span><span class="nx">row</span><span class="p">.</span><span class="nx">name</span><span class="si">}</span><span class="sb">`</span><span class="p">}</span><span class="w"> </span><span class="p">/&gt;</span>
+<span class="w">      </span><span class="p">)}</span>
+<span class="w">    </span><span class="p">/&gt;</span>
+<span class="w">  </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<h3 id="column-format">Column format</h3>
+<p><code>format</code> replaces the <code>render</code> every numeric column used to need:</p>
+<table>
+<thead>
+<tr>
+<th><code>format</code></th>
+<th>Formatter</th>
+<th><code>4321</code> becomes (pt-BR)</th>
+<th>Expected value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>"duration-ms"</code></td>
+<td><a href="../../perf/#locale-and-larger-units"><code>formatDurationMs</code></a></td>
+<td><code>4,32 s</code> (and <code>143</code> becomes <code>143 ms</code>)</td>
+<td>milliseconds</td>
+</tr>
+<tr>
+<td><code>"percent"</code></td>
+<td><a href="../../utilities/"><code>formatPercent</code></a></td>
+<td>—</td>
+<td>0–1 fraction (<code>0.125</code> → <code>12,5%</code>)</td>
+</tr>
+<tr>
+<td><code>"compact"</code></td>
+<td><a href="../../utilities/"><code>formatCompactNumber</code></a></td>
+<td><code>4,3 mil</code></td>
+<td>count</td>
+</tr>
+<tr>
+<td><code>"number"</code></td>
+<td><code>Intl.NumberFormat</code></td>
+<td><code>4.321</code></td>
+<td>any number</td>
+</tr>
+<tr>
+<td><code>(value, row) =&gt; ReactNode</code></td>
+<td>yours</td>
+<td>—</td>
+<td>whatever the column holds</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Sorts by the raw value.</strong> <code>143 ms</code> comes before <code>4,32 s</code> because <code>143 &lt; 4321</code>,
+  not because of the text. Search reads the raw value too.</li>
+<li><strong>Aligns right</strong> for the four named formats, so the digits line up; <code>align</code> on the
+  column wins.</li>
+<li><strong>The <code>I18nProvider</code>'s locale</strong> (pt-BR with no provider): under <code>locale="en"</code> the
+  same column prints <code>4.32 s</code> and <code>12.5%</code>.</li>
+<li>An absent or non-numeric value prints <code>"—"</code>. A numeric string (<code>"4321"</code>, a decimal
+  serialised as text) is read as a number.</li>
+<li><code>"duration-ms"</code> stops at seconds, like <code>formatDurationMs</code>'s default. For minutes,
+  use the function form:
+  <code>format: (value) =&gt; formatDurationMs(Number(value), { maxUnit: "min", locale: "en" })</code>.</li>
+<li><code>render</code> wins over <code>format</code> when both are set. In an <code>editable</code> column the
+  optimistic value is shown already formatted.</li>
+</ul>
+<h3 id="expandable-rows">Expandable rows</h3>
+<p><code>renderExpanded</code> adds a button column before the data (after the selection one)
+and draws the detail in a full-width row right below the open row.</p>
+<ul>
+<li><strong>Keyboard</strong>: the toggle is a real <code>&lt;button&gt;</code>, so <code>Enter</code> and <code>Space</code> open and
+  close it with no key handler. Its click never reaches <code>onRowClick</code>.</li>
+<li><strong>Screen reader</strong>: <code>aria-expanded</code> carries the state; the name (<code>"Show details for
+  row 2"</code>, or <code>expandLabel</code>) stays the same open or closed, so the state is not
+  announced twice. <code>aria-controls</code> points at the detail only while it exists.</li>
+<li><strong>Controlled or not</strong>: without <code>expandedKeys</code> the table keeps the open rows and
+  reports them through <code>onExpandedChange</code>; with <code>expandedKeys</code>, <code>onExpandedChange</code>
+  is required (the type refuses a toggle that opens nothing).</li>
+<li><strong>The key is <code>rowKey</code></strong>, as with selection. In server mode an open row stays open
+  after a sort and reopens when its page comes back. Without a <code>rowKey</code> that returns
+  the id, the open state follows positions.</li>
+<li><strong><code>stackOnMobile</code></strong>: the detail continues the row's card (the card drops its
+  bottom edge and the detail draws it), with no label beside it.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Prop</th>
+<th>Type</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>format</code></td>
+<td><code>"duration-ms" \| "percent" \| "compact" \| "number" \| ((value, row) =&gt; ReactNode)</code></td>
+<td>— (column)</td>
+</tr>
+<tr>
+<td><code>renderExpanded</code></td>
+<td><code>(row: T) =&gt; ReactNode</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>expandedKeys</code></td>
+<td><code>readonly (string \| number)[]</code></td>
+<td>uncontrolled</td>
+</tr>
+<tr>
+<td><code>onExpandedChange</code></td>
+<td><code>(keys: (string \| number)[]) =&gt; void</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>expandLabel</code></td>
+<td><code>(row: T) =&gt; string</code></td>
+<td><code>tempest.dataTable.expandRow</code></td>
+</tr>
+</tbody>
+</table>
+<p>The bare <code>Table</code> also takes <code>renderExpanded(row, index)</code>: return the detail row's
+content, or <code>null</code> for none. Which rows open, and the button that opens them, is
+yours — <code>DataTable</code> does both.</p>
 <h2 id="barlist"><code>BarList</code></h2>
 <!-- gallery:bar-list -->
 <p><a href="../../gallery/"><img alt="BarList (distribuição ranqueada) in the gallery" src="../../../assets/gallery/bar-list.webp" /></a></p>

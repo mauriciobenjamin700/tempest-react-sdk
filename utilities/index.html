@@ -1895,6 +1895,8 @@
       
         
       
+        
+      
     
     
       
@@ -2186,6 +2188,27 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../components/status-pages/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Telas de estado
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
       
@@ -2213,10 +2236,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_13" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_14" >
         
           
-          <label class="md-nav__link" for="__nav_5_13" id="__nav_5_13_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_14" id="__nav_5_14_label" tabindex="0">
             
   
   <span class="md-ellipsis">
@@ -2227,8 +2250,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_13_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_13">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_14">
             <span class="md-nav__icon md-icon"></span>
             Overlays & avançados
           </label>
@@ -4760,6 +4783,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#versoes-compareversions" class="md-nav__link">
+    <span class="md-ellipsis">
+      Versões — compareVersions
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#recap" class="md-nav__link">
     <span class="md-ellipsis">
       Recap
@@ -5128,6 +5160,15 @@
   <a href="#string-crua-getraw-e-setraw" class="md-nav__link">
     <span class="md-ellipsis">
       String crua — getRaw e setRaw
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#versoes-compareversions" class="md-nav__link">
+    <span class="md-ellipsis">
+      Versões — compareVersions
     </span>
   </a>
   
@@ -5578,8 +5619,8 @@
 </tr>
 <tr>
 <td><code>formatPercent(value, options?)</code></td>
-<td><code>(value: number, options?: { decimals?: number; mode?: "round" \| "truncate" }) =&gt; string</code></td>
-<td>Fração 0–1 como percentual pt-BR; <code>decimals</code> default <code>1</code>, <code>mode</code> default <code>"round"</code>.</td>
+<td><code>(value: number, options?: { decimals?: number; mode?: "round" \| "truncate"; locale?: string }) =&gt; string</code></td>
+<td>Fração 0–1 como percentual; <code>decimals</code> default <code>1</code>, <code>mode</code> default <code>"round"</code>, <code>locale</code> default <code>"pt-BR"</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -5595,6 +5636,7 @@
 
 <span class="nx">formatPercent</span><span class="p">(</span><span class="mf">0.9874</span><span class="p">);</span><span class="w"> </span><span class="c1">// "98,7%"</span>
 <span class="nx">formatPercent</span><span class="p">(</span><span class="mf">0.9874</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">decimals</span><span class="o">:</span><span class="w"> </span><span class="kt">2</span><span class="w"> </span><span class="p">});</span><span class="w"> </span><span class="c1">// "98,74%"</span>
+<span class="nx">formatPercent</span><span class="p">(</span><span class="mf">0.125</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">locale</span><span class="o">:</span><span class="w"> </span><span class="s2">"en"</span><span class="w"> </span><span class="p">});</span><span class="w"> </span><span class="c1">// "12.5%"</span>
 <span class="nx">formatPercent</span><span class="p">(</span><span class="mf">0</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span><span class="w"> </span><span class="c1">// "—"</span>
 </code></pre></div>
 <div class="admonition tip">
@@ -6240,6 +6282,17 @@ representa (referência circular) perde a escrita.</p>
 <p class="admonition-title">Também vale para store com codec</p>
 <p><code>getRaw</code> num <code>compressedStorage</code> devolve a string comprimida com o marcador <code>~tgz1:</code>, sem descomprimir: cru quer dizer <em>sem codec</em>, não <em>sem compressão especificamente</em>.</p>
 </div>
+<hr />
+<h2 id="versoes-compareversions">Versões — <code>compareVersions</code></h2>
+<p>Compara duas versões <code>x.y.z</code> e devolve <code>-1</code> (mais velha), <code>0</code> (igual) ou <code>1</code>
+(mais nova). É o teste que decide quando mostrar a
+<a href="../components/status-pages/#forceupdatepage-e-compareversions"><code>ForceUpdatePage</code></a>:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">compareVersions</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="nx">compareVersions</span><span class="p">(</span><span class="s2">"1.10.0"</span><span class="p">,</span><span class="w"> </span><span class="s2">"1.9.9"</span><span class="p">);</span><span class="w"> </span><span class="c1">// 1 — compara número, não texto</span>
+<span class="nx">compareVersions</span><span class="p">(</span><span class="s2">"1.2"</span><span class="p">,</span><span class="w"> </span><span class="s2">"1.2.0"</span><span class="p">);</span><span class="w"> </span><span class="c1">// 0 — segmento que falta vale 0</span>
+<span class="nx">compareVersions</span><span class="p">(</span><span class="s2">"2.0.0-beta.1"</span><span class="p">,</span><span class="w"> </span><span class="s2">"2.0.0"</span><span class="p">);</span><span class="w"> </span><span class="c1">// 0 — sufixo -…/+… é ignorado, como no SDK nativo</span>
+</code></pre></div>
 <hr />
 <h2 id="recap">Recap</h2>
 <ul>

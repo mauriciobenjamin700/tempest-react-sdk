@@ -1895,6 +1895,8 @@
       
         
       
+        
+      
     
     
       
@@ -2186,6 +2188,27 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../components/status-pages/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Status pages
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
       
@@ -2213,10 +2236,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_13" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_14" >
         
           
-          <label class="md-nav__link" for="__nav_5_13" id="__nav_5_13_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_14" id="__nav_5_14_label" tabindex="0">
             
   
   <span class="md-ellipsis">
@@ -2227,8 +2250,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_13_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_13">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_14">
             <span class="md-nav__icon md-icon"></span>
             Overlays & advanced
           </label>
@@ -3878,6 +3901,21 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Rendering it">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#locale-and-larger-units" class="md-nav__link">
+    <span class="md-ellipsis">
+      Locale and larger units
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -4803,6 +4841,21 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Rendering it">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#locale-and-larger-units" class="md-nav__link">
+    <span class="md-ellipsis">
+      Locale and larger units
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -5003,13 +5056,70 @@ forward pass, seconds for a cold start.</p>
 <span class="nx">formatBytes</span><span class="p">(</span><span class="mf">12582912</span><span class="p">);</span><span class="w"> </span><span class="c1">// "12 MB"</span>
 </code></pre></div>
 <p><code>"&lt;1 ms"</code> is deliberate: <code>"0 ms"</code> would read as "not measured".</p>
+<h3 id="locale-and-larger-units">Locale and larger units</h3>
+<p>With no options the output is what it always was: a decimal point, stopping at
+seconds. On a pt-BR screen, next to a <code>formatPercent</code> printing <code>"12,5%"</code>, pass
+the locale; for a duration in minutes, let the unit climb:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">formatDurationMs</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="nx">formatDurationMs</span><span class="p">(</span><span class="mf">4321</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">locale</span><span class="o">:</span><span class="w"> </span><span class="s2">"pt-BR"</span><span class="w"> </span><span class="p">});</span><span class="w"> </span><span class="c1">// "4,32 s"</span>
+<span class="nx">formatDurationMs</span><span class="p">(</span><span class="mf">180000</span><span class="p">);</span><span class="w"> </span><span class="c1">// "180.00 s"  — the default stops at seconds</span>
+<span class="nx">formatDurationMs</span><span class="p">(</span><span class="mf">180000</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">maxUnit</span><span class="o">:</span><span class="w"> </span><span class="s2">"min"</span><span class="w"> </span><span class="p">});</span><span class="w"> </span><span class="c1">// "3 min"</span>
+<span class="nx">formatDurationMs</span><span class="p">(</span><span class="mf">5400000</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">maxUnit</span><span class="o">:</span><span class="w"> </span><span class="s2">"h"</span><span class="p">,</span><span class="w"> </span><span class="nx">locale</span><span class="o">:</span><span class="w"> </span><span class="s2">"pt-BR"</span><span class="w"> </span><span class="p">});</span><span class="w"> </span><span class="c1">// "1,5 h"</span>
+<span class="nx">formatDurationMs</span><span class="p">(</span><span class="mf">4321</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">decimals</span><span class="o">:</span><span class="w"> </span><span class="kt">1</span><span class="p">,</span><span class="w"> </span><span class="nx">locale</span><span class="o">:</span><span class="w"> </span><span class="s2">"pt-BR"</span><span class="w"> </span><span class="p">});</span><span class="w"> </span><span class="c1">// "4,3 s"</span>
+<span class="nx">formatDurationMs</span><span class="p">(</span><span class="kc">null</span><span class="p">);</span><span class="w"> </span><span class="c1">// "—"</span>
+<span class="nx">formatDurationMs</span><span class="p">(</span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">fallback</span><span class="o">:</span><span class="w"> </span><span class="s2">"n/a"</span><span class="w"> </span><span class="p">});</span><span class="w"> </span><span class="c1">// "n/a"</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>locale</code></td>
+<td><code>"en"</code></td>
+<td>Decimal separator (<code>Intl.NumberFormat</code>). The default is what the function printed before it took options.</td>
+</tr>
+<tr>
+<td><code>maxUnit</code></td>
+<td><code>"s"</code></td>
+<td>How far the unit climbs: <code>"s"</code>, <code>"min"</code> or <code>"h"</code>.</td>
+</tr>
+<tr>
+<td><code>decimals</code></td>
+<td>2 for seconds; up to 1 for minutes and hours</td>
+<td>Fixed fraction digits for every unit above milliseconds.</td>
+</tr>
+<tr>
+<td><code>fallback</code></td>
+<td><code>"—"</code></td>
+<td>Text for an absent, non-finite or negative value.</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>The unit switches on the printed value, not the raw one.</strong> <code>999.6</code> rounds to
+  <code>1000</code>, so it prints <code>"1.00 s"</code> — it used to print <code>"1000 ms"</code>. With
+  <code>maxUnit: "min"</code>, <code>59999</code> prints <code>"1 min"</code>, not <code>"60.00 s"</code>.</li>
+<li><strong>No thousands separator</strong>, in any locale: <code>"3725,00 s"</code>. Half the locales use
+  the other half's decimal separator for thousands, and in a duration that reads
+  wrong.</li>
+<li><strong>The default is <code>"en"</code>, not the <code>I18nProvider</code>'s locale.</strong> The function is
+  pure and cannot see React context. The component can: <code>DataTable</code>'s
+  <a href="../components/data/#column-format"><code>format: "duration-ms"</code></a> column uses the
+  provider's locale (pt-BR with none).</li>
+</ul>
 <h2 id="recap">Recap</h2>
 <ul>
 <li><code>createInferenceProfiler()</code> → <code>stage</code> / <code>stageSync</code> / <code>mark</code> → <code>report()</code>. ✅</li>
 <li>Concurrent stages sum to more than <code>totalMs</code> — say so in the UI.</li>
 <li><code>/vision</code>'s <code>results[0].speed</code> folds into the report via <code>mark</code>.</li>
 <li>Fields the platform withholds come back <code>null</code>, so the UI can show "—".</li>
-<li><code>formatDurationMs</code> + <code>formatBytes</code> for display.</li>
+<li><code>formatDurationMs</code> + <code>formatBytes</code> for display; <code>{ locale, maxUnit }</code> for pt-BR and minutes.</li>
 </ul>
 
 

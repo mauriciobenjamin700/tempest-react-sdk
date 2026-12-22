@@ -1895,6 +1895,8 @@
       
         
       
+        
+      
     
     
       
@@ -2186,6 +2188,27 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../components/status-pages/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Telas de estado
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
       
@@ -2213,10 +2236,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_13" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_14" >
         
           
-          <label class="md-nav__link" for="__nav_5_13" id="__nav_5_13_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_14" id="__nav_5_14_label" tabindex="0">
             
   
   <span class="md-ellipsis">
@@ -2227,8 +2250,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_13_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_13">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_14">
             <span class="md-nav__icon md-icon"></span>
             Overlays & avançados
           </label>
@@ -3565,8 +3588,26 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#serie-temporal-eixo-x-linha-de-referencia-e-estilo-por-serie" class="md-nav__link">
+    <span class="md-ellipsis">
+      Série temporal: eixo X, linha de referência e estilo por série
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#carregando-e-vazio" class="md-nav__link">
+    <span class="md-ellipsis">
+      Carregando e vazio
+    </span>
+  </a>
   
 </li>
       
@@ -4977,8 +5018,26 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#serie-temporal-eixo-x-linha-de-referencia-e-estilo-por-serie" class="md-nav__link">
+    <span class="md-ellipsis">
+      Série temporal: eixo X, linha de referência e estilo por série
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#carregando-e-vazio" class="md-nav__link">
+    <span class="md-ellipsis">
+      Carregando e vazio
+    </span>
+  </a>
   
 </li>
       
@@ -5237,11 +5296,11 @@ do componente.</p>
 <span class="p">}</span>
 </code></pre></div>
 <div class="admonition note">
-<p class="admonition-title"><code>stack</code> não empilha linhas</p>
-<p><code>CartesianChartProps</code> tem a prop <code>stack</code> por uniformidade, mas o <code>LineChart</code>
-a <strong>ignora</strong> — linhas empilhadas raramente fazem sentido. Use <code>stack</code> no
-<code>AreaChart</code> ou no <code>BarChart</code>, onde ele de fato empilha as séries num
-<code>stackId</code> comum.</p>
+<p class="admonition-title">O <code>LineChart</code> não aceita <code>stack</code></p>
+<p>O <code>Line</code> do recharts não tem <code>stackId</code>, então o <code>stack</code> que o <code>LineChart</code>
+recebia era ignorado sem aviso. Desde o #928 a prop saiu do tipo
+(<code>LineChartProps</code>): passá-la é erro de compilação, não um no-op. Para
+empilhar, use o <code>AreaChart</code> ou o <code>BarChart</code>.</p>
 </div>
 <h3 id="areachart-com-stack">AreaChart (com <code>stack</code>)</h3>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">AreaChart</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk/charts"</span><span class="p">;</span>
@@ -5317,7 +5376,7 @@ a <strong>ignora</strong> — linhas empilhadas raramente fazem sentido. Use <co
 <td><code>stack</code></td>
 <td><code>boolean</code></td>
 <td><code>false</code></td>
-<td>Empilha as séries num <code>stackId</code> comum (ignorado pelo <code>LineChart</code>).</td>
+<td>Empilha as séries num <code>stackId</code> comum. Só Area e Bar.</td>
 </tr>
 <tr>
 <td><code>showLegend</code></td>
@@ -5360,6 +5419,42 @@ a <strong>ignora</strong> — linhas empilhadas raramente fazem sentido. Use <co
 <td><code>(value: number) =&gt; string</code></td>
 <td><code>valueFormatter</code></td>
 <td>Formata só os rótulos do eixo Y. Não no Radar.</td>
+</tr>
+<tr>
+<td><code>xAxisFormatter</code></td>
+<td><code>(value: string \| number) =&gt; string</code></td>
+<td>—</td>
+<td>Formata os rótulos do eixo X a partir do valor cru de <code>index</code>. Não no Radar.</td>
+</tr>
+<tr>
+<td><code>tooltipLabelFormatter</code></td>
+<td><code>(value: string \| number) =&gt; string</code></td>
+<td><code>xAxisFormatter</code></td>
+<td>Formata o cabeçalho do tooltip. Não no Radar.</td>
+</tr>
+<tr>
+<td><code>referenceLines</code></td>
+<td><code>ChartReferenceLine[]</code></td>
+<td>—</td>
+<td>Linhas horizontais em valores fixos (meta, teto). Não no Radar.</td>
+</tr>
+<tr>
+<td><code>seriesStyle</code></td>
+<td><code>Record&lt;string, ChartSeriesStyle&gt;</code></td>
+<td>—</td>
+<td>Traço por série (<code>dashed</code>, <code>strokeWidth</code>). Só Area e Line.</td>
+</tr>
+<tr>
+<td><code>loading</code></td>
+<td><code>boolean</code></td>
+<td><code>false</code></td>
+<td>Mostra um skeleton na altura do gráfico.</td>
+</tr>
+<tr>
+<td><code>emptyState</code></td>
+<td><code>ReactNode</code></td>
+<td><code>EmptyState</code> com texto do i18n</td>
+<td>O que mostrar quando <code>data</code> está vazio.</td>
 </tr>
 <tr>
 <td><code>className</code></td>
@@ -5439,6 +5534,98 @@ curto em <code>yAxisFormatter</code>; o tooltip continua com o valor exato do
 <p>O eixo mostra <code>R$ 186 mil</code>; o tooltip, <code>R$ 186.430,00</code>. Para alinhar as áreas de
 plotagem de gráficos empilhados, fixe a largura com um número
 (<code>yAxisWidth={72}</code>).</p>
+<h3 id="serie-temporal-eixo-x-linha-de-referencia-e-estilo-por-serie">Série temporal: eixo X, linha de referência e estilo por série</h3>
+<p>Um painel de latência tem timestamp no eixo X, uma meta a marcar e uma série de
+máximo que não deve dominar p50 e p95. Deixe o timestamp <strong>numérico</strong> nos dados
+(epoch ms) e formate na borda:</p>
+<ul>
+<li><code>xAxisFormatter</code> formata os rótulos do eixo X — curto, porque o espaço é pouco;</li>
+<li><code>tooltipLabelFormatter</code> formata o cabeçalho do tooltip — completo, com a data.
+  Sem ele, o tooltip usa o <code>xAxisFormatter</code>;</li>
+<li><code>referenceLines</code> desenha linhas horizontais em valores fixos;</li>
+<li><code>seriesStyle</code> deixa uma série tracejada ou mais fina, e a legenda acompanha.</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">LineChart</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk/charts"</span><span class="p">;</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">hora</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Intl</span><span class="p">.</span><span class="nx">DateTimeFormat</span><span class="p">(</span><span class="s2">"pt-BR"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">hour</span><span class="o">:</span><span class="w"> </span><span class="s2">"2-digit"</span><span class="p">,</span><span class="w"> </span><span class="nx">minute</span><span class="o">:</span><span class="w"> </span><span class="s2">"2-digit"</span><span class="w"> </span><span class="p">});</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">dataHora</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Intl</span><span class="p">.</span><span class="nx">DateTimeFormat</span><span class="p">(</span><span class="s2">"pt-BR"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">dateStyle</span><span class="o">:</span><span class="w"> </span><span class="s2">"short"</span><span class="p">,</span><span class="w"> </span><span class="nx">timeStyle</span><span class="o">:</span><span class="w"> </span><span class="s2">"short"</span><span class="w"> </span><span class="p">});</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">inicio</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Date</span><span class="p">.</span><span class="nx">UTC</span><span class="p">(</span><span class="mf">2026</span><span class="p">,</span><span class="w"> </span><span class="mf">11</span><span class="p">,</span><span class="w"> </span><span class="mf">21</span><span class="p">,</span><span class="w"> </span><span class="mf">9</span><span class="p">);</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">latencia</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="mf">3</span><span class="p">,</span><span class="w"> </span><span class="mf">4</span><span class="p">,</span><span class="w"> </span><span class="mf">5</span><span class="p">].</span><span class="nx">map</span><span class="p">((</span><span class="nx">h</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">({</span>
+<span class="w">    </span><span class="nx">em</span><span class="o">:</span><span class="w"> </span><span class="kt">inicio</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">h</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">3</span><span class="nx">_600_000</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">p50</span><span class="o">:</span><span class="w"> </span><span class="kt">120</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">h</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">8</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">p95</span><span class="o">:</span><span class="w"> </span><span class="kt">260</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">h</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">15</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">max</span><span class="o">:</span><span class="w"> </span><span class="kt">410</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">h</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">30</span><span class="p">,</span>
+<span class="p">}));</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">PainelLatencia</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">        </span><span class="p">&lt;</span><span class="nt">LineChart</span>
+<span class="w">            </span><span class="na">data</span><span class="o">=</span><span class="p">{</span><span class="nx">latencia</span><span class="p">}</span>
+<span class="w">            </span><span class="na">index</span><span class="o">=</span><span class="s">"em"</span>
+<span class="w">            </span><span class="na">categories</span><span class="o">=</span><span class="p">{[</span><span class="s2">"p50"</span><span class="p">,</span><span class="w"> </span><span class="s2">"p95"</span><span class="p">,</span><span class="w"> </span><span class="s2">"max"</span><span class="p">]}</span>
+<span class="w">            </span><span class="na">labels</span><span class="o">=</span><span class="p">{{</span><span class="w"> </span><span class="nx">p50</span><span class="o">:</span><span class="w"> </span><span class="s2">"p50"</span><span class="p">,</span><span class="w"> </span><span class="nx">p95</span><span class="o">:</span><span class="w"> </span><span class="s2">"p95"</span><span class="p">,</span><span class="w"> </span><span class="nx">max</span><span class="o">:</span><span class="w"> </span><span class="s2">"Máx."</span><span class="w"> </span><span class="p">}}</span>
+<span class="w">            </span><span class="na">valueFormatter</span><span class="o">=</span><span class="p">{(</span><span class="nx">v</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="sb">`</span><span class="si">${</span><span class="nx">v</span><span class="si">}</span><span class="sb"> ms`</span><span class="p">}</span>
+<span class="w">            </span><span class="na">xAxisFormatter</span><span class="o">=</span><span class="p">{(</span><span class="nx">v</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">hora</span><span class="p">.</span><span class="nx">format</span><span class="p">(</span><span class="nb">Number</span><span class="p">(</span><span class="nx">v</span><span class="p">))}</span>
+<span class="w">            </span><span class="na">tooltipLabelFormatter</span><span class="o">=</span><span class="p">{(</span><span class="nx">v</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">dataHora</span><span class="p">.</span><span class="nx">format</span><span class="p">(</span><span class="nb">Number</span><span class="p">(</span><span class="nx">v</span><span class="p">))}</span>
+<span class="w">            </span><span class="na">referenceLines</span><span class="o">=</span><span class="p">{[{</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="kt">300</span><span class="p">,</span><span class="w"> </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s2">"Meta p95"</span><span class="w"> </span><span class="p">}]}</span>
+<span class="w">            </span><span class="na">seriesStyle</span><span class="o">=</span><span class="p">{{</span><span class="w"> </span><span class="nx">max</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">dashed</span><span class="o">:</span><span class="w"> </span><span class="kt">true</span><span class="p">,</span><span class="w"> </span><span class="nx">strokeWidth</span><span class="o">:</span><span class="w"> </span><span class="kt">1</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}}</span>
+<span class="w">        </span><span class="p">/&gt;</span>
+<span class="w">    </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p><code>ChartReferenceLine</code> é <code>{ y, label?, color?, dashed? }</code>:</p>
+<ul>
+<li><strong>tracejada por padrão</strong> (<code>dashed: false</code> para linha cheia), para nunca ser
+  lida como uma série;</li>
+<li><strong>cor do tema por padrão</strong>: linha e rótulo saem de <code>--tempest-chart-axis</code>,
+  relido quando o tema troca. <code>color</code> aceita uma cor literal — como em <code>colors</code>,
+  <code>var(...)</code> não funciona, porque o recharts escreve atributo SVG. O rótulo fica
+  sempre no token do eixo, mesmo com <code>color</code>: cor de série como texto reprova o
+  contraste de 4,5:1;</li>
+<li><strong>sempre visível</strong>: o eixo Y cresce para incluir a linha. O padrão do recharts
+  descarta uma linha fora do alcance dos dados, e uma meta que os dados nunca
+  alcançaram é justamente a que o leitor precisa ver.</li>
+</ul>
+<p><code>ChartSeriesStyle</code> é <code>{ dashed?, strokeWidth? }</code>. A série tracejada ganha na
+legenda um traço tracejado no lugar do ícone padrão — é o único ícone do recharts
+que desenha o tracejado da série. Vale para <code>LineChart</code> e <code>AreaChart</code>; o
+<code>BarChart</code> não tem traço.</p>
+<h2 id="carregando-e-vazio">Carregando e vazio</h2>
+<p>Com <code>data=[]</code>, o recharts desenha a linha do eixo, o grid e a legenda sem nada
+dentro — parece um gráfico quebrado. Os cinco gráficos tratam os dois estados:</p>
+<ul>
+<li><code>loading</code> troca o gráfico por um skeleton <strong>na mesma altura</strong> (e na mesma
+  largura, quando <code>width</code> é fixa), então nada abaixo dele pula quando os dados
+  chegam. Vence o estado vazio.</li>
+<li>Com <code>data</code> vazio, aparece o <code>emptyState</code> — numa caixa da mesma altura. Sem a
+  prop, um <code>EmptyState</code> com o texto <code>tempest.charts.empty</code> do i18n: "Sem dados
+  para exibir" em pt-BR, "No data to display" em inglês.</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">BarChart</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk/charts"</span><span class="p">;</span>
+
+<span class="kr">type</span><span class="w"> </span><span class="nx">Linha</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">dia</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">pedidos</span><span class="o">:</span><span class="w"> </span><span class="kt">number</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">PedidosDaSemana</span><span class="p">({</span><span class="w"> </span><span class="nx">dados</span><span class="p">,</span><span class="w"> </span><span class="nx">carregando</span><span class="w"> </span><span class="p">}</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">dados</span><span class="o">:</span><span class="w"> </span><span class="kt">Linha</span><span class="p">[];</span><span class="w"> </span><span class="nx">carregando</span><span class="o">:</span><span class="w"> </span><span class="kt">boolean</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">        </span><span class="p">&lt;</span><span class="nt">BarChart</span>
+<span class="w">            </span><span class="na">data</span><span class="o">=</span><span class="p">{</span><span class="nx">dados</span><span class="p">}</span>
+<span class="w">            </span><span class="na">index</span><span class="o">=</span><span class="s">"dia"</span>
+<span class="w">            </span><span class="na">categories</span><span class="o">=</span><span class="p">{[</span><span class="s2">"pedidos"</span><span class="p">]}</span>
+<span class="w">            </span><span class="na">height</span><span class="o">=</span><span class="p">{</span><span class="mf">240</span><span class="p">}</span>
+<span class="w">            </span><span class="na">loading</span><span class="o">=</span><span class="p">{</span><span class="nx">carregando</span><span class="p">}</span>
+<span class="w">            </span><span class="na">emptyState</span><span class="o">=</span><span class="p">{&lt;</span><span class="nt">p</span><span class="p">&gt;</span><span class="nx">Nenhum</span><span class="w"> </span><span class="nx">pedido</span><span class="w"> </span><span class="nx">no</span><span class="w"> </span><span class="nx">período</span><span class="p">.&lt;/</span><span class="nt">p</span><span class="p">&gt;}</span>
+<span class="w">        </span><span class="p">/&gt;</span>
+<span class="w">    </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>O ternário que cada página repetia
+(<code>isLoading ? &lt;Skeleton /&gt; : data.length ? &lt;BarChart /&gt; : &lt;EmptyState /&gt;</code>) cabe
+nas duas props. O skeleton anuncia <code>role="status"</code> com o rótulo
+<code>tempest.charts.loading</code> ("Carregando gráfico" / "Loading chart").</p>
 <h2 id="piechart">PieChart</h2>
 <p>A <code>PieChart</code> tem uma forma de dados diferente: <strong>uma linha por fatia</strong>. Em vez de
 <code>categories</code>, você diz qual chave segura o <strong>valor</strong> (<code>category</code>) e qual segura o
@@ -5536,6 +5723,18 @@ centro fica vazio (raio interno de 60%) — ótimo pra colocar um total no meio.
 <td><code>(value: number) =&gt; string</code></td>
 <td>—</td>
 <td>Formata valores numéricos no tooltip.</td>
+</tr>
+<tr>
+<td><code>loading</code></td>
+<td><code>boolean</code></td>
+<td><code>false</code></td>
+<td>Mostra um skeleton na altura do gráfico.</td>
+</tr>
+<tr>
+<td><code>emptyState</code></td>
+<td><code>ReactNode</code></td>
+<td><code>EmptyState</code> com texto do i18n</td>
+<td>O que mostrar quando <code>data</code> está vazio.</td>
 </tr>
 <tr>
 <td><code>className</code></td>
@@ -5884,9 +6083,14 @@ onde não há layout calculado. Para uma página normal no navegador, <strong>om
   injeta a dep pesada" dos adapters de telemetria/flags).</li>
 <li><code>AreaChart</code>, <code>BarChart</code> e <code>LineChart</code> compartilham <code>CartesianChartProps</code>:
   <code>data</code> + <code>index</code> (eixo X) + <code>categories</code> (séries). <code>stack</code> empilha em
-  Area/Bar; o <code>LineChart</code> o ignora.</li>
+  Area/Bar; o <code>LineChart</code> não o aceita.</li>
 <li><code>labels</code> dá nome às séries sem trocar as chaves dos dados; o eixo Y se ajusta
   ao maior rótulo e <code>yAxisFormatter</code> formata só o eixo.</li>
+<li><code>xAxisFormatter</code> e <code>tooltipLabelFormatter</code> formatam o eixo X e o cabeçalho do
+  tooltip a partir do valor cru (epoch ms incluso); <code>referenceLines</code> marca metas
+  e <code>seriesStyle</code> deixa uma série tracejada ou mais fina.</li>
+<li><code>loading</code> mostra um skeleton e <code>data</code> vazio mostra o <code>emptyState</code> (ou o
+  <code>EmptyState</code> padrão, com texto do i18n), os dois na altura do gráfico.</li>
 <li><code>PieChart</code> usa <code>category</code> (valor) + <code>index</code> (rótulo), uma linha por fatia, com
   <code>donut</code> opcional.</li>
 <li><code>RadarChart</code> reusa <code>CartesianChartProps</code> (<code>index</code> = eixo angular); ignora

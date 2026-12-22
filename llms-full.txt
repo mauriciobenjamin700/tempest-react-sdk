@@ -5809,11 +5809,11 @@ export function VisitasSemanais() {
 }
 ```
 
-!!! note "`stack` não empilha linhas"
-    `CartesianChartProps` tem a prop `stack` por uniformidade, mas o `LineChart`
-    a **ignora** — linhas empilhadas raramente fazem sentido. Use `stack` no
-    `AreaChart` ou no `BarChart`, onde ele de fato empilha as séries num
-    `stackId` comum.
+!!! note "O `LineChart` não aceita `stack`"
+    O `Line` do recharts não tem `stackId`, então o `stack` que o `LineChart`
+    recebia era ignorado sem aviso. Desde o #928 a prop saiu do tipo
+    (`LineChartProps`): passá-la é erro de compilação, não um no-op. Para
+    empilhar, use o `AreaChart` ou o `BarChart`.
 
 ### AreaChart (com `stack`)
 
@@ -5852,7 +5852,7 @@ Com `stack`, as três áreas se empilham e o topo mostra o total por hora.
 | `colors`         | `string[]`                  | tokens `--tempest-chart-*` | Cores das séries, cicladas por categoria.                                       |
 | `height`         | `number`                    | `300`                  | Altura do gráfico em pixels.                                                     |
 | `width`          | `number`                    | —                      | Largura fixa em px. Quando definida, dispensa o `ResponsiveContainer`.          |
-| `stack`          | `boolean`                   | `false`                | Empilha as séries num `stackId` comum (ignorado pelo `LineChart`).              |
+| `stack`          | `boolean`                   | `false`                | Empilha as séries num `stackId` comum. Só Area e Bar.                           |
 | `showLegend`     | `boolean`                   | `true`                 | Renderiza a legenda.                                                            |
 | `showGrid`       | `boolean`                   | `true`                 | Renderiza o grid cartesiano.                                                    |
 | `showTooltip`    | `boolean`                   | `true`                 | Renderiza o tooltip.                                                            |
@@ -5860,6 +5860,12 @@ Com `stack`, as três áreas se empilham e o topo mostra o total por hora.
 | `labels`         | `Record<string, string>`    | —                      | Nome de cada série na legenda e no tooltip, por chave de `categories`.          |
 | `yAxisWidth`     | `number \| "auto"`          | `"auto"`               | Largura do eixo Y em px, ou `"auto"` para caber o maior rótulo. Não no Radar.   |
 | `yAxisFormatter` | `(value: number) => string` | `valueFormatter`       | Formata só os rótulos do eixo Y. Não no Radar.                                  |
+| `xAxisFormatter` | `(value: string \| number) => string` | —            | Formata os rótulos do eixo X a partir do valor cru de `index`. Não no Radar.    |
+| `tooltipLabelFormatter` | `(value: string \| number) => string` | `xAxisFormatter` | Formata o cabeçalho do tooltip. Não no Radar.                          |
+| `referenceLines` | `ChartReferenceLine[]`      | —                      | Linhas horizontais em valores fixos (meta, teto). Não no Radar.                 |
+| `seriesStyle`    | `Record<string, ChartSeriesStyle>` | —               | Traço por série (`dashed`, `strokeWidth`). Só Area e Line.                      |
+| `loading`        | `boolean`                   | `false`                | Mostra um skeleton na altura do gráfico.                                        |
+| `emptyState`     | `ReactNode`                 | `EmptyState` com texto do i18n | O que mostrar quando `data` está vazio.                                 |
 | `className`      | `string`                    | —                      | Classe extra aplicada ao wrapper do gráfico.                                    |
 
 `ChartData = Array<Record<string, string | number>>` — cada linha mapeia uma
@@ -5943,6 +5949,106 @@ O eixo mostra `R$ 186 mil`; o tooltip, `R$ 186.430,00`. Para alinhar as áreas d
 plotagem de gráficos empilhados, fixe a largura com um número
 (`yAxisWidth={72}`).
 
+### Série temporal: eixo X, linha de referência e estilo por série
+
+Um painel de latência tem timestamp no eixo X, uma meta a marcar e uma série de
+máximo que não deve dominar p50 e p95. Deixe o timestamp **numérico** nos dados
+(epoch ms) e formate na borda:
+
+- `xAxisFormatter` formata os rótulos do eixo X — curto, porque o espaço é pouco;
+- `tooltipLabelFormatter` formata o cabeçalho do tooltip — completo, com a data.
+  Sem ele, o tooltip usa o `xAxisFormatter`;
+- `referenceLines` desenha linhas horizontais em valores fixos;
+- `seriesStyle` deixa uma série tracejada ou mais fina, e a legenda acompanha.
+
+```tsx
+import { LineChart } from "tempest-react-sdk/charts";
+
+const hora = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
+const dataHora = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
+
+const inicio = Date.UTC(2026, 11, 21, 9);
+const latencia = [0, 1, 2, 3, 4, 5].map((h) => ({
+    em: inicio + h * 3_600_000,
+    p50: 120 + h * 8,
+    p95: 260 + h * 15,
+    max: 410 + h * 30,
+}));
+
+export function PainelLatencia() {
+    return (
+        <LineChart
+            data={latencia}
+            index="em"
+            categories={["p50", "p95", "max"]}
+            labels={{ p50: "p50", p95: "p95", max: "Máx." }}
+            valueFormatter={(v) => `${v} ms`}
+            xAxisFormatter={(v) => hora.format(Number(v))}
+            tooltipLabelFormatter={(v) => dataHora.format(Number(v))}
+            referenceLines={[{ y: 300, label: "Meta p95" }]}
+            seriesStyle={{ max: { dashed: true, strokeWidth: 1 } }}
+        />
+    );
+}
+```
+
+`ChartReferenceLine` é `{ y, label?, color?, dashed? }`:
+
+- **tracejada por padrão** (`dashed: false` para linha cheia), para nunca ser
+  lida como uma série;
+- **cor do tema por padrão**: linha e rótulo saem de `--tempest-chart-axis`,
+  relido quando o tema troca. `color` aceita uma cor literal — como em `colors`,
+  `var(...)` não funciona, porque o recharts escreve atributo SVG. O rótulo fica
+  sempre no token do eixo, mesmo com `color`: cor de série como texto reprova o
+  contraste de 4,5:1;
+- **sempre visível**: o eixo Y cresce para incluir a linha. O padrão do recharts
+  descarta uma linha fora do alcance dos dados, e uma meta que os dados nunca
+  alcançaram é justamente a que o leitor precisa ver.
+
+`ChartSeriesStyle` é `{ dashed?, strokeWidth? }`. A série tracejada ganha na
+legenda um traço tracejado no lugar do ícone padrão — é o único ícone do recharts
+que desenha o tracejado da série. Vale para `LineChart` e `AreaChart`; o
+`BarChart` não tem traço.
+
+## Carregando e vazio
+
+Com `data=[]`, o recharts desenha a linha do eixo, o grid e a legenda sem nada
+dentro — parece um gráfico quebrado. Os cinco gráficos tratam os dois estados:
+
+- `loading` troca o gráfico por um skeleton **na mesma altura** (e na mesma
+  largura, quando `width` é fixa), então nada abaixo dele pula quando os dados
+  chegam. Vence o estado vazio.
+- Com `data` vazio, aparece o `emptyState` — numa caixa da mesma altura. Sem a
+  prop, um `EmptyState` com o texto `tempest.charts.empty` do i18n: "Sem dados
+  para exibir" em pt-BR, "No data to display" em inglês.
+
+```tsx
+import { BarChart } from "tempest-react-sdk/charts";
+
+type Linha = {
+    dia: string;
+    pedidos: number;
+};
+
+export function PedidosDaSemana({ dados, carregando }: { dados: Linha[]; carregando: boolean }) {
+    return (
+        <BarChart
+            data={dados}
+            index="dia"
+            categories={["pedidos"]}
+            height={240}
+            loading={carregando}
+            emptyState={<p>Nenhum pedido no período.</p>}
+        />
+    );
+}
+```
+
+O ternário que cada página repetia
+(`isLoading ? <Skeleton /> : data.length ? <BarChart /> : <EmptyState />`) cabe
+nas duas props. O skeleton anuncia `role="status"` com o rótulo
+`tempest.charts.loading` ("Carregando gráfico" / "Loading chart").
+
 ## PieChart
 
 A `PieChart` tem uma forma de dados diferente: **uma linha por fatia**. Em vez de
@@ -5989,6 +6095,8 @@ centro fica vazio (raio interno de 60%) — ótimo pra colocar um total no meio.
 | `showLegend`     | `boolean`                   | `true`                 | Renderiza a legenda.                                                  |
 | `showTooltip`    | `boolean`                   | `true`                 | Renderiza o tooltip.                                                  |
 | `valueFormatter` | `(value: number) => string` | —                      | Formata valores numéricos no tooltip.                                 |
+| `loading`        | `boolean`                   | `false`                | Mostra um skeleton na altura do gráfico.                              |
+| `emptyState`     | `ReactNode`                 | `EmptyState` com texto do i18n | O que mostrar quando `data` está vazio.                       |
 | `className`      | `string`                    | —                      | Classe extra aplicada ao wrapper.                                     |
 
 !!! note "A `PieChart` não tem `showGrid` nem `stack`"
@@ -6308,9 +6416,14 @@ você passa `width`:
   injeta a dep pesada" dos adapters de telemetria/flags).
 - `AreaChart`, `BarChart` e `LineChart` compartilham `CartesianChartProps`:
   `data` + `index` (eixo X) + `categories` (séries). `stack` empilha em
-  Area/Bar; o `LineChart` o ignora.
+  Area/Bar; o `LineChart` não o aceita.
 - `labels` dá nome às séries sem trocar as chaves dos dados; o eixo Y se ajusta
   ao maior rótulo e `yAxisFormatter` formata só o eixo.
+- `xAxisFormatter` e `tooltipLabelFormatter` formatam o eixo X e o cabeçalho do
+  tooltip a partir do valor cru (epoch ms incluso); `referenceLines` marca metas
+  e `seriesStyle` deixa uma série tracejada ou mais fina.
+- `loading` mostra um skeleton e `data` vazio mostra o `emptyState` (ou o
+  `EmptyState` padrão, com texto do i18n), os dois na altura do gráfico.
 - `PieChart` usa `category` (valor) + `index` (rótulo), uma linha por fatia, com
   `donut` opcional.
 - `RadarChart` reusa `CartesianChartProps` (`index` = eixo angular); ignora
@@ -7001,11 +7114,12 @@ O catálogo foi dividido por categoria para facilitar navegação. Cada arquivo 
 - **[Overlay](./components/overlay.md)** — Modal, Drawer, BottomSheet, ModalsManager, Lightbox
 - **[Layout](./components/layout.md)** — AppShell, Footer, Page, Container, Stack, Grid, Divider, Spacer, Center, AspectRatio, SafeArea, Show, Hide, SectionHeader/Section
 - **[Dados](./components/data.md)** — Table, VirtualList, VirtualTable, DataTable, ListTile, Accordion, Timeline, TreeView, Sparkline, BarList
-- **[Status & feedback](./components/feedback.md)** — Alert, Banner, Badge, Tag, Stat, Progress, NProgress, Spinner, Skeleton, RefreshIndicator, Toast, EmptyState, ErrorState, OfflineIndicator, SyncStatusBadge, StorageUsage, UpdatePrompt, PerfHud, NotificationCenter (em [Web Push](./push.md#inbox-na-aplicacao-notificationcenter))
+- **[Status & feedback](./components/feedback.md)** — Alert, Banner, Badge, Tag, Stat, Progress, NProgress, Spinner, Skeleton, RefreshIndicator, Toast, EmptyState, ErrorState, PermissionPage, OfflineIndicator, SyncStatusBadge, StorageUsage, UpdatePrompt, PerfHud, NotificationCenter (em [Web Push](./push.md#inbox-na-aplicacao-notificationcenter))
 - **Mídia & captura** — AudioPlayer, AudioRecorder (em [Áudio](./audio.md)), VideoPlayer, BarcodeScanner (em [Captura do dispositivo](./device-capture.md))
 - **[Identidade & micro](./components/identity.md)** — Avatar, AvatarGroup, Card, Kbd
 - **[Utilitários & headless](./components/utility.md)** — CopyButton, RelativeTime, Money, TruncateText, VisuallyHidden, Reveal, Portal, ClickOutside, ConditionalWrapper, For, ErrorText, Image, DataList, DescriptionList, CodeBlock, QRCode
-- **[Telas de autenticação](./components/auth-screens.md)** — AuthPage, AuthForm, LoginForm, SignUpForm, ForgotPasswordForm, ResetPasswordForm
+- **[Telas de autenticação](./components/auth-screens.md)** — AuthPage, AuthForm, LoginForm, SignUpForm, ForgotPasswordForm, ResetPasswordForm, ProfilePage
+- **[Telas de estado](./components/status-pages.md)** — NotFoundPage, ErrorPage, ForceUpdatePage, MaintenancePage, StatusPage
 - **Overlays & avançados** — os componentes em paridade com a shadcn/ui, em cinco páginas ([visão geral](./components/advanced.md)):
     - **[Essenciais](./components/advanced-essentials.md)** — Toggle, ToggleGroup, Label, Collapsible, ContextMenu, HoverCard, Command
     - **[Layout & UX](./components/advanced-layout.md)** — ScrollArea, Resizable, Calendar, Scheduler
@@ -10042,6 +10156,9 @@ Esta página mostra os dois componentes que substituem esse trabalho:
   schema zod, com quatro presets prontos: `LoginForm`, `SignUpForm`,
   `ForgotPasswordForm` e `ResetPasswordForm`.
 
+E, para depois do login, o **`ProfilePage`** — a tela de conta com avatar, dados,
+"Editar perfil" e "Sair".
+
 O app passa só o que é dele: a marca, os campos e o que acontece no envio. 🚀
 
 !!! info "O que fica no app"
@@ -10493,9 +10610,125 @@ O token de redefinição fica fora dos campos: ele vem da URL, e o app o junta n
 `onSubmit`, onde também decide como fica um token expirado. `hints` vira uma lista
 acima do botão — o texto é seu, porque só o backend sabe as regras dele.
 
+## `ProfilePage` — depois do login
+
+> **Quando usar**: a tela de conta de um app autenticado — foto (ou iniciais), nome,
+> e-mail, "Editar perfil", alguns grupos de itens e "Sair".
+
+Toda tela de perfil era o mesmo `Avatar` + `Card` + `Button` montado à mão, mais o
+`ConfirmDialog` do "Sair" com o `loading` controlado no braço. O `ProfilePage` é
+essa tela: o app passa o usuário, as seções e as duas ações.
+
+```tsx
+import { Bell, CreditCard, Globe } from "lucide-react";
+import { useNavigate } from "react-router";
+import { ProfilePage, createTempestAuth } from "tempest-react-sdk";
+
+interface User {
+    id: string;
+    fullName: string;
+    email: string;
+    photoUrl: string | null;
+    plan: string;
+}
+
+export const auth = createTempestAuth<User>({ baseURL: "https://api.exemplo.com" });
+
+export function Perfil() {
+    const user = auth.useAuthStore((state) => state.user);
+    const navigate = useNavigate();
+    if (!user) return null;
+
+    return (
+        <ProfilePage
+            user={{
+                name: user.fullName,
+                email: user.email,
+                avatarUrl: user.photoUrl ?? undefined,
+                subtitle: `Plano ${user.plan}`,
+            }}
+            sections={[
+                {
+                    title: "Conta",
+                    items: [
+                        { id: "plan", label: "Plano", value: user.plan, icon: <CreditCard size={18} /> },
+                        {
+                            id: "notifications",
+                            label: "Notificações",
+                            icon: <Bell size={18} />,
+                            onPress: () => navigate("/perfil/notificacoes"),
+                        },
+                        {
+                            id: "language",
+                            label: "Idioma",
+                            value: "Português",
+                            icon: <Globe size={18} />,
+                            onPress: () => navigate("/perfil/idioma"),
+                        },
+                    ],
+                },
+            ]}
+            onEdit={() => navigate("/perfil/editar")}
+            onSignOut={auth.logout}
+        />
+    );
+}
+```
+
+| Prop                  | Tipo                                              | Default                          |
+| --------------------- | ------------------------------------------------- | -------------------------------- |
+| `user`                | `{ name; email?; avatarUrl?; subtitle? }`         | — (obrigatória)                  |
+| `sections`            | `{ title?; items: ProfileSectionItem[] }[]`       | `[]`                             |
+| `onEdit`              | `() => void` — sem ela, o botão não aparece       | —                                |
+| `editLabel`           | `string`                                          | `"Editar perfil"`                |
+| `onSignOut`           | `() => void \| Promise<void>` — sem ela, o botão não aparece | —                     |
+| `signOutLabel`        | `string`                                          | `"Sair"`                         |
+| `confirmSignOut`      | `boolean` — pergunta num `ConfirmDialog` antes    | `true`                           |
+| `signOutTitle`        | `string`                                          | `"Sair da conta?"`               |
+| `signOutDescription`  | `string`                                          | `"Você precisará entrar novamente para acessar sua conta."` |
+| `signOutConfirmLabel` | `string`                                          | o `signOutLabel`                 |
+| `signOutCancelLabel`  | `string`                                          | o do `ConfirmDialog` (`"Cancelar"`) |
+| `headingLevel`        | `1`–`6` — nível do nome; títulos de seção, o seguinte | `1`                          |
+| `as`                  | `"main" \| "div"`                                 | `"main"`, ou `"div"` dentro do `AppShell` |
+
+Cada item de seção (`ProfileSectionItem`) tem `id`, `label` e, opcionais,
+`subtitle`, `value` (à direita), `icon` (à esquerda, decorativo) e `onPress`. Com
+`onPress` a linha vira botão, com uma seta depois do valor; sem ele, é uma linha
+estática — bom para dado de conta ("Plano: Pro").
+
+!!! info "`onSignOut` pode devolver uma promise"
+    O `logout` do `createTempestAuth` entra direto: enquanto a promise está
+    pendente, o botão de confirmar gira e o diálogo fica travado — `Esc`, backdrop e
+    Cancelar não fecham, como no [`ConfirmDialog` com `loading`](./actions.md#com-loading-o-dialogo-nao-fecha).
+    Resolveu, o diálogo fecha. Rejeitou, ele continua aberto e destravado, para o
+    usuário tentar de novo — e o erro não é engolido: trate-o dentro do `onSignOut`
+    (um toast, por exemplo). Com `confirmSignOut={false}` é o próprio botão "Sair"
+    que gira.
+
+!!! note "Por que o `ProfilePage` não lê a sessão sozinho"
+    Não existe um `useAuth` global no SDK: o `createAuthStore` e o
+    `createTempestAuth` são tipados pelo modelo de usuário **do app**
+    (`createTempestAuth<User>`), e só o app sabe que o nome mora em `fullName` e a
+    foto em `photoUrl`. Então o app mapeia o usuário para `user` — três linhas,
+    como acima — e o componente funciona igual com qualquer store. Importar o
+    módulo `auth` aqui não acharia sessão nenhuma e ainda poria o store no bundle
+    de quem só desenha o perfil.
+
+O avatar fica escondido da tecnologia assistiva: o nome ao lado é o título da
+página, e ler as iniciais antes repetiria a mesma informação. Os títulos de seção
+são um nível abaixo do nome, e as linhas de cada seção são uma lista.
+
+!!! tip "Mesma API do SDK nativo"
+    Nome e props são os do `ProfilePage` do `tempest-react-native-sdk`, inclusive o
+    `onPress` dos itens (e não `onClick`): um array `sections` escrito em código
+    compartilhado serve às duas telas. A web acrescenta `headingLevel` e `as`,
+    troca o `style` do nativo pelos atributos HTML (`className`, `style`, `id`…) e
+    aceita `onSignOut` que devolve `Promise<void>` (no nativo é `() => void`): uma
+    função síncrona escrita para o nativo continua valendo aqui.
+
 ## Em outro idioma
 
-Rótulos, botões, links e as mensagens do schema zod dos quatro presets são as chaves `tempest.auth.*` do [catálogo](../i18n.md#textos-padrao-dos-componentes): pt-BR sem provider, inglês com `I18nProvider locale="en"`, e qualquer outro idioma copiando as chaves. O zod grava a mensagem no schema quando ele é criado, então os schemas exportados (`loginSchema`, `signUpSchema`…) e as listas (`LOGIN_FIELDS`…) continuam em pt-BR; sem `schema`/`fields`, o preset monta os dele no idioma ativo. Para o schema num idioma fora de um formulário, use `createAuthSchemas`:
+Rótulos, botões, links e as mensagens do schema zod dos quatro presets são as chaves `tempest.auth.*` (e os textos do `ProfilePage`, as `tempest.profilePage.*`) do [catálogo](../i18n.md#textos-padrao-dos-componentes): pt-BR sem provider, inglês com `I18nProvider locale="en"`, e qualquer outro idioma copiando as chaves. O zod grava a mensagem no schema quando ele é criado, então os schemas exportados (`loginSchema`, `signUpSchema`…) e as listas (`LOGIN_FIELDS`…) continuam em pt-BR; sem `schema`/`fields`, o preset monta os dele no idioma ativo. Para o schema num idioma fora de um formulário, use `createAuthSchemas`:
 
 ```tsx
 import { createAuthSchemas } from "tempest-react-sdk";
@@ -10637,6 +10870,9 @@ O que saiu do app, e para onde foi:
   **`ResetPasswordForm`** são `AuthForm` com padrões em PT-BR; estenda o schema e
   a lista em vez de reescrever.
 - Sessão, redirecionamento, toast e chamada à API continuam no `onSubmit` do app.
+- **`ProfilePage`** é a tela de conta depois do login: `user` com avatar ou
+  iniciais, `sections` de itens, `onEdit` e `onSignOut` — que pode ser o
+  `auth.logout`, com a confirmação travada enquanto ele roda.
 
 ---
 
@@ -10735,6 +10971,7 @@ export function Orders({
 | `onRowClick`    | `(row: T) => void`                             | —                               |
 | `emptyMessage`  | `ReactNode` (exibido quando `data` está vazio) | `"Nenhum registro encontrado."` |
 | `stackOnMobile` | `boolean` (rows viram cards label/value < md)  | `false`                         |
+| `renderExpanded` | `(row: T, index: number) => ReactNode` (linha de largura total abaixo da linha; `null` = nenhuma) | — |
 
 `TableColumn<T>`:
 
@@ -11243,6 +11480,104 @@ export function ConsoleDeErros() {
     trade-off de espaço, não um bug — veja
     [`Pagination`](./navigation.md#pagination).
 
+## `DataTable<T>` — formato de coluna e linha expansível
+
+> **Quando usar**: tabela de métricas. Colunas de duração, percentual e contagem
+> lado a lado, e o detalhe de uma linha (um gráfico, uma sublista) aberto ali
+> mesmo, sem painel separado nem outra rota.
+
+```tsx
+import { DataTable, Sparkline, type DataTableColumn } from "tempest-react-sdk";
+
+interface Etapa {
+  id: string;
+  nome: string;
+  duracaoMs: number;
+  acerto: number;
+  chamadas: number;
+  historico: number[];
+}
+
+const columns: DataTableColumn<Etapa>[] = [
+  { key: "nome", header: "Etapa" },
+  { key: "duracaoMs", header: "Duração", format: "duration-ms", sortable: true },
+  { key: "acerto", header: "Acerto", format: "percent", sortable: true },
+  { key: "chamadas", header: "Chamadas", format: "compact", sortable: true },
+];
+
+export function Metricas({ etapas }: { etapas: Etapa[] }) {
+  return (
+    <DataTable
+      data={etapas}
+      columns={columns}
+      rowKey={(row) => row.id}
+      stackOnMobile
+      renderExpanded={(row) => (
+        <Sparkline data={row.historico} label={`Duração recente de ${row.nome}`} />
+      )}
+    />
+  );
+}
+```
+
+### Formato de coluna
+
+`format` troca o `render` que cada coluna numérica precisava escrever:
+
+| `format` | Formatador | `4321` vira | Valor esperado |
+| --- | --- | --- | --- |
+| `"duration-ms"` | [`formatDurationMs`](../perf.md#locale-e-unidades-maiores) | `4,32 s` (e `143` vira `143 ms`) | milissegundos |
+| `"percent"` | [`formatPercent`](../utilities.md) | — | fração 0–1 (`0.125` → `12,5%`) |
+| `"compact"` | [`formatCompactNumber`](../utilities.md) | `4,3 mil` | contagem |
+| `"number"` | `Intl.NumberFormat` | `4.321` | qualquer número |
+| `(value, row) => ReactNode` | o seu | — | o que a coluna guarda |
+
+- **Ordena pelo valor cru.** `143 ms` vem antes de `4,32 s` porque `143 < 4321`,
+  não pelo texto. Busca também lê o valor cru.
+- **Alinha à direita** os quatro formatos nomeados, para os dígitos se alinharem;
+  `align` na coluna ganha.
+- **Locale do `I18nProvider`** (pt-BR sem provider): sob `locale="en"` a mesma coluna
+  imprime `4.32 s` e `12.5%`.
+- Valor ausente ou não numérico vira `"—"`. String numérica (`"4321"`, decimal
+  serializado como texto) é lida como número.
+- `"duration-ms"` para em segundos, como o default de `formatDurationMs`. Para
+  minutos, use a forma de função:
+  `format: (value) => formatDurationMs(Number(value), { maxUnit: "min", locale: "pt-BR" })`.
+- `render` ganha de `format` quando os dois existem. Numa coluna `editable`, o valor
+  otimista sai já formatado.
+
+### Linha expansível
+
+`renderExpanded` põe uma coluna de botão antes dos dados (depois da de seleção) e
+desenha o detalhe numa linha de largura total, logo abaixo da linha aberta.
+
+- **Teclado**: o botão é um `<button>` de verdade, então `Enter` e `Espaço` abrem e
+  fecham sem handler de tecla. O clique nele não chega ao `onRowClick`.
+- **Leitor de tela**: `aria-expanded` diz o estado; o nome (`"Mostrar detalhes da
+  linha 2"`, ou `expandLabel`) não muda entre aberto e fechado, para o estado não
+  ser anunciado duas vezes. `aria-controls` aponta para o detalhe só enquanto ele
+  existe.
+- **Controlado ou não**: sem `expandedKeys` a tabela guarda quais linhas estão
+  abertas e reporta por `onExpandedChange`; com `expandedKeys`, `onExpandedChange`
+  é obrigatório (o tipo recusa o botão que não abre nada).
+- **Chave é o `rowKey`**, como na seleção. No modo servidor a linha aberta continua
+  aberta depois de ordenar e reabre quando a página dela volta. Sem um `rowKey` que
+  devolva o id, a abertura segue a posição.
+- **`stackOnMobile`**: o detalhe continua o cartão da linha (o cartão perde a borda
+  de baixo e o detalhe a desenha), sem rótulo ao lado.
+
+| Prop | Tipo | Default |
+| --- | --- | --- |
+| `format` | `"duration-ms" \| "percent" \| "compact" \| "number" \| ((value, row) => ReactNode)` | — (coluna) |
+| `renderExpanded` | `(row: T) => ReactNode` | — |
+| `expandedKeys` | `readonly (string \| number)[]` | não controlado |
+| `onExpandedChange` | `(keys: (string \| number)[]) => void` | — |
+| `expandLabel` | `(row: T) => string` | `tempest.dataTable.expandRow` |
+
+A `Table` crua também aceita `renderExpanded(row, index)`: devolva o conteúdo da
+linha de detalhe, ou `null` para nenhuma. Quem decide quais linhas abrem, e o botão
+que abre, fica com você — o `DataTable` faz as duas coisas.
+
 ## `BarList`
 
 <!-- gallery:bar-list -->
@@ -11704,7 +12039,7 @@ Componentes que **comunicam estado** ao usuário — o que aconteceu, o que est�
 - **Mensagens** (sucesso/erro/aviso): `Alert` (inline), `Banner` (topo da página), `Toast` (transiente) — três escopos do mesmo conceito.
 - **Rótulos de status**: `Badge` (status fixo), `Tag` (chip removível), `Stat` (KPI).
 - **Atividade/carregamento**: `Spinner`, `Progress`, `Skeleton`, `NProgressBar` (barra fixa no topo).
-- **Estados vazios/erro de tela**: `EmptyState`, `ErrorState`.
+- **Estados vazios/erro de tela**: `EmptyState`, `ErrorState`, `PermissionPage` (permissão do navegador).
 
 **Quando usar:** sempre que o usuário precisar saber o resultado de uma ação ou o estado de um dado. A regra de ouro: **nunca deixe uma ação assíncrona sem feedback** — mostre `Spinner`/`Skeleton` durante, `Toast`/`Alert` ao terminar.
 
@@ -12335,6 +12670,109 @@ export function Pedidos({ carregar }: { carregar: () => Promise<string[]> }) {
 }
 ```
 
+## `PermissionPage`
+
+<!-- gallery:device-capture -->
+[![Captura de dispositivo na gallery](../assets/gallery/device-capture.webp)](../gallery.md)
+
+*Seção `device-capture` da [gallery](../gallery.md) — rode localmente para interagir.*
+<!-- /gallery -->
+
+**Quando usar:** a tela depende de câmera, microfone, localização ou notificações
+e precisa explicar o porquê antes de pedir — e dizer o que fazer quando a pessoa
+bloqueou. Com a permissão concedida, renderiza `children`; antes disso, ocupa o
+lugar deles.
+
+```tsx
+import { PermissionPage } from "tempest-react-sdk";
+
+export function LerIngresso() {
+    return (
+        <PermissionPage
+            permission="camera"
+            rationale="Precisamos da câmera para ler o QR do seu ingresso."
+            onGranted={() => console.info("câmera liberada")}
+        >
+            <p>Aponte a câmera para o QR.</p>
+        </PermissionPage>
+    );
+}
+```
+
+Uma tela por estado, lido pela Permissions API **sem** disparar o prompt:
+
+| Estado | O que aparece |
+| --- | --- |
+| carregando | `Spinner` — nada de `children` antes da primeira leitura |
+| `prompt` | título, motivo e o botão **Permitir** (o pedido real: `getUserMedia`, `getCurrentPosition` ou `Notification.requestPermission`) |
+| `unknown` | igual a `prompt`: sem a Permissions API, pedir é o único jeito de saber |
+| `granted` | `children`; `onGranted` dispara uma vez por transição |
+| `denied` | o motivo, os passos para liberar **neste navegador** e **Verificar de novo** |
+| sem suporte | por que não dá (sem HTTPS para a câmera; notificação no iPhone fora do app instalado), sem botão |
+| erro | câmera ausente ou em uso: texto de erro e **Tentar de novo** |
+
+O prompt só abre pelo botão, nunca na montagem: pedir antes de a pessoa saber por
+quê é o jeito mais certo de ganhar um bloqueio permanente. Câmera e microfone abrem
+o stream e **encerram as faixas na hora** — a luz da câmera apaga, e o seu
+componente abre o stream dele quando montar.
+
+`denied` é pegajoso: o navegador não pergunta de novo, e uma página não abre as
+configurações do site. Por isso a tela mostra os passos da família detectada pelo
+user agent (`chromium`, `firefox`, `safari`, `ios`, `other`; force com `browser`
+ou troque a lista inteira com `instructions`). Ela volta sozinha quando a pessoa
+libera: escuta o evento `change` da permissão e relê quando a aba volta a ficar
+visível — o Safari aceita `onchange` mas nunca o dispara (WebKit 259432).
+
+Props com o mesmo nome no native SDK (`tempest-react-native-sdk`):
+`permission`, `children`, `onGranted`, `title`, `rationale`, `icon`, `allowLabel`,
+`errorTitle`, `errorDescription`, `retryLabel`. O que muda na Web:
+
+- `permission` aceita `"geolocation"` (o nome da Web) e `"location"` (o do native) —
+  as duas pedem a mesma coisa.
+- No lugar de `settingsLabel` (que abre os ajustes do sistema no native) há
+  `recheckLabel`, porque nenhuma página abre as configurações do navegador.
+- `style` é `CSSProperties`; há também `className`, `instructions` e `browser`.
+
+Os textos padrão vêm do [i18n](../i18n.md#textos-padrao-dos-componentes)
+(`tempest.permission.*`): pt-BR sem provider, inglês com locale `en`.
+
+### Só o estado: `usePermissionStatus`
+
+Para montar a sua tela, o hook entrega o mesmo estado que a `PermissionPage` usa:
+
+```tsx
+import { Button, usePermissionStatus } from "tempest-react-sdk";
+
+export function BotaoLocalizacao() {
+    const local = usePermissionStatus("geolocation");
+    if (local.isLoading) return null;
+    if (local.status === "denied") return <p>Libere a localização nas configurações do site.</p>;
+    if (local.granted) return <p>Localização liberada.</p>;
+    return (
+        <Button loading={local.isRequesting} onClick={() => void local.request()}>
+            Usar minha localização
+        </Button>
+    );
+}
+```
+
+`status` é `"prompt" | "granted" | "denied" | "unknown"`. Duas correções sobre o que
+o navegador informa: um prompt **dispensado** (fechado sem escolher) rejeita com o
+mesmo `NotAllowedError` de um bloqueio, então o hook relê a permissão e só marca
+`"denied"` se ela disser `denied`; e um pedido aceito não volta a `"prompt"` numa
+releitura, só a `"denied"`. Notificações leem `Notification.permission` primeiro,
+que existe até onde a Permissions API não existe.
+
+Suporte dos nomes na Permissions API (`@mdn/browser-compat-data` 8.1.14, conferido
+no Chromium 159 com Playwright); versão mais antiga lê `"unknown"`:
+
+| nome | Chrome | Firefox | Safari |
+| --- | --- | --- | --- |
+| `camera` | 64 | 132 | 16 |
+| `microphone` | 64 | 132 | 16 |
+| `geolocation` | 43 | 46 | 16 |
+| `notifications` | 43 | 46 | 16.4 |
+
 ## `OfflineIndicator`
 
 **Quando usar:** avisar que o app está offline e confirmar quando a conexão volta. Guiado por `useOnline` — não renderiza nada online, então monte na raiz sem `if`.
@@ -12497,6 +12935,7 @@ Renderiza nada com `open={false}`. `onDismiss` (opcional) mostra o botão de dis
 - Mensagens por escopo: `Alert` (inline/contextual), `Banner` (global/topo), `Toast` (transiente).
 - `EmptyState` = sucesso sem dados; `ErrorState` = falha com retry. Não troque um pelo outro.
 - `Toast` só para feedback descartável; erros acionáveis ficam em `Alert`/`ErrorState`.
+- `PermissionPage` explica antes de pedir e, se bloqueado, ensina a liberar no navegador da pessoa.
 
 Páginas relacionadas:
 
@@ -13349,16 +13788,156 @@ function Example() {
 | Prop             | Tipo                              | Default                     |
 | ---------------- | --------------------------------- | --------------------------- |
 | `value`          | `DateRange`                       | — (obrigatório, controlled) |
-| `onChange`       | `(range: DateRange) => void`      | — (obrigatório)             |
+| `onChange`       | `(range: DateRange, detail: DateRangeChangeDetail) => void` | — (obrigatório) |
 | `numberOfMonths` | `number`                          | `2`                         |
 | `defaultMonth`   | `Date`                            | —                           |
 | `minDate`        | `Date`                            | —                           |
 | `maxDate`        | `Date`                            | —                           |
 | `weekStartsOn`   | `0 \| 1`                          | `0`                         |
 | `locale`         | `string` (BCP 47)                 | o do `I18nProvider`, ou `"pt-BR"` |
+| `presets`        | `readonly DateRangePreset[]`      | —                           |
+| `preset`         | `string \| null`                  | o último preset clicado     |
+| `withTime`       | `boolean`                         | `false`                     |
 | `className`      | `string`                          | —                           |
 
-`DateRange` é `{ start: Date | null; end: Date | null }`.
+`DateRange` é `{ start: Date | null; end: Date | null }`. `DateRangeChangeDetail` é
+`{ preset: string | null }` — o id do preset que gerou o intervalo, ou `null` quando a pessoa
+escolheu dias ou mexeu na hora.
+
+### Períodos relativos: `presets` e `RELATIVE_RANGE_PRESETS`
+
+Tela de monitoramento e de log filtra por "última hora", "últimas 24 horas"… Em vez de montar
+um `SegmentedControl` e calcular `start`/`end` em cada tela, passe `presets`. O SDK traz os
+quatro de sempre em `RELATIVE_RANGE_PRESETS` (`1h`, `24h`, `7d`, `30d`), com rótulo do i18n
+(`tempest.dateRange.lastHour`, `last24Hours`, `last7Days`, `last30Days`):
+
+```tsx
+import { DateRangePicker, RELATIVE_RANGE_PRESETS, type DateRange } from "tempest-react-sdk";
+import { useState } from "react";
+
+function LogFilter() {
+  const [range, setRange] = useState<DateRange>({ start: null, end: null });
+
+  return (
+    <DateRangePicker
+      value={range}
+      onChange={(next) => setRange(next)}
+      presets={RELATIVE_RANGE_PRESETS}
+      numberOfMonths={1}
+    />
+  );
+}
+```
+
+O intervalo é **calculado no clique**, não congelado: clicar "Últimas 24 horas" às 14:30 e de
+novo às 16:00 dá dois intervalos diferentes. Todo preset termina no instante da escolha.
+
+!!! info "Fuso e horário de verão"
+    `1h` e `24h` são **duração**: subtraem milissegundos, então "últimas 24 horas" são 24 horas
+    reais mesmo num dia de troca de horário. `7d` e `30d` são **dias de calendário** no fuso do
+    navegador, como o `now-7d` do Grafana: às 10:00, "últimos 7 dias" começa às 10:00 de sete
+    dias atrás, mesmo que isso dê 167 ou 169 horas.
+
+Preset próprio é `{ id, label, range }`. O `range` recebe o instante da escolha:
+
+```tsx
+import { DateRangePicker, type DateRange, type DateRangePreset } from "tempest-react-sdk";
+import { useState } from "react";
+
+const TODAY: DateRangePreset = {
+  id: "hoje",
+  label: "Hoje",
+  range: (now) => ({
+    start: new Date(now.getFullYear(), now.getMonth(), now.getDate()),
+    end: now,
+  }),
+};
+
+function Example() {
+  const [range, setRange] = useState<DateRange>({ start: null, end: null });
+
+  return <DateRangePicker value={range} onChange={(next) => setRange(next)} presets={[TODAY]} />;
+}
+```
+
+### O preset na URL: `?range=24h`
+
+Guardar as datas na URL congela o filtro: o link "últimas 24 horas" aberto amanhã mostraria o
+dia de ontem. Guarde o **id** do preset, que o `onChange` entrega no segundo argumento, e
+recalcule ao abrir a página com `resolveDateRangePreset`:
+
+```tsx
+import {
+  DateRangePicker,
+  RELATIVE_RANGE_PRESETS,
+  resolveDateRangePreset,
+  useUrlState,
+  type DateRange,
+} from "tempest-react-sdk";
+import { useState } from "react";
+
+function Logs() {
+  const { state, set } = useUrlState({ range: "24h" });
+  const [range, setRange] = useState<DateRange>(
+    () =>
+      resolveDateRangePreset(RELATIVE_RANGE_PRESETS, state.range) ?? { start: null, end: null },
+  );
+
+  return (
+    <DateRangePicker
+      value={range}
+      onChange={(next, { preset }) => {
+        setRange(next);
+        set({ range: preset ?? "" });
+      }}
+      presets={RELATIVE_RANGE_PRESETS}
+      preset={state.range || null}
+    />
+  );
+}
+```
+
+`?range=24h` abre com o preset marcado (`aria-pressed`) e as datas recalculadas naquele instante.
+Id desconhecido (`?range=abc`) devolve `null`, e a tela abre no default em vez de quebrar.
+Escolher dias limpa o preset (`detail.preset === null`).
+
+??? note "Por que o `value` não virou `{ preset: "24h" }`"
+    A issue #930 propunha o valor relativo no próprio `value`. Isso trocaria `value: DateRange`
+    por uma união e quebraria todo consumidor que lê `value.start`. E o `useUrlState` guarda
+    só `string | number | boolean` por parâmetro — o que vai para a URL é o id, não um objeto.
+    Por isso o valor continua `{ start, end }` e o id do preset vem ao lado, no `onChange`.
+
+### Hora do dia: `withTime`
+
+`withTime` mostra hora e minuto do início e do fim. As horas saem do `Intl` no `locale` do
+componente — `13` em pt-BR, `1 PM` em en-US — em vez do `<input type="time">`, que formata no
+idioma do **navegador**. O dia clicado como início começa às 00:00 (ou mantém a hora que já
+tinha); o fim termina às 23:59:59.999. Uma hora que põe o início depois do fim troca as pontas.
+
+```tsx
+import { DateRangePicker, RELATIVE_RANGE_PRESETS, type DateRange } from "tempest-react-sdk";
+import { useState } from "react";
+
+function Example() {
+  const [range, setRange] = useState<DateRange>({ start: null, end: null });
+
+  return (
+    <DateRangePicker
+      value={range}
+      onChange={(next) => setRange(next)}
+      presets={RELATIVE_RANGE_PRESETS}
+      withTime
+      numberOfMonths={1}
+    />
+  );
+}
+```
+
+!!! check "Recap"
+    - `presets` + `RELATIVE_RANGE_PRESETS`: intervalo calculado no clique.
+    - Na URL vai o id (`detail.preset`); `resolveDateRangePreset` recalcula ao abrir.
+    - `withTime`: hora e minuto no `locale` do componente.
+
 ## `TimePicker`
 
 <!-- gallery:material -->
@@ -16117,6 +16696,347 @@ consome a tecla antes, e o overlay de fora não reage.
 Para confirmação destrutiva pré-montada, use o `ConfirmDialog` ([actions](./actions.md)), construído sobre o `Modal`. Para abrir modais imperativamente (sem estado local), use `<ModalsProvider>` + `useModals()`.
 
 Relacionados: [actions](./actions.md) (`ConfirmDialog`, botões no `footer`) · [inputs](./inputs.md) (forms dentro do overlay) · [navigation](./navigation.md) (`Drawer` como nav secundária).
+
+---
+
+# components/status-pages.md
+
+# Telas de estado
+
+Todo app tem as mesmas quatro telas que ninguém quer desenhar: a rota que não
+existe, o erro que derrubou a tela, a versão velha que precisa atualizar e a API
+fora do ar para manutenção. Cada projeto acaba escrevendo as suas à mão — e cada
+uma sai um pouco diferente, sem `<h1>`, sem landmark, com o stack do erro
+vazando em produção.
+
+Esta página mostra as quatro páginas prontas e a casca que elas dividem:
+
+- **`NotFoundPage`** — a rota `*` do router.
+- **`ErrorPage`** — o `fallback` do `ErrorBoundary`.
+- **`ForceUpdatePage`** — "atualize para continuar", com o helper
+  **`compareVersions`**.
+- **`MaintenancePage`** — "estamos em manutenção", com previsão de volta.
+- **`StatusPage`** — o layout das quatro, para a sua própria tela de estado.
+
+As quatro têm **os mesmos nomes, props e textos padrão** do
+`tempest-react-native-sdk`. Onde a web é diferente (router, service worker, link
+externo), a diferença está escrita na seção da página. 🚀
+
+!!! info "Textos padrão em PT-BR e EN"
+    Sem `I18nProvider`, os textos saem em PT-BR. Com um provider em `en`/`en-*`,
+    saem em inglês. Para outro idioma, traduza as chaves `tempest.notFound.*`,
+    `tempest.errorPage.*`, `tempest.forceUpdate.*` e `tempest.maintenance.*` no seu
+    catálogo — ou passe as props de texto (`title`, `homeLabel`, …).
+
+## Primeiro passo: a rota que não existe
+
+Coloque a `NotFoundPage` na rota `*` e pronto:
+
+```tsx
+import { AppRouter, NotFoundPage, defineRoutes } from "tempest-react-sdk";
+
+function Home() {
+    return <h1>Início</h1>;
+}
+
+const routes = defineRoutes([
+    { path: "/", element: <Home /> },
+    { path: "*", element: <NotFoundPage showPath /> },
+]);
+
+export function App() {
+    return <AppRouter routes={routes} />;
+}
+```
+
+Pedaço por pedaço:
+
+- A página é o `<main>` da tela, com o título como `<h1>`. Dentro do `AppShell`,
+  cuja área de conteúdo já é o `<main>`, ela vira `<div>` sozinha.
+- **"Voltar ao início"** é um link de verdade (`<a href="/">`). O clique normal
+  navega pelo router, **sem recarregar a página**, e **substitui** a entrada
+  quebrada no histórico — o "voltar" do navegador não cai de novo no 404. Clique
+  do meio e Ctrl+clique continuam abrindo aba nova.
+- **"Voltar"** só aparece quando o router tem uma entrada do próprio app para
+  onde voltar. Quem chegou ao 404 por um link externo não ganha um botão que
+  sairia do app.
+- **`showPath`** mostra o endereço pedido, para o usuário mandar no suporte.
+
+| Prop | Tipo | Padrão | Descrição |
+| --- | --- | --- | --- |
+| `title` | `ReactNode` | "Página não encontrada" | Título (`<h1>`). |
+| `description` | `ReactNode` | "O endereço solicitado não existe ou foi movido." | Frase sob o título. |
+| `icon` | `ReactNode` | lupa riscada | `null` esconde. |
+| `homeHref` | `string` | `"/"` | Destino do "Voltar ao início". Passa pelo `safeLinkUrl`. |
+| `homeLabel` / `backLabel` | `string` | "Voltar ao início" / "Voltar" | Rótulos. |
+| `showPath` | `boolean` | `false` | Mostra o caminho pedido. |
+| `path` | `string` | `location.pathname` | Caminho mostrado. |
+| `onGoHome` / `onGoBack` | `() => void` | — | Substituem a navegação padrão. |
+| `showBack` | `boolean` | `true` | `false` nunca mostra "Voltar". |
+| `as` | `"main" \| "div"` | `"main"` (`"div"` no `AppShell`) | Elemento raiz. |
+| `headingLevel` | `1`–`6` | `1` | Nível do título. |
+
+!!! note "Fora de um router"
+    A página funciona sem router também: o início vira um link comum, o "Voltar"
+    chama `history.back()` e o caminho vem de `window.location`.
+
+## `ErrorPage` — o fallback do `ErrorBoundary`
+
+<!-- gallery:status-pages -->
+[![Telas de estado na gallery](../assets/gallery/status-pages.webp)](../gallery.md)
+
+*Seção `status-pages` da [gallery](../gallery.md) — rode localmente para interagir.*
+<!-- /gallery -->
+
+Passe a página direto para o `fallback`:
+
+```tsx
+import { ErrorBoundary, ErrorPage } from "tempest-react-sdk";
+
+function Dashboard() {
+    return <h1>Painel</h1>;
+}
+
+export function App() {
+    return (
+        <ErrorBoundary fallback={ErrorPage}>
+            <Dashboard />
+        </ErrorBoundary>
+    );
+}
+```
+
+O `ErrorBoundary` entrega `{ error, reset }`, e o "Tentar de novo" chama o
+`reset`. Para configurar, use a forma de função:
+
+```tsx
+import { ErrorBoundary, ErrorPage } from "tempest-react-sdk";
+
+function Dashboard() {
+    return <h1>Painel</h1>;
+}
+
+export function App() {
+    return (
+        <ErrorBoundary
+            fallback={(props) => <ErrorPage {...props} homeHref="/" showDetails={import.meta.env.DEV} />}
+        >
+            <Dashboard />
+        </ErrorBoundary>
+    );
+}
+```
+
+- O conteúdo é anunciado com **`role="alert"`**: o leitor de tela fala o erro
+  sem mover o foco.
+- **Detalhes técnicos** (nome, mensagem e stack, com botão "Copiar detalhes") só
+  aparecem com **`showDetails`** — desligado por padrão, porque stack e mensagem
+  do backend podem carregar dado que o usuário não deve ver. Ligue no
+  desenvolvimento ou num painel interno.
+- **Erro HTTP:** quando o `error` é um erro de API do SDK (`TempestApiError`, ou
+  qualquer objeto com `status` e `detail` — o que `isApiError` reconhece), a
+  página mostra `HTTP 503` numa pílula e troca o texto: **503** diz "Serviço
+  indisponível", **outro 5xx** diz "Erro no servidor". Status `0` (a requisição
+  nem chegou) não vira "HTTP 0". A prop `status` vence o do erro.
+
+```tsx
+import { ErrorPage, TempestApiError } from "tempest-react-sdk";
+
+export function Unavailable() {
+    return (
+        <ErrorPage
+            error={new TempestApiError({ status: 503, detail: "Service Unavailable" })}
+            onRetry={() => window.location.reload()}
+        />
+    );
+}
+```
+
+| Prop | Tipo | Padrão | Descrição |
+| --- | --- | --- | --- |
+| `error` | `Error \| null` | — | O erro capturado. Lido para o status e os detalhes. |
+| `reset` | `() => void` | — | O `reset` do boundary. |
+| `onRetry` | `() => void` | `reset` | Vence o `reset`. Sem os dois, sem botão. |
+| `onGoHome` | `() => void` | — | "Voltar ao início" como botão. |
+| `homeHref` | `string` | — | "Voltar ao início" como link comum (só web). |
+| `title` / `description` | `ReactNode` | pelo status | Textos. |
+| `icon` | `ReactNode` | triângulo de alerta | `null` esconde. |
+| `status` | `number` | `error.status` | Status HTTP mostrado. |
+| `showDetails` | `boolean` | `false` | Mostra nome, mensagem e stack. |
+| `retryLabel` / `homeLabel` | `string` | "Tentar de novo" / "Voltar ao início" | Rótulos. |
+| `copyLabel` / `copiedLabel` | `string` | "Copiar detalhes" / "Copiado!" | Rótulos do copiar. |
+| `as` / `headingLevel` | | `"main"` / `1` | Como na `NotFoundPage`. |
+
+??? info "Detalhes técnicos: por que `fallback={ErrorPage}` funciona"
+    O `ErrorBoundary` não renderiza um `fallback` função como componente: ele o
+    **chama** (`fallback({ error, reset })`) dentro do próprio `render`. Um
+    componente com hook passado assim quebra com "Invalid hook call" — medido com
+    um componente de `useState`, e há um teste que fixa isso. A `ErrorPage` é
+    uma função **sem hook** que devolve o elemento da página; os hooks ficam
+    nesse elemento. Se você escrever o seu próprio fallback com hook, use a forma
+    `fallback={(props) => <MeuFallback {...props} />}`.
+
+!!! warning "No `AppProviders`, o boundary fica fora do `I18nProvider`"
+    O `errorBoundary` do `AppProviders` é a camada **mais externa**, acima do
+    i18n. Ali a `ErrorPage` não enxerga o provider e fala pt-BR. Num app em outro
+    idioma, passe os textos (`title`, `description`, `retryLabel`, …) ou monte um
+    `ErrorBoundary` seu dentro do `I18nProvider`.
+
+!!! note "`homeHref` é link comum, não do router"
+    De propósito: o `ErrorBoundary` costuma ficar **acima** do router, e depois de
+    um crash um carregamento completo da página é o que joga fora a árvore
+    quebrada.
+
+## `ForceUpdatePage` e `compareVersions`
+
+O backend diz qual é a versão mínima; o app compara com a dele e, se estiver
+velho, mostra a página em vez do app:
+
+```tsx
+import { ForceUpdatePage, compareVersions, useServiceWorkerUpdate } from "tempest-react-sdk";
+
+const APP_VERSION = "1.4.2";
+
+function Shop() {
+    return <h1>Loja</h1>;
+}
+
+export function App({ minimumVersion }: { minimumVersion: string }) {
+    const { updateAvailable, applyUpdate } = useServiceWorkerUpdate({ url: "/sw.js" });
+
+    if (compareVersions(APP_VERSION, minimumVersion) < 0) {
+        return (
+            <ForceUpdatePage
+                currentVersion={APP_VERSION}
+                minimumVersion={minimumVersion}
+                onUpdate={updateAvailable ? applyUpdate : undefined}
+            />
+        );
+    }
+    return <Shop />;
+}
+```
+
+- **"Atualizar"** recarrega a página por padrão. Com service worker, passe o
+  `applyUpdate` do `useServiceWorkerUpdate` **só enquanto `updateAvailable`**:
+  sem worker novo esperando, o `applyUpdate` não faz nada, e o botão ficaria
+  morto. Enquanto a promessa de `onUpdate` corre, o botão mostra o spinner; se
+  ela rejeitar, `onError` recebe o erro.
+- **Bloqueante por padrão.** Com `dismissible` e `onDismiss`, aparece o "Agora
+  não", para um aviso que dá para adiar.
+- **`currentVersion` e `minimumVersion`** aparecem numa pílula ("Atual: 1.4.2 ·
+  Mínima: 2.0.0").
+
+`compareVersions(current, minimum)` devolve `-1` (mais velha), `0` (igual) ou
+`1` (mais nova):
+
+| Chamada | Resultado | Regra |
+| --- | --- | --- |
+| `compareVersions("1.2", "1.2.0")` | `0` | segmento que falta vale `0` |
+| `compareVersions("1.10.0", "1.9.9")` | `1` | compara número, não texto |
+| `compareVersions("v2.0.0", "2.0.0")` | `0` | `v` inicial e espaço são ignorados |
+| `compareVersions("2.0.0-beta.1", "2.0.0")` | `0` | sufixo `-…`/`+…` é ignorado |
+| `compareVersions("", "0.0.1")` | `-1` | vazio e segmento não numérico valem `0` |
+
+!!! warning "Pré-release é igual à versão final"
+    No semver estrito, `2.0.0-beta.1` vem **antes** de `2.0.0`. Aqui as duas são
+    iguais, exatamente como no SDK nativo: a mesma `minimumVersion` do backend
+    trava web e app do mesmo jeito, e um beta da versão exigida não é forçado a
+    atualizar.
+
+| Prop | Tipo | Padrão | Descrição |
+| --- | --- | --- | --- |
+| `title` / `description` / `icon` | | "Atualização necessária" / … / download | Textos e ícone. |
+| `currentVersion` / `minimumVersion` | `string` | — | Versões mostradas. |
+| `onUpdate` | `() => void \| Promise<void>` | `location.reload()` | A atualização. |
+| `onError` | `(error: unknown) => void` | — | `onUpdate` falhou. |
+| `dismissible` / `onDismiss` | `boolean` / `() => void` | `false` | O "Agora não". |
+| `updateLabel` / `dismissLabel` | `string` | "Atualizar" / "Agora não" | Rótulos. |
+| `as` / `headingLevel` | | `"main"` / `1` | Como na `NotFoundPage`. |
+
+## `MaintenancePage`
+
+```tsx
+import { MaintenancePage } from "tempest-react-sdk";
+
+export function Maintenance({ retryAt, recheck }: { retryAt: Date; recheck: () => void }) {
+    return <MaintenancePage until={retryAt} onRetry={recheck} statusUrl="https://status.example.com" />;
+}
+```
+
+- **`until`** vira "Previsão de retorno: 21/12/2026, 18:30" — formatado no locale
+  do `I18nProvider` (data e hora curtas), ou em pt-BR sem provider. Data inválida
+  esconde a linha.
+- **`onRetry`** é o "Tentar de novo": reconsulte a API.
+- **`statusUrl`** vira um link "Ver status do serviço" que abre em aba nova
+  (`rel="noopener noreferrer"`). Passa pelo `safeLinkUrl`.
+
+| Prop | Tipo | Padrão | Descrição |
+| --- | --- | --- | --- |
+| `title` / `description` / `icon` | | "Em manutenção" / … / chave inglesa | Textos e ícone. |
+| `until` | `Date \| string` | — | Previsão de volta. |
+| `onRetry` / `retryLabel` | `() => void` / `string` | — / "Tentar de novo" | Retry. |
+| `statusUrl` / `statusLabel` | `string` | — / "Ver status do serviço" | Página de status. |
+| `as` / `headingLevel` | | `"main"` / `1` | Como na `NotFoundPage`. |
+
+## `StatusPage` — a casca
+
+As quatro páginas são `StatusPage` com textos prontos. Use-a para a sua própria
+tela de estado, e ela fica com a mesma cara:
+
+```tsx
+import { Button, StatusPage } from "tempest-react-sdk";
+import { CloudOff } from "lucide-react";
+
+export function Offline({ retry }: { retry: () => void }) {
+    return (
+        <StatusPage
+            icon={<CloudOff />}
+            tone="warning"
+            title="Sem conexão"
+            description="Verifique sua internet e tente de novo."
+            actions={<Button onClick={retry}>Tentar de novo</Button>}
+        />
+    );
+}
+```
+
+| Prop | Tipo | Padrão | Descrição |
+| --- | --- | --- | --- |
+| `title` | `ReactNode` | — | Título (obrigatório). |
+| `description` | `ReactNode` | — | Frase sob o título. |
+| `icon` | `ReactNode` | — | Na bolha acima do título. |
+| `tone` | `"neutral" \| "danger" \| "warning"` | `"neutral"` | Cor da bolha. |
+| `meta` | `ReactNode` | — | Pílula sob a descrição (caminho, status, versões). |
+| `actions` | `ReactNode` | — | Botões, em linha; empilhados até 480 px. |
+| `alert` | `boolean` | `false` | `role="alert"` na coluna (a raiz continua `<main>`). |
+| `children` | `ReactNode` | — | Conteúdo extra sob as ações. |
+| `as` / `headingLevel` | | `"main"` / `1` | Como na `NotFoundPage`. |
+
+!!! tip "Por que não `EmptyState`?"
+    O título do `EmptyState` é `<h4>`, certo para um bloco dentro de uma tela.
+    Uma página que **é** a tela precisa do `<h1>`.
+
+## Diferenças em relação ao SDK nativo
+
+| Página | No nativo | Na web |
+| --- | --- | --- |
+| `NotFoundPage` | `router.replace` / `router.back` do Expo Router | link `<a>` do `react-router` com `replace`; `navigate(-1)`; funciona sem router |
+| `ErrorPage` | `onGoHome` | `onGoHome` **ou** `homeHref` (link comum) |
+| `ForceUpdatePage` | `storeUrl` (loja), `preferOta` (`expo-updates`), versão do `expo-application` | sem loja: `location.reload()` ou o `applyUpdate` do service worker; `currentVersion` vem do app |
+| `MaintenancePage` | `Linking.openURL` + `onError`; data sempre em pt-BR | link em aba nova, sem `onError`; data no locale do provider |
+| todas | `style` | `className`, `style`, `as`, `headingLevel` e atributos HTML |
+
+## Recap
+
+- `NotFoundPage` na rota `*`: `<h1>`, `<main>`, início sem recarregar, "Voltar"
+  só quando há para onde voltar.
+- `fallback={ErrorPage}` funciona; detalhes só com `showDetails`; 503 e 5xx têm
+  texto próprio.
+- `compareVersions` decide quando mostrar a `ForceUpdatePage`; ligue o
+  `applyUpdate` só com `updateAvailable`.
+- `MaintenancePage` formata `until` pelo i18n e linka a página de status.
+- `StatusPage` é a casca, para as suas próprias telas. ✅
 
 ---
 
@@ -20820,6 +21740,9 @@ As três props que importam:
 - `onError(error, info)`: chamado no `componentDidCatch`. Encaminhe para seu rastreador (Sentry, Datadog, console). `info.componentStack` mostra onde estourou.
 - `resetKeys`: array observado por igualdade `Object.is`. Quando **qualquer** valor muda, o boundary reseta sozinho.
 
+!!! tip "Página de erro pronta: `fallback={ErrorPage}`"
+    A [`ErrorPage`](./components/status-pages.md#errorpage-o-fallback-do-errorboundary) é uma página de erro de tela cheia que recebe `{ error, reset }` direto. A render-prop é **chamada**, não renderizada como componente: um fallback seu com hook precisa da forma `fallback={(props) => <MeuFallback {...props} />}`, senão quebra com "Invalid hook call".
+
 !!! tip "`resetKeys` limpa o erro ao navegar"
     Passando `resetKeys={[location.pathname]}`, o boundary se recupera automaticamente quando o usuário troca de rota — sem isso, o fallback ficaria preso na tela até um `reset()` manual.
 
@@ -20887,6 +21810,7 @@ A ordem interna é `ErrorBoundary → QueryProvider → ThemeProvider → I18nPr
 ## Veja também
 
 - [Componentes — ErrorState](./components.md) — fallback pronto com retry
+- [Telas de estado — ErrorPage](./components/status-pages.md) — página de erro de tela cheia para o `fallback`
 - [App Providers](./app-providers.md) — onde o boundary global é montado
 - [Logger](./logger.md) / [Telemetry](./telemetry.md) — destinos para o `onError`
 
@@ -22115,31 +23039,32 @@ Cada seção é um arquivo em [`examples/gallery/src/sections/`](https://github.
 | 44 | Material (ListTile · FAB · Rail) | `#material` | Componentes |
 | 45 | Forms (zod) | `#forms` | Componentes |
 | 46 | Telas de autenticação | `#auth-screens` | Componentes |
-| 47 | BR Forms (CPF/CNPJ/CEP) | `#br-forms` | Componentes |
-| 48 | Hooks — estado | `#hooks-state` | Hooks |
-| 49 | Hooks — DOM & timing | `#hooks-dom` | Hooks |
-| 50 | Network · Clipboard · Share | `#meta` | Hooks |
-| 51 | Formatters | `#utils` | Hooks |
-| 52 | HTTP client | `#recipe-http` | Receitas |
-| 53 | Upload resumível (tus) | `#recipe-resumable-upload` | Receitas |
-| 54 | Passkeys (WebAuthn) | `#recipe-passkeys` | Receitas |
-| 55 | Data fetching (TanStack Query) | `#recipe-query` | Receitas |
-| 56 | Tempo real (WebSocket) | `#recipe-realtime` | Receitas |
-| 57 | Geolocalização (mapas & trajetória) | `#geo` | Receitas |
-| 58 | Mapa do Brasil (UF + cidades) | `#brazil-map` | Receitas |
-| 59 | Pagamentos BR (Pix · boleto · NFe) | `#br-payments` | Receitas |
-| 60 | Checkout (Pix e cartão · Mercado Pago) | `#payments-checkout` | Receitas |
-| 61 | Auth & Access Control | `#recipe-auth` | Receitas |
-| 62 | SSE · Push · Audio | `#integrations` | Receitas |
-| 63 | NotificationCenter (inbox) | `#notification-center` | Receitas |
-| 64 | PWA: Install · Push | `#pwa` | Receitas |
-| 65 | Desempenho: etapas · CPU · bateria | `#perf` | Receitas |
-| 66 | Store (Zustand) | `#foundation` | Fundação |
-| 67 | Escalas contínuas (heatmap) | `#dataviz-scales` | Fundação |
-| 68 | createTheme · presets · tokens de gráfico | `#theme-factory` | Fundação |
-| 69 | Ícones por slug (/icons) | `#icons` | Fundação |
-| 70 | utilities.css (camada opt-in) | `#utilities-css` | Fundação |
-| 71 | Tema + i18n | `#theme-i18n` | Fundação |
+| 47 | Telas de estado | `#status-pages` | Componentes |
+| 48 | BR Forms (CPF/CNPJ/CEP) | `#br-forms` | Componentes |
+| 49 | Hooks — estado | `#hooks-state` | Hooks |
+| 50 | Hooks — DOM & timing | `#hooks-dom` | Hooks |
+| 51 | Network · Clipboard · Share | `#meta` | Hooks |
+| 52 | Formatters | `#utils` | Hooks |
+| 53 | HTTP client | `#recipe-http` | Receitas |
+| 54 | Upload resumível (tus) | `#recipe-resumable-upload` | Receitas |
+| 55 | Passkeys (WebAuthn) | `#recipe-passkeys` | Receitas |
+| 56 | Data fetching (TanStack Query) | `#recipe-query` | Receitas |
+| 57 | Tempo real (WebSocket) | `#recipe-realtime` | Receitas |
+| 58 | Geolocalização (mapas & trajetória) | `#geo` | Receitas |
+| 59 | Mapa do Brasil (UF + cidades) | `#brazil-map` | Receitas |
+| 60 | Pagamentos BR (Pix · boleto · NFe) | `#br-payments` | Receitas |
+| 61 | Checkout (Pix e cartão · Mercado Pago) | `#payments-checkout` | Receitas |
+| 62 | Auth & Access Control | `#recipe-auth` | Receitas |
+| 63 | SSE · Push · Audio | `#integrations` | Receitas |
+| 64 | NotificationCenter (inbox) | `#notification-center` | Receitas |
+| 65 | PWA: Install · Push | `#pwa` | Receitas |
+| 66 | Desempenho: etapas · CPU · bateria | `#perf` | Receitas |
+| 67 | Store (Zustand) | `#foundation` | Fundação |
+| 68 | Escalas contínuas (heatmap) | `#dataviz-scales` | Fundação |
+| 69 | createTheme · presets · tokens de gráfico | `#theme-factory` | Fundação |
+| 70 | Ícones por slug (/icons) | `#icons` | Fundação |
+| 71 | utilities.css (camada opt-in) | `#utilities-css` | Fundação |
+| 72 | Tema + i18n | `#theme-i18n` | Fundação |
 <!-- /gallery -->
 
 ## Matriz de variantes
@@ -22211,7 +23136,7 @@ Cada exemplo aparece **lado a lado com o código-fonte** (botão "Copiar"), ent�
 gallery é também uma referência copia-e-cola. Capturas do app rodando:
 
 <!-- gallery:screenshots -->
-Cada seção tem a própria captura ao lado do componente que documenta; os pares abaixo são aqueles em que o tema é o assunto. As 81 imagens são regeneradas por `npm run docs:shots`.
+Cada seção tem a própria captura ao lado do componente que documenta; os pares abaixo são aqueles em que o tema é o assunto. As 82 imagens são regeneradas por `npm run docs:shots`.
 
 ### Buttons
 
@@ -22280,7 +23205,7 @@ Cada seção tem a própria captura ao lado do componente que documenta; os pare
   o papel de Storybook.
 - Rode com `npm run build` na raiz, depois `npm run dev` em `examples/gallery`
   (porta `5173`).
-- 71 seções cobrem componentes, overlays, mídia/imagens, inputs avançados,
+- 72 seções cobrem componentes, overlays, mídia/imagens, inputs avançados,
   DataTable, store, tema/i18n, integrações ao vivo, PWA e utils — cada exemplo
   com código copia-e-cola ao lado. A tabela acima sai do registry, então não
   envelhece.
@@ -23196,6 +24121,7 @@ granulares, testados e independentes — importe só o que precisar.
 | `useFullscreen(ref?)`                             | `{ isFullscreen, supported, enter, exit, toggle }` — modo imersivo com estado dirigido por `fullscreenchange`, então `Esc` e o botão do próprio browser atualizam a UI. Par puro: `isFullscreenSupported`. |
 | `usePushToTalk({ code, onDown, onUp })`           | Segure para transmitir. `blur` solta (alt-tab não entrega o `keyup`), auto-repeat é ignorado e campo de texto ganha. Pares: `pushToTalkKeyLabel`, `PUSH_TO_TALK_KEYS`.                                    |
 | `useGeolocation(opts?)`                           | Position + erro + loading.                                                                                   |
+| `usePermissionStatus(permission)`               | `{ status, granted, canAskAgain, supported, isLoading, isRequesting, error, refresh, request }` de câmera, microfone, localização ou notificações — lê sem disparar o prompt e acompanha a mudança nas configurações do site. Usado pela [`PermissionPage`](./components/feedback.md#permissionpage). |
 | `useClickOutside(handler)`                        | Retorna um ref; chama `handler` em `mousedown`/`touchstart` fora do elemento. safe sem `window`.                      |
 | `useDocumentTitle(title)`                         | Seta `document.title` enquanto montado, restaurando o anterior no unmount. safe sem `window`.                         |
 | `useFavicon(href)`                                | Troca o favicon via `<link rel="icon">` (cria o elemento se faltar). safe sem `window`.                               |
@@ -25716,6 +26642,8 @@ As chaves, com o padrão em pt-BR / en:
 | `tempest.dataTable.editor` | {column}, linha {row} | {column}, row {row} | `DataTable` |
 | `tempest.dataTable.saved` | {column} salvo | {column} saved | `DataTable` |
 | `tempest.dataTable.saveFailed` | Não foi possível salvar {column}. | Couldn't save {column}. | `DataTable` |
+| `tempest.dataTable.details` | Detalhes | Details | `DataTable` |
+| `tempest.dataTable.expandRow` | Mostrar detalhes da linha {row} | Show details for row {row} | `DataTable` |
 | `tempest.picker.placeholder` | Selecione | Select | `Combobox`, `MultiSelect` |
 | `tempest.picker.empty` | Nenhuma opção encontrada | No options found | `Combobox`, `MultiSelect` |
 | `tempest.picker.remove` | Remover {label} | Remove {label} | `Combobox`, `MultiSelect` |
@@ -25780,14 +26708,29 @@ As chaves, com o padrão em pt-BR / en:
 | `tempest.auth.passwordMin` | A senha deve ter no mínimo 8 caracteres | The password must have at least 8 characters | `AuthForm`, presets, `AuthPage` |
 | `tempest.auth.nameRequired` | Informe seu nome completo | Enter your full name | `AuthForm`, presets, `AuthPage` |
 | `tempest.auth.passwordMismatch` | As senhas não coincidem | The passwords don't match | `AuthForm`, presets, `AuthPage` |
+| `tempest.profilePage.edit` | Editar perfil | Edit profile | `ProfilePage` |
+| `tempest.profilePage.signOut` | Sair | Sign out | `ProfilePage` |
+| `tempest.profilePage.signOutTitle` | Sair da conta? | Sign out? | `ProfilePage` |
+| `tempest.profilePage.signOutDescription` | Você precisará entrar novamente para acessar sua conta. | You will need to sign in again to access your account. | `ProfilePage` |
 | `tempest.avatarGroup.more` | Mais {count} | {count} more | `AvatarGroup` |
 | `tempest.calendar.previous` | Mês anterior | Previous month | `Calendar`, `DateRangePicker` |
 | `tempest.calendar.next` | Próximo mês | Next month | `Calendar`, `DateRangePicker` |
+| `tempest.dateRange.presets` | Períodos | Ranges | `DateRangePicker` |
+| `tempest.dateRange.lastHour` | Última hora | Last hour | `DateRangePicker` |
+| `tempest.dateRange.last24Hours` | Últimas 24 horas | Last 24 hours | `DateRangePicker` |
+| `tempest.dateRange.last7Days` | Últimos 7 dias | Last 7 days | `DateRangePicker` |
+| `tempest.dateRange.last30Days` | Últimos 30 dias | Last 30 days | `DateRangePicker` |
+| `tempest.dateRange.start` | Início | Start | `DateRangePicker` |
+| `tempest.dateRange.end` | Fim | End | `DateRangePicker` |
+| `tempest.dateRange.hour` | Hora | Hour | `DateRangePicker` |
+| `tempest.dateRange.minute` | Minuto | Minute | `DateRangePicker` |
 | `tempest.carousel.previous` | Slide anterior | Previous slide | `Carousel` |
 | `tempest.carousel.next` | Próximo slide | Next slide | `Carousel` |
 | `tempest.carousel.slides` | Slides | Slides | `Carousel` |
 | `tempest.carousel.goTo` | Ir para o slide {index} | Go to slide {index} | `Carousel` |
 | `tempest.carousel.position` | {index} de {count} | {index} of {count} | `Carousel` |
+| `tempest.charts.loading` | Carregando gráfico | Loading chart | `AreaChart`, `BarChart`, `LineChart`, `PieChart`, `RadarChart` (`/charts`) |
+| `tempest.charts.empty` | Sem dados para exibir | No data to display | `AreaChart`, `BarChart`, `LineChart`, `PieChart`, `RadarChart` (`/charts`) |
 | `tempest.imageCropper.label` | Área de recorte | Crop area | `ImageCropper` |
 | `tempest.imageCropper.zoom` | Zoom | Zoom | `ImageCropper` |
 | `tempest.imageCropper.reset` | Centralizar | Center | `ImageCropper` |
@@ -25881,6 +26824,19 @@ As chaves, com o padrão em pt-BR / en:
 | `tempest.wizard.back` | Voltar | Back | `Wizard` |
 | `tempest.wizard.finish` | Concluir | Finish | `Wizard` |
 | `tempest.wizard.optional` | (opcional) | (optional) | `Wizard` |
+| `tempest.permission.<permissão>.title` | Acesso à câmera (por permissão) | Camera access (per permission) | `PermissionPage` |
+| `tempest.permission.<permissão>.rationale` | Precisamos da câmera para capturar fotos e escanear códigos. | We need the camera to take photos and scan codes. | `PermissionPage` |
+| `tempest.permission.<permissão>.denied` | O acesso à câmera está bloqueado neste navegador. Libere nas configurações do site para continuar. | Camera access is blocked in this browser. Allow it in the site settings to continue. | `PermissionPage` |
+| `tempest.permission.<permissão>.unsupported` | Este navegador não dá acesso à câmera. Confira se a página está em HTTPS ou use outro navegador. | This browser has no camera access. Check that the page is on HTTPS or try another browser. | `PermissionPage` |
+| `tempest.permission.<permissão>.name` | Câmera | Camera | `PermissionPage` (o `{permission}` dos passos) |
+| `tempest.permission.allow` | Permitir | Allow | `PermissionPage` |
+| `tempest.permission.recheck` | Verificar de novo | Check again | `PermissionPage` |
+| `tempest.permission.retry` | Tentar de novo | Try again | `PermissionPage` |
+| `tempest.permission.loading` | Verificando a permissão | Checking the permission | `PermissionPage` |
+| `tempest.permission.errorTitle` | Não foi possível pedir a permissão | Couldn't ask for the permission | `PermissionPage` |
+| `tempest.permission.howTo` | Como liberar | How to allow it | `PermissionPage` |
+| `tempest.permission.<navegador>.1` / `.2` | passos de `chromium`, `firefox`, `safari`, `ios`, `other` | steps for each family | `PermissionPage` |
+| `tempest.permission.back` | Volte para esta página e toque em “{recheck}”. | Come back to this page and tap “{recheck}”. | `PermissionPage` |
 
 ### Componentes que antes falavam inglês
 
@@ -30801,13 +31757,49 @@ formatBytes(12582912); // "12 MB"
 
 O `"<1 ms"` existe de propósito: `"0 ms"` seria lido como "não medido".
 
+### Locale e unidades maiores
+
+Sem opções a saída é a de sempre, com ponto decimal e parando em segundos. Numa
+tela pt-BR, ao lado de um `formatPercent` que imprime `"12,5%"`, passe o locale;
+para uma duração de minutos, deixe a unidade subir:
+
+```typescript
+import { formatDurationMs } from "tempest-react-sdk";
+
+formatDurationMs(4321, { locale: "pt-BR" }); // "4,32 s"
+formatDurationMs(180000); // "180.00 s"  — o default para em segundos
+formatDurationMs(180000, { maxUnit: "min" }); // "3 min"
+formatDurationMs(5400000, { maxUnit: "h", locale: "pt-BR" }); // "1,5 h"
+formatDurationMs(4321, { decimals: 1, locale: "pt-BR" }); // "4,3 s"
+formatDurationMs(null); // "—"
+formatDurationMs(null, { fallback: "n/d" }); // "n/d"
+```
+
+| Opção | Default | O que faz |
+| --- | --- | --- |
+| `locale` | `"en"` | Separador decimal (`Intl.NumberFormat`). O default é o que a função imprimia antes de aceitar opções. |
+| `maxUnit` | `"s"` | Até onde a unidade sobe: `"s"`, `"min"` ou `"h"`. |
+| `decimals` | 2 em segundos; até 1 em minutos e horas | Casas fixas para toda unidade acima de milissegundo. |
+| `fallback` | `"—"` | Texto para valor ausente, não finito ou negativo. |
+
+- **A unidade troca pelo valor impresso, não pelo bruto.** `999.6` arredonda para
+  `1000`, então sai `"1.00 s"` — antes saía `"1000 ms"`. Com `maxUnit: "min"`,
+  `59999` sai `"1 min"`, não `"60.00 s"`.
+- **Sem separador de milhar**, em qualquer locale: `"3725,00 s"`. Em metade dos
+  locales o separador de milhar é o decimal da outra metade, e numa duração isso
+  se lê errado.
+- **O default é `"en"`, não o locale do `I18nProvider`.** A função é pura e não
+  enxerga contexto React. Quem enxerga é o componente: a coluna
+  [`format: "duration-ms"`](./components/data.md#formato-de-coluna) do `DataTable`
+  usa o locale do provider (pt-BR sem provider).
+
 ## Recap
 
 - `createInferenceProfiler()` → `stage` / `stageSync` / `mark` → `report()`. ✅
 - Etapas concorrentes somam mais que o `totalMs` — mostre isso na interface.
 - `results[0].speed` do `/vision` entra no relatório via `mark`.
 - Campos que a plataforma não expõe vêm `null`, para a UI mostrar "—".
-- `formatDurationMs` + `formatBytes` para exibir.
+- `formatDurationMs` + `formatBytes` para exibir; `{ locale, maxUnit }` para pt-BR e minutos.
 
 ---
 
@@ -46737,7 +47729,7 @@ o app não alcança.
     faz.
 
 !!! info "`styles.css` continua publicado — e overrides do app vencem sempre via `@layer`"
-    Uma linha, todos os 140 componentes, e nada quebra. Como `styles.css` e os
+    Uma linha, todos os 147 componentes, e nada quebra. Como `styles.css` e os
     `styles/component/*.css` são arquivos distintos, o CSS do componente pode entrar
     no documento depois do CSS do seu app (por exemplo, numa rota lazy). Para que uma
     classe sua passada em `className` ou `wrapperClassName` sempre vença com a mesma
@@ -47075,7 +48067,7 @@ Aliases:
     build medido duas vezes não devolve sempre a mesma contagem. Medido: 87 e
     depois 88 nós de `color-contrast` em `incomplete`, sem nada mudar entre as
     duas execuções. É um ratchet, não uma allowlist: a gallery
-    renderiza 71 seções de demo e carrega dívida real de acessibilidade, e
+    renderiza 72 seções de demo e carrega dívida real de acessibilidade, e
     reprovar tudo deixaria o build vermelho para sempre — que é como um gate é
     deletado. Cair não falha; os números estão lá para serem baixados.
 
@@ -49557,7 +50549,7 @@ const theme = createTheme({ primary: "#7c3aed" });
 applyTheme(theme);
 ```
 
-Pronto: os 140 componentes passam a usar a marca nova, no claro e no escuro.
+Pronto: os 147 componentes passam a usar a marca nova, no claro e no escuro.
 
 ### O que ele gera
 
@@ -51855,7 +52847,7 @@ pluralize(2, "person", "people"); // "people"
 | `formatBytes(bytes, decimals?)`    | `(bytes: number, decimals?: number) => string` | Tamanho legível em B/KB/MB/GB/TB (base 1024).              |
 | `formatCompactNumber(value, loc?)` | `(value: number, locale?: string) => string`   | Notação compacta (`1.2K`, `3.4M`) via `Intl.NumberFormat`. |
 | `percentOf(part, total)`           | `(part: number, total: number) => number`      | Percentual 0–100, com base zero devolvendo `0`.            |
-| `formatPercent(value, options?)`   | `(value: number, options?: { decimals?: number; mode?: "round" \| "truncate" }) => string` | Fração 0–1 como percentual pt-BR; `decimals` default `1`, `mode` default `"round"`.  |
+| `formatPercent(value, options?)`   | `(value: number, options?: { decimals?: number; mode?: "round" \| "truncate"; locale?: string }) => string` | Fração 0–1 como percentual; `decimals` default `1`, `mode` default `"round"`, `locale` default `"pt-BR"`.  |
 
 ```ts
 import { formatBytes, formatCompactNumber, clamp } from "tempest-react-sdk";
@@ -51870,6 +52862,7 @@ formatCompactNumber(1234, "pt-BR"); // "1,2 mil"
 
 formatPercent(0.9874); // "98,7%"
 formatPercent(0.9874, { decimals: 2 }); // "98,74%"
+formatPercent(0.125, { locale: "en" }); // "12.5%"
 formatPercent(0 / 0); // "—"
 ```
 
@@ -52392,6 +53385,22 @@ Mesma política best-effort do par JSON: SSR-safe, nunca lança, silencia erro d
 
 !!! note "Também vale para store com codec"
     `getRaw` num `compressedStorage` devolve a string comprimida com o marcador `~tgz1:`, sem descomprimir: cru quer dizer *sem codec*, não *sem compressão especificamente*.
+
+---
+
+## Versões — `compareVersions`
+
+Compara duas versões `x.y.z` e devolve `-1` (mais velha), `0` (igual) ou `1`
+(mais nova). É o teste que decide quando mostrar a
+[`ForceUpdatePage`](./components/status-pages.md#forceupdatepage-e-compareversions):
+
+```ts
+import { compareVersions } from "tempest-react-sdk";
+
+compareVersions("1.10.0", "1.9.9"); // 1 — compara número, não texto
+compareVersions("1.2", "1.2.0"); // 0 — segmento que falta vale 0
+compareVersions("2.0.0-beta.1", "2.0.0"); // 0 — sufixo -…/+… é ignorado, como no SDK nativo
+```
 
 ---
 

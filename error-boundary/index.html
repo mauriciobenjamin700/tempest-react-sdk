@@ -1895,6 +1895,8 @@
       
         
       
+        
+      
     
     
       
@@ -2186,6 +2188,27 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../components/status-pages/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Telas de estado
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
       
@@ -2213,10 +2236,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_13" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_14" >
         
           
-          <label class="md-nav__link" for="__nav_5_13" id="__nav_5_13_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_14" id="__nav_5_14_label" tabindex="0">
             
   
   <span class="md-ellipsis">
@@ -2227,8 +2250,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_13_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_13">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_14">
             <span class="md-nav__icon md-icon"></span>
             Overlays & avançados
           </label>
@@ -4864,6 +4887,10 @@
 <li><code>resetKeys</code>: array observado por igualdade <code>Object.is</code>. Quando <strong>qualquer</strong> valor muda, o boundary reseta sozinho.</li>
 </ul>
 <div class="admonition tip">
+<p class="admonition-title">Página de erro pronta: <code>fallback={ErrorPage}</code></p>
+<p>A <a href="../components/status-pages/#errorpage-o-fallback-do-errorboundary"><code>ErrorPage</code></a> é uma página de erro de tela cheia que recebe <code>{ error, reset }</code> direto. A render-prop é <strong>chamada</strong>, não renderizada como componente: um fallback seu com hook precisa da forma <code>fallback={(props) =&gt; &lt;MeuFallback {...props} /&gt;}</code>, senão quebra com "Invalid hook call".</p>
+</div>
+<div class="admonition tip">
 <p class="admonition-title"><code>resetKeys</code> limpa o erro ao navegar</p>
 <p>Passando <code>resetKeys={[location.pathname]}</code>, o boundary se recupera automaticamente quando o usuário troca de rota — sem isso, o fallback ficaria preso na tela até um <code>reset()</code> manual.</p>
 </div>
@@ -4924,6 +4951,7 @@
 <h2 id="veja-tambem">Veja também</h2>
 <ul>
 <li><a href="../components/">Componentes — ErrorState</a> — fallback pronto com retry</li>
+<li><a href="../components/status-pages/">Telas de estado — ErrorPage</a> — página de erro de tela cheia para o <code>fallback</code></li>
 <li><a href="../app-providers/">App Providers</a> — onde o boundary global é montado</li>
 <li><a href="../logger/">Logger</a> / <a href="../telemetry/">Telemetry</a> — destinos para o <code>onError</code></li>
 </ul>

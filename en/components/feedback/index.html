@@ -1897,6 +1897,8 @@
       
         
       
+        
+      
     
     
       
@@ -2310,6 +2312,30 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#permissionpage" class="md-nav__link">
+    <span class="md-ellipsis">
+      PermissionPage
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="PermissionPage">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#just-the-status-usepermissionstatus" class="md-nav__link">
+    <span class="md-ellipsis">
+      Just the status: usePermissionStatus
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#offlineindicator" class="md-nav__link">
     <span class="md-ellipsis">
       OfflineIndicator
@@ -2450,6 +2476,27 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../status-pages/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Status pages
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
       
@@ -2480,10 +2527,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_13" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_14" >
         
           
-          <label class="md-nav__link" for="__nav_5_13" id="__nav_5_13_label" tabindex="">
+          <label class="md-nav__link" for="__nav_5_14" id="__nav_5_14_label" tabindex="">
             
   
   <span class="md-ellipsis">
@@ -2494,8 +2541,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_13_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_13">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_14">
             <span class="md-nav__icon md-icon"></span>
             Overlays & advanced
           </label>
@@ -5047,6 +5094,30 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#permissionpage" class="md-nav__link">
+    <span class="md-ellipsis">
+      PermissionPage
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="PermissionPage">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#just-the-status-usepermissionstatus" class="md-nav__link">
+    <span class="md-ellipsis">
+      Just the status: usePermissionStatus
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#offlineindicator" class="md-nav__link">
     <span class="md-ellipsis">
       OfflineIndicator
@@ -5152,7 +5223,7 @@ happening, and what isn't there. They group by intent:</p>
   (KPI).</li>
 <li><strong>Activity/loading</strong>: <code>Spinner</code>, <code>Progress</code>, <code>Skeleton</code>, <code>NProgressBar</code> (fixed
   top bar).</li>
-<li><strong>Empty/error screen states</strong>: <code>EmptyState</code>, <code>ErrorState</code>.</li>
+<li><strong>Empty/error screen states</strong>: <code>EmptyState</code>, <code>ErrorState</code>, <code>PermissionPage</code> (browser permission).</li>
 </ul>
 <p><strong>When to use:</strong> whenever the user needs to know the outcome of an action or the
 state of some data. The golden rule: <strong>never leave an async action without
@@ -6070,6 +6141,151 @@ failure. See <a href="../../http/#an-abort-is-not-an-error-isabortlikeerror">HTT
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;{</span><span class="nx">orders</span><span class="p">.</span><span class="nx">data</span><span class="o">?</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="mf">0</span><span class="p">}</span><span class="w"> </span><span class="nx">orders</span><span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;;</span>
 <span class="p">}</span>
 </code></pre></div>
+<h2 id="permissionpage"><code>PermissionPage</code></h2>
+<!-- gallery:device-capture -->
+<p><a href="../../gallery/"><img alt="Captura de dispositivo in the gallery" src="../../../assets/gallery/device-capture.webp" /></a></p>
+<p><em>Section <code>device-capture</code> of the <a href="../../gallery/">gallery</a> — run it locally to interact.</em></p>
+<!-- /gallery -->
+
+<p><strong>When to use:</strong> the screen depends on the camera, microphone, location or
+notifications and has to explain why before asking — and say what to do once the
+person blocked it. With the permission granted it renders <code>children</code>; until then it
+takes their place.</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">PermissionPage</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">ScanTicket</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">        </span><span class="p">&lt;</span><span class="nt">PermissionPage</span>
+<span class="w">            </span><span class="na">permission</span><span class="o">=</span><span class="s">"camera"</span>
+<span class="w">            </span><span class="na">rationale</span><span class="o">=</span><span class="s">"We need the camera to read your ticket's QR code."</span>
+<span class="w">            </span><span class="na">onGranted</span><span class="o">=</span><span class="p">{()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">console</span><span class="p">.</span><span class="nx">info</span><span class="p">(</span><span class="s2">"camera allowed"</span><span class="p">)}</span>
+<span class="w">        </span><span class="p">&gt;</span>
+<span class="w">            </span><span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span><span class="nx">Point</span><span class="w"> </span><span class="nx">the</span><span class="w"> </span><span class="nx">camera</span><span class="w"> </span><span class="nx">at</span><span class="w"> </span><span class="nx">the</span><span class="w"> </span><span class="nx">QR</span><span class="w"> </span><span class="nx">code</span><span class="p">.&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+<span class="w">        </span><span class="p">&lt;/</span><span class="nt">PermissionPage</span><span class="p">&gt;</span>
+<span class="w">    </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>One screen per status, read from the Permissions API <strong>without</strong> firing the prompt:</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>What shows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>loading</td>
+<td><code>Spinner</code> — no <code>children</code> before the first read</td>
+</tr>
+<tr>
+<td><code>prompt</code></td>
+<td>title, rationale and the <strong>Allow</strong> button (the real request: <code>getUserMedia</code>, <code>getCurrentPosition</code> or <code>Notification.requestPermission</code>)</td>
+</tr>
+<tr>
+<td><code>unknown</code></td>
+<td>same as <code>prompt</code>: without the Permissions API, asking is the only way to find out</td>
+</tr>
+<tr>
+<td><code>granted</code></td>
+<td><code>children</code>; <code>onGranted</code> fires once per transition</td>
+</tr>
+<tr>
+<td><code>denied</code></td>
+<td>the rationale, the steps to unblock <strong>in this browser</strong> and <strong>Check again</strong></td>
+</tr>
+<tr>
+<td>unsupported</td>
+<td>why not (no HTTPS for the camera; notifications on iPhone outside the installed app), no button</td>
+</tr>
+<tr>
+<td>error</td>
+<td>camera missing or in use: error text and <strong>Try again</strong></td>
+</tr>
+</tbody>
+</table>
+<p>The prompt only opens from the button, never on mount: asking before the person
+knows why is the surest way to earn a permanent block. Camera and microphone open
+the stream and <strong>stop its tracks at once</strong> — the camera light goes off, and your
+component opens its own stream when it mounts.</p>
+<p><code>denied</code> is sticky: the browser will not ask again, and a page cannot open the site
+settings. So the screen shows the steps for the family detected from the user agent
+(<code>chromium</code>, <code>firefox</code>, <code>safari</code>, <code>ios</code>, <code>other</code>; force one with <code>browser</code> or replace
+the whole list with <code>instructions</code>). It reopens by itself once the person allows it:
+it listens to the permission's <code>change</code> event and re-reads when the tab becomes
+visible again — Safari accepts <code>onchange</code> but never fires it (WebKit 259432).</p>
+<p>Props with the same name in the native SDK (<code>tempest-react-native-sdk</code>):
+<code>permission</code>, <code>children</code>, <code>onGranted</code>, <code>title</code>, <code>rationale</code>, <code>icon</code>, <code>allowLabel</code>,
+<code>errorTitle</code>, <code>errorDescription</code>, <code>retryLabel</code>. What differs on the Web:</p>
+<ul>
+<li><code>permission</code> takes <code>"geolocation"</code> (the Web name) and <code>"location"</code> (the native
+  one) — both ask for the same thing.</li>
+<li>Instead of <code>settingsLabel</code> (which opens the system settings on native) there is
+  <code>recheckLabel</code>, because no page can open the browser's settings.</li>
+<li><code>style</code> is <code>CSSProperties</code>; there are also <code>className</code>, <code>instructions</code> and <code>browser</code>.</li>
+</ul>
+<p>The default texts come from <a href="../../i18n/#component-default-texts">i18n</a>
+(<code>tempest.permission.*</code>): pt-BR without a provider, English with an <code>en</code> locale.</p>
+<h3 id="just-the-status-usepermissionstatus">Just the status: <code>usePermissionStatus</code></h3>
+<p>To build your own screen, the hook hands over the same state <code>PermissionPage</code> uses:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Button</span><span class="p">,</span><span class="w"> </span><span class="nx">usePermissionStatus</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">LocationButton</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">location</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">usePermissionStatus</span><span class="p">(</span><span class="s2">"geolocation"</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">location</span><span class="p">.</span><span class="nx">isLoading</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">location</span><span class="p">.</span><span class="nx">status</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s2">"denied"</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span><span class="nx">Allow</span><span class="w"> </span><span class="nx">location</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="nx">the</span><span class="w"> </span><span class="nx">site</span><span class="w"> </span><span class="nx">settings</span><span class="p">.&lt;/</span><span class="nt">p</span><span class="p">&gt;;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">location</span><span class="p">.</span><span class="nx">granted</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span><span class="nx">Location</span><span class="w"> </span><span class="nx">allowed</span><span class="p">.&lt;/</span><span class="nt">p</span><span class="p">&gt;;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">        </span><span class="p">&lt;</span><span class="nt">Button</span><span class="w"> </span><span class="na">loading</span><span class="o">=</span><span class="p">{</span><span class="nx">location</span><span class="p">.</span><span class="nx">isRequesting</span><span class="p">}</span><span class="w"> </span><span class="na">onClick</span><span class="o">=</span><span class="p">{()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="ow">void</span><span class="w"> </span><span class="nx">location</span><span class="p">.</span><span class="nx">request</span><span class="p">()}&gt;</span>
+<span class="w">            </span><span class="nx">Use</span><span class="w"> </span><span class="nx">my</span><span class="w"> </span><span class="nx">location</span>
+<span class="w">        </span><span class="p">&lt;/</span><span class="nt">Button</span><span class="p">&gt;</span>
+<span class="w">    </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p><code>status</code> is <code>"prompt" | "granted" | "denied" | "unknown"</code>. Two corrections over what
+the browser reports: a <strong>dismissed</strong> prompt (closed without a choice) rejects with the
+same <code>NotAllowedError</code> as a block, so the hook re-reads the permission and only marks
+<code>"denied"</code> when it says <code>denied</code>; and a granted request does not fall back to
+<code>"prompt"</code> on a re-read, only to <code>"denied"</code>. Notifications read
+<code>Notification.permission</code> first, which exists even where the Permissions API does not.</p>
+<p>Support of the names in the Permissions API (<code>@mdn/browser-compat-data</code> 8.1.14,
+checked in Chromium 159 with Playwright); older versions read <code>"unknown"</code>:</p>
+<table>
+<thead>
+<tr>
+<th>name</th>
+<th>Chrome</th>
+<th>Firefox</th>
+<th>Safari</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>camera</code></td>
+<td>64</td>
+<td>132</td>
+<td>16</td>
+</tr>
+<tr>
+<td><code>microphone</code></td>
+<td>64</td>
+<td>132</td>
+<td>16</td>
+</tr>
+<tr>
+<td><code>geolocation</code></td>
+<td>43</td>
+<td>46</td>
+<td>16</td>
+</tr>
+<tr>
+<td><code>notifications</code></td>
+<td>43</td>
+<td>46</td>
+<td>16.4</td>
+</tr>
+</tbody>
+</table>
 <h2 id="offlineindicator"><code>OfflineIndicator</code></h2>
 <p><strong>When to use:</strong> warn that the app is offline and confirm when the connection returns. Driven by <code>useOnline</code> — renders nothing while online, so mount it at the root without an <code>if</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">OfflineIndicator</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
@@ -6277,6 +6493,8 @@ failure. See <a href="../../http/#an-abort-is-not-an-error-isabortlikeerror">HTT
   (transient).</li>
 <li><code>EmptyState</code> = success with no data; <code>ErrorState</code> = failure with retry. Don't
   swap one for the other.</li>
+<li><code>PermissionPage</code> explains before asking and, once blocked, shows how to unblock
+  it in the person's browser.</li>
 <li><code>Toast</code> only for dismissible feedback; actionable errors stay in
   <code>Alert</code>/<code>ErrorState</code>.</li>
 </ul>

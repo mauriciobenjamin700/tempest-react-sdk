@@ -16,7 +16,7 @@
         <link rel="prev" href="../utility/">
       
       
-        <link rel="next" href="../advanced/">
+        <link rel="next" href="../status-pages/">
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
@@ -1897,6 +1897,8 @@
       
         
       
+        
+      
     
     
       
@@ -2352,6 +2354,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#profilepage-depois-do-login" class="md-nav__link">
+    <span class="md-ellipsis">
+      ProfilePage — depois do login
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#em-outro-idioma" class="md-nav__link">
     <span class="md-ellipsis">
       Em outro idioma
@@ -2402,6 +2413,27 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../status-pages/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Telas de estado
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
       
@@ -2432,10 +2464,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_13" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_14" >
         
           
-          <label class="md-nav__link" for="__nav_5_13" id="__nav_5_13_label" tabindex="">
+          <label class="md-nav__link" for="__nav_5_14" id="__nav_5_14_label" tabindex="">
             
   
   <span class="md-ellipsis">
@@ -2446,8 +2478,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_13_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_13">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_14">
             <span class="md-nav__icon md-icon"></span>
             Overlays & avançados
           </label>
@@ -4978,6 +5010,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#profilepage-depois-do-login" class="md-nav__link">
+    <span class="md-ellipsis">
+      ProfilePage — depois do login
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#em-outro-idioma" class="md-nav__link">
     <span class="md-ellipsis">
       Em outro idioma
@@ -5059,6 +5100,8 @@ volta para os campos.</p>
   schema zod, com quatro presets prontos: <code>LoginForm</code>, <code>SignUpForm</code>,
   <code>ForgotPasswordForm</code> e <code>ResetPasswordForm</code>.</li>
 </ul>
+<p>E, para depois do login, o <strong><code>ProfilePage</code></strong> — a tela de conta com avatar, dados,
+"Editar perfil" e "Sair".</p>
 <p>O app passa só o que é dele: a marca, os campos e o que acontece no envio. 🚀</p>
 <div class="admonition info">
 <p class="admonition-title">O que fica no app</p>
@@ -5609,8 +5652,182 @@ senhas não coincidem" <strong>sob o campo de confirmação</strong> — o <code
 <p>O token de redefinição fica fora dos campos: ele vem da URL, e o app o junta no
 <code>onSubmit</code>, onde também decide como fica um token expirado. <code>hints</code> vira uma lista
 acima do botão — o texto é seu, porque só o backend sabe as regras dele.</p>
+<h2 id="profilepage-depois-do-login"><code>ProfilePage</code> — depois do login</h2>
+<blockquote>
+<p><strong>Quando usar</strong>: a tela de conta de um app autenticado — foto (ou iniciais), nome,
+e-mail, "Editar perfil", alguns grupos de itens e "Sair".</p>
+</blockquote>
+<p>Toda tela de perfil era o mesmo <code>Avatar</code> + <code>Card</code> + <code>Button</code> montado à mão, mais o
+<code>ConfirmDialog</code> do "Sair" com o <code>loading</code> controlado no braço. O <code>ProfilePage</code> é
+essa tela: o app passa o usuário, as seções e as duas ações.</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Bell</span><span class="p">,</span><span class="w"> </span><span class="nx">CreditCard</span><span class="p">,</span><span class="w"> </span><span class="nx">Globe</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"lucide-react"</span><span class="p">;</span>
+<span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">useNavigate</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"react-router"</span><span class="p">;</span>
+<span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">ProfilePage</span><span class="p">,</span><span class="w"> </span><span class="nx">createTempestAuth</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="kd">interface</span><span class="w"> </span><span class="nx">User</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">id</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">fullName</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">email</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">photoUrl</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">plan</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">const</span><span class="w"> </span><span class="nx">auth</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">createTempestAuth</span><span class="p">&lt;</span><span class="nt">User</span><span class="p">&gt;({</span><span class="w"> </span><span class="nx">baseURL</span><span class="o">:</span><span class="w"> </span><span class="s2">"https://api.exemplo.com"</span><span class="w"> </span><span class="p">});</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">Perfil</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">user</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">auth</span><span class="p">.</span><span class="nx">useAuthStore</span><span class="p">((</span><span class="nx">state</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">state</span><span class="p">.</span><span class="nx">user</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">navigate</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">useNavigate</span><span class="p">();</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">user</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">        </span><span class="p">&lt;</span><span class="nt">ProfilePage</span>
+<span class="w">            </span><span class="na">user</span><span class="o">=</span><span class="p">{{</span>
+<span class="w">                </span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="kt">user.fullName</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">email</span><span class="o">:</span><span class="w"> </span><span class="kt">user.email</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">avatarUrl</span><span class="o">:</span><span class="w"> </span><span class="kt">user.photoUrl</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="kc">undefined</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">subtitle</span><span class="o">:</span><span class="w"> </span><span class="sb">`Plano </span><span class="si">${</span><span class="nx">user</span><span class="p">.</span><span class="nx">plan</span><span class="si">}</span><span class="sb">`</span><span class="p">,</span>
+<span class="w">            </span><span class="p">}}</span>
+<span class="w">            </span><span class="na">sections</span><span class="o">=</span><span class="p">{[</span>
+<span class="w">                </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">title</span><span class="o">:</span><span class="w"> </span><span class="s2">"Conta"</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">items</span><span class="o">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">                        </span><span class="p">{</span><span class="w"> </span><span class="nx">id</span><span class="o">:</span><span class="w"> </span><span class="s2">"plan"</span><span class="p">,</span><span class="w"> </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s2">"Plano"</span><span class="p">,</span><span class="w"> </span><span class="nx">value</span><span class="o">:</span><span class="w"> </span><span class="kt">user.plan</span><span class="p">,</span><span class="w"> </span><span class="nx">icon</span><span class="o">:</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">CreditCard</span><span class="w"> </span><span class="na">size</span><span class="o">=</span><span class="p">{</span><span class="mf">18</span><span class="p">}</span><span class="w"> </span><span class="p">/&gt;</span><span class="w"> </span><span class="p">},</span>
+<span class="w">                        </span><span class="p">{</span>
+<span class="w">                            </span><span class="nx">id</span><span class="o">:</span><span class="w"> </span><span class="s2">"notifications"</span><span class="p">,</span>
+<span class="w">                            </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s2">"Notificações"</span><span class="p">,</span>
+<span class="w">                            </span><span class="nx">icon</span><span class="o">:</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">Bell</span><span class="w"> </span><span class="na">size</span><span class="o">=</span><span class="p">{</span><span class="mf">18</span><span class="p">}</span><span class="w"> </span><span class="p">/&gt;,</span>
+<span class="w">                            </span><span class="nx">onPress</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">navigate</span><span class="p">(</span><span class="s2">"/perfil/notificacoes"</span><span class="p">),</span>
+<span class="w">                        </span><span class="p">},</span>
+<span class="w">                        </span><span class="p">{</span>
+<span class="w">                            </span><span class="nx">id</span><span class="o">:</span><span class="w"> </span><span class="s2">"language"</span><span class="p">,</span>
+<span class="w">                            </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s2">"Idioma"</span><span class="p">,</span>
+<span class="w">                            </span><span class="nx">value</span><span class="o">:</span><span class="w"> </span><span class="s2">"Português"</span><span class="p">,</span>
+<span class="w">                            </span><span class="nx">icon</span><span class="o">:</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">Globe</span><span class="w"> </span><span class="na">size</span><span class="o">=</span><span class="p">{</span><span class="mf">18</span><span class="p">}</span><span class="w"> </span><span class="p">/&gt;,</span>
+<span class="w">                            </span><span class="nx">onPress</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">navigate</span><span class="p">(</span><span class="s2">"/perfil/idioma"</span><span class="p">),</span>
+<span class="w">                        </span><span class="p">},</span>
+<span class="w">                    </span><span class="p">],</span>
+<span class="w">                </span><span class="p">},</span>
+<span class="w">            </span><span class="p">]}</span>
+<span class="w">            </span><span class="na">onEdit</span><span class="o">=</span><span class="p">{()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">navigate</span><span class="p">(</span><span class="s2">"/perfil/editar"</span><span class="p">)}</span>
+<span class="w">            </span><span class="na">onSignOut</span><span class="o">=</span><span class="p">{</span><span class="nx">auth</span><span class="p">.</span><span class="nx">logout</span><span class="p">}</span>
+<span class="w">        </span><span class="p">/&gt;</span>
+<span class="w">    </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Prop</th>
+<th>Tipo</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>user</code></td>
+<td><code>{ name; email?; avatarUrl?; subtitle? }</code></td>
+<td>— (obrigatória)</td>
+</tr>
+<tr>
+<td><code>sections</code></td>
+<td><code>{ title?; items: ProfileSectionItem[] }[]</code></td>
+<td><code>[]</code></td>
+</tr>
+<tr>
+<td><code>onEdit</code></td>
+<td><code>() =&gt; void</code> — sem ela, o botão não aparece</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>editLabel</code></td>
+<td><code>string</code></td>
+<td><code>"Editar perfil"</code></td>
+</tr>
+<tr>
+<td><code>onSignOut</code></td>
+<td><code>() =&gt; void \| Promise&lt;void&gt;</code> — sem ela, o botão não aparece</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>signOutLabel</code></td>
+<td><code>string</code></td>
+<td><code>"Sair"</code></td>
+</tr>
+<tr>
+<td><code>confirmSignOut</code></td>
+<td><code>boolean</code> — pergunta num <code>ConfirmDialog</code> antes</td>
+<td><code>true</code></td>
+</tr>
+<tr>
+<td><code>signOutTitle</code></td>
+<td><code>string</code></td>
+<td><code>"Sair da conta?"</code></td>
+</tr>
+<tr>
+<td><code>signOutDescription</code></td>
+<td><code>string</code></td>
+<td><code>"Você precisará entrar novamente para acessar sua conta."</code></td>
+</tr>
+<tr>
+<td><code>signOutConfirmLabel</code></td>
+<td><code>string</code></td>
+<td>o <code>signOutLabel</code></td>
+</tr>
+<tr>
+<td><code>signOutCancelLabel</code></td>
+<td><code>string</code></td>
+<td>o do <code>ConfirmDialog</code> (<code>"Cancelar"</code>)</td>
+</tr>
+<tr>
+<td><code>headingLevel</code></td>
+<td><code>1</code>–<code>6</code> — nível do nome; títulos de seção, o seguinte</td>
+<td><code>1</code></td>
+</tr>
+<tr>
+<td><code>as</code></td>
+<td><code>"main" \| "div"</code></td>
+<td><code>"main"</code>, ou <code>"div"</code> dentro do <code>AppShell</code></td>
+</tr>
+</tbody>
+</table>
+<p>Cada item de seção (<code>ProfileSectionItem</code>) tem <code>id</code>, <code>label</code> e, opcionais,
+<code>subtitle</code>, <code>value</code> (à direita), <code>icon</code> (à esquerda, decorativo) e <code>onPress</code>. Com
+<code>onPress</code> a linha vira botão, com uma seta depois do valor; sem ele, é uma linha
+estática — bom para dado de conta ("Plano: Pro").</p>
+<div class="admonition info">
+<p class="admonition-title"><code>onSignOut</code> pode devolver uma promise</p>
+<p>O <code>logout</code> do <code>createTempestAuth</code> entra direto: enquanto a promise está
+pendente, o botão de confirmar gira e o diálogo fica travado — <code>Esc</code>, backdrop e
+Cancelar não fecham, como no <a href="../actions/#com-loading-o-dialogo-nao-fecha"><code>ConfirmDialog</code> com <code>loading</code></a>.
+Resolveu, o diálogo fecha. Rejeitou, ele continua aberto e destravado, para o
+usuário tentar de novo — e o erro não é engolido: trate-o dentro do <code>onSignOut</code>
+(um toast, por exemplo). Com <code>confirmSignOut={false}</code> é o próprio botão "Sair"
+que gira.</p>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Por que o <code>ProfilePage</code> não lê a sessão sozinho</p>
+<p>Não existe um <code>useAuth</code> global no SDK: o <code>createAuthStore</code> e o
+<code>createTempestAuth</code> são tipados pelo modelo de usuário <strong>do app</strong>
+(<code>createTempestAuth&lt;User&gt;</code>), e só o app sabe que o nome mora em <code>fullName</code> e a
+foto em <code>photoUrl</code>. Então o app mapeia o usuário para <code>user</code> — três linhas,
+como acima — e o componente funciona igual com qualquer store. Importar o
+módulo <code>auth</code> aqui não acharia sessão nenhuma e ainda poria o store no bundle
+de quem só desenha o perfil.</p>
+</div>
+<p>O avatar fica escondido da tecnologia assistiva: o nome ao lado é o título da
+página, e ler as iniciais antes repetiria a mesma informação. Os títulos de seção
+são um nível abaixo do nome, e as linhas de cada seção são uma lista.</p>
+<div class="admonition tip">
+<p class="admonition-title">Mesma API do SDK nativo</p>
+<p>Nome e props são os do <code>ProfilePage</code> do <code>tempest-react-native-sdk</code>, inclusive o
+<code>onPress</code> dos itens (e não <code>onClick</code>): um array <code>sections</code> escrito em código
+compartilhado serve às duas telas. A web acrescenta <code>headingLevel</code> e <code>as</code>,
+troca o <code>style</code> do nativo pelos atributos HTML (<code>className</code>, <code>style</code>, <code>id</code>…) e
+aceita <code>onSignOut</code> que devolve <code>Promise&lt;void&gt;</code> (no nativo é <code>() =&gt; void</code>): uma
+função síncrona escrita para o nativo continua valendo aqui.</p>
+</div>
 <h2 id="em-outro-idioma">Em outro idioma</h2>
-<p>Rótulos, botões, links e as mensagens do schema zod dos quatro presets são as chaves <code>tempest.auth.*</code> do <a href="../../i18n/#textos-padrao-dos-componentes">catálogo</a>: pt-BR sem provider, inglês com <code>I18nProvider locale="en"</code>, e qualquer outro idioma copiando as chaves. O zod grava a mensagem no schema quando ele é criado, então os schemas exportados (<code>loginSchema</code>, <code>signUpSchema</code>…) e as listas (<code>LOGIN_FIELDS</code>…) continuam em pt-BR; sem <code>schema</code>/<code>fields</code>, o preset monta os dele no idioma ativo. Para o schema num idioma fora de um formulário, use <code>createAuthSchemas</code>:</p>
+<p>Rótulos, botões, links e as mensagens do schema zod dos quatro presets são as chaves <code>tempest.auth.*</code> (e os textos do <code>ProfilePage</code>, as <code>tempest.profilePage.*</code>) do <a href="../../i18n/#textos-padrao-dos-componentes">catálogo</a>: pt-BR sem provider, inglês com <code>I18nProvider locale="en"</code>, e qualquer outro idioma copiando as chaves. O zod grava a mensagem no schema quando ele é criado, então os schemas exportados (<code>loginSchema</code>, <code>signUpSchema</code>…) e as listas (<code>LOGIN_FIELDS</code>…) continuam em pt-BR; sem <code>schema</code>/<code>fields</code>, o preset monta os dele no idioma ativo. Para o schema num idioma fora de um formulário, use <code>createAuthSchemas</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">createAuthSchemas</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
 
 <span class="k">export</span><span class="w"> </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">login</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">createAuthSchemas</span><span class="p">({</span>
@@ -5788,6 +6005,9 @@ formulário vazio uma vez: cada campo deve mostrar a mensagem do seu schema.</p>
   <strong><code>ResetPasswordForm</code></strong> são <code>AuthForm</code> com padrões em PT-BR; estenda o schema e
   a lista em vez de reescrever.</li>
 <li>Sessão, redirecionamento, toast e chamada à API continuam no <code>onSubmit</code> do app.</li>
+<li><strong><code>ProfilePage</code></strong> é a tela de conta depois do login: <code>user</code> com avatar ou
+  iniciais, <code>sections</code> de itens, <code>onEdit</code> e <code>onSignOut</code> — que pode ser o
+  <code>auth.logout</code>, com a confirmação travada enquanto ele roda.</li>
 </ul>
 
 
@@ -5843,13 +6063,13 @@ formulário vazio uma vez: cada campo deve mostrar a mensagem do seu schema.</p>
         
         
           
-          <a href="../advanced/" class="md-footer__link md-footer__link--next" aria-label="Próximo: Visão geral">
+          <a href="../status-pages/" class="md-footer__link md-footer__link--next" aria-label="Próximo: Telas de estado">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Próximo
               </span>
               <div class="md-ellipsis">
-                Visão geral
+                Telas de estado
               </div>
             </div>
             <div class="md-footer__button md-icon">

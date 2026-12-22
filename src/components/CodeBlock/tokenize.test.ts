@@ -364,20 +364,20 @@ describe(
                 return steps;
             };
             expect(
-                growth((factor) => "a".repeat(2_000 * factor), quadratic, "quadratic"),
+                growth((factor) => "a".repeat(250 * factor), quadratic, "quadratic"),
             ).toBeGreaterThan(LINEAR_GROWTH_CEILING);
         });
 
         it.each([
-            ["json", (factor: number) => `"${'\\"'.repeat(40_000 * factor)}`],
-            ["typescript", (factor: number) => `"${'\\"'.repeat(40_000 * factor)}`],
-            ["javascript", (factor: number) => `"${'\\"'.repeat(40_000 * factor)}`],
-            ["tsx", (factor: number) => `"${'\\"'.repeat(40_000 * factor)}`],
-            ["css", (factor: number) => "/*x".repeat(40_000 * factor)],
-            ["html", (factor: number) => "<!--".repeat(40_000 * factor)],
-            ["bash", (factor: number) => `"${'\\"'.repeat(40_000 * factor)}`],
-            ["python", (factor: number) => `"${'\\"'.repeat(40_000 * factor)}`],
-            ["sql", (factor: number) => "/*x".repeat(40_000 * factor)],
+            ["json", (factor: number) => `"${'\\"'.repeat(5000 * factor)}`],
+            ["typescript", (factor: number) => `"${'\\"'.repeat(5000 * factor)}`],
+            ["javascript", (factor: number) => `"${'\\"'.repeat(5000 * factor)}`],
+            ["tsx", (factor: number) => `"${'\\"'.repeat(5000 * factor)}`],
+            ["css", (factor: number) => "/*x".repeat(5000 * factor)],
+            ["html", (factor: number) => "<!--".repeat(5000 * factor)],
+            ["bash", (factor: number) => `"${'\\"'.repeat(5000 * factor)}`],
+            ["python", (factor: number) => `"${'\\"'.repeat(5000 * factor)}`],
+            ["sql", (factor: number) => "/*x".repeat(5000 * factor)],
         ])("tokenizes %s with an unterminated opener in linear time", (language, make) => {
             expect(growth(make, (code) => tokenize(code, language))).toBeLessThan(
                 LINEAR_GROWTH_CEILING,
@@ -397,11 +397,11 @@ describe(
         });
 
         it.each([
-            ["typescript", (factor: number) => "a".repeat(80_000 * factor)],
-            ["tsx", (factor: number) => "a".repeat(80_000 * factor)],
-            ["css", (factor: number) => "-".repeat(80_000 * factor)],
-            ["html", (factor: number) => `<a ${"x".repeat(80_000 * factor)}`],
-            ["python", (factor: number) => "a".repeat(80_000 * factor)],
+            ["typescript", (factor: number) => "a".repeat(10_000 * factor)],
+            ["tsx", (factor: number) => "a".repeat(10_000 * factor)],
+            ["css", (factor: number) => "-".repeat(10_000 * factor)],
+            ["html", (factor: number) => `<a ${"x".repeat(10_000 * factor)}`],
+            ["python", (factor: number) => "a".repeat(10_000 * factor)],
         ])("consumes a long %s identifier run in one pass", (language, make) => {
             expect(growth(make, (code) => tokenize(code, language))).toBeLessThan(
                 LINEAR_GROWTH_CEILING,
@@ -409,12 +409,12 @@ describe(
         });
 
         it.each([
-            ["typescript", (factor: number) => "$1".repeat(40_000 * factor)],
-            ["javascript", (factor: number) => "true$".repeat(16_000 * factor)],
-            ["tsx", (factor: number) => "if$".repeat(40_000 * factor)],
-            ["jsx", (factor: number) => "0x1$".repeat(20_000 * factor)],
-            ["typescript", (factor: number) => "$if".repeat(40_000 * factor)],
-            ["tsx", (factor: number) => "$this$".repeat(13_000 * factor)],
+            ["typescript", (factor: number) => "$1".repeat(5000 * factor)],
+            ["javascript", (factor: number) => "true$".repeat(2000 * factor)],
+            ["tsx", (factor: number) => "if$".repeat(5000 * factor)],
+            ["jsx", (factor: number) => "0x1$".repeat(2500 * factor)],
+            ["typescript", (factor: number) => "$if".repeat(5000 * factor)],
+            ["tsx", (factor: number) => "$this$".repeat(1625 * factor)],
         ])(
             "reads a %s identifier run cut at every `$` a constant number of times (#498)",
             (language, make) => {

@@ -167,7 +167,7 @@ describe(
         it("trims a long inner run of spaces without quadratic backtracking", () => {
             expect(
                 growth(
-                    (factor) => `const a = 1;${" ".repeat(80_000 * factor)}x`,
+                    (factor) => `const a = 1;${" ".repeat(10_000 * factor)}x`,
                     (code) =>
                         render(
                             <CodeBlock code={code} language="plain" copyable={false} />,

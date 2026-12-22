@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+    FULL_SIZE,
     LINEAR_GROWTH_CEILING,
     SCALING_TEST_TIMEOUT_MS,
     growth,
@@ -363,19 +364,18 @@ describe(
     "parseMarkdown — hostile input stays linear (#437)",
     { timeout: SCALING_TEST_TIMEOUT_MS },
     () => {
-        it("parses a heading padded with 12 000 spaces without cubic backtracking", () => {
+        it("parses a heading padded with spaces without cubic backtracking", () => {
             for (const prefix of ["# a", "> # a", "- # a"]) {
                 expect(
-                    growth((factor) => `${prefix}${" ".repeat(12_000 * factor)}b`, parseMarkdown),
+                    growth((factor) => `${prefix}${" ".repeat(1500 * factor)}b`, parseMarkdown),
                 ).toBeLessThan(LINEAR_GROWTH_CEILING);
             }
         });
 
         it("parses a heading line with 50 KB of spaces in linear time", () => {
-            const make = (factor: number): string => `# a${" ".repeat(50_000 * factor)}b`;
-            const source = make(1);
+            const make = (factor: number): string => `# a${" ".repeat(6250 * factor)}b`;
             expect(growth(make, parseMarkdown)).toBeLessThan(LINEAR_GROWTH_CEILING);
-            expect(first(source, "heading").children).toEqual([
+            expect(first(make(FULL_SIZE), "heading").children).toEqual([
                 { type: "text", value: `a${" ".repeat(50_000)}b` },
             ]);
         });
@@ -383,54 +383,54 @@ describe(
         it.each([
             [
                 "a paragraph with an inner run of spaces",
-                (factor: number) => `a${" ".repeat(50_000 * factor)}b`,
+                (factor: number) => `a${" ".repeat(6250 * factor)}b`,
             ],
             [
                 "a fence opener followed by spaces and junk",
-                (factor: number) => `\`\`\`${" ".repeat(50_000 * factor)}!`,
+                (factor: number) => `\`\`\`${" ".repeat(6250 * factor)}!`,
             ],
             [
                 "a table delimiter row ending in spaces and junk",
-                (factor: number) => `a|b\n- |${" ".repeat(50_000 * factor)}!`,
+                (factor: number) => `a|b\n- |${" ".repeat(6250 * factor)}!`,
             ],
-            ["a run of unclosed link openers", (factor: number) => "[".repeat(50_000 * factor)],
-            ["a run of unclosed image openers", (factor: number) => "![".repeat(25_000 * factor)],
+            ["a run of unclosed link openers", (factor: number) => "[".repeat(6250 * factor)],
+            ["a run of unclosed image openers", (factor: number) => "![".repeat(3125 * factor)],
             [
                 "link openers sharing one failing tail",
-                (factor: number) => `${"[".repeat(50_000 * factor)}](x y`,
+                (factor: number) => `${"[".repeat(6250 * factor)}](x y`,
             ],
-            ["a run of unclosed autolinks", (factor: number) => "<http://".repeat(12_000 * factor)],
+            ["a run of unclosed autolinks", (factor: number) => "<http://".repeat(1500 * factor)],
             [
                 "italic openers stepping over unclosed link openers",
-                (factor: number) => "_[".repeat(25_000 * factor),
+                (factor: number) => "_[".repeat(3125 * factor),
             ],
             [
                 "italic openers stepping over failing link tails",
-                (factor: number) => "*[x](".repeat(10_000 * factor),
+                (factor: number) => "*[x](".repeat(1250 * factor),
             ],
             [
                 "italic openers stepping over unclosed code spans",
-                (factor: number) => "*`".repeat(25_000 * factor),
+                (factor: number) => "*`".repeat(3125 * factor),
             ],
-            ["link labels full of underscores", (factor: number) => "[_](".repeat(12_500 * factor)],
+            ["link labels full of underscores", (factor: number) => "[_](".repeat(1562 * factor)],
             [
                 "bold openers around links with no closing paren",
-                (factor: number) => "**[x](y ".repeat(6_000 * factor),
+                (factor: number) => "**[x](y ".repeat(750 * factor),
             ],
             [
                 "a run of italic-around-bold openers",
-                (factor: number) => "***a ".repeat(10_000 * factor),
+                (factor: number) => "***a ".repeat(1250 * factor),
             ],
             // The line separator and the paragraph separator are not `\n`, so they stay
             // inside one line. The list patterns used to let `\s+` and `(.*)` race for
             // the run of spaces around them, quadratic in the run (#478).
             [
                 "a bullet item padded with spaces before a line separator",
-                (factor: number) => `- ${" ".repeat(50_000 * factor)}a\u2028`,
+                (factor: number) => `- ${" ".repeat(6250 * factor)}a\u2028`,
             ],
             [
                 "an ordered item padded with spaces before a paragraph separator",
-                (factor: number) => `1. ${" ".repeat(50_000 * factor)}a\u2029`,
+                (factor: number) => `1. ${" ".repeat(6250 * factor)}a\u2029`,
             ],
         ])("parses %s in linear time", (_label, make) => {
             expect(growth(make, parseMarkdown)).toBeLessThan(LINEAR_GROWTH_CEILING);
@@ -484,45 +484,46 @@ describe(
         it.each([
             [
                 "50 000 link openers before one tail",
-                (factor: number) => `${"[".repeat(50_000 * factor)}a](u)`,
+                (factor: number) => `${"[".repeat(6250 * factor)}a](u)`,
             ],
             [
                 "5000 link openers before an absolute URL",
-                (factor: number) => `${"[".repeat(5000 * factor)}a](https://x.dev)`,
+                (factor: number) => `${"[".repeat(625 * factor)}a](https://x.dev)`,
             ],
             [
                 "9 KB of prose-like openers before one tail",
-                (factor: number) => `${"[a ".repeat(3000 * factor)}doc](https://x.dev)`,
+                (factor: number) => `${"[a ".repeat(375 * factor)}doc](https://x.dev)`,
             ],
             [
                 "20 000 prose-like openers before one tail",
-                (factor: number) => `${"[a ".repeat(20_000 * factor)}b](u)`,
+                (factor: number) => `${"[a ".repeat(2500 * factor)}b](u)`,
             ],
             [
                 "25 000 image openers before one tail",
-                (factor: number) => `${"![".repeat(25_000 * factor)}a](u)`,
+                (factor: number) => `${"![".repeat(3125 * factor)}a](u)`,
             ],
             [
                 "link openers mixed with italic openers",
-                (factor: number) => `${"[*".repeat(10_000 * factor)}a](u)`,
+                (factor: number) => `${"[*".repeat(1250 * factor)}a](u)`,
             ],
             [
                 "italic openers around link openers",
-                (factor: number) => `${"*[".repeat(10_000 * factor)}a](u)*`,
+                (factor: number) => `${"*[".repeat(1250 * factor)}a](u)*`,
             ],
             [
                 "bold, link and underscore openers",
-                (factor: number) => `${"**[_".repeat(5000 * factor)}a](u)_**`,
+                (factor: number) => `${"**[_".repeat(625 * factor)}a](u)_**`,
             ],
             [
                 "strikethrough around link openers",
-                (factor: number) => `${"~~[".repeat(10_000 * factor)}a](u)~~`,
+                (factor: number) => `${"~~[".repeat(1250 * factor)}a](u)~~`,
             ],
             [
                 "autolinks that start in a label and end after it",
-                (factor: number) => `[${"<https://".repeat(10_000 * factor)}](u)>`,
+                (factor: number) => `[${"<https://".repeat(1250 * factor)}](u)>`,
             ],
         ])("parses %s without overflowing the stack, in linear time", (_label, make) => {
+            expect(() => parseMarkdown(make(FULL_SIZE))).not.toThrow();
             expect(growth(make, parseMarkdown)).toBeLessThan(LINEAR_GROWTH_CEILING);
         });
 

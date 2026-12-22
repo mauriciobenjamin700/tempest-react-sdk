@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+    LINEAR_GROWTH_CEILING,
+    SCALING_TEST_TIMEOUT_MS,
+    growth,
+} from "../../../test/linear-growth";
+
+import {
     parseInline,
     parseMarkdown,
     type MarkdownBlock,
@@ -353,97 +359,101 @@ describe("parseInline — nested inline content (#599)", () => {
     });
 });
 
-/**
- * Run `work` three times and return the fastest run, in milliseconds.
- *
- * The budget is about eight times what the linear parser needs under coverage
- * instrumentation (at most ~35 ms, for the inline cases; under 10 ms bare), and
- * below what the backtracking regexes took before #437 on the same inputs:
- * `"# a" + " ".repeat(3000) + "b"` cost about 2 s, and the other cases 0.45 to
- * 2.3 s each.
- *
- * The fastest of three, not one run: load on the machine only ever adds time, so
- * the minimum measures the parser rather than the scheduler. A single run failed
- * at 532 ms in a `make check` on 2026-11-01 with the load average at 23 while the
- * parser was linear; a quadratic regression stays far above the budget in every
- * run.
- */
-function elapsed(work: () => unknown): number {
-    let fastest = Number.POSITIVE_INFINITY;
-    for (let run = 0; run < 3; run += 1) {
-        const start = performance.now();
-        work();
-        fastest = Math.min(fastest, performance.now() - start);
-    }
-    return fastest;
-}
+describe(
+    "parseMarkdown — hostile input stays linear (#437)",
+    { timeout: SCALING_TEST_TIMEOUT_MS },
+    () => {
+        it("parses a heading padded with 12 000 spaces without cubic backtracking", () => {
+            for (const prefix of ["# a", "> # a", "- # a"]) {
+                expect(
+                    growth((factor) => `${prefix}${" ".repeat(12_000 * factor)}b`, parseMarkdown),
+                ).toBeLessThan(LINEAR_GROWTH_CEILING);
+            }
+        });
 
-/** Ceiling for one parse of an adversarial input, in milliseconds. */
-const BUDGET_MS = 250;
+        it("parses a heading line with 50 KB of spaces in linear time", () => {
+            const make = (factor: number): string => `# a${" ".repeat(50_000 * factor)}b`;
+            const source = make(1);
+            expect(growth(make, parseMarkdown)).toBeLessThan(LINEAR_GROWTH_CEILING);
+            expect(first(source, "heading").children).toEqual([
+                { type: "text", value: `a${" ".repeat(50_000)}b` },
+            ]);
+        });
 
-describe("parseMarkdown — hostile input stays linear (#437)", () => {
-    it("parses a heading padded with 3000 spaces without cubic backtracking", () => {
-        for (const prefix of ["# a", "> # a", "- # a"]) {
-            expect(elapsed(() => parseMarkdown(`${prefix}${" ".repeat(3000)}b`))).toBeLessThan(
-                BUDGET_MS,
-            );
-        }
-    });
+        it.each([
+            [
+                "a paragraph with an inner run of spaces",
+                (factor: number) => `a${" ".repeat(50_000 * factor)}b`,
+            ],
+            [
+                "a fence opener followed by spaces and junk",
+                (factor: number) => `\`\`\`${" ".repeat(50_000 * factor)}!`,
+            ],
+            [
+                "a table delimiter row ending in spaces and junk",
+                (factor: number) => `a|b\n- |${" ".repeat(50_000 * factor)}!`,
+            ],
+            ["a run of unclosed link openers", (factor: number) => "[".repeat(50_000 * factor)],
+            ["a run of unclosed image openers", (factor: number) => "![".repeat(25_000 * factor)],
+            [
+                "link openers sharing one failing tail",
+                (factor: number) => `${"[".repeat(50_000 * factor)}](x y`,
+            ],
+            ["a run of unclosed autolinks", (factor: number) => "<http://".repeat(12_000 * factor)],
+            [
+                "italic openers stepping over unclosed link openers",
+                (factor: number) => "_[".repeat(25_000 * factor),
+            ],
+            [
+                "italic openers stepping over failing link tails",
+                (factor: number) => "*[x](".repeat(10_000 * factor),
+            ],
+            [
+                "italic openers stepping over unclosed code spans",
+                (factor: number) => "*`".repeat(25_000 * factor),
+            ],
+            ["link labels full of underscores", (factor: number) => "[_](".repeat(12_500 * factor)],
+            [
+                "bold openers around links with no closing paren",
+                (factor: number) => "**[x](y ".repeat(6_000 * factor),
+            ],
+            [
+                "a run of italic-around-bold openers",
+                (factor: number) => "***a ".repeat(10_000 * factor),
+            ],
+            // The line separator and the paragraph separator are not `\n`, so they stay
+            // inside one line. The list patterns used to let `\s+` and `(.*)` race for
+            // the run of spaces around them, quadratic in the run (#478).
+            [
+                "a bullet item padded with spaces before a line separator",
+                (factor: number) => `- ${" ".repeat(50_000 * factor)}a\u2028`,
+            ],
+            [
+                "an ordered item padded with spaces before a paragraph separator",
+                (factor: number) => `1. ${" ".repeat(50_000 * factor)}a\u2029`,
+            ],
+        ])("parses %s in linear time", (_label, make) => {
+            expect(growth(make, parseMarkdown)).toBeLessThan(LINEAR_GROWTH_CEILING);
+        });
 
-    it("parses a heading line with 50 KB of spaces well under the budget", () => {
-        const source = `# a${" ".repeat(50_000)}b`;
-        expect(elapsed(() => parseMarkdown(source))).toBeLessThan(BUDGET_MS);
-        expect(first(source, "heading").children).toEqual([
-            { type: "text", value: `a${" ".repeat(50_000)}b` },
-        ]);
-    });
+        it("caps nesting instead of overflowing the stack on deep lists and quotes", () => {
+            expect(() => parseMarkdown(`${"- ".repeat(20_000)}x`)).not.toThrow();
+            expect(() => parseMarkdown(`${">".repeat(20_000)}x`)).not.toThrow();
+        });
 
-    it.each([
-        ["a paragraph with an inner run of spaces", `a${" ".repeat(50_000)}b`],
-        ["a fence opener followed by spaces and junk", `\`\`\`${" ".repeat(50_000)}!`],
-        ["a table delimiter row ending in spaces and junk", `a|b\n- |${" ".repeat(50_000)}!`],
-        ["a run of unclosed link openers", "[".repeat(50_000)],
-        ["a run of unclosed image openers", "![".repeat(25_000)],
-        ["link openers sharing one failing tail", `${"[".repeat(50_000)}](x y`],
-        ["a run of unclosed autolinks", "<http://".repeat(12_000)],
-        ["italic openers stepping over unclosed link openers", "_[".repeat(25_000)],
-        ["italic openers stepping over failing link tails", "*[x](".repeat(10_000)],
-        ["italic openers stepping over unclosed code spans", "*`".repeat(25_000)],
-        ["link labels full of underscores", "[_](".repeat(12_500)],
-        ["bold openers around links with no closing paren", "**[x](y ".repeat(6_000)],
-        ["a run of italic-around-bold openers", "***a ".repeat(10_000)],
-        // The line separator and the paragraph separator are not `\n`, so they stay
-        // inside one line. The list patterns used to let `\s+` and `(.*)` race for
-        // the run of spaces around them, quadratic in the run (#478).
-        [
-            "a bullet item padded with spaces before a line separator",
-            `- ${" ".repeat(50_000)}a\u2028`,
-        ],
-        [
-            "an ordered item padded with spaces before a paragraph separator",
-            `1. ${" ".repeat(50_000)}a\u2029`,
-        ],
-    ])("parses %s in linear time", (_label, source) => {
-        expect(elapsed(() => parseMarkdown(source))).toBeLessThan(BUDGET_MS);
-    });
-
-    it("caps nesting instead of overflowing the stack on deep lists and quotes", () => {
-        expect(() => parseMarkdown(`${"- ".repeat(20_000)}x`)).not.toThrow();
-        expect(() => parseMarkdown(`${">".repeat(20_000)}x`)).not.toThrow();
-    });
-
-    it("keeps the text of a quote nested past the cap as a paragraph", () => {
-        let block: MarkdownBlock | undefined = parseMarkdown(`${"> ".repeat(100)}fundo`)[0];
-        let depth = 0;
-        while (block?.type === "quote") {
-            block = block.children[0];
-            depth += 1;
-        }
-        expect(depth).toBeLessThan(100);
-        expect(block?.type).toBe("paragraph");
-        expect(text(block?.type === "paragraph" ? block.children : [])).toContain("fundo");
-    });
-});
+        it("keeps the text of a quote nested past the cap as a paragraph", () => {
+            let block: MarkdownBlock | undefined = parseMarkdown(`${"> ".repeat(100)}fundo`)[0];
+            let depth = 0;
+            while (block?.type === "quote") {
+                block = block.children[0];
+                depth += 1;
+            }
+            expect(depth).toBeLessThan(100);
+            expect(block?.type).toBe("paragraph");
+            expect(text(block?.type === "paragraph" ? block.children : [])).toContain("fundo");
+        });
+    },
+);
 
 /** How many inline nodes deep the deepest leaf of `nodes` sits. */
 function inlineDepth(nodes: readonly MarkdownInline[]): number {
@@ -467,98 +477,137 @@ function allInline(nodes: readonly MarkdownInline[]): MarkdownInline[] {
  */
 const MAX_INLINE_DEPTH = 7 + 1 + 7 + 1;
 
-describe("parseMarkdown — link labels are parsed only when the link is kept", () => {
-    it.each([
-        ["50 000 link openers before one tail", `${"[".repeat(50_000)}a](u)`],
-        ["5000 link openers before an absolute URL", `${"[".repeat(5000)}a](https://x.dev)`],
-        ["9 KB of prose-like openers before one tail", `${"[a ".repeat(3000)}doc](https://x.dev)`],
-        ["20 000 prose-like openers before one tail", `${"[a ".repeat(20_000)}b](u)`],
-        ["25 000 image openers before one tail", `${"![".repeat(25_000)}a](u)`],
-        ["link openers mixed with italic openers", `${"[*".repeat(10_000)}a](u)`],
-        ["italic openers around link openers", `${"*[".repeat(10_000)}a](u)*`],
-        ["bold, link and underscore openers", `${"**[_".repeat(5000)}a](u)_**`],
-        ["strikethrough around link openers", `${"~~[".repeat(10_000)}a](u)~~`],
-        ["autolinks that start in a label and end after it", `[${"<https://".repeat(10_000)}](u)>`],
-    ])("parses %s without overflowing the stack, in linear time", (_label, source) => {
-        expect(elapsed(() => parseMarkdown(source))).toBeLessThan(BUDGET_MS);
-    });
+describe(
+    "parseMarkdown — link labels are parsed only when the link is kept",
+    { timeout: SCALING_TEST_TIMEOUT_MS },
+    () => {
+        it.each([
+            [
+                "50 000 link openers before one tail",
+                (factor: number) => `${"[".repeat(50_000 * factor)}a](u)`,
+            ],
+            [
+                "5000 link openers before an absolute URL",
+                (factor: number) => `${"[".repeat(5000 * factor)}a](https://x.dev)`,
+            ],
+            [
+                "9 KB of prose-like openers before one tail",
+                (factor: number) => `${"[a ".repeat(3000 * factor)}doc](https://x.dev)`,
+            ],
+            [
+                "20 000 prose-like openers before one tail",
+                (factor: number) => `${"[a ".repeat(20_000 * factor)}b](u)`,
+            ],
+            [
+                "25 000 image openers before one tail",
+                (factor: number) => `${"![".repeat(25_000 * factor)}a](u)`,
+            ],
+            [
+                "link openers mixed with italic openers",
+                (factor: number) => `${"[*".repeat(10_000 * factor)}a](u)`,
+            ],
+            [
+                "italic openers around link openers",
+                (factor: number) => `${"*[".repeat(10_000 * factor)}a](u)*`,
+            ],
+            [
+                "bold, link and underscore openers",
+                (factor: number) => `${"**[_".repeat(5000 * factor)}a](u)_**`,
+            ],
+            [
+                "strikethrough around link openers",
+                (factor: number) => `${"~~[".repeat(10_000 * factor)}a](u)~~`,
+            ],
+            [
+                "autolinks that start in a label and end after it",
+                (factor: number) => `[${"<https://".repeat(10_000 * factor)}](u)>`,
+            ],
+        ])("parses %s without overflowing the stack, in linear time", (_label, make) => {
+            expect(growth(make, parseMarkdown)).toBeLessThan(LINEAR_GROWTH_CEILING);
+        });
 
-    it("links the first opener and keeps the openers after it as label text", () => {
-        const [link, ...rest] = first(`${"[".repeat(5000)}a](https://x.dev)`, "paragraph").children;
-        expect(rest).toEqual([]);
-        expect(link).toMatchObject({ type: "link", href: "https://x.dev" });
-        expect(text([link])).toBe(`${"[".repeat(4999)}a`);
-    });
+        it("links the first opener and keeps the openers after it as label text", () => {
+            const [link, ...rest] = first(
+                `${"[".repeat(5000)}a](https://x.dev)`,
+                "paragraph",
+            ).children;
+            expect(rest).toEqual([]);
+            expect(link).toMatchObject({ type: "link", href: "https://x.dev" });
+            expect(text([link])).toBe(`${"[".repeat(4999)}a`);
+        });
 
-    it("keeps an autolink inside a link label as text, so no link nests in a link", () => {
-        expect(parseInline("[veja <https://b.dev>](https://a.dev)")).toEqual([
-            {
-                type: "link",
-                href: "https://a.dev",
-                children: [{ type: "text", value: "veja <https://b.dev>" }],
-            },
-        ]);
-    });
+        it("keeps an autolink inside a link label as text, so no link nests in a link", () => {
+            expect(parseInline("[veja <https://b.dev>](https://a.dev)")).toEqual([
+                {
+                    type: "link",
+                    href: "https://a.dev",
+                    children: [{ type: "text", value: "veja <https://b.dev>" }],
+                },
+            ]);
+        });
 
-    it("keeps the label of a link with formatting inside it", () => {
-        expect(parseInline("[**negrito** e `código`](https://x.dev)")).toEqual([
-            {
-                type: "link",
-                href: "https://x.dev",
-                children: [
-                    { type: "strong", children: [{ type: "text", value: "negrito" }] },
-                    { type: "text", value: " e " },
-                    { type: "code", value: "código" },
-                ],
-            },
-        ]);
-    });
+        it("keeps the label of a link with formatting inside it", () => {
+            expect(parseInline("[**negrito** e `código`](https://x.dev)")).toEqual([
+                {
+                    type: "link",
+                    href: "https://x.dev",
+                    children: [
+                        { type: "strong", children: [{ type: "text", value: "negrito" }] },
+                        { type: "text", value: " e " },
+                        { type: "code", value: "código" },
+                    ],
+                },
+            ]);
+        });
 
-    it("never nests a link inside a link, nor past the depth the grammar allows", () => {
-        const pieces = [
-            "[",
-            "]",
-            "](u)",
-            "](javascript:x)",
-            "*",
-            "**",
-            "_",
-            "__",
-            "~~",
-            "`",
-            "<https://a>",
-            "a",
-            " ",
-        ];
-        let seed = 599;
-        const random = (): number => {
-            seed = (seed * 1103515245 + 12345) % 2147483648;
-            return seed / 2147483648;
-        };
-        for (let sample = 0; sample < 300; sample += 1) {
-            let source = "";
-            for (let piece = 0; piece < 400; piece += 1) {
-                source += pieces[Math.floor(random() * pieces.length)];
+        it("never nests a link inside a link, nor past the depth the grammar allows", () => {
+            const pieces = [
+                "[",
+                "]",
+                "](u)",
+                "](javascript:x)",
+                "*",
+                "**",
+                "_",
+                "__",
+                "~~",
+                "`",
+                "<https://a>",
+                "a",
+                " ",
+            ];
+            let seed = 599;
+            const random = (): number => {
+                seed = (seed * 1103515245 + 12345) % 2147483648;
+                return seed / 2147483648;
+            };
+            for (let sample = 0; sample < 300; sample += 1) {
+                let source = "";
+                for (let piece = 0; piece < 400; piece += 1) {
+                    source += pieces[Math.floor(random() * pieces.length)];
+                }
+                const nodes = parseInline(source);
+                expect(inlineDepth(nodes)).toBeLessThanOrEqual(MAX_INLINE_DEPTH);
+                for (const node of allInline(nodes)) {
+                    if (node.type !== "link") continue;
+                    expect(allInline(node.children).some((child) => child.type === "link")).toBe(
+                        false,
+                    );
+                }
             }
-            const nodes = parseInline(source);
-            expect(inlineDepth(nodes)).toBeLessThanOrEqual(MAX_INLINE_DEPTH);
-            for (const node of allInline(nodes)) {
-                if (node.type !== "link") continue;
-                expect(allInline(node.children).some((child) => child.type === "link")).toBe(false);
-            }
-        }
-    });
+        });
 
-    it("still refuses a javascript: URL deep inside emphasis and a link label", () => {
-        const nodes = parseInline(
-            "***~~_[**x** <javascript:alert(1)>](javascript:alert(1))_~~*** [ok](https://ok.dev)",
-        );
-        const links = allInline(nodes).filter((node) => node.type === "link");
-        expect(links).toEqual([
-            { type: "link", href: "https://ok.dev", children: [{ type: "text", value: "ok" }] },
-        ]);
-    });
-});
+        it("still refuses a javascript: URL deep inside emphasis and a link label", () => {
+            const nodes = parseInline(
+                "***~~_[**x** <javascript:alert(1)>](javascript:alert(1))_~~*** [ok](https://ok.dev)",
+            );
+            const links = allInline(nodes).filter((node) => node.type === "link");
+            expect(links).toEqual([
+                { type: "link", href: "https://ok.dev", children: [{ type: "text", value: "ok" }] },
+            ]);
+        });
+    },
+);
 
 describe("parseInline — autolinks read without a pattern over the URL", () => {
     it.each([

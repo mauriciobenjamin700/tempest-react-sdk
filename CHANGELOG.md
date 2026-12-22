@@ -4,6 +4,8 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+## [0.106.0] — 2026-12-22
+
 ### Corrigido
 
 - **`Avatar` não voltava a tentar a foto quando a `src` mudava (#936).** O erro de carga era um

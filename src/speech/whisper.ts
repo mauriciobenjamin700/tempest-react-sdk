@@ -59,6 +59,30 @@ export interface WhisperLoadProgress {
     total: number | null;
 }
 
+/**
+ * Weights and providers for one of the two ONNX sessions (encoder or
+ * decoder). What is left out comes from the top-level `dtype` and
+ * `providers` of {@link LoadWhisperOptions}.
+ */
+export interface WhisperSessionOptions {
+    /** Which weight file this session loads. */
+    dtype?: WhisperDtype;
+    /** ONNX Runtime execution providers for this session, in preference order. */
+    providers?: readonly string[];
+}
+
+/** What one ONNX session of a loaded model was built with. */
+export interface WhisperSessionSetup {
+    readonly dtype: WhisperDtype;
+    readonly providers: readonly string[];
+}
+
+/** What each ONNX session of a loaded model was built with. */
+export interface WhisperSessions {
+    readonly encoder: WhisperSessionSetup;
+    readonly decoder: WhisperSessionSetup;
+}
+
 /** Options for {@link loadWhisper}. */
 export interface LoadWhisperOptions {
     /**
@@ -77,6 +101,22 @@ export interface LoadWhisperOptions {
      * backend hands back to the CPU one node at a time.
      */
     providers?: readonly string[];
+    /**
+     * Weights and providers for the encoder alone, over `dtype` and
+     * `providers`. The encoder is one large call per 30 s window, which a GPU
+     * speeds up; the decoder is ~24 small steps, each paying a fixed cost on
+     * the GPU. Measured on a Redmi 12 (Helio G88, Mali-G52, Chrome 159, 11 s
+     * of English, warm): whisper-tiny with `encoder: { dtype: "fp16",
+     * providers: ["webgpu"] }` and the decoder left at int8 on `["wasm"]`
+     * transcribed in 10 666 ms (0.97× the audio) against 16 501 ms all int8
+     * on wasm, and 22 707 ms all fp16 on WebGPU. The fp16 export takes and
+     * returns float32, so it feeds the int8 decoder unchanged. The same
+     * split on whisper-base came out `degenerate` on that GPU: check
+     * `Transcription.degenerate` on the device before relying on it.
+     */
+    encoder?: WhisperSessionOptions;
+    /** Weights and providers for the decoder alone, over `dtype` and `providers`. */
+    decoder?: WhisperSessionOptions;
     /** Cache Storage bucket. Default {@link DEFAULT_SPEECH_MODEL_CACHE}. */
     cacheName?: string;
     /** Download progress, per file. */
@@ -196,8 +236,17 @@ export interface WhisperModel {
     ): Promise<Transcription>;
     /** Free both ONNX sessions. */
     release(): Promise<void>;
+    /** The decoder's weight precision; see {@link WhisperModel.sessions} for both. */
     readonly dtype: WhisperDtype;
+    /** The decoder's execution providers; see {@link WhisperModel.sessions} for both. */
     readonly providers: readonly string[];
+    /**
+     * What the encoder and the decoder were each built with. Always set on a
+     * model from {@link loadWhisper} or {@link createWhisperModel}; optional
+     * so that a hand-written fake `WhisperModel` (e.g. a test double given to
+     * `createSpeechToText`) still type-checks.
+     */
+    readonly sessions?: WhisperSessions;
 }
 
 /** The `config.json` fields read here. */
@@ -295,8 +344,14 @@ export async function loadWhisper(options: LoadWhisperOptions): Promise<WhisperM
             ortAssetsUrl: rest.ortAssetsUrl ?? configuredOrtAssetPath(),
         });
     }
-    const dtype = options.dtype ?? "int8";
-    const providers = options.providers ?? ["wasm"];
+    const sessionSetup = (session: WhisperSessionOptions | undefined): WhisperSessionSetup => ({
+        dtype: session?.dtype ?? options.dtype ?? "int8",
+        providers: session?.providers ?? options.providers ?? ["wasm"],
+    });
+    const sessions: WhisperSessions = {
+        encoder: sessionSetup(options.encoder),
+        decoder: sessionSetup(options.decoder),
+    };
     const cacheName = options.cacheName ?? DEFAULT_SPEECH_MODEL_CACHE;
     const base = options.baseUrl.replace(/\/+$/, "");
     const runtime = await loadRuntime();
@@ -314,20 +369,26 @@ export async function loadWhisper(options: LoadWhisperOptions): Promise<WhisperM
         });
     const fetchJson = async <T>(file: string): Promise<T> =>
         JSON.parse(new TextDecoder().decode(await fetchFile(file))) as T;
+    const onnxFile = (name: string, dtype: WhisperDtype): string =>
+        `onnx/${name}${dtype === "fp32" ? "" : `_${dtype}`}.onnx`;
+    const sessionOptions = (setup: WhisperSessionSetup): ort.InferenceSession.SessionOptions =>
+        ({ executionProviders: [...setup.providers] }) as ort.InferenceSession.SessionOptions;
 
-    const suffix = dtype === "fp32" ? "" : `_${dtype}`;
     const [config, generation, tokenizerJson, encoderBytes, decoderBytes] = await Promise.all([
         fetchJson<WhisperConfig>("config.json"),
         fetchJson<WhisperGenerationConfig>("generation_config.json"),
         fetchJson<WhisperTokenizerJson>("tokenizer.json"),
-        fetchFile(`onnx/encoder_model${suffix}.onnx`),
-        fetchFile(`onnx/decoder_model_merged${suffix}.onnx`),
+        fetchFile(onnxFile("encoder_model", sessions.encoder.dtype)),
+        fetchFile(onnxFile("decoder_model_merged", sessions.decoder.dtype)),
     ]);
-    const sessionOptions = {
-        executionProviders: [...providers],
-    } as ort.InferenceSession.SessionOptions;
-    const encoder = await runtime.InferenceSession.create(encoderBytes, sessionOptions);
-    const decoder = await runtime.InferenceSession.create(decoderBytes, sessionOptions);
+    const encoder = await runtime.InferenceSession.create(
+        encoderBytes,
+        sessionOptions(sessions.encoder),
+    );
+    const decoder = await runtime.InferenceSession.create(
+        decoderBytes,
+        sessionOptions(sessions.decoder),
+    );
     return createWhisperModel({
         runtime,
         encoder,
@@ -335,8 +396,9 @@ export async function loadWhisper(options: LoadWhisperOptions): Promise<WhisperM
         config,
         generation,
         tokenizer: createWhisperTokenizer(tokenizerJson),
-        dtype,
-        providers,
+        dtype: sessions.decoder.dtype,
+        providers: sessions.decoder.providers,
+        sessions,
     });
 }
 
@@ -348,8 +410,16 @@ export interface WhisperParts {
     config: WhisperConfig;
     generation: WhisperGenerationConfig;
     tokenizer: WhisperTokenizer;
+    /** Reported as {@link WhisperModel.dtype}. */
     dtype: WhisperDtype;
+    /** Reported as {@link WhisperModel.providers}. */
     providers: readonly string[];
+    /**
+     * Reported as {@link WhisperModel.sessions}. Default: `dtype` and
+     * `providers` for both sessions, which is what they were before the
+     * sessions could differ.
+     */
+    sessions?: WhisperSessions;
 }
 
 /**
@@ -444,6 +514,10 @@ export function createWhisperModel(parts: WhisperParts): WhisperModel {
     return {
         dtype: parts.dtype,
         providers: parts.providers,
+        sessions: parts.sessions ?? {
+            encoder: { dtype: parts.dtype, providers: parts.providers },
+            decoder: { dtype: parts.dtype, providers: parts.providers },
+        },
         async transcribe(audio, options = {}): Promise<Transcription> {
             const { signal, onPartial, task = "transcribe", maxNewTokens = 224, prompt } = options;
             const started = performance.now();

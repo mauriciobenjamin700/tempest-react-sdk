@@ -307,6 +307,18 @@ describe("createWhisperModel", () => {
         const result = await model.transcribe(second(), { language: "pt" });
         expect(result.timings.totalMs).toBeGreaterThanOrEqual(result.timings.encoderMs);
         expect(model.dtype).toBe("int8");
+        expect(model.sessions).toEqual({
+            encoder: { dtype: "int8", providers: ["wasm"] },
+            decoder: { dtype: "int8", providers: ["wasm"] },
+        });
+        const hybrid = createWhisperModel({
+            ...value,
+            sessions: {
+                encoder: { dtype: "fp16", providers: ["webgpu"] },
+                decoder: { dtype: "int8", providers: ["wasm"] },
+            },
+        });
+        expect(hybrid.sessions?.encoder).toEqual({ dtype: "fp16", providers: ["webgpu"] });
         await model.release();
         expect(encoder.release).toHaveBeenCalled();
         expect(decoder.release).toHaveBeenCalled();

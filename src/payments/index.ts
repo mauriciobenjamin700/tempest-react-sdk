@@ -26,6 +26,8 @@ export type {
 
 export { useMercadoPagoCard } from "./use-mercado-pago-card";
 export type {
+    CardFieldErrors,
+    CardFieldIssue,
     CardInstallmentOption,
     CardTokenizeInput,
     CardTokenResult,
@@ -37,6 +39,13 @@ export type {
 
 export { usePixCharge } from "./use-pix-charge";
 export type { UsePixChargeOptions, UsePixChargeResult } from "./use-pix-charge";
+
+export { MercadoPagoCardForm } from "./MercadoPagoCardForm";
+export type {
+    CardHolderDocumentType,
+    MercadoPagoCardFormLabels,
+    MercadoPagoCardFormProps,
+} from "./MercadoPagoCardForm";
 
 export { PixCheckout } from "./PixCheckout";
 export { formatPixRemaining } from "./format";

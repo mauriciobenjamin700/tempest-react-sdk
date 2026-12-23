@@ -3,13 +3,13 @@
  * `labels`/`formatRemaining` the copy an app translates, and `onCopied` the one
  * intent the screen emits.
  */
+import { Suspense, lazy } from "react";
 import type { HTMLAttributes, ReactNode } from "react";
 
 import { Alert } from "@/components/Alert";
 import type { AlertVariant } from "@/components/Alert";
 import { CopyButton } from "@/components/CopyButton";
 import { Money } from "@/components/Money";
-import { QRCode } from "@/components/QRCode";
 import { useCountdown } from "@/hooks/use-countdown";
 import { cn } from "@/utils/cn";
 
@@ -96,6 +96,18 @@ const STATE_VARIANT: Record<PaymentStatus, AlertVariant> = {
     unknown: "neutral",
 };
 
+/**
+ * The QR encoder, fetched only when a charge arrives without `qr_code_base64`.
+ *
+ * Mercado Pago sends the QR as a PNG in Base64, so a checkout that only talks to
+ * it never draws one; the ISO 18004 encoder is ~3.2 kB brotli it would otherwise
+ * ship in the first chunk. OpenPix sends a URL instead, and only then is the
+ * encoder loaded.
+ */
+const QRCode = lazy(() =>
+    import("@/components/QRCode").then((module) => ({ default: module.QRCode })),
+);
+
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 const PNG_PREFIX = "data:image/png;base64,";
 
@@ -144,6 +156,9 @@ export interface PixCheckoutProps extends Omit<HTMLAttributes<HTMLDivElement>, "
  * The QR comes from `qr_code_base64` when the provider sent one (Mercado Pago),
  * and is otherwise drawn locally from `br_code` (OpenPix sends a URL instead,
  * and fetching it would hand the payload to an image host for nothing). The
+ * encoder behind the local QR is loaded with `lazy()` on that path only — a
+ * screen fed by Mercado Pago never downloads it — and a box of the same size,
+ * with the same accessible name, holds the place while it loads. The
  * copia-e-cola line is always next to it: a QR cannot be scanned by the phone
  * that is showing it, which is where a mobile checkout puts it.
  *
@@ -225,12 +240,24 @@ export function PixCheckout({
                                 className={styles.image}
                             />
                         ) : (
-                            <QRCode
-                                value={charge.br_code}
-                                size={qrSize}
-                                label={text.qr}
-                                margin={2}
-                            />
+                            <Suspense
+                                fallback={
+                                    <span
+                                        className={styles.qrPending}
+                                        role="img"
+                                        aria-label={text.qr}
+                                        aria-busy="true"
+                                        style={{ width: qrSize, height: qrSize }}
+                                    />
+                                }
+                            >
+                                <QRCode
+                                    value={charge.br_code}
+                                    size={qrSize}
+                                    label={text.qr}
+                                    margin={2}
+                                />
+                            </Suspense>
                         )}
                     </div>
                     <p className={styles.hint}>{text.copyHint}</p>

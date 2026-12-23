@@ -1,0 +1,97 @@
+.form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--tempest-space-3);
+    width: 100%;
+    max-width: 480px;
+    margin-inline: auto;
+    font-family: var(--tempest-font-sans);
+    color: var(--tempest-text);
+}
+
+.full {
+    grid-column: 1 / -1;
+}
+
+.document {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--tempest-space-3);
+}
+
+.withPicker {
+    grid-template-columns: minmax(6.5rem, auto) minmax(0, 1fr);
+}
+
+.status {
+    margin: 0;
+    color: var(--tempest-text-muted);
+    font-size: var(--tempest-text-sm);
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tempest-space-1);
+    min-width: 0;
+}
+
+.label {
+    font-size: var(--tempest-text-sm);
+    font-weight: var(--tempest-weight-semibold);
+    color: var(--tempest-text);
+    line-height: var(--tempest-leading-snug);
+}
+
+/* Holds a Mercado Pago iframe: drawn as an `Input` so the three Secure Fields
+   line up with the SDK's own controls. The iframe fills the content box. */
+.secure {
+    box-sizing: border-box;
+    height: var(--tempest-control-height-md);
+    padding: 0 var(--tempest-control-padding-md);
+    border: 1px solid var(--tempest-border);
+    border-radius: var(--tempest-control-radius);
+    background-color: var(--tempest-bg);
+    color: var(--tempest-text);
+    font-family: var(--tempest-font-sans);
+    font-size: var(--tempest-control-font-md);
+    box-shadow: var(--tempest-shadow-xs);
+    transition: var(--tempest-transition-color), var(--tempest-transition-shadow);
+}
+
+.secure:hover:not(:focus-within) {
+    border-color: var(--tempest-border-strong);
+}
+
+.secure:focus-within {
+    border-color: var(--tempest-primary);
+    box-shadow: 0 0 0 var(--tempest-focus-ring-width) var(--tempest-focus-ring-color);
+}
+
+.secure[data-invalid] {
+    border-color: var(--tempest-danger);
+}
+
+.form[data-status="loading"] .secure {
+    background-color: var(--tempest-surface);
+}
+
+.secure > iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+.error {
+    color: var(--tempest-danger);
+    font-size: var(--tempest-text-xs);
+    line-height: var(--tempest-leading-snug);
+}
+
+@media (max-width: 359px) {
+    .form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

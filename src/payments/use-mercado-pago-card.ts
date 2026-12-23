@@ -31,8 +31,15 @@ export interface UseMercadoPagoCardOptions {
     containers: MercadoPagoCardContainers;
     /** MercadoPago.js locale. Default `"pt-BR"`. */
     locale?: string;
-    /** Per-field options (placeholder, inline style). */
-    fieldOptions?: Partial<Record<MercadoPagoFieldType, MercadoPagoFieldOptions>>;
+    /**
+     * Per-field options (placeholder, inline style). A function is called once
+     * per field, when the field is created — after the containers are in the
+     * DOM — so it can read the theme's computed colours for the iframe text,
+     * which cannot inherit them from the page.
+     */
+    fieldOptions?:
+        | Partial<Record<MercadoPagoFieldType, MercadoPagoFieldOptions>>
+        | ((type: MercadoPagoFieldType) => MercadoPagoFieldOptions | undefined);
     /** Loads the constructor. Default {@link loadMercadoPago}; tests pass a fake. */
     load?: () => Promise<MercadoPagoConstructor>;
 }
@@ -77,6 +84,20 @@ export interface CardTokenResult {
     installments: number;
 }
 
+/** One problem a Secure Field reports about what the payer typed. */
+export interface CardFieldIssue {
+    /** Mercado Pago's code: `invalid_type`, `invalid_length` or `invalid_value`. */
+    cause: string;
+    /** Mercado Pago's own text, in the locale given to the constructor. */
+    message: string;
+}
+
+/**
+ * Current problems per Secure Field. An empty list means the field is valid or
+ * has not been typed in yet — Mercado Pago only reports after input.
+ */
+export type CardFieldErrors = Record<MercadoPagoFieldType, CardFieldIssue[]>;
+
 /** Lifecycle of the Secure Fields. */
 export type MercadoPagoCardStatus = "loading" | "ready" | "error";
 
@@ -95,6 +116,12 @@ export interface UseMercadoPagoCardResult {
     /** Why the installment lookup failed, if it did. */
     installmentsError: Error | null;
     /**
+     * Per-field problems from the Secure Fields' `validityChange` event — the
+     * error each field should show under it. Carries Mercado Pago's code and
+     * text only: the event never includes what was typed.
+     */
+    fieldErrors: CardFieldErrors;
+    /**
      * Ask Mercado Pago for a card token. Throws when the fields are not ready,
      * the BIN has not been identified, or `installments` is not one of the
      * offered options — each of which would otherwise surface later as an
@@ -107,6 +134,12 @@ export interface UseMercadoPagoCardResult {
 }
 
 const BIN_PREFIX = 6;
+
+const NO_FIELD_ERRORS: CardFieldErrors = {
+    cardNumber: [],
+    expirationDate: [],
+    securityCode: [],
+};
 
 const FIELD_TYPES: readonly MercadoPagoFieldType[] = [
     "cardNumber",
@@ -143,6 +176,24 @@ function toError(reason: unknown): Error {
         return new Error(parts.join("; "));
     }
     return new Error(String(reason));
+}
+
+/**
+ * The issues of a `validityChange` payload — `{ field, errorMessages: [{ cause,
+ * message }] }`, read from MercadoPago.js 2.87.0 on 2026-12-23. Only the two
+ * strings are copied, so nothing else the payload might carry reaches state.
+ */
+function readIssues(payload: unknown): CardFieldIssue[] {
+    if (typeof payload !== "object" || payload === null || !("errorMessages" in payload)) return [];
+    const list = payload.errorMessages;
+    if (!Array.isArray(list)) return [];
+    return list.map((item: unknown) => {
+        const record = typeof item === "object" && item !== null ? item : {};
+        const cause = "cause" in record && typeof record.cause === "string" ? record.cause : "";
+        const message =
+            "message" in record && typeof record.message === "string" ? record.message : "";
+        return { cause, message };
+    });
 }
 
 function readBin(payload: unknown): string {
@@ -191,7 +242,11 @@ function readBin(payload: unknown): string {
  * nothing left to undo in that case and nowhere useful to report it.
  *
  * @param options - Public key, amount, container ids and an injectable loader.
- * @returns Field status, brand, installment options and `tokenize`.
+ * Each field's `validityChange` event feeds `fieldErrors`, so the form can show
+ * "número inválido" under the number and not as one error after submit. The
+ * event carries Mercado Pago's code and text, never the typed value.
+ *
+ * @returns Field status, brand, installment options, per-field errors and `tokenize`.
  *
  * @example
  * const card = useMercadoPagoCard({
@@ -222,6 +277,7 @@ export function useMercadoPagoCard(options: UseMercadoPagoCardOptions): UseMerca
     const [installmentOptions, setInstallmentOptions] = useState<CardInstallmentOption[]>([]);
     const [installmentsLoading, setInstallmentsLoading] = useState(false);
     const [installmentsError, setInstallmentsError] = useState<Error | null>(null);
+    const [fieldErrors, setFieldErrors] = useState<CardFieldErrors>(NO_FIELD_ERRORS);
     const mpRef = useRef<MercadoPagoLike | null>(null);
     const setupRef = useLatestRef({ containers, locale, fieldOptions, load });
 
@@ -231,16 +287,27 @@ export function useMercadoPagoCard(options: UseMercadoPagoCardOptions): UseMerca
         setStatus("loading");
         setError(null);
         setBin("");
+        setFieldErrors(NO_FIELD_ERRORS);
         const setup = setupRef.current;
         setup
             .load()
             .then((MercadoPago) => {
                 if (cancelled) return;
                 const mp = new MercadoPago(publicKey, { locale: setup.locale });
+                const { fieldOptions } = setup;
                 for (const type of FIELD_TYPES) {
-                    const field = mp.fields.create(type, setup.fieldOptions?.[type]);
+                    const fieldConfig =
+                        typeof fieldOptions === "function"
+                            ? fieldOptions(type)
+                            : fieldOptions?.[type];
+                    const field = mp.fields.create(type, fieldConfig);
                     field.mount(setup.containers[type]);
                     mounted.push(field);
+                    field.on("validityChange", (payload) => {
+                        if (cancelled) return;
+                        const issues = readIssues(payload);
+                        setFieldErrors((current) => ({ ...current, [type]: issues }));
+                    });
                     if (type === "cardNumber")
                         field.on("binChange", (payload) => setBin(readBin(payload)));
                 }
@@ -348,6 +415,7 @@ export function useMercadoPagoCard(options: UseMercadoPagoCardOptions): UseMerca
         installmentOptions,
         installmentsLoading,
         installmentsError,
+        fieldErrors,
         tokenize,
     };
 }

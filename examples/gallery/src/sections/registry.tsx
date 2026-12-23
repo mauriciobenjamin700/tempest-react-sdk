@@ -561,7 +561,7 @@ export const SECTIONS: SectionEntry[] = [
         id: "payments-checkout",
         label: "Checkout (Pix e cartão · Mercado Pago)",
         keywords:
-            "pixcheckout usepixcharge usemercadopagocard describecardcharge mercado pago checkout pix cartao tokenizacao parcelas secure fields status_detail",
+            "pixcheckout usepixcharge usemercadopagocard mercadopagocardform describecardcharge mercado pago checkout pix cartao tokenizacao parcelas secure fields status_detail",
         group: "Receitas",
         Component: PaymentsCheckoutSection,
     },

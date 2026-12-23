@@ -47,7 +47,8 @@ const dropCss = {
 };
 
 /**
- * Leave the outbox's lazy tus client out of every JavaScript check.
+ * Leave the lazy chunks — the outbox's tus client and the Pix QR encoder — out of
+ * every JavaScript check.
  *
  * `createOfflineSync` loads `createResumableUpload` with `import()` the first time an
  * outbox attachment uploads (#726), so an engine without attachments does not carry
@@ -61,11 +62,21 @@ const dropCss = {
  * +152 B on the tus slice itself — bytes no real bundler emits. Marked external
  * here, the tus client is budgeted where it belongs: by the resumable-upload slice,
  * which imports it statically.
+ *
+ * The same holds for the QR encoder `PixCheckout` reaches with `lazy()` only when
+ * a charge has no `qr_code_base64` (#455). Measured in a Vite 8 app importing
+ * `{ PixCheckout }` from the installed tarball, rendering a Mercado Pago charge
+ * (`npx vite build` + brotli 11 per chunk): the entry chunk went from 64,071 B to
+ * 62,047 B br and the encoder became its own 3,123 B br chunk — while this check,
+ * inlining the import, went **up** from 6.80 to 7.07 kB. Marked external, the
+ * encoder is budgeted by the `QRCode` slice, which imports it statically.
  */
-const lazyResumableUpload = {
-    name: "size-limit-lazy-resumable-upload",
+const LAZY_CHUNKS = /(?:http\/resumable-upload|components\/QRCode\/index)\.js$/;
+
+const lazyChunks = {
+    name: "size-limit-lazy-chunks",
     setup(build) {
-        build.onResolve({ filter: /http\/resumable-upload\.js$/ }, (args) =>
+        build.onResolve({ filter: LAZY_CHUNKS }, (args) =>
             args.kind === "dynamic-import" ? { path: args.path, external: true } : undefined,
         );
     },
@@ -88,7 +99,7 @@ export default checks.map((check) =>
         : {
               ...check,
               modifyEsbuildConfig(config) {
-                  config.plugins = [...(config.plugins ?? []), dropCss, lazyResumableUpload];
+                  config.plugins = [...(config.plugins ?? []), dropCss, lazyChunks];
                   return config;
               },
           },

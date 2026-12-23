@@ -32,6 +32,7 @@ export async function whatIsHeard(recording: Blob): Promise<string> {
 - The result has `frames` (every class's score in every 0.48 s window, with `startMs`) and `top` (the `topK` classes with the highest mean; default 5).
 - The names are AudioSet's, in English: `"Siren"`, `"Vehicle horn, car horn, honking"`, `"Speech"`. The whole list is in `classifier.labels`.
 - Checked on this export (Node 24, WASM): a 1 kHz tone → "Beep, bleep" 0.92; a FLEURS sentence in Portuguese → "Speech" 0.73; silence → "Silence" 1.00. 14 s cost 146 ms.
+- On an entry-level Android (Redmi 12, Helio G88, Chrome 159): 3.1 s to load and 3.2 s to classify 11 s of speech ("Speech" 0.94), ~0.3 s per second of audio. Measured with `npm run build && MODELS_DIR=… node scripts/bench-device.mjs` (see [What it costs](speech.md#on-an-entry-level-android)).
 - `classifier.release()` frees the model.
 
 ## Live: `createSoundMonitor`

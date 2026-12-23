@@ -47,6 +47,17 @@ Pix checkout screen` 6800 → 4077 B (teto 6.8 → 4.2 kB); o codificador contin
   710 539 → 717 742 B (teto 710.6 → 717.8 kB); barrel CJS 852 972 → 861 028 B (teto 853 → 861.1
   kB); `styles.css` 35 220 → 35 471 B (teto 35.4 → 35.5 kB, a folha do formulário).
 
+### Interno
+
+- **`scripts/bench-device.mjs`: o `/speech` medido num celular de verdade, sem `adb`.** Sobe um
+  servidor HTTPS na rede local (certificado autoassinado gerado com `openssl`, rotas atrás de um
+  token aleatório, COOP/COEP para o ONNX Runtime ganhar threads) e imprime um link. A página,
+  aberta no navegador do celular, mede Whisper (tiny/base, int8 no WASM, fp16 no WebGPU) e YAMNet
+  a partir do `dist/speech.js`, grava frases pelo microfone para o `bench-whisper-wer.mjs` e
+  devolve tudo para `results.jsonl`. Primeira medição num Android de entrada (Redmi 12, Chrome 159)
+  em `docs/speech.md#num-android-de-entrada`: nenhuma variante transcreve 11 s em menos de 11 s
+  (tiny int8 16,5 s; base int8 28,7 s; tiny fp16 WebGPU 22,7 s). Achados: #955, #956.
+
 ## [0.106.0] — 2026-12-22
 
 ### Corrigido

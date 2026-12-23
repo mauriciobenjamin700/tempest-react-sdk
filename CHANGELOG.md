@@ -33,6 +33,20 @@ errorMessages: [{ cause, message }] }`); só essas duas strings são copiadas. T
   chunk de entrada 64 071 → 62 047 B, e o codificador num chunk à parte de 3 123 B. Enquanto
   carrega, uma caixa do tamanho do QR, com o mesmo nome acessível e `aria-busy`, segura o lugar.
 
+### Corrigido
+
+- **Um modelo baixado não se perde mais quando o Cache Storage recusa guardá-lo (#955).**
+  `fetchModelBytes` envolvia o download e o `cache.put` no mesmo `try`: se o `put` falhava, os
+  bytes recém-baixados eram descartados e a carga lançava "The model is not cached and could not
+  be downloaded … Warm the cache while online", culpando a rede. No Redmi 12 (Android 15, Chrome 159) o `loadWhisper({ dtype: "fp16" })` do whisper-base falhou assim com `UnknownError: Failed
+to execute 'put' on 'Cache'`, com 10,8 GB de cota livre (`MODELS_DIR=… node
+scripts/bench-device.mjs`). Agora o download e o armazenamento são passos separados: falha do
+  `put` devolve os bytes e chama o novo `onCacheError` de `ModelCacheOptions`. Vale para tudo que
+  carrega por ele: `/speech` (`loadWhisper`, `loadAudioModel`, `loadSileroVad`,
+  `loadSoundClassifier`), `/tabular`. Com `revalidate: true`, a mesma falha devolvia a cópia velha
+  do cache no lugar do download novo; agora devolve o novo. Sem a cópia extra do modelo inteiro
+  antes do `put` (o construtor de `Response` já copia o corpo).
+
 ### Budgets
 
 - **`.size-limit.js` deixa o import dinâmico do `QRCode` de fora**, como já fazia com o cliente

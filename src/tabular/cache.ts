@@ -36,6 +36,16 @@ export interface ModelCacheOptions {
      * is what lets the app show a bar instead of a frozen screen.
      */
     readonly onProgress?: (loaded: number, total: number | null) => void;
+    /**
+     * Called when the download succeeded but Cache Storage refused to keep
+     * it, with the browser's error. The bytes are returned anyway: the cache
+     * is an optimisation, and the next load downloads again. Chrome on Android
+     * refuses large entries with `UnknownError: Failed to execute 'put' on
+     * 'Cache'` even with gigabytes of quota free (a 105 MB Whisper decoder on
+     * a Redmi 12, #955). Use it to log, or to tell the user the model will
+     * not be there offline.
+     */
+    readonly onCacheError?: (error: unknown) => void;
 }
 
 /**
@@ -48,7 +58,7 @@ export interface ModelCacheOptions {
 async function readBody(
     response: Response,
     onProgress?: (loaded: number, total: number | null) => void,
-): Promise<Uint8Array> {
+): Promise<Uint8Array<ArrayBuffer>> {
     if (!onProgress || !response.body) return new Uint8Array(await response.arrayBuffer());
     const header = Number(response.headers.get("content-length"));
     const total = Number.isFinite(header) && header > 0 ? header : null;
@@ -87,6 +97,11 @@ function hasCacheStorage(): boolean {
 /**
  * Fetch the model bytes, preferring the on-device copy.
  *
+ * The download and the store are separate steps. A failed download falls
+ * back to a cached copy and otherwise throws; a failed store (quota, or a
+ * browser refusing a large entry) still returns the bytes it just
+ * downloaded, and reports through `onCacheError`.
+ *
  * @example
  * ```ts
  * const bytes = await fetchModelBytes("/models/classifier-v3.onnx");
@@ -117,6 +132,7 @@ export async function fetchModelBytes(
         if (cached !== undefined) return new Uint8Array(await cached.arrayBuffer());
     }
 
+    let bytes: Uint8Array<ArrayBuffer>;
     try {
         const response = await fetch(url, options.requestInit);
         if (!response.ok) {
@@ -124,14 +140,7 @@ export async function fetchModelBytes(
                 `Failed to download the model: ${response.status} ${response.statusText}`,
             );
         }
-        const bytes = await readBody(response, options.onProgress);
-        await cache.put(
-            url,
-            new Response(new Uint8Array(bytes).buffer as ArrayBuffer, {
-                headers: { "content-type": "application/octet-stream" },
-            }),
-        );
-        return bytes;
+        bytes = await readBody(response, options.onProgress);
     } catch (error) {
         const cached = await cache.match(url);
         if (cached !== undefined) return new Uint8Array(await cached.arrayBuffer());
@@ -143,6 +152,15 @@ export async function fetchModelBytes(
             { cause: error },
         );
     }
+    try {
+        await cache.put(
+            url,
+            new Response(bytes, { headers: { "content-type": "application/octet-stream" } }),
+        );
+    } catch (error) {
+        options.onCacheError?.(error);
+    }
+    return bytes;
 }
 
 /**

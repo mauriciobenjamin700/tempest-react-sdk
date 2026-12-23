@@ -427,6 +427,21 @@ Cache-first, not network-first: a model file is immutable for a given
 version, so revalidating on every load spends a round trip to learn nothing.
 Publish a new version under a new URL (or pass `revalidate: true`).
 
+If the browser refuses to keep the model, the load does not fail: the bytes
+that just arrived are returned anyway, and the next load downloads again.
+Chrome on Android refuses large entries with `UnknownError: Failed to execute
+'put' on 'Cache'` even with gigabytes of quota free — measured with
+whisper-base's 105 MB fp16 decoder on a Redmi 12. To know when it happens,
+pass `onCacheError`:
+
+```tsx
+import { fetchModelBytes } from "tempest-react-sdk/tabular";
+
+const bytes = await fetchModelBytes("/models/classifier-v3.onnx", {
+    onCacheError: (error) => console.warn("model will not be available offline", error),
+});
+```
+
 The hook does this for you when the source is a URL — `cache: false` opts
 out. The Cache Storage name it uses is `DEFAULT_MODEL_CACHE`,
 exported so a "clear downloaded models" button can delete exactly what the SDK

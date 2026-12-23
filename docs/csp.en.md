@@ -127,6 +127,9 @@ Three rules apply to `connect` and to `.env` alike:
 the hook is in the bundle**; in dev, always (the dev server does not know the
 module graph yet when it serves `index.html`).
 
+With [Vite DevTools](./vite-config.md#vite-devtools) on, dev also allows
+`https://api.iconify.design`, where the dock fetches its icons. The build never gets it.
+
 ## WebSocket: the `wss:` twin of each origin
 
 Measured in Chromium (Playwright, 23/09/2026) with a `<meta>` CSP page that tries

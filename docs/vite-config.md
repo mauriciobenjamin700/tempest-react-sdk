@@ -236,6 +236,42 @@ vermelho:
   suíte de consumidor **sem** o plugin e exige o erro. Se um dia o SDK importar no
   Vitest sem ajuda, o smoke reprova e esta seção é revista.
 
+## Vite DevTools
+
+O [Vite DevTools](https://devtools.vite.dev/guide/) é um dock no canto da página que
+mostra a config resolvida, os plugins e a análise do bundle. Vem desligado. Para ligar,
+instale os pacotes (Vite 8.3 ou mais novo):
+
+```bash
+npm install -D @vitejs/devtools @vitejs/devtools-vite @vitejs/devtools-rolldown
+```
+
+```ts
+// vite.config.ts
+import { createViteConfig, tempestCsp } from "tempest-react-sdk/vite";
+
+export default createViteConfig({
+    devtools: true,
+    plugins: [tempestCsp()],
+});
+```
+
+Projeto novo: `create-tempest-app --devtools` já faz os dois passos
+([Scaffold](./scaffold.md#vite-devtools-devtools)).
+
+- **Só no `npm run dev`.** `true` vira `{ apply: "serve" }`; nada entra no build. Um objeto
+  vai direto para a opção `devtools` do Vite (`{ apply: "all" }` liga no build também).
+- **O dock pede um código de 6 dígitos**, impresso no terminal do `npm run dev`. Ele lê
+  arquivos e executa comandos na sua máquina, então o SDK deixa essa autorização ligada.
+- **A CSP já está resolvida.** O `tempestCsp()` libera `https://api.iconify.design`, de onde o
+  dock baixa os ícones, só no dev e só com o DevTools ligado. A política de produção não muda.
+- **Vite mais antigo que 8.3 é erro na config**, em vez de um dock que nunca aparece.
+
+!!! note "`Install @vitejs/devtools-oxc`"
+    É o botão do painel **Oxc** dentro do dock. Ele inspeciona o oxlint e o oxfmt; o app do
+    scaffold usa ESLint e Prettier, então você pode ignorá-lo. Para escondê-lo:
+    `devtools: { builtinDevTools: { integrations: { oxc: false } } }`.
+
 ## PWA: o service worker no build de produção
 
 Um app PWA usa dois plugins do mesmo subpath: o `tempestPwaManifest()` emite o
@@ -388,5 +424,6 @@ Todas as opções são opcionais.
   `Unknown file extension ".css"`; com `vitest.config.ts` próprio, adicione-o.
 - `overrides` é o escape hatch: deep-merge por último, mesclando `plugins`/`resolve`/`server`
   em vez de substituí-los.
+- `devtools: true` liga o Vite DevTools só no dev (Vite 8.3+, pacotes à parte).
 - PWA: `tempestPwaManifest()` + `tempestPwaDevSw()` entregam `dist/sw.js` no `vite build`, e o
   build falha quando o manifesto sai sem worker ou `additionalUrls` aponta para o nada.

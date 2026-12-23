@@ -126,6 +126,9 @@ O `useViaCEP` chama `https://viacep.com.br`. No build, essa origem entra **só s
 hook estiver no bundle**; no dev, sempre (o dev server ainda não conhece o grafo
 de módulos quando serve o `index.html`).
 
+Com o [Vite DevTools](./vite-config.md#vite-devtools) ligado, o dev libera também
+`https://api.iconify.design`, de onde o dock baixa os ícones. O build nunca a recebe.
+
 ## WebSocket: o gêmeo `wss:` de cada origem
 
 Medido no Chromium (Playwright, 23/09/2026) com uma página de `<meta>` CSP que

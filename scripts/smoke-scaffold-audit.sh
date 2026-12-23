@@ -16,6 +16,9 @@
 # registry, então um advisory publicado hoje reprova o `make check` de amanhã —
 # é o ponto: o template se corrige antes de chegar em alguém.
 #
+# Roda com `--devtools`: é a árvore base mais os pacotes do Vite DevTools, então uma
+# resolução só cobre os dois scaffolds.
+#
 # Correção típica: `overrides` escopado em `template/package.json` (merge mode da
 # CLI carrega o bloco junto) ou subir o piso da dependência no template.
 #
@@ -34,7 +37,7 @@ npm init -y >/dev/null
 npx --yes npm@11 install --loglevel=error --no-audit --no-fund --ignore-scripts "$TARBALL"
 
 cd "$WORK/app"
-node "$WORK/cli/node_modules/tempest-react-sdk/bin/create-tempest-app.mjs" . >/dev/null
+node "$WORK/cli/node_modules/tempest-react-sdk/bin/create-tempest-app.mjs" . --devtools >/dev/null
 node -e '
 const fs = require("node:fs");
 const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));

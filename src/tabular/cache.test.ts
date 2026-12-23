@@ -64,6 +64,7 @@ beforeEach(() => {
 
 afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     Reflect.deleteProperty(globalThis, "caches");
 });
 
@@ -106,6 +107,43 @@ describe("tabular · model cache", () => {
         );
         await expect(fetchModelBytes(MODEL_URL)).rejects.toBeInstanceOf(ModelFetchError);
         await expect(fetchModelBytes(MODEL_URL)).rejects.toThrow(/not cached/);
+    });
+
+    it("returns the downloaded bytes when Cache Storage refuses to store them (#955)", async () => {
+        const refusal = new DOMException("Unexpected internal error.", "UnknownError");
+        vi.spyOn(FakeCache.prototype, "put").mockRejectedValue(refusal);
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => new Response(BYTES)),
+        );
+        const onCacheError = vi.fn();
+
+        const bytes = await fetchModelBytes(MODEL_URL, { onCacheError });
+
+        expect(Array.from(bytes)).toEqual(Array.from(BYTES));
+        expect(onCacheError).toHaveBeenCalledExactlyOnceWith(refusal);
+        expect(await isModelCached(MODEL_URL)).toBe(false);
+    });
+
+    it("loads without onCacheError when the store fails", async () => {
+        vi.spyOn(FakeCache.prototype, "put").mockRejectedValue(new Error("quota"));
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => new Response(BYTES)),
+        );
+        expect(Array.from(await fetchModelBytes(MODEL_URL))).toEqual(Array.from(BYTES));
+    });
+
+    it("keeps a fresh revalidated download over the stale copy when the store fails", async () => {
+        await cacheModelBytes(MODEL_URL, new Uint8Array([1, 2, 3]));
+        vi.spyOn(FakeCache.prototype, "put").mockRejectedValue(new Error("quota"));
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => new Response(BYTES)),
+        );
+        expect(Array.from(await fetchModelBytes(MODEL_URL, { revalidate: true }))).toEqual(
+            Array.from(BYTES),
+        );
     });
 
     it("names the status code when the download is refused", async () => {

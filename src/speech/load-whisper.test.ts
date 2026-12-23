@@ -37,6 +37,18 @@ const FILES: Record<string, unknown> = {
 
 let requested: string[] = [];
 
+/**
+ * The file each session was built from, and the providers it was given, in creation order.
+ *
+ * @returns One entry per `InferenceSession.create` call.
+ */
+function sessionsCreated(): { file: string; providers: unknown }[] {
+    return create.mock.calls.map(([bytes, options]) => ({
+        file: new TextDecoder().decode(bytes),
+        providers: (options as { executionProviders: unknown }).executionProviders,
+    }));
+}
+
 beforeEach(() => {
     requested = [];
     create.mockClear();
@@ -46,7 +58,7 @@ beforeEach(() => {
         vi.fn(async (url: string) => {
             requested.push(url);
             const name = url.replace("https://cdn.example/whisper-tiny/", "");
-            const body = name in FILES ? JSON.stringify(FILES[name]) : "onnx-bytes";
+            const body = name in FILES ? JSON.stringify(FILES[name]) : name;
             return new Response(body, { headers: { "content-length": String(body.length) } });
         }),
     );
@@ -69,6 +81,59 @@ describe("loadWhisper", () => {
         expect(create).toHaveBeenCalledTimes(2);
         expect(create.mock.calls[0]?.[1]).toEqual({ executionProviders: ["wasm"] });
         expect(model).toMatchObject({ dtype: "int8", providers: ["wasm"] });
+        expect(sessionsCreated()).toEqual([
+            { file: "onnx/encoder_model_int8.onnx", providers: ["wasm"] },
+            { file: "onnx/decoder_model_merged_int8.onnx", providers: ["wasm"] },
+        ]);
+        expect(model.sessions).toEqual({
+            encoder: { dtype: "int8", providers: ["wasm"] },
+            decoder: { dtype: "int8", providers: ["wasm"] },
+        });
+    });
+
+    it("runs the encoder in fp16 on WebGPU and the decoder in int8 on wasm when asked per session", async () => {
+        const model = await loadWhisper({
+            baseUrl: "https://cdn.example/whisper-tiny",
+            encoder: { dtype: "fp16", providers: ["webgpu"] },
+        });
+        expect(sessionsCreated()).toEqual([
+            { file: "onnx/encoder_model_fp16.onnx", providers: ["webgpu"] },
+            { file: "onnx/decoder_model_merged_int8.onnx", providers: ["wasm"] },
+        ]);
+        expect(requested).not.toContain(
+            "https://cdn.example/whisper-tiny/onnx/encoder_model_int8.onnx",
+        );
+        expect(model.sessions).toEqual({
+            encoder: { dtype: "fp16", providers: ["webgpu"] },
+            decoder: { dtype: "int8", providers: ["wasm"] },
+        });
+        expect(model).toMatchObject({ dtype: "int8", providers: ["wasm"] });
+    });
+
+    it("lets a session override only what it names, the rest coming from the top level", async () => {
+        const model = await loadWhisper({
+            baseUrl: "https://cdn.example/whisper-tiny",
+            dtype: "fp16",
+            providers: ["webgpu", "wasm"],
+            decoder: { dtype: "int8", providers: ["wasm"] },
+            encoder: { providers: ["webgpu"] },
+        });
+        expect(sessionsCreated()).toEqual([
+            { file: "onnx/encoder_model_fp16.onnx", providers: ["webgpu"] },
+            { file: "onnx/decoder_model_merged_int8.onnx", providers: ["wasm"] },
+        ]);
+        expect(model).toMatchObject({ dtype: "int8", providers: ["wasm"] });
+
+        create.mockClear();
+        await loadWhisper({
+            baseUrl: "https://cdn.example/whisper-tiny",
+            dtype: "fp32",
+            decoder: { providers: ["webgpu"] },
+        });
+        expect(sessionsCreated()).toEqual([
+            { file: "onnx/encoder_model.onnx", providers: ["wasm"] },
+            { file: "onnx/decoder_model_merged.onnx", providers: ["webgpu"] },
+        ]);
     });
 
     it("loads the fp32 files without a suffix, on the providers asked for", async () => {
@@ -86,8 +151,8 @@ describe("loadWhisper", () => {
         await loadWhisper({ baseUrl: "https://cdn.example/whisper-tiny", onProgress: progress });
         expect(progress).toHaveBeenCalledWith({
             file: "onnx/encoder_model_int8.onnx",
-            loaded: 10,
-            total: 10,
+            loaded: "onnx/encoder_model_int8.onnx".length,
+            total: "onnx/encoder_model_int8.onnx".length,
         });
     });
 
@@ -153,6 +218,19 @@ describe("loadWhisper", () => {
         expect(posted[1]?.options).toEqual({
             baseUrl: "/models/whisper-base",
             ortAssetsUrl: "/cdn/ort/",
+        });
+
+        await loadWhisper({
+            baseUrl: "/models/whisper-tiny",
+            encoder: { dtype: "fp16", providers: ["webgpu"] },
+            decoder: { dtype: "int8", providers: ["wasm"] },
+            worker: worker as never,
+        });
+        expect(posted[2]?.options).toEqual({
+            baseUrl: "/models/whisper-tiny",
+            ortAssetsUrl: "/ort/",
+            encoder: { dtype: "fp16", providers: ["webgpu"] },
+            decoder: { dtype: "int8", providers: ["wasm"] },
         });
     });
 });

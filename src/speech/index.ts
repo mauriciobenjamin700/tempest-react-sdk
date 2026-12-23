@@ -32,6 +32,9 @@ export type {
     WhisperLoadProgress,
     WhisperModel,
     WhisperParts,
+    WhisperSessionOptions,
+    WhisperSessionSetup,
+    WhisperSessions,
 } from "./whisper";
 export { configureOrtAssets, ortAssetUrls } from "@/tabular/assets";
 export { exposeWhisperWorker } from "./worker";

@@ -6,9 +6,11 @@
 //   npx create-tempest-app                → same as "." (merge into the current dir)
 //   npx create-tempest-app my-app --pwa   → also wire installability + web-push
 //   npx create-tempest-app my-app --no-pwa → base template, without asking
+//   npx create-tempest-app my-app --devtools → also add Vite DevTools (dev only)
+//   npx create-tempest-app my-app --no-devtools → leave it out, without asking
 //
-// With neither flag, an interactive terminal is asked whether the app is a PWA;
-// a pipe, CI or script gets the base template without a prompt.
+// With neither flag of a pair, an interactive terminal is asked; a pipe, CI or
+// script gets the base template without a prompt.
 //
 // In merge mode, files the user already has are left untouched and an existing
 // package.json has the Tempest scripts/deps merged in (your name/version are
@@ -22,7 +24,13 @@ import { existsSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { askTerminal, resolvePwa } from "./lib/prompt/pwa.mjs";
+import { askTerminal, resolveChoice } from "./lib/prompt/choice.mjs";
+import {
+    DEVTOOLS_QUESTION,
+    addDevtoolsDependencies,
+    enableDevtools,
+} from "./lib/prompt/devtools.mjs";
+import { PWA_QUESTION } from "./lib/prompt/pwa.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PKG_ROOT = resolve(__dirname, "..");
@@ -246,6 +254,25 @@ async function applyPwaPackageJson(destDir) {
     await writeFile(join(destDir, "package.json"), JSON.stringify(target, null, 2) + "\n");
 }
 
+/**
+ * Install and switch on Vite DevTools in the project just written.
+ *
+ * A `vite.config.ts` the scaffold did not write belongs to the user and is left
+ * alone; the caller then prints the line to add.
+ *
+ * @param {string} destDir - Project folder.
+ * @param {boolean} ownsConfig - Whether the scaffold wrote `vite.config.ts`.
+ * @returns {Promise<void>}
+ */
+async function applyDevtools(destDir, ownsConfig) {
+    const pkgPath = join(destDir, "package.json");
+    const pkg = addDevtoolsDependencies(JSON.parse(await readFile(pkgPath, "utf8")));
+    await writeFile(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
+    if (!ownsConfig) return;
+    const configPath = join(destDir, "vite.config.ts");
+    await writeFile(configPath, enableDevtools(await readFile(configPath, "utf8")));
+}
+
 function parseArgs(argv) {
     const rest = argv.slice(2);
     const flags = new Set(rest.filter((a) => a.startsWith("--")));
@@ -262,10 +289,16 @@ async function main() {
     }
 
     const { name: arg, flags } = parseArgs(process.argv);
-    const pwa = await resolvePwa({
+    const prompt = {
         flags,
         interactive: Boolean(process.stdin.isTTY && process.stdout.isTTY),
         ask: askTerminal,
+    };
+    const pwa = await resolveChoice({ name: "pwa", question: PWA_QUESTION, ...prompt });
+    const devtools = await resolveChoice({
+        name: "devtools",
+        question: DEVTOOLS_QUESTION,
+        ...prompt,
     });
 
     if (pwa && !existsSync(TEMPLATE_PWA_DIR)) {
@@ -336,6 +369,8 @@ async function main() {
         await writeFreshPackageJson(destDir, name, sdkVersion);
     }
     if (pwa && !pkgIsLink) await applyPwaPackageJson(destDir);
+    const ownsConfig = !skipped.has("vite.config.ts");
+    if (devtools && !pkgIsLink) await applyDevtools(destDir, ownsConfig);
 
     if (skipped.size) {
         console.log(`\n${c.yellow}Skipped ${skipped.size} existing file(s):${c.reset}`);
@@ -354,6 +389,20 @@ async function main() {
         console.log(
             `${c.dim}and push with a production build: ${c.reset}${c.bold}npm run build && npm run preview${c.reset}`,
         );
+    }
+    if (devtools && pkgIsLink) {
+        console.log(
+            `\n${c.yellow}Vite DevTools was not added: package.json is a symbolic link.${c.reset}`,
+        );
+    } else if (devtools) {
+        console.log(
+            `\n${c.dim}DevTools: the dock asks for the 6-digit code printed in this terminal by npm run dev.${c.reset}`,
+        );
+        if (!ownsConfig) {
+            console.log(
+                `${c.yellow}Your vite.config.ts was kept — turn it on there: ${c.reset}${c.bold}createViteConfig({ devtools: true })${c.reset}`,
+            );
+        }
     }
     console.log();
 }

@@ -6,6 +6,16 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Adicionado
 
+- **`loadWhisper` aceita `encoder` e `decoder` com `dtype` e `providers` próprios (#956).**
+  O que cada um omite vem do `dtype`/`providers` de topo, então quem não passa nada carrega o
+  mesmo de antes. Repassados ao worker por `loadWhisper({ worker })`. O modelo ganha `sessions`
+  (`{ encoder: { dtype, providers }, decoder: { dtype, providers } }`); `dtype`/`providers`
+  continuam e passam a ser os do decoder. `WhisperParts` aceita `sessions` opcional. Tipos novos
+  `WhisperSessionOptions`, `WhisperSessionSetup` e `WhisperSessions`. Num Redmi 12 (Helio G88,
+  Chrome 159, `jfk.flac` de 11 s), o whisper-tiny com encoder fp16 em `["webgpu"]` e decoder int8
+  em `["wasm"]` transcreveu em 10 666 ms (0,97× o áudio, dentro do prazo do `createSpeechToText`),
+  contra 16 501 ms todo int8 em WASM; o whisper-base na mesma combinação saiu `degenerate` naquela
+  GPU Mali. Medido com `MODELS_DIR=… node scripts/bench-device.mjs`.
 - **`MercadoPagoCardForm` — o formulário de cartão pronto do Mercado Pago (#455).** Três Secure
   Fields (número, validade, CVV) em caixas desenhadas como o `Input`, nome impresso no cartão,
   documento CPF ou CNPJ com a máscara e o dígito verificador do SDK (`documentTypes`), parcelas
@@ -23,6 +33,22 @@ errorMessages: [{ cause, message }] }`); só essas duas strings são copiadas. T
 - **`fieldOptions` do `useMercadoPagoCard` aceita uma função** `(type) => options`, chamada quando
   cada campo é criado, com os contêineres já no DOM — é como o formulário passa ao iframe a cor
   do tema.
+- **`create-tempest-app --devtools` / `--no-devtools` — Vite DevTools no app gerado.** Sem flag,
+  o terminal interativo pergunta (padrão: não); pipe e CI não perguntam. Instala
+  `@vitejs/devtools`, `-vite` e `-rolldown` e escreve `devtools: true` no `vite.config.ts` gerado;
+  no merge, um `vite.config.ts` do projeto fica intocado e a CLI imprime a linha. O
+  `@vitejs/devtools-oxc` fica de fora: inspeciona oxlint/oxfmt, e o template usa ESLint e Prettier.
+- **`createViteConfig({ devtools })`** liga o Vite DevTools só no `vite dev` (`apply: "serve"`);
+  um objeto vai para a opção `devtools` do Vite. Desligado por padrão. Vite anterior ao 8.3, que
+  ignoraria a chave, vira erro na config.
+
+### Corrigido
+
+- **`tempestCsp()` bloqueava os ícones do dock do Vite DevTools.** O dock roda na página do app e
+  busca ícones em `https://api.iconify.design`; a política de dev recusava e eles viravam ⚠️, com
+  erro no console. A origem agora entra no `connect-src` só no dev e só com o DevTools ativo; a
+  política de produção não muda. Reproduzido no Chromium com `@vitejs/devtools` 0.9.2 num app do
+  `create-tempest-app`.
 
 ### Alterado
 
@@ -60,6 +86,17 @@ Pix checkout screen` 6800 → 4077 B (teto 6.8 → 4.2 kB); o codificador contin
   `main` em `0f091e6c`): `slice: card tokenization` 2485 → 2662 B (teto 2.5 → 2.8 kB); barrel ESM
   710 539 → 717 742 B (teto 710.6 → 717.8 kB); barrel CJS 852 972 → 861 028 B (teto 853 → 861.1
   kB); `styles.css` 35 220 → 35 471 B (teto 35.4 → 35.5 kB, a folha do formulário).
+
+### Interno
+
+- **`scripts/bench-device.mjs`: o `/speech` medido num celular de verdade, sem `adb`.** Sobe um
+  servidor HTTPS na rede local (certificado autoassinado gerado com `openssl`, rotas atrás de um
+  token aleatório, COOP/COEP para o ONNX Runtime ganhar threads) e imprime um link. A página,
+  aberta no navegador do celular, mede Whisper (tiny/base, int8 no WASM, fp16 no WebGPU) e YAMNet
+  a partir do `dist/speech.js`, grava frases pelo microfone para o `bench-whisper-wer.mjs` e
+  devolve tudo para `results.jsonl`. Primeira medição num Android de entrada (Redmi 12, Chrome 159)
+  em `docs/speech.md#num-android-de-entrada`: nenhuma variante transcreve 11 s em menos de 11 s
+  (tiny int8 16,5 s; base int8 28,7 s; tiny fp16 WebGPU 22,7 s). Achados: #955, #956.
 
 ## [0.106.0] — 2026-12-22
 

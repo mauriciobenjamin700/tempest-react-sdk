@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
 import { resolve } from "node:path";
-import { createViteConfig } from "./create-vite-config";
+import { createViteConfig, resolveDevtools } from "./create-vite-config";
 
 interface ResolvedConfig {
     plugins?: unknown[];
@@ -109,5 +109,31 @@ describe("createViteConfig — vitest plugin", () => {
             .flat(Infinity)
             .map((p) => (p as { name?: string })?.name ?? "");
         expect(names).toContain("tempest-vitest");
+    });
+});
+
+describe("createViteConfig — Vite DevTools", () => {
+    it("is off by default, leaving no devtools key", () => {
+        expect(createViteConfig()).not.toHaveProperty("devtools");
+        expect(createViteConfig({ devtools: false })).not.toHaveProperty("devtools");
+    });
+
+    it("true turns it on for the dev server only", () => {
+        expect(createViteConfig({ devtools: true })).toMatchObject({
+            devtools: { apply: "serve" },
+        });
+    });
+
+    it("an object reaches Vite and may widen apply", () => {
+        expect(resolveDevtools({ builtinDevTools: false }, "8.3.0")).toEqual({
+            apply: "serve",
+            builtinDevTools: false,
+        });
+        expect(resolveDevtools({ apply: "all" }, "9.0.0")).toEqual({ apply: "all" });
+    });
+
+    it.each(["5.4.0", "7.3.1", "8.2.9"])("refuses Vite %s, which would ignore it", (version) => {
+        expect(() => resolveDevtools(true, version)).toThrow(/needs Vite 8\.3 or newer/);
+        expect(resolveDevtools(false, version)).toBeUndefined();
     });
 });

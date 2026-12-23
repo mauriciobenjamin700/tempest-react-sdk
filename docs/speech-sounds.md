@@ -32,6 +32,7 @@ export async function oQueSeOuve(gravacao: Blob): Promise<string> {
 - O resultado traz `frames` (o score de cada classe em cada janela de 0,48 s, com `startMs`) e `top` (as `topK` classes com maior média; default 5).
 - Os nomes são os do AudioSet, em inglês: `"Siren"`, `"Vehicle horn, car horn, honking"`, `"Speech"`. A lista inteira fica em `classificador.labels`.
 - Conferido nessa exportação (Node 24, WASM): tom de 1 kHz → "Beep, bleep" 0,92; uma frase do FLEURS em português → "Speech" 0,73; silêncio → "Silence" 1,00. 14 s custaram 146 ms.
+- Num Android de entrada (Redmi 12, Helio G88, Chrome 159): carga de 3,1 s e 3,2 s para classificar 11 s de fala ("Speech" 0,94), ou ~0,3 s por segundo de áudio. Medido com `npm run build && MODELS_DIR=… node scripts/bench-device.mjs` (veja [Quanto custa](speech.md#num-android-de-entrada)).
 - `classificador.release()` libera o modelo.
 
 ## Ao vivo: `createSoundMonitor`

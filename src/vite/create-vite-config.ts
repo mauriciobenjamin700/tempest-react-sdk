@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import { defineConfig } from "vite";
+import { defineConfig, version as viteVersion } from "vite";
 import type { PluginOption, ProxyOptions, UserConfig } from "vite";
 
 import { tempestIcons, type TempestIconsOptions } from "./tempest-icons";
@@ -42,6 +42,18 @@ export interface CreateViteConfigOptions {
      */
     icons?: boolean | TempestIconsOptions;
     /**
+     * Vite DevTools, the dock that inspects the Vite config, plugins and bundle.
+     * Off by default. `true` turns it on for `vite dev` only; an object is passed
+     * to Vite's own `devtools` option, still with `apply: "serve"` unless it says
+     * otherwise. Needs Vite 8.3+ and the packages
+     * `@vitejs/devtools @vitejs/devtools-vite @vitejs/devtools-rolldown`; when they
+     * are missing, Vite logs an error and starts without the dock.
+     *
+     * The dock can read files and run commands on the machine, so it asks for a
+     * code printed in the terminal. Keep that on (`clientAuth`).
+     */
+    devtools?: boolean | Record<string, unknown>;
+    /**
      * Arbitrary Vite config (a `UserConfig` object) deep-merged last, for
      * escape-hatch overrides (build target, define, extra `server` keys, …).
      */
@@ -64,6 +76,31 @@ function normalizeProxy(proxy: Record<string, ProxyEntry>): Record<string, Proxy
                 : (value as ProxyOptions);
     }
     return out;
+}
+
+/**
+ * Turn the `devtools` option into Vite's own.
+ *
+ * Older Vite versions ignore the key, which would look like a dock that never
+ * shows up, so an unsupported version is an error here.
+ *
+ * @param devtools - The option as the app wrote it.
+ * @param version - The running Vite version.
+ * @returns The value for `UserConfig.devtools`, or `undefined` when off.
+ * @throws {Error} When it is on and Vite is older than 8.3.
+ */
+export function resolveDevtools(
+    devtools: boolean | Record<string, unknown>,
+    version: string,
+): Record<string, unknown> | undefined {
+    if (!devtools) return undefined;
+    const [major = 0, minor = 0] = version.split(".").map(Number);
+    if (major < 8 || (major === 8 && minor < 3)) {
+        throw new Error(
+            `createViteConfig: devtools needs Vite 8.3 or newer, this project runs ${version}`,
+        );
+    }
+    return { apply: "serve", ...(typeof devtools === "object" ? devtools : {}) };
 }
 
 /**
@@ -109,6 +146,7 @@ export function createViteConfig(options: CreateViteConfigOptions = {}): Tempest
         alias = {},
         plugins = [],
         icons = true,
+        devtools = false,
         overrides = {},
     } = options;
 
@@ -117,7 +155,10 @@ export function createViteConfig(options: CreateViteConfigOptions = {}): Tempest
         ? [tempestIcons({ dir: srcDir, ...(typeof icons === "object" ? icons : {}) })]
         : [];
 
+    const devtoolsConfig = resolveDevtools(devtools, viteVersion);
+
     const base: UserConfig = {
+        ...(devtoolsConfig ? { devtools: devtoolsConfig } : {}),
         plugins: [
             reactPlugin(),
             ...iconsPlugin,

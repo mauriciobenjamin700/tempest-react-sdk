@@ -8,6 +8,7 @@ import {
     type WhisperDtype,
     type WhisperLoadProgress,
     type WhisperModel,
+    type WhisperSessions,
 } from "./whisper";
 
 /**
@@ -38,7 +39,13 @@ type WorkerRequest =
 
 /** Messages the worker sends back. */
 type WorkerResponse =
-    | { id: number; type: "loaded"; dtype: WhisperDtype; providers: readonly string[] }
+    | {
+          id: number;
+          type: "loaded";
+          dtype: WhisperDtype;
+          providers: readonly string[];
+          sessions?: WhisperSessions;
+      }
     | { id: number; type: "progress"; progress: WhisperLoadProgress }
     | { id: number; type: "partial"; text: string }
     | { id: number; type: "result"; result: Transcription }
@@ -117,6 +124,7 @@ export function exposeWhisperWorker(
                     type: "loaded",
                     dtype: loaded.dtype,
                     providers: loaded.providers,
+                    sessions: loaded.sessions,
                 });
             }, fail);
             return;
@@ -216,7 +224,7 @@ export async function loadWhisperInWorker(
         { id: (next += 1), type: "load", options: serialisable },
         { onProgress },
     );
-    const { dtype, providers } = loaded as Extract<WorkerResponse, { type: "loaded" }>;
+    const { dtype, providers, sessions } = loaded as Extract<WorkerResponse, { type: "loaded" }>;
 
     const toPcm = async (audio: Blob | MonoPcm | Float32Array): Promise<MonoPcm> => {
         if (audio instanceof Float32Array) return { samples: audio.slice(), sampleRate: 16_000 };
@@ -230,6 +238,7 @@ export async function loadWhisperInWorker(
     return {
         dtype,
         providers,
+        sessions,
         async transcribe(audio, transcribeOptions = {}): Promise<Transcription> {
             const { signal, onPartial, ...rest } = transcribeOptions;
             signal?.throwIfAborted();

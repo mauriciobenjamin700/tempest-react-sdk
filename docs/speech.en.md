@@ -257,10 +257,49 @@ Whisper reads the prompt as text that came before the recording and leans toward
 | `onProgress` | — | `({ file, loaded, total })` during the download, per file. |
 | `persistStorage` | `false` | Asks for `navigator.storage.persist()` before downloading, so the browser does not evict the model when disk runs low. Off by default because, in Firefox, the request opens a permission prompt. |
 | `providers` | `["wasm"]` | ONNX Runtime backends, in order of preference. |
+| `encoder` | — | `{ dtype?, providers? }` for the encoder alone; what is left out comes from `dtype`/`providers`. |
+| `decoder` | — | `{ dtype?, providers? }` for the decoder alone; what is left out comes from `dtype`/`providers`. |
 | `cacheName` | `"tempest-speech-models"` | Cache Storage bucket name. |
 
 !!! warning "WebGPU is not the default"
-    `providers` accepts `["webgpu", "wasm"]`, but the int8 export uses integer ops the WebGPU backend hands back to the CPU node by node, and fp16 on WebGPU produced garbage in the measured environment. Until it is measured on a real device, the default is `["wasm"]`.
+    `providers` accepts `["webgpu", "wasm"]`, but the int8 export uses integer ops the WebGPU backend hands back to the CPU node by node, and the whole model in fp16 on WebGPU was **slower** than int8 on WASM on an entry-level Android (table below). The default stays `["wasm"]`.
+
+### Encoder on the GPU, decoder on WASM
+
+The encoder is one large call per 30 s window: the GPU speeds it up. The decoder is ~24 small steps: on the GPU, each step pays a fixed cost and loses to WASM. `encoder` and `decoder` give each session its own weights and backends:
+
+```typescript
+import { loadWhisper } from "tempest-react-sdk/speech";
+
+async function loadTinyOnPhone() {
+    const whisper = await loadWhisper({
+        baseUrl: "/models/whisper-tiny",
+        encoder: { dtype: "fp16", providers: ["webgpu"] },
+        decoder: { dtype: "int8", providers: ["wasm"] },
+    });
+    console.log(whisper.sessions);
+    return whisper;
+}
+```
+
+The folder must also serve `onnx/encoder_model_fp16.onnx` (add `onnx/encoder_model_fp16.onnx` to the `curl` list in step 1). The fp16 export takes and returns float32, so its output feeds the int8 decoder unchanged (checked with both sessions on WASM: identical text). It also works with `worker`: the options cross over to the worker.
+
+Redmi 12 (Helio G88, Mali-G52 GPU), Android 15, Chrome 159, `jfk.flac` (11 s, `language: "en"`), second transcription:
+
+| Variant | encoder | decoder | total | ÷ audio | `realtimeFactor = 1` deadline |
+| --- | --- | --- | --- | --- | --- |
+| tiny int8, `["wasm"]` | 9,453 ms | 4,076 ms | 16,501 ms | 1.50 | missed |
+| base int8, `["wasm"]` | 19,298 ms | 6,849 ms | 28,748 ms | 2.61 | missed |
+| tiny fp16, `["webgpu", "wasm"]` | 3,347 ms | 16,675 ms | 22,707 ms | 2.06 | missed |
+| **tiny: encoder fp16 webgpu + decoder int8 wasm** | **3,730 ms** | **3,962 ms** | **10,666 ms** | **0.97** | **met** |
+| base: encoder fp16 webgpu + decoder int8 wasm | 13,261 ms | 65,319 ms | 81,653 ms | 7.42 | missed, `degenerate: true` |
+
+Measured with `MODELS_DIR=… node scripts/bench-device.mjs`.
+
+!!! warning "It holds for tiny; base degenerated on this GPU"
+    The `whisper-base` fp16 encoder produced bad states on the Mali-G52: "We are going to be. We are going to be…". `degenerate` catches it and [`createSpeechToText`](speech-fallback.md) sends it to the server, but the on-device transcription was lost. And remember tiny gets one word in three wrong in Portuguese. Check `degenerate` on the target device before adopting the recipe.
+
+`whisper.sessions` says what each session was created with: `{ encoder: { dtype, providers }, decoder: { dtype, providers } }`. `whisper.dtype` and `whisper.providers` still exist and are the **decoder's** (without `encoder`/`decoder`, the same as before).
 
 ## Threads: cross-origin isolation
 
@@ -283,7 +322,24 @@ Chromium 159, desktop (24 cores, WASM with threads), whisper-tiny int8, 11 s of 
 | Decoder (24 tokens) | 297 |
 | **Total** | **778** |
 
-Load: 1,266 ms downloading 43.3 MB, 343 ms from cache. Reproduce with `npm run build && WHISPER_MODEL_DIR=/tmp/whisper-tiny node scripts/bench-whisper.mjs` (the download command is in the header of `e2e/speech-whisper.spec.ts`). **Not yet measured on an entry-level Android**: that is what [`createSpeechToText`'s deadline](speech-fallback.md#how-the-route-is-chosen) is for.
+Load: 1,266 ms downloading 43.3 MB, 343 ms from cache. Reproduce with `npm run build && WHISPER_MODEL_DIR=/tmp/whisper-tiny node scripts/bench-whisper.mjs` (the download command is in the header of `e2e/speech-whisper.spec.ts`).
+
+### On an entry-level Android
+
+Redmi 12 (Helio G88, 8 cores), Android 15, Chrome 159, `crossOriginIsolated` page, same `jfk.flac`, second transcription (the first warms up):
+
+| Model | Load (download) | Load from cache | Encoder | Decoder | Total for 11 s | Total ÷ audio |
+| --- | --- | --- | --- | --- | --- | --- |
+| whisper-tiny int8, `["wasm"]` | 23.6 s (43 MB) | 4.2 s | 9.5 s | 4.1 s | 16.5 s | 1.50 |
+| whisper-base int8, `["wasm"]` | 18.0 s (79 MB) | 5.5 s | 19.3 s | 6.8 s | 28.7 s | 2.61 |
+| whisper-tiny fp16, `["webgpu", "wasm"]` | 17.5 s (79 MB) | 4.0 s | 3.3 s | 16.7 s | 22.7 s | 2.06 |
+
+- **None of the three runs in real time on that device.** With [`createSpeechToText`](speech-fallback.md#how-the-route-is-chosen) at its default (`realtimeFactor: 1`), every recording misses the deadline, goes to the server and the device is remembered as slow — that is what the fallback is for.
+- **The encoder is the bottleneck.** On WebGPU it gets 2.9× faster, but the decoder gets 4× slower: it is ~24 small steps, and each pays the GPU's fixed cost.
+- **The text came out right in all three**, with no `degenerate`.
+- **The combination that fits the deadline** is the fp16 encoder on WebGPU with the int8 decoder on WASM: 10.7 s for 11 s on the same device, tiny only. See [encoder on the GPU, decoder on WASM](#encoder-on-the-gpu-decoder-on-wasm).
+
+Reproduce with `npm run build && MODELS_DIR=… node scripts/bench-device.mjs`: the script starts an HTTPS server on the local network and prints a link to open on the phone, which runs the measurements and posts the numbers back (model folder layout in the script's header).
 
 ??? info "Why not `@huggingface/transformers`"
     | `@huggingface/transformers@4.3.2` | What it would cost the app |
@@ -300,5 +356,6 @@ Load: 1,266 ms downloading 43.3 MB, 343 ms from cache. Reproduce with `npm run b
 - `loadWhisper({ baseUrl })` → `transcribe(blob, { language: "pt" })` → `{ text, degenerate, timings, … }`.
 - `loadWhisper({ worker })` with a one-line `exposeWhisperWorker()` file: the screen keeps drawing during the transcription (3 → 45 frames in ~720 ms).
 - `prompt` with the expected proper nouns: WER 15.9 % → 11.2 %.
+- `encoder: { dtype: "fp16", providers: ["webgpu"] }`: tiny fit real time on a Redmi 12 (16,501 → 10,666 ms for 11 s). base degenerated on the same GPU.
 - Threads: COOP `same-origin` + COEP `credentialless` (RTF 0.248 → 0.109). `tempestOrtAssets({ crossOriginIsolation: true })` turns it on in dev.
 - Next: [device or server](speech-fallback.md), [end of speech](speech-vad.md), [sounds and your own model](speech-sounds.md).

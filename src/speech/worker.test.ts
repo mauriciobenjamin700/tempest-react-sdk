@@ -6,6 +6,10 @@ import type { Transcription, WhisperModel } from "./whisper";
 const fakeModel = {
     dtype: "int8" as const,
     providers: ["wasm"],
+    sessions: {
+        encoder: { dtype: "fp16", providers: ["webgpu"] },
+        decoder: { dtype: "int8", providers: ["wasm"] },
+    },
     transcribe: vi.fn(),
     release: vi.fn(async () => undefined),
 };
@@ -89,6 +93,23 @@ describe("Whisper in a worker", () => {
             total: 10,
         });
         expect(model).toMatchObject({ dtype: "int8", providers: ["wasm"] });
+    });
+
+    it("forwards per-session options to the worker and reports what each session got", async () => {
+        const { worker } = channel();
+        const model = await loadWhisperInWorker(worker, {
+            baseUrl: "/models/whisper-tiny",
+            encoder: { dtype: "fp16", providers: ["webgpu"] },
+            decoder: { providers: ["wasm"] },
+        });
+        expect(fakeLoad.mock.calls[0]?.[0]).toMatchObject({
+            encoder: { dtype: "fp16", providers: ["webgpu"] },
+            decoder: { providers: ["wasm"] },
+        });
+        expect(model.sessions).toEqual({
+            encoder: { dtype: "fp16", providers: ["webgpu"] },
+            decoder: { dtype: "int8", providers: ["wasm"] },
+        });
     });
 
     it("transcribes PCM in the worker and relays partial text only when asked", async () => {

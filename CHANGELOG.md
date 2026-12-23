@@ -6,6 +6,16 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Adicionado
 
+- **`loadWhisper` aceita `encoder` e `decoder` com `dtype` e `providers` próprios (#956).**
+  O que cada um omite vem do `dtype`/`providers` de topo, então quem não passa nada carrega o
+  mesmo de antes. Repassados ao worker por `loadWhisper({ worker })`. O modelo ganha `sessions`
+  (`{ encoder: { dtype, providers }, decoder: { dtype, providers } }`); `dtype`/`providers`
+  continuam e passam a ser os do decoder. `WhisperParts` aceita `sessions` opcional. Tipos novos
+  `WhisperSessionOptions`, `WhisperSessionSetup` e `WhisperSessions`. Num Redmi 12 (Helio G88,
+  Chrome 159, `jfk.flac` de 11 s), o whisper-tiny com encoder fp16 em `["webgpu"]` e decoder int8
+  em `["wasm"]` transcreveu em 10 666 ms (0,97× o áudio, dentro do prazo do `createSpeechToText`),
+  contra 16 501 ms todo int8 em WASM; o whisper-base na mesma combinação saiu `degenerate` naquela
+  GPU Mali. Medido com `MODELS_DIR=… node scripts/bench-device.mjs`.
 - **`MercadoPagoCardForm` — o formulário de cartão pronto do Mercado Pago (#455).** Três Secure
   Fields (número, validade, CVV) em caixas desenhadas como o `Input`, nome impresso no cartão,
   documento CPF ou CNPJ com a máscara e o dígito verificador do SDK (`documentTypes`), parcelas

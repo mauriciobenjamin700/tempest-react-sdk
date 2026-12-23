@@ -32,20 +32,21 @@
  *     MODELS_DIR=/tmp/models OUT_DIR=/tmp/bench-device node scripts/bench-device.mjs
  *
  * Optional: `PORT` (default `8443`), `HOST` (default: the first private IPv4
- * address of this machine).
+ * address of this machine), `OUT_DIR` (default `~/.cache/tempest-bench-device`,
+ * outside the repo so `prettier --check .` and ESLint never read the results).
  */
 
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:https";
-import { networkInterfaces } from "node:os";
+import { homedir, networkInterfaces } from "node:os";
 import { dirname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const MODELS_DIR = process.env.MODELS_DIR;
-const OUT_DIR = process.env.OUT_DIR ?? join(ROOT, ".bench-device");
+const OUT_DIR = process.env.OUT_DIR ?? join(homedir(), ".cache", "tempest-bench-device");
 const PORT = Number(process.env.PORT ?? 8443);
 if (!MODELS_DIR) {
     console.error("bench-device: set MODELS_DIR (see the header of this script)");

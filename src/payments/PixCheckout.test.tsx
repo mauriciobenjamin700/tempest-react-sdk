@@ -74,7 +74,7 @@ describe("PixCheckout", () => {
         expect(screen.queryByText("Pix expirado")).not.toBeInTheDocument();
     });
 
-    it("draws the QR locally from br_code when the provider sent no Base64 (OpenPix)", () => {
+    it("draws the QR locally from br_code when the provider sent no Base64 (OpenPix)", async () => {
         render(
             <PixCheckout
                 charge={charge({
@@ -83,8 +83,11 @@ describe("PixCheckout", () => {
                 })}
             />,
         );
+        await act(async () => {
+            await vi.dynamicImportSettled();
+        });
         const image = screen.getByRole("img", { name: "QR code do Pix" });
-        expect(image.tagName.toLowerCase()).not.toBe("img");
+        expect(image.tagName.toLowerCase()).toBe("svg");
         expect(document.querySelector('img[src^="https://"]')).toBeNull();
     });
 

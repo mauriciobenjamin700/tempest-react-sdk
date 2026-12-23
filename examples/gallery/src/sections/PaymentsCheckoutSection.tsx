@@ -1,10 +1,13 @@
 import { useState, type ReactElement } from "react";
 import {
     Alert,
+    MercadoPagoCardForm,
     PixCheckout,
     SegmentedControl,
     describeCardCharge,
     type CardCharge,
+    type CardTokenResult,
+    type MercadoPagoConstructor,
     type PixCharge,
 } from "tempest-react-sdk";
 import { pixPayload } from "tempest-react-sdk/br";
@@ -80,6 +83,99 @@ function PixDemo(): ReactElement {
     );
 }
 
+/**
+ * A stand-in for MercadoPago.js that mounts **nothing** in the three
+ * containers, quotes a sandbox Visa at once and can flag the card number as
+ * invalid. The empty boxes are the point: the real fields are Mercado Pago's
+ * iframes, and drawing inputs here would show the one thing the form exists to
+ * avoid.
+ */
+function demoLoader(invalidNumber: boolean): () => Promise<MercadoPagoConstructor> {
+    class DemoMercadoPago {
+        fields = {
+            create: (type: string) => ({
+                mount: () => undefined,
+                unmount: () => undefined,
+                on: (event: string, listener: (payload: unknown) => void) => {
+                    if (type === "cardNumber" && event === "binChange")
+                        setTimeout(() => listener({ bin: "42356477" }), 0);
+                    if (type === "cardNumber" && event === "validityChange" && invalidNumber)
+                        setTimeout(
+                            () =>
+                                listener({
+                                    field: "cardNumber",
+                                    errorMessages: [{ cause: "invalid_value", message: "" }],
+                                }),
+                            0,
+                        );
+                },
+            }),
+            createCardToken: () =>
+                Promise.resolve({ id: "demo-token", first_six_digits: "423564" }),
+        };
+        getInstallments = () =>
+            Promise.resolve([
+                {
+                    payment_method_id: "visa",
+                    payer_costs: [
+                        {
+                            installments: 1,
+                            installment_rate: 0,
+                            installment_amount: 109.64,
+                            total_amount: 109.64,
+                            recommended_message: "1 parcela de R$ 109,64 (R$ 109,64)",
+                        },
+                        {
+                            installments: 2,
+                            installment_rate: 4.35,
+                            installment_amount: 57.2,
+                            total_amount: 114.4,
+                            recommended_message: "2 parcelas de R$ 57,20 (R$ 114,40)",
+                        },
+                    ],
+                },
+            ]);
+    }
+    return () => Promise.resolve(DemoMercadoPago as unknown as MercadoPagoConstructor);
+}
+
+type CardScenario = "ready" | "invalid";
+
+function CardFormDemo(): ReactElement {
+    const [scenario, setScenario] = useState<CardScenario>("ready");
+    const [result, setResult] = useState<CardTokenResult | null>(null);
+    return (
+        <div style={{ display: "grid", gap: 16, width: "100%", minWidth: 0 }}>
+            <SegmentedControl<CardScenario>
+                aria-label="Estado dos campos"
+                value={scenario}
+                onChange={(next) => {
+                    setScenario(next);
+                    setResult(null);
+                }}
+                options={[
+                    { value: "ready", label: "Cotado" },
+                    { value: "invalid", label: "Número inválido" },
+                ]}
+            />
+            <MercadoPagoCardForm
+                key={scenario}
+                publicKey={`TEST-demo-${scenario}`}
+                amountCents={10964}
+                load={demoLoader(scenario === "invalid")}
+                onToken={setResult}
+            />
+            {result !== null && (
+                <Alert
+                    variant="success"
+                    title="onToken recebeu"
+                    description={JSON.stringify(result)}
+                />
+            )}
+        </div>
+    );
+}
+
 const CARD_RESULTS: Pick<CardCharge, "status" | "status_detail">[] = [
     { status: "paid", status_detail: "accredited" },
     { status: "authorized", status_detail: "waiting_capture" },
@@ -109,10 +205,10 @@ function CardOutcomes(): ReactElement {
  * The checkout half of `tempest-fastapi-sdk`'s payments: the Pix screen in each
  * state, and the card outcomes the backend can return.
  *
- * The card fields themselves (`useMercadoPagoCard`) are not rendered here: they
- * are Mercado Pago's iframes and need a real Public Key, and a fake that drew
- * plain inputs in their place would show exactly what the hook exists to
- * prevent. The code sample shows the wiring instead.
+ * The card form is rendered with a stand-in MercadoPago.js that leaves the three
+ * Secure Field boxes empty: the real fields are Mercado Pago's iframes and need
+ * a real Public Key, and a fake that drew plain inputs in their place would show
+ * exactly what the form exists to prevent.
  */
 export function PaymentsCheckoutSection(): ReactElement {
     return (
@@ -131,6 +227,22 @@ const { charge } = usePixCharge(created, {
 <PixCheckout charge={charge} />`}
             >
                 <PixDemo />
+            </Example>
+            <Example
+                id="payments-card-form"
+                title="MercadoPagoCardForm — o formulário de cartão pronto"
+                note="As três caixas são os Secure Fields: aqui ficam vazias, porque são iframes do Mercado Pago e precisam de Public Key real. Parcelas pelo BIN com o texto do provedor; o erro de cada campo vem do validityChange."
+                code={`import { MercadoPagoCardForm } from "tempest-react-sdk";
+
+<MercadoPagoCardForm
+  publicKey={import.meta.env.VITE_MP_PUBLIC_KEY}
+  amountCents={10964}
+  onToken={({ token, payment_method_id, installments }) =>
+    api.post("/api/card-charges", { card_token: token, payment_method_id, installments })
+  }
+/>`}
+            >
+                <CardFormDemo />
             </Example>
             <Example
                 id="payments-card-outcome"

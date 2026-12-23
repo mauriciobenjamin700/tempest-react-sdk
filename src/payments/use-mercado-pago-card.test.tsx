@@ -5,6 +5,7 @@ import type {
     MercadoPagoCardToken,
     MercadoPagoCardTokenData,
     MercadoPagoConstructor,
+    MercadoPagoFieldOptions,
     MercadoPagoFieldType,
     MercadoPagoInstallmentsEntry,
 } from "./mercado-pago";
@@ -42,6 +43,8 @@ interface Harness {
     mounted: Map<MercadoPagoFieldType, string>;
     unmounted: MercadoPagoFieldType[];
     emitBin: (bin: string) => void;
+    emitValidity: Map<MercadoPagoFieldType, (payload: unknown) => void>;
+    created: Map<MercadoPagoFieldType, MercadoPagoFieldOptions | undefined>;
     installmentCalls: { amount: string; bin: string }[];
     tokenCalls: MercadoPagoCardTokenData[];
 }
@@ -59,6 +62,8 @@ function harness(
         mounted: new Map(),
         unmounted: [],
         emitBin: () => undefined,
+        emitValidity: new Map(),
+        created: new Map(),
         installmentCalls: [],
         tokenCalls: [],
     };
@@ -67,13 +72,17 @@ function harness(
             state.keys.push(publicKey);
         }
         fields = {
-            create: (type: MercadoPagoFieldType) => ({
-                mount: (id: string) => state.mounted.set(type, id),
-                unmount: () => state.unmounted.push(type),
-                on: (event: string, listener: (payload: unknown) => void) => {
-                    if (event === "binChange") state.emitBin = (bin) => listener({ bin });
-                },
-            }),
+            create: (type: MercadoPagoFieldType, fieldOptions?: MercadoPagoFieldOptions) => {
+                state.created.set(type, fieldOptions);
+                return {
+                    mount: (id: string) => state.mounted.set(type, id),
+                    unmount: () => state.unmounted.push(type),
+                    on: (event: string, listener: (payload: unknown) => void) => {
+                        if (event === "binChange") state.emitBin = (bin) => listener({ bin });
+                        if (event === "validityChange") state.emitValidity.set(type, listener);
+                    },
+                };
+            },
             createCardToken: (data: MercadoPagoCardTokenData) => {
                 state.tokenCalls.push(data);
                 return Promise.resolve(tokenResponse);
@@ -374,5 +383,91 @@ describe("useMercadoPagoCard", () => {
         await expect(
             result.current.tokenize({ cardholderName: "APRO", installments: 1 }),
         ).rejects.toThrow("network down");
+    });
+
+    it("reports each Secure Field's validityChange as that field's own error, and clears it when the field becomes valid", async () => {
+        const h = harness();
+        const { result } = renderHook(() => useMercadoPagoCard(options(h)));
+        await waitFor(() => expect(result.current.status).toBe("ready"));
+        expect(result.current.fieldErrors).toEqual({
+            cardNumber: [],
+            expirationDate: [],
+            securityCode: [],
+        });
+        act(() =>
+            h.emitValidity.get("cardNumber")?.({
+                field: "cardNumber",
+                errorMessages: [{ cause: "invalid_length", message: "Card number is too short" }],
+            }),
+        );
+        act(() =>
+            h.emitValidity.get("securityCode")?.({
+                field: "securityCode",
+                errorMessages: [{ cause: "invalid_value", message: "Invalid code" }],
+            }),
+        );
+        expect(result.current.fieldErrors).toEqual({
+            cardNumber: [{ cause: "invalid_length", message: "Card number is too short" }],
+            expirationDate: [],
+            securityCode: [{ cause: "invalid_value", message: "Invalid code" }],
+        });
+        act(() => h.emitValidity.get("cardNumber")?.({ field: "cardNumber", errorMessages: [] }));
+        expect(result.current.fieldErrors.cardNumber).toEqual([]);
+        expect(result.current.fieldErrors.securityCode).toHaveLength(1);
+    });
+
+    it("copies only cause and message from a validityChange payload, whatever else it carries", async () => {
+        const h = harness();
+        const { result } = renderHook(() => useMercadoPagoCard(options(h)));
+        await waitFor(() => expect(result.current.status).toBe("ready"));
+        act(() =>
+            h.emitValidity.get("cardNumber")?.({
+                field: "cardNumber",
+                value: "4235647728025682",
+                errorMessages: [{ cause: "invalid_value", message: "x", value: "4235" }, 7],
+            }),
+        );
+        expect(result.current.fieldErrors.cardNumber).toEqual([
+            { cause: "invalid_value", message: "x" },
+            { cause: "", message: "" },
+        ]);
+        expect(JSON.stringify(result.current.fieldErrors)).not.toContain("4235");
+        act(() => h.emitValidity.get("expirationDate")?.(null));
+        act(() => h.emitValidity.get("securityCode")?.({ errorMessages: "nope" }));
+        expect(result.current.fieldErrors.expirationDate).toEqual([]);
+        expect(result.current.fieldErrors.securityCode).toEqual([]);
+    });
+
+    it("calls a fieldOptions function once per field when it is created", async () => {
+        const h = harness();
+        const seen: MercadoPagoFieldType[] = [];
+        const { result } = renderHook(() =>
+            useMercadoPagoCard(
+                options(h, {
+                    fieldOptions: (type) => {
+                        seen.push(type);
+                        return { placeholder: type, style: { color: "rgb(1, 2, 3)" } };
+                    },
+                }),
+            ),
+        );
+        await waitFor(() => expect(result.current.status).toBe("ready"));
+        expect(seen).toEqual(["cardNumber", "expirationDate", "securityCode"]);
+        expect(h.created.get("securityCode")).toEqual({
+            placeholder: "securityCode",
+            style: { color: "rgb(1, 2, 3)" },
+        });
+    });
+
+    it("passes a fieldOptions record through per field", async () => {
+        const h = harness();
+        const { result } = renderHook(() =>
+            useMercadoPagoCard(
+                options(h, { fieldOptions: { cardNumber: { placeholder: "0000" } } }),
+            ),
+        );
+        await waitFor(() => expect(result.current.status).toBe("ready"));
+        expect(h.created.get("cardNumber")).toEqual({ placeholder: "0000" });
+        expect(h.created.get("securityCode")).toBeUndefined();
     });
 });

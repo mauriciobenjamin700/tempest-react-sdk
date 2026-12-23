@@ -83,6 +83,7 @@ What the screen shows, per state:
 
 - `qr_code_base64` (Mercado Pago sends it) becomes `data:image/png;base64,...` — **only** when it is valid Base64. A strange value never ends up in an image `src`.
 - Without Base64 (OpenPix sends a URL), the QR is drawn **locally** from `br_code`, with the SDK's own `<QRCode>`. Fetching the URL would hand the payload to an image host for nothing.
+- The QR encoder comes in through `lazy()` on that path **only**. A Mercado Pago integration gets the Base64 and never downloads the encoder. Measured on 0.106.0 in a Vite 8 app that imports `{ PixCheckout }` from the installed tarball and renders a Mercado Pago charge (`npm pack`, `npx vite build`, brotli 11 per chunk): the entry chunk went from 64,071 to 62,047 B, and the encoder became a separate 3,123 B chunk, downloaded only when the charge arrives without Base64. While it loads, a box of the same size and with the same accessible name holds its place.
 
 ### Push instead of polling
 
@@ -108,7 +109,55 @@ The hook ignores an update for **another** charge — another `provider_charge_i
 
 ## Step 2 — Tokenize the card
 
-The backend receives `card_token`, `payment_method_id` and `installments` (the `CardChargeRequest`). `useMercadoPagoCard` is what produces them:
+The backend receives `card_token`, `payment_method_id` and `installments` (the `CardChargeRequest`). The short path is the ready-made form, `MercadoPagoCardForm`:
+
+```tsx
+import { MercadoPagoCardForm, type CardChargeRequest } from "tempest-react-sdk";
+
+declare const PUBLIC_KEY: string;
+
+export function PayByCard({ amountCents, reference, email }: { amountCents: number; reference: string; email: string }) {
+  return (
+    <MercadoPagoCardForm
+      publicKey={PUBLIC_KEY}
+      amountCents={amountCents}
+      onToken={async ({ token, payment_method_id, installments }) => {
+        const body: CardChargeRequest = {
+          amount_cents: amountCents,
+          reference,
+          card_token: token,
+          payment_method_id,
+          installments,
+          payer: { email },
+        };
+        const response = await fetch("/api/card-charges", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      }}
+    />
+  );
+}
+```
+
+What it renders:
+
+- **The three Secure Fields** (number, expiry, CVV) in boxes drawn like the SDK's `Input`. The colour, size and font of the text inside the iframe are read from the theme when the fields are created — the iframe is another document and inherits nothing from the page. A theme switched afterwards only reaches the iframe when the form remounts.
+- **Name on card** and **document**: CPF or CNPJ, with the SDK's mask and check digits (`CPFInput`, `CNPJInput`, `validateCPF`, `validateCNPJ`). A mistyped CPF stops here, not as an opaque `400` from Mercado Pago. `documentTypes={["CPF"]}` removes the picker.
+- **Installments** by BIN, with the provider's own text; the first option is selected once the card is quoted.
+- **Each field's error** under the field, as soon as Mercado Pago reports it (each Secure Field's `validityChange`). Name and document are checked on submit.
+- **The button** is enabled only once the card is quoted. It calls `tokenize()` and hands `onToken` exactly `{ token, payment_method_id, installments }` — the only data that leaves the form. When `tokenize` or your `onToken` rejects, the form shows "could not process the card" and calls `onError` with the error.
+
+Text is pt-BR without a provider and English with `locale="en"` (MercadoPago.js gets `en-US`); any sentence can be replaced through `labels`.
+
+!!! tip "What lives in React state"
+    Only what the payer types into the form's **own** fields: name and document, which are not card data. Number, expiry and CVV live in Mercado Pago's iframes, and the form never sees them.
+
+### Building your own form with the hook
+
+When the ready-made layout does not fit, the same behaviour comes from `useMercadoPagoCard`:
 
 ```tsx
 import { useState, type FormEvent } from "react";
@@ -183,6 +232,32 @@ Piece by piece:
 4. `tokenize` returns exactly `{ token, payment_method_id, installments }`. It refuses before calling Mercado Pago when the fields have not loaded, the brand is not identified yet or the installment count is not among the options — each of those would become an opaque `400` on the backend.
 5. Once created, the token is **bound to the quote**: Mercado Pago returns the tokenized card's `first_six_digits`, and when they are not the BIN the brand and installments were quoted for, `tokenize` rejects. `binChange` is debounced inside the iframe, so a payer who swaps the number and submits at once would send the new card with the old card's brand. Show the error and let the payer submit again once the new installments arrive.
 6. Changing the `publicKey` remounts **empty** fields and forgets the previous card's BIN, brand and installments.
+7. `card.fieldErrors` holds each Secure Field's error, from the `validityChange` event: `{ cardNumber, expirationDate, securityCode }`, each a list of `{ cause, message }` (`cause` is `invalid_type`, `invalid_length` or `invalid_value`). An empty list is a valid field — or one not typed in yet, because Mercado Pago only reports after input. The event never carries what was typed. To show the error under the field:
+
+    ```tsx
+    import { useMercadoPagoCard } from "tempest-react-sdk";
+
+    declare const PUBLIC_KEY: string;
+
+    export function CardNumber() {
+      const card = useMercadoPagoCard({
+        publicKey: PUBLIC_KEY,
+        amountCents: 10964,
+        containers: { cardNumber: "mp-number", expirationDate: "mp-expiry", securityCode: "mp-cvv" },
+      });
+      const invalid = card.fieldErrors.cardNumber.length > 0;
+      return (
+        <>
+          <div id="mp-number" aria-invalid={invalid || undefined} />
+          {invalid && <span role="alert">Check the card number.</span>}
+          <div id="mp-expiry" />
+          <div id="mp-cvv" />
+        </>
+      );
+    }
+    ```
+
+8. `fieldOptions` also takes a function `(type) => options`, called once per field when it is created — with the containers already in the DOM. That is how `MercadoPagoCardForm` hands the iframe the theme colour read from `getComputedStyle`.
 
 !!! info "PCI scope: why Secure Fields and not `<input>`"
     A page that renders its own `<input>` for the number and calls `createCardToken` with it has **handled** cardholder data, however quickly it discards it — and lands in SAQ A-EP. With Secure Fields the number never goes through your JavaScript, which is the condition for SAQ A. That is why the hook does not take the number as a parameter: there is no way to use it wrong.
@@ -262,17 +337,20 @@ From the sandbox measured on the backend (2026-10-09), with the **test seller** 
 | `usePixCharge` | Follows the charge through `refresh` (polling) and/or `subscribe` (push) until it is final. |
 | `formatPixRemaining` | Countdown format: `mm:ss`, or `h:mm:ss` above an hour. |
 | `isFinalPaymentStatus` | `true` for `paid`, `expired`, `cancelled`, `refunded`, `charged_back`, `failed`. |
-| `useMercadoPagoCard` | Secure Fields + installments by BIN + `tokenize`. |
+| `MercadoPagoCardForm` | Ready-made card form: Secure Fields, cardholder, CPF/CNPJ, installments, per-field errors; hands back only `{ token, payment_method_id, installments }`. |
+| `useMercadoPagoCard` | Secure Fields + installments by BIN + `fieldErrors` + `tokenize`. |
 | `loadMercadoPago` | Loads MercadoPago.js once per document; a failure is not cached. |
 | `MERCADO_PAGO_SCRIPT_URL` | `https://sdk.mercadopago.com/js/v2`. |
 | `describeCardCharge` | `CardCharge` → `{ status, tone, title, message, canRetry }`. |
 | `CARD_STATUS_DETAIL_MESSAGES` | PT-BR text per Orders API `status_detail`. |
 
-Types: `PixCharge`, `CardCharge`, `CardChargeRequest`, `PaymentPayer`, `PaymentStatus`, `PaymentOutcome`, `CardTokenResult`, `CardInstallmentOption`, `UseMercadoPagoCardOptions`, `UsePixChargeOptions`, `PixCheckoutProps`, `PixCheckoutLabels`, `MercadoPagoLike`, `MercadoPagoCardToken`.
+Types: `PixCharge`, `CardCharge`, `CardChargeRequest`, `PaymentPayer`, `PaymentStatus`, `PaymentOutcome`, `CardTokenResult`, `CardInstallmentOption`, `CardFieldErrors`, `CardFieldIssue`, `UseMercadoPagoCardOptions`, `MercadoPagoCardFormProps`, `MercadoPagoCardFormLabels`, `CardHolderDocumentType`, `UsePixChargeOptions`, `PixCheckoutProps`, `PixCheckoutLabels`, `MercadoPagoLike`, `MercadoPagoCardToken`.
 
 ## Recap
 
 - The backend decides it was paid; the screen only shows what it says. 🔒
 - The card is typed into Mercado Pago's iframes; your code receives only `{ token, payment_method_id, installments }`. ✅
 - Installments show the provider's text, with interest. 💡
+- `MercadoPagoCardForm` is the ready-made form; each field's error comes from `validityChange`. 🧾
+- Whoever gets the QR as Base64 does not download the encoder. 📦
 - A decline is an answer (`status: "failed"` + `status_detail`), not a network error; `waiting_capture` is "reserved", not "paid". ⚠️

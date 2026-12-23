@@ -31,7 +31,7 @@ src/
 ├── logger/          createLogger leveled + sinks
 ├── oauth/           <GoogleSignIn>, useOAuthCallback
 ├── offline/         createOfflineStore (Dexie), createOfflineSync, resolvers
-├── payments/        PixCheckout, usePixCharge, useMercadoPagoCard, describeCardCharge
+├── payments/        PixCheckout, MercadoPagoCardForm, usePixCharge, useMercadoPagoCard, describeCardCharge
 ├── perf/            createPerfMonitor, usePerfMonitor, createInferenceProfiler
 ├── push/            usePushSubscription, isPushSupported
 ├── query/           QueryProvider, createQueryKeys, useOfflineMutation

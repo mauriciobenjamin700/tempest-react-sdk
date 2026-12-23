@@ -31203,6 +31203,7 @@ O que a tela mostra, por estado:
 
 - `qr_code_base64` (Mercado Pago manda) vira `data:image/png;base64,...` — **só** se for Base64 válido. Um valor estranho não vai parar no `src` de uma imagem.
 - Sem Base64 (a OpenPix manda URL), o QR é desenhado **localmente** a partir do `br_code`, com o mesmo `<QRCode>` do SDK. Buscar a URL entregaria o payload a um host de imagem à toa.
+- O codificador do QR entra por `lazy()` **só** nesse caminho. Quem usa Mercado Pago recebe o Base64 e nunca baixa o codificador. Medido na 0.106.0 num app Vite 8 que importa `{ PixCheckout }` do tarball instalado e renderiza uma cobrança do Mercado Pago (`npm pack`, `npx vite build`, brotli 11 por chunk): o chunk de entrada caiu de 64 071 para 62 047 B, e o codificador virou um chunk à parte de 3 123 B, baixado só quando a cobrança chega sem Base64. Enquanto ele carrega, uma caixa do mesmo tamanho e com o mesmo nome acessível segura o lugar.
 
 ### Push em vez de polling
 
@@ -31228,7 +31229,55 @@ O hook ignora atualização de **outra** cobrança — outro `provider_charge_id
 
 ## Passo 2 — Tokenizar o cartão
 
-O backend recebe `card_token`, `payment_method_id` e `installments` (o `CardChargeRequest`). Quem produz isso é o `useMercadoPagoCard`:
+O backend recebe `card_token`, `payment_method_id` e `installments` (o `CardChargeRequest`). O caminho curto é o formulário pronto, `MercadoPagoCardForm`:
+
+```tsx
+import { MercadoPagoCardForm, type CardChargeRequest } from "tempest-react-sdk";
+
+declare const PUBLIC_KEY: string;
+
+export function PagarComCartao({ amountCents, reference, email }: { amountCents: number; reference: string; email: string }) {
+  return (
+    <MercadoPagoCardForm
+      publicKey={PUBLIC_KEY}
+      amountCents={amountCents}
+      onToken={async ({ token, payment_method_id, installments }) => {
+        const body: CardChargeRequest = {
+          amount_cents: amountCents,
+          reference,
+          card_token: token,
+          payment_method_id,
+          installments,
+          payer: { email },
+        };
+        const response = await fetch("/api/card-charges", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      }}
+    />
+  );
+}
+```
+
+O que ele monta:
+
+- **Os três Secure Fields** (número, validade, CVV) em caixas desenhadas como o `Input` do SDK. A cor, o tamanho e a fonte do texto dentro do iframe são lidos do tema quando os campos são criados — o iframe é outro documento e não herda nada da página. Um tema trocado depois só chega ao iframe quando o formulário remonta.
+- **Nome impresso no cartão** e **documento**: CPF ou CNPJ, com a máscara e o dígito verificador do SDK (`CPFInput`, `CNPJInput`, `validateCPF`, `validateCNPJ`). Um CPF digitado errado para aqui, e não num `400` opaco do Mercado Pago. `documentTypes={["CPF"]}` tira o seletor.
+- **Parcelas** pelo BIN, com o texto do próprio provedor; a primeira opção já vem marcada quando o cartão é cotado.
+- **O erro de cada campo** embaixo do campo, assim que o Mercado Pago o reporta (o `validityChange` de cada Secure Field). Nome e documento são conferidos no envio.
+- **O botão** só habilita com o cartão cotado. Ele chama `tokenize()` e entrega a `onToken` exatamente `{ token, payment_method_id, installments }` — o único dado que sai do formulário. Se `tokenize` ou a sua `onToken` rejeitarem, o formulário mostra "Não foi possível processar o cartão" e chama `onError` com o erro.
+
+Texto em pt-BR sem provider e em inglês com `locale="en"` (o MercadoPago.js recebe `en-US`); qualquer frase se troca por `labels`.
+
+!!! tip "O que fica no estado do React"
+    Só o que o pagador digita nos campos **do próprio formulário**: nome e documento, que não são dado de cartão. Número, validade e CVV vivem nos iframes do Mercado Pago, e o formulário nunca os vê.
+
+### Montando o seu formulário com o hook
+
+Quando o layout pronto não serve, o mesmo comportamento vem do `useMercadoPagoCard`:
 
 ```tsx
 import { useState, type FormEvent } from "react";
@@ -31303,6 +31352,32 @@ Peça por peça:
 4. `tokenize` devolve exatamente `{ token, payment_method_id, installments }`. Ele recusa antes de chamar o Mercado Pago se os campos não carregaram, se a bandeira ainda não foi identificada ou se o número de parcelas não está entre as opções — cada um desses viraria um `400` opaco no backend.
 5. Depois de criado, o token é **amarrado à cotação**: o Mercado Pago devolve o `first_six_digits` do cartão tokenizado, e se ele não for o BIN para o qual a bandeira e as parcelas foram cotadas, `tokenize` rejeita. O `binChange` é atrasado dentro do iframe, então quem troca o número e envia na hora mandaria o cartão novo com a bandeira do antigo. Mostre o erro e deixe o pagador enviar de novo depois que as parcelas novas chegarem.
 6. Trocar a `publicKey` remonta os campos **vazios** e esquece o BIN, a bandeira e as parcelas do cartão anterior.
+7. `card.fieldErrors` traz o erro de cada Secure Field, vindo do evento `validityChange`: `{ cardNumber, expirationDate, securityCode }`, cada um uma lista de `{ cause, message }` (`cause` é `invalid_type`, `invalid_length` ou `invalid_value`). Lista vazia é campo válido — ou ainda não digitado, porque o Mercado Pago só avisa depois do input. O evento nunca traz o que foi digitado. Para mostrar o erro embaixo do campo:
+
+    ```tsx
+    import { useMercadoPagoCard } from "tempest-react-sdk";
+
+    declare const PUBLIC_KEY: string;
+
+    export function NumeroDoCartao() {
+      const card = useMercadoPagoCard({
+        publicKey: PUBLIC_KEY,
+        amountCents: 10964,
+        containers: { cardNumber: "mp-numero", expirationDate: "mp-validade", securityCode: "mp-cvv" },
+      });
+      const invalido = card.fieldErrors.cardNumber.length > 0;
+      return (
+        <>
+          <div id="mp-numero" aria-invalid={invalido || undefined} />
+          {invalido && <span role="alert">Confira o número do cartão.</span>}
+          <div id="mp-validade" />
+          <div id="mp-cvv" />
+        </>
+      );
+    }
+    ```
+
+8. `fieldOptions` aceita também uma função `(type) => options`, chamada uma vez por campo quando ele é criado — com os contêineres já no DOM. É como o `MercadoPagoCardForm` passa ao iframe a cor do tema lida do `getComputedStyle`.
 
 !!! info "Escopo PCI: por que Secure Fields e não `<input>`"
     Uma página que renderiza o próprio `<input>` do número e chama `createCardToken` com ele **manipulou** dado de cartão, por mais rápido que o descarte — e cai no SAQ A-EP. Com os Secure Fields o número nunca passa pelo seu JavaScript, que é a condição do SAQ A. Por isso o hook não aceita o número como parâmetro: não existe um jeito de usá-lo errado.
@@ -31382,19 +31457,22 @@ Do sandbox medido no backend (09/10/2026), com a conta **vendedora de teste**:
 | `usePixCharge` | Segue a cobrança via `refresh` (polling) e/ou `subscribe` (push) até ela ser final. |
 | `formatPixRemaining` | Formato da contagem: `mm:ss`, ou `h:mm:ss` acima de uma hora. |
 | `isFinalPaymentStatus` | `true` para `paid`, `expired`, `cancelled`, `refunded`, `charged_back`, `failed`. |
-| `useMercadoPagoCard` | Secure Fields + parcelas pelo BIN + `tokenize`. |
+| `MercadoPagoCardForm` | Formulário de cartão pronto: Secure Fields, titular, CPF/CNPJ, parcelas, erro por campo; entrega só `{ token, payment_method_id, installments }`. |
+| `useMercadoPagoCard` | Secure Fields + parcelas pelo BIN + `fieldErrors` + `tokenize`. |
 | `loadMercadoPago` | Carrega o MercadoPago.js uma vez por documento; uma falha não fica em cache. |
 | `MERCADO_PAGO_SCRIPT_URL` | `https://sdk.mercadopago.com/js/v2`. |
 | `describeCardCharge` | `CardCharge` → `{ status, tone, title, message, canRetry }`. |
 | `CARD_STATUS_DETAIL_MESSAGES` | Texto PT-BR por `status_detail` da API de Orders. |
 
-Tipos: `PixCharge`, `CardCharge`, `CardChargeRequest`, `PaymentPayer`, `PaymentStatus`, `PaymentOutcome`, `CardTokenResult`, `CardInstallmentOption`, `UseMercadoPagoCardOptions`, `UsePixChargeOptions`, `PixCheckoutProps`, `PixCheckoutLabels`, `MercadoPagoLike`, `MercadoPagoCardToken`.
+Tipos: `PixCharge`, `CardCharge`, `CardChargeRequest`, `PaymentPayer`, `PaymentStatus`, `PaymentOutcome`, `CardTokenResult`, `CardInstallmentOption`, `CardFieldErrors`, `CardFieldIssue`, `UseMercadoPagoCardOptions`, `MercadoPagoCardFormProps`, `MercadoPagoCardFormLabels`, `CardHolderDocumentType`, `UsePixChargeOptions`, `PixCheckoutProps`, `PixCheckoutLabels`, `MercadoPagoLike`, `MercadoPagoCardToken`.
 
 ## Recap
 
 - O backend decide que foi pago; a tela só mostra o que ele diz. 🔒
 - O cartão é digitado nos iframes do Mercado Pago; o seu código recebe só `{ token, payment_method_id, installments }`. ✅
 - Parcelas mostram o texto do provedor, com juros. 💡
+- `MercadoPagoCardForm` é o formulário pronto; o erro de cada campo vem do `validityChange`. 🧾
+- Quem recebe o QR em Base64 não baixa o codificador. 📦
 - Recusa é resposta (`status: "failed"` + `status_detail`), não erro de rede; `waiting_capture` é "reservado", não "pago". ⚠️
 
 ---

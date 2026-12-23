@@ -60,6 +60,11 @@ div.state[role="status"] {
     border-radius: var(--tempest-radius-md);
 }
 
+.qrPending {
+    display: block;
+    max-width: 100%;
+}
+
 .image {
     display: block;
     max-width: 100%;

@@ -4,6 +4,49 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Adicionado
+
+- **`MercadoPagoCardForm` — o formulário de cartão pronto do Mercado Pago (#455).** Três Secure
+  Fields (número, validade, CVV) em caixas desenhadas como o `Input`, nome impresso no cartão,
+  documento CPF ou CNPJ com a máscara e o dígito verificador do SDK (`documentTypes`), parcelas
+  pelo BIN com o `recommended_message` do provedor (a primeira já marcada) e um botão que chama
+  `tokenize()` e entrega a `onToken` só `{ token, payment_method_id, installments }`. Número,
+  validade e CVV continuam nos iframes do Mercado Pago; no estado do React ficam só nome e
+  documento. Falha de carga ou de `tokenize`/`onToken` vira um `Alert` e chama `onError`. Texto
+  pt-BR sem provider, inglês com `locale="en"` (o MercadoPago.js recebe `en-US`), `labels` vence.
+  A cor, o tamanho e a fonte do iframe são lidos do tema quando os campos são criados.
+- **`useMercadoPagoCard` expõe `fieldErrors`**, o erro de cada Secure Field vindo do
+  `validityChange`: `{ cardNumber, expirationDate, securityCode }`, cada um uma lista de
+  `{ cause, message }`. Formato lido do MercadoPago.js 2.87.0 em 23/12/2026 (`{ field,
+errorMessages: [{ cause, message }] }`); só essas duas strings são copiadas. Tipos novos
+  `CardFieldErrors` e `CardFieldIssue`.
+- **`fieldOptions` do `useMercadoPagoCard` aceita uma função** `(type) => options`, chamada quando
+  cada campo é criado, com os contêineres já no DOM — é como o formulário passa ao iframe a cor
+  do tema.
+
+### Alterado
+
+- **O codificador do QR do `PixCheckout` entra por `lazy()`** e só é baixado quando a cobrança
+  chega sem `qr_code_base64` (OpenPix). Quem usa Mercado Pago recebe o Base64 e não paga o
+  codificador. Medido num app Vite 8 que importa `{ PixCheckout }` do tarball instalado e
+  renderiza uma cobrança do Mercado Pago (`npm pack`, `npx vite build`, brotli 11 por chunk):
+  chunk de entrada 64 071 → 62 047 B, e o codificador num chunk à parte de 3 123 B. Enquanto
+  carrega, uma caixa do tamanho do QR, com o mesmo nome acessível e `aria-busy`, segura o lugar.
+
+### Budgets
+
+- **`.size-limit.js` deixa o import dinâmico do `QRCode` de fora**, como já fazia com o cliente
+  tus: o esbuild sem code splitting inlinava o `import()` e a fatia do Pix **subia** de 6,80 para
+  7,07 kB com o `lazy()`, o contrário do que o app instalado mede. Com o chunk externo, `slice:
+Pix checkout screen` 6800 → 4077 B (teto 6.8 → 4.2 kB); o codificador continua no orçamento da
+  fatia `QRCode` (3,32 kB).
+- **Fatia nova `slice: card form` (`{ MercadoPagoCardForm }`)**: 7283 B brotli, teto 7.4 kB
+  (`Input`, `Select`, `Button`, `Alert`, `CPFInput`/`CNPJInput` e a tabela de textos).
+- **Sobem com o formulário e o `fieldErrors`** (`npm run build && npx size-limit --json`, contra a
+  `main` em `0f091e6c`): `slice: card tokenization` 2485 → 2662 B (teto 2.5 → 2.8 kB); barrel ESM
+  710 539 → 717 742 B (teto 710.6 → 717.8 kB); barrel CJS 852 972 → 861 028 B (teto 853 → 861.1
+  kB); `styles.css` 35 220 → 35 471 B (teto 35.4 → 35.5 kB, a folha do formulário).
+
 ## [0.106.0] — 2026-12-22
 
 ### Corrigido

@@ -5026,6 +5026,11 @@
 <p>Em <code>fullscreen</code> o Modal aplica <code>env(safe-area-inset-*)</code> em todos os edges, respeitando notch e barra de gestos. Use <code>fullscreenOnMobile</code> para um modal denso virar tela cheia abaixo de 640px em vez de espremer num cartão minúsculo.</p>
 </div>
 <p><strong>A11y</strong>: <code>role="dialog"</code> + <code>aria-modal="true"</code> + <code>aria-labelledby</code> quando <code>title</code> é string. O foco fica preso dentro do dialog e volta ao trigger ao fechar.</p>
+<p>O título é um <code>&lt;h2&gt;</code>, como no padrão de diálogo modal do WAI-ARIA APG: o diálogo é um contexto próprio, aberto por cima de qualquer página. Vale também para o <code>ConfirmDialog</code> e para o <code>useModals</code>, que montam um <code>Modal</code>. Até a 0.105.0 era um <code>&lt;h3&gt;</code>, e qualquer diálogo aberto sobre uma página com <code>&lt;h1&gt;</code> reprovava a regra <code>heading-order</code> do axe (salto <code>h1 → h3</code>); um <code>&lt;h2&gt;</code> não reprova depois de heading nenhum. O visual não muda, o tamanho do título vem do CSS do componente.</p>
+<div class="admonition tip">
+<p class="admonition-title">Heading dentro do corpo do diálogo</p>
+<p>Se o conteúdo do <code>Modal</code> tiver seus próprios headings, comece em <code>&lt;h3&gt;</code>: um <code>&lt;h4&gt;</code> logo abaixo do título pula um nível.</p>
+</div>
 <h2 id="drawer"><code>Drawer</code></h2>
 <!-- gallery:navigation -->
 <p><a href="../../gallery/"><img alt="AppBar · Tabs · Tooltip · Drawer na gallery" src="../../assets/gallery/navigation.webp" /></a></p>
@@ -5116,8 +5121,14 @@
 <td><code>boolean</code></td>
 <td><code>true</code></td>
 </tr>
+<tr>
+<td><code>aria-label</code></td>
+<td><code>string</code> (nome do diálogo quando não há <code>title</code>)</td>
+<td>—</td>
+</tr>
 </tbody>
 </table>
+<p>O <code>title</code> é um <code>&lt;h2&gt;</code> que dá nome ao diálogo por <code>aria-labelledby</code>, como no <code>Modal</code>. Sem <code>title</code>, passe <code>aria-label</code>; o heading só é renderizado quando há título, então um cabeçalho só com o botão de fechar não deixa heading vazio. Até a 0.105.0 o título era um <code>&lt;h3&gt;</code> sem ligação com o diálogo: o <code>Drawer</code> não tinha nome acessível, reprovava <code>heading-order</code> sobre página com <code>&lt;h1&gt;</code> e deixava um <code>&lt;h3&gt;</code> vazio sem <code>title</code>. O painel também passou de <code>&lt;aside&gt;</code> para <code>&lt;div&gt;</code>, porque o papel <code>dialog</code> não é permitido em <code>&lt;aside&gt;</code>. O visual não muda.</p>
 <div class="admonition note">
 <p class="admonition-title">Drawer dimensiona pelo conteúdo, não por <code>size</code></p>
 <p>Diferente do <code>Modal</code>, o <code>Drawer</code> não tem prop <code>size</code> — a largura/altura segue o conteúdo (e o CSS do placement). Para um painel mobile-first com largura total e altura limitada, prefira <code>BottomSheet</code> ou <code>mobilePlacement="bottom"</code>.</p>

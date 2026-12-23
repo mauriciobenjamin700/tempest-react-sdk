@@ -16307,6 +16307,11 @@ export function EditarPerfil({ save }: { save: () => void }) {
 
 **A11y**: `role="dialog"` + `aria-modal="true"` + `aria-labelledby` quando `title` é string. O foco fica preso dentro do dialog e volta ao trigger ao fechar.
 
+O título é um `<h2>`, como no padrão de diálogo modal do WAI-ARIA APG: o diálogo é um contexto próprio, aberto por cima de qualquer página. Vale também para o `ConfirmDialog` e para o `useModals`, que montam um `Modal`. Até a 0.105.0 era um `<h3>`, e qualquer diálogo aberto sobre uma página com `<h1>` reprovava a regra `heading-order` do axe (salto `h1 → h3`); um `<h2>` não reprova depois de heading nenhum. O visual não muda, o tamanho do título vem do CSS do componente.
+
+!!! tip "Heading dentro do corpo do diálogo"
+    Se o conteúdo do `Modal` tiver seus próprios headings, comece em `<h3>`: um `<h4>` logo abaixo do título pula um nível.
+
 ## `Drawer`
 
 <!-- gallery:navigation -->
@@ -16354,6 +16359,9 @@ export function GavetaDeFiltros({ apply }: { apply: () => void }) {
 | `hideCloseButton` | `boolean`                                                     | `false`   |
 | `closeOnBackdrop` | `boolean`                                                     | `true`    |
 | `closeOnEsc`      | `boolean`                                                     | `true`    |
+| `aria-label`      | `string` (nome do diálogo quando não há `title`)             | —         |
+
+O `title` é um `<h2>` que dá nome ao diálogo por `aria-labelledby`, como no `Modal`. Sem `title`, passe `aria-label`; o heading só é renderizado quando há título, então um cabeçalho só com o botão de fechar não deixa heading vazio. Até a 0.105.0 o título era um `<h3>` sem ligação com o diálogo: o `Drawer` não tinha nome acessível, reprovava `heading-order` sobre página com `<h1>` e deixava um `<h3>` vazio sem `title`. O painel também passou de `<aside>` para `<div>`, porque o papel `dialog` não é permitido em `<aside>`. O visual não muda.
 
 !!! note "Drawer dimensiona pelo conteúdo, não por `size`"
     Diferente do `Modal`, o `Drawer` não tem prop `size` — a largura/altura segue o conteúdo (e o CSS do placement). Para um painel mobile-first com largura total e altura limitada, prefira `BottomSheet` ou `mobilePlacement="bottom"`.

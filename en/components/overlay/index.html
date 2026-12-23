@@ -5028,6 +5028,11 @@
 <p><strong>A11y</strong>: <code>role="dialog"</code> + <code>aria-modal="true"</code> + <code>aria-labelledby</code> when <code>title</code>
 is a string. Focus is trapped inside the dialog and returns to the trigger on
 close.</p>
+<p>The title is an <code>&lt;h2&gt;</code>, as in the WAI-ARIA APG modal dialog pattern: a dialog is a context of its own, opened on top of whatever page is there. The same goes for <code>ConfirmDialog</code> and <code>useModals</code>, which mount a <code>Modal</code>. Up to 0.105.0 it was an <code>&lt;h3&gt;</code>, and any dialog opened over a page with an <code>&lt;h1&gt;</code> failed axe's <code>heading-order</code> rule (the <code>h1 → h3</code> jump); an <code>&lt;h2&gt;</code> does not fail after any heading. The look does not change: the title size comes from the component's CSS.</p>
+<div class="admonition tip">
+<p class="admonition-title">Headings inside the dialog body</p>
+<p>If the <code>Modal</code> content has headings of its own, start at <code>&lt;h3&gt;</code>: an <code>&lt;h4&gt;</code> right under the title skips a level.</p>
+</div>
 <h2 id="drawer"><code>Drawer</code></h2>
 <!-- gallery:navigation -->
 <p><a href="../../gallery/"><img alt="AppBar · Tabs · Tooltip · Drawer in the gallery" src="../../../assets/gallery/navigation.webp" /></a></p>
@@ -5119,8 +5124,14 @@ on mobile via <code>mobilePlacement</code>.</p>
 <td><code>boolean</code></td>
 <td><code>true</code></td>
 </tr>
+<tr>
+<td><code>aria-label</code></td>
+<td><code>string</code> (dialog name when there is no <code>title</code>)</td>
+<td>—</td>
+</tr>
 </tbody>
 </table>
+<p>The <code>title</code> is an <code>&lt;h2&gt;</code> that names the dialog through <code>aria-labelledby</code>, as in <code>Modal</code>. Without a <code>title</code>, pass <code>aria-label</code>; the heading is only rendered when there is a title, so a close-button-only header leaves no empty heading behind. Up to 0.105.0 the title was an <code>&lt;h3&gt;</code> with no link to the dialog: the <code>Drawer</code> had no accessible name, failed <code>heading-order</code> over a page with an <code>&lt;h1&gt;</code>, and left an empty <code>&lt;h3&gt;</code> without a <code>title</code>. The panel also changed from <code>&lt;aside&gt;</code> to <code>&lt;div&gt;</code>, because the <code>dialog</code> role is not allowed on <code>&lt;aside&gt;</code>. The look does not change.</p>
 <div class="admonition note">
 <p class="admonition-title">Drawer sizes to its content, not a <code>size</code> prop</p>
 <p>Unlike <code>Modal</code>, <code>Drawer</code> has no <code>size</code> prop — its width/height follows the content (and the placement CSS). For a mobile-first full-width, height-capped panel, prefer <code>BottomSheet</code> or <code>mobilePlacement="bottom"</code>.</p>

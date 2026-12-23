@@ -23,6 +23,22 @@ errorMessages: [{ cause, message }] }`); só essas duas strings são copiadas. T
 - **`fieldOptions` do `useMercadoPagoCard` aceita uma função** `(type) => options`, chamada quando
   cada campo é criado, com os contêineres já no DOM — é como o formulário passa ao iframe a cor
   do tema.
+- **`create-tempest-app --devtools` / `--no-devtools` — Vite DevTools no app gerado.** Sem flag,
+  o terminal interativo pergunta (padrão: não); pipe e CI não perguntam. Instala
+  `@vitejs/devtools`, `-vite` e `-rolldown` e escreve `devtools: true` no `vite.config.ts` gerado;
+  no merge, um `vite.config.ts` do projeto fica intocado e a CLI imprime a linha. O
+  `@vitejs/devtools-oxc` fica de fora: inspeciona oxlint/oxfmt, e o template usa ESLint e Prettier.
+- **`createViteConfig({ devtools })`** liga o Vite DevTools só no `vite dev` (`apply: "serve"`);
+  um objeto vai para a opção `devtools` do Vite. Desligado por padrão. Vite anterior ao 8.3, que
+  ignoraria a chave, vira erro na config.
+
+### Corrigido
+
+- **`tempestCsp()` bloqueava os ícones do dock do Vite DevTools.** O dock roda na página do app e
+  busca ícones em `https://api.iconify.design`; a política de dev recusava e eles viravam ⚠️, com
+  erro no console. A origem agora entra no `connect-src` só no dev e só com o DevTools ativo; a
+  política de produção não muda. Reproduzido no Chromium com `@vitejs/devtools` 0.9.2 num app do
+  `create-tempest-app`.
 
 ### Alterado
 

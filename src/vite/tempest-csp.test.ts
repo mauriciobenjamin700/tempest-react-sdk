@@ -39,6 +39,7 @@ function run(
         base = "/",
         envPrefix,
         bundle,
+        devtools,
     }: {
         html?: string;
         env?: Record<string, unknown>;
@@ -46,13 +47,14 @@ function run(
         base?: string;
         envPrefix?: string | string[];
         bundle?: Record<string, unknown>;
+        devtools?: unknown;
     } = {},
 ): Run {
     let policy: TempestCspPolicy | undefined;
     const plugin = tempestCsp({ ...options, onPolicy: (p) => (policy = p) }) as any;
     const info = vi.fn();
     const warn = vi.fn();
-    plugin.configResolved({ command, base, env, envPrefix, logger: { info, warn } });
+    plugin.configResolved({ command, base, env, envPrefix, devtools, logger: { info, warn } });
     const out = plugin.transformIndexHtml.handler(html, { path: "/index.html", bundle });
     return { html: out, policy: policy!, info, warn };
 }
@@ -734,4 +736,24 @@ describe("tempestCsp — a real vite build, no mocks", () => {
             rmSync(root, { recursive: true, force: true });
         }
     }, 30_000);
+});
+
+describe("tempestCsp — Vite DevTools icons", () => {
+    const ICONS = "https://api.iconify.design";
+
+    it("allows the icon origin under vite dev when DevTools is active", () => {
+        const { policy } = run({}, { command: "serve", devtools: { enabled: true } });
+        expect(policy.directives["connect-src"]).toContain(ICONS);
+        expect(policy.directives["connect-src"]).not.toContain("wss://api.iconify.design");
+    });
+
+    it("never reaches the production policy, even with DevTools on for the build", () => {
+        const { policy } = run({}, { command: "build", devtools: { enabled: true } });
+        expect(policy.header).not.toContain("iconify");
+    });
+
+    it.each([undefined, false, { enabled: false }])("stays out when devtools is %j", (devtools) => {
+        const { policy } = run({}, { command: "serve", devtools });
+        expect(policy.header).not.toContain("iconify");
+    });
 });

@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { PWA_QUESTION, isYes, resolvePwa } from "./pwa.mjs";
+import { isYes, resolveChoice } from "./choice.mjs";
+import { DEVTOOLS_QUESTION } from "./devtools.mjs";
+import { PWA_QUESTION } from "./pwa.mjs";
 
 /**
  * Build an `ask` stub that answers `answer` and records the question.
@@ -12,27 +14,44 @@ function asker(answer) {
     return vi.fn(async () => answer);
 }
 
-describe("resolvePwa", () => {
-    it("--pwa wins without asking", async () => {
+describe.each([
+    ["pwa", PWA_QUESTION],
+    ["devtools", DEVTOOLS_QUESTION],
+])("resolveChoice — %s", (name, question) => {
+    it("--<name> wins without asking", async () => {
         const ask = asker("n");
         await expect(
-            resolvePwa({ flags: new Set(["--pwa"]), interactive: true, ask }),
+            resolveChoice({
+                name,
+                question,
+                flags: new Set([`--${name}`]),
+                interactive: true,
+                ask,
+            }),
         ).resolves.toBe(true);
         expect(ask).not.toHaveBeenCalled();
     });
 
-    it("--no-pwa wins without asking", async () => {
+    it("--no-<name> wins without asking", async () => {
         const ask = asker("y");
         await expect(
-            resolvePwa({ flags: new Set(["--no-pwa"]), interactive: true, ask }),
+            resolveChoice({
+                name,
+                question,
+                flags: new Set([`--no-${name}`]),
+                interactive: true,
+                ask,
+            }),
         ).resolves.toBe(false);
         expect(ask).not.toHaveBeenCalled();
     });
 
-    it("refuses --pwa together with --no-pwa", async () => {
+    it("refuses both flags together", async () => {
         await expect(
-            resolvePwa({
-                flags: new Set(["--pwa", "--no-pwa"]),
+            resolveChoice({
+                name,
+                question,
+                flags: new Set([`--${name}`, `--no-${name}`]),
                 interactive: true,
                 ask: asker(""),
             }),
@@ -41,21 +60,23 @@ describe("resolvePwa", () => {
 
     it("asks on an interactive terminal when no flag was given", async () => {
         const ask = asker("y");
-        await expect(resolvePwa({ flags: new Set(), interactive: true, ask })).resolves.toBe(true);
-        expect(ask).toHaveBeenCalledWith(PWA_QUESTION);
+        await expect(
+            resolveChoice({ name, question, flags: new Set(), interactive: true, ask }),
+        ).resolves.toBe(true);
+        expect(ask).toHaveBeenCalledWith(question);
     });
 
     it("an empty answer keeps the base template", async () => {
         await expect(
-            resolvePwa({ flags: new Set(), interactive: true, ask: asker("") }),
+            resolveChoice({ name, question, flags: new Set(), interactive: true, ask: asker("") }),
         ).resolves.toBe(false);
     });
 
     it("never asks outside a terminal, so scripts and CI do not block", async () => {
         const ask = asker("y");
-        await expect(resolvePwa({ flags: new Set(), interactive: false, ask })).resolves.toBe(
-            false,
-        );
+        await expect(
+            resolveChoice({ name, question, flags: new Set(), interactive: false, ask }),
+        ).resolves.toBe(false);
         expect(ask).not.toHaveBeenCalled();
     });
 });

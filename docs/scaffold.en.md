@@ -422,6 +422,32 @@ tempestPwaIcons({
 
 `--pwa` hands you manifest + service worker + push + **offline cache** + **generated icons** + **SW in dev** + **background sync** + **range requests** + **splash screens**, already wired on top of the same base app, using `tempest-react-sdk/sw` (`installPushHandler`, `installPrecache`, `installRuntimeCache`, `installBackgroundSync`, `createPartialResponse`), `tempest-react-sdk/vite` (`tempestPwaManifest`, `tempestPwaIcons`, `tempestPwaDevSw`), `usePushSubscription` and `useBeforeInstallPrompt` — without `vite-plugin-pwa`. Generate the VAPID key on your backend, fill in `VITE_VAPID_PUBLIC_KEY` in `.env`, swap `public/icon.svg`, and test with `npm run build && npm run preview`. 🚀
 
+## Vite DevTools (`--devtools`)
+
+The CLI also asks whether you want Vite DevTools, the inspection dock that runs only under
+`npm run dev`:
+
+```text
+Add Vite DevTools (dev-only dock: Vite config, plugins, bundle analysis)? (y/N)
+```
+
+The default answer is **no**. The flags and the non-terminal rule are the same as for PWA, and
+the two options combine:
+
+```bash
+npx -p tempest-react-sdk create-tempest-app . --devtools           # with DevTools
+npx -p tempest-react-sdk create-tempest-app . --pwa --devtools     # PWA with DevTools
+npx -p tempest-react-sdk create-tempest-app . --no-pwa --no-devtools   # neither, no question
+```
+
+With `--devtools`, `package.json` gains `@vitejs/devtools`, `@vitejs/devtools-vite` and
+`@vitejs/devtools-rolldown`, and the generated `vite.config.ts` gains `devtools: true`. In merge
+mode, a `vite.config.ts` that was already yours is left untouched and the CLI prints the line
+to add.
+
+What the dock does, the authorization code and the CSP are in
+[Vite & alias](./vite-config.md#vite-devtools).
+
 ## Next steps
 
 With the app running, here's how to grow from it:

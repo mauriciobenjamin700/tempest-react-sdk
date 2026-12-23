@@ -237,6 +237,44 @@ red test:
   consumer suite **without** the plugin and requires the error. If the SDK ever
   imports under Vitest unaided, the smoke fails and this section gets revisited.
 
+## Vite DevTools
+
+[Vite DevTools](https://devtools.vite.dev/guide/) is a dock in the corner of the page that
+shows the resolved config, the plugins and the bundle analysis. It is off by default. To
+turn it on, install the packages (Vite 8.3 or newer):
+
+```bash
+npm install -D @vitejs/devtools @vitejs/devtools-vite @vitejs/devtools-rolldown
+```
+
+```ts
+// vite.config.ts
+import { createViteConfig, tempestCsp } from "tempest-react-sdk/vite";
+
+export default createViteConfig({
+    devtools: true,
+    plugins: [tempestCsp()],
+});
+```
+
+New project: `create-tempest-app --devtools` does both steps
+([Scaffold](./scaffold.md#vite-devtools-devtools)).
+
+- **Only under `npm run dev`.** `true` becomes `{ apply: "serve" }`; nothing enters the
+  build. An object goes straight to Vite's `devtools` option (`{ apply: "all" }` turns it on
+  for the build too).
+- **The dock asks for a 6-digit code**, printed in the `npm run dev` terminal. It reads files
+  and runs commands on your machine, so the SDK leaves that authorization on.
+- **The CSP is taken care of.** `tempestCsp()` allows `https://api.iconify.design`, where the
+  dock fetches its icons, only in dev and only with DevTools on. The production policy does
+  not change.
+- **Vite older than 8.3 is a config error**, instead of a dock that never shows up.
+
+!!! note "`Install @vitejs/devtools-oxc`"
+    That is the button of the **Oxc** panel inside the dock. It inspects oxlint and oxfmt; the
+    scaffolded app uses ESLint and Prettier, so you can ignore it. To hide it:
+    `devtools: { builtinDevTools: { integrations: { oxc: false } } }`.
+
 ## PWA: the service worker in the production build
 
 A PWA app uses two plugins from the same subpath: `tempestPwaManifest()` emits
@@ -390,5 +428,6 @@ All options are optional.
   `Unknown file extension ".css"`; with a `vitest.config.ts` of your own, add it.
 - `overrides` is the escape hatch: deep-merged last, merging `plugins`/`resolve`/`server`
   instead of replacing them.
+- `devtools: true` turns Vite DevTools on in dev only (Vite 8.3+, separate packages).
 - PWA: `tempestPwaManifest()` + `tempestPwaDevSw()` ship `dist/sw.js` in `vite build`, and the
   build fails when the manifest ships without a worker or `additionalUrls` points at nothing.

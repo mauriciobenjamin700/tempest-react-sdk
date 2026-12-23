@@ -103,6 +103,9 @@ npm run dev
 
 # want it installable + web-push + offline ready? add --pwa
 npx -p tempest-react-sdk create-tempest-app . --pwa
+
+# want the Vite DevTools dock under `npm run dev`? add --devtools
+npx -p tempest-react-sdk create-tempest-app . --devtools
 ```
 
 `.` means "the current directory" — it preserves files you already have (`git

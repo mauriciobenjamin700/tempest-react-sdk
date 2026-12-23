@@ -69,7 +69,8 @@ export interface TempestCspOptions {
      * developer's machine. Dev differs from build only in `style-src
      * 'unsafe-inline'` and in allowing every SDK-known origin (see
      * {@link TempestCspPolicy.connect}), because the dev server cannot know which
-     * modules the page will load.
+     * modules the page will load. With Vite DevTools on, dev also allows
+     * `https://api.iconify.design`, where the dock fetches its icons.
      */
     dev?: boolean;
     /** Print the resolved `connect-src` and where each origin came from. Default `true`. */
@@ -382,6 +383,26 @@ function bundleModuleIds(ctx: IndexHtmlTransformContext): string[] {
 }
 
 /**
+ * Where the Vite DevTools dock fetches its icons. The dock runs in the app's
+ * page, so the app's policy governs it; its panels are same-origin iframes and
+ * need nothing. Measured with `@vitejs/devtools` 0.9.2 in Chromium (23/12/2026).
+ */
+const DEVTOOLS_ICON_ORIGIN = "https://api.iconify.design";
+
+/**
+ * Whether Vite resolved DevTools as active for the running command. Read from
+ * the resolved config, so it also covers an app that sets Vite's own `devtools`
+ * key. Vite 5–7 have no such key, and an object may carry `enabled: false`.
+ *
+ * @param config - The resolved Vite config.
+ * @returns `true` when the dock is injected in the page.
+ */
+function devtoolsActive(config: ResolvedConfig | undefined): boolean {
+    const devtools = (config as { devtools?: false | { enabled?: boolean } } | undefined)?.devtools;
+    return Boolean(devtools) && (devtools as { enabled?: boolean }).enabled !== false;
+}
+
+/**
  * Vite plugin that writes a Content-Security-Policy `<meta>` into `index.html`
  * and derives `connect-src` from the origins the app actually calls.
  *
@@ -634,6 +655,9 @@ export function tempestCsp(options: TempestCspOptions = {}): TempestVitePlugin {
                     if (serve || moduleIds.some((id) => known.module.test(id))) {
                         add(connectSources, known.origin, known.from);
                     }
+                }
+                if (serve && devtoolsActive(config)) {
+                    add(connectSources, DEVTOOLS_ICON_ORIGIN, "Vite DevTools icons");
                 }
                 const allSources = connectSources;
 

@@ -322,7 +322,24 @@ Chromium 159, desktop (24 núcleos, WASM com threads), whisper-tiny int8, 11 s d
 | Decoder (24 tokens) | 297 |
 | **Total** | **778** |
 
-Carga: 1 266 ms com download de 43,3 MB, 343 ms do cache. Reproduza com `npm run build && WHISPER_MODEL_DIR=/tmp/whisper-tiny node scripts/bench-whisper.mjs` (o comando de download está no cabeçalho de `e2e/speech-whisper.spec.ts`). Num Android de entrada o tiny int8 levou 1,5× a duração do áudio; a medição e a combinação que cabe no prazo estão em [encoder na GPU, decoder no WASM](#encoder-na-gpu-decoder-no-wasm). Para o aparelho que não cabe, existe o [prazo do `createSpeechToText`](speech-fallback.md#como-a-rota-e-escolhida).
+Carga: 1 266 ms com download de 43,3 MB, 343 ms do cache. Reproduza com `npm run build && WHISPER_MODEL_DIR=/tmp/whisper-tiny node scripts/bench-whisper.mjs` (o comando de download está no cabeçalho de `e2e/speech-whisper.spec.ts`).
+
+### Num Android de entrada
+
+Redmi 12 (Helio G88, 8 núcleos), Android 15, Chrome 159, página `crossOriginIsolated`, mesmo `jfk.flac`, segunda transcrição (a primeira aquece):
+
+| Modelo | Carga (download) | Carga do cache | Encoder | Decoder | Total para 11 s | Total ÷ áudio |
+| --- | --- | --- | --- | --- | --- | --- |
+| whisper-tiny int8, `["wasm"]` | 23,6 s (43 MB) | 4,2 s | 9,5 s | 4,1 s | 16,5 s | 1,50 |
+| whisper-base int8, `["wasm"]` | 18,0 s (79 MB) | 5,5 s | 19,3 s | 6,8 s | 28,7 s | 2,61 |
+| whisper-tiny fp16, `["webgpu", "wasm"]` | 17,5 s (79 MB) | 4,0 s | 3,3 s | 16,7 s | 22,7 s | 2,06 |
+
+- **Nenhum dos três roda em tempo real nesse aparelho.** Com o [`createSpeechToText`](speech-fallback.md#como-a-rota-e-escolhida) no default (`realtimeFactor: 1`), toda gravação estoura o prazo, vai ao servidor e o aparelho fica marcado como lento — o fallback existe para isso.
+- **O encoder é o gargalo.** No WebGPU ele fica 2,9× mais rápido, mas o decoder fica 4× mais lento: são ~24 passos pequenos, e cada um paga o custo fixo da GPU.
+- **O texto saiu certo nas três**, sem `degenerate`.
+- **A combinação que cabe no prazo** é o encoder fp16 no WebGPU com o decoder int8 no WASM: 10,7 s para 11 s no mesmo aparelho, só com o tiny. Veja [encoder na GPU, decoder no WASM](#encoder-na-gpu-decoder-no-wasm).
+
+Reproduza com `npm run build && MODELS_DIR=… node scripts/bench-device.mjs`: o script sobe um servidor HTTPS na rede local e imprime um link para abrir no celular, que roda as medições e devolve os números (layout da pasta de modelos no cabeçalho do script).
 
 ??? info "Por que não `@huggingface/transformers`"
     | `@huggingface/transformers@4.3.2` | O que custaria ao app |

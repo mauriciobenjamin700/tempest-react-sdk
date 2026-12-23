@@ -166,3 +166,74 @@ describe("create-tempest-app merge mode never writes through a symlink (#436)", 
         expect(JSON.parse(readFileSync(join(proj, "package.json"), "utf8")).name).toBe("mine");
     });
 });
+
+describe("create-tempest-app --devtools", () => {
+    /**
+     * Run the CLI in `proj` with the given arguments.
+     *
+     * @param {...string} args - CLI arguments.
+     * @returns {{ status: number | null, output: string }}
+     */
+    function cli(...args) {
+        const result = spawnSync(process.execPath, [CLI, ...args], {
+            cwd: proj,
+            encoding: "utf8",
+            env: { ...process.env, NO_COLOR: "1" },
+            timeout: CLI_RUN_TIMEOUT_MS,
+        });
+        return { status: result.status, output: result.stdout + result.stderr };
+    }
+
+    const readApp = (file) => readFileSync(join(proj, "my-app", file), "utf8");
+
+    it.each([[["--no-pwa"]], [["--pwa"]]])("installs and switches it on with %j", (extra) => {
+        const { status, output } = cli("my-app", "--devtools", ...extra);
+
+        expect(status, output).toBe(0);
+        const dev = Object.keys(JSON.parse(readApp("package.json")).devDependencies);
+        expect(dev).toEqual(
+            expect.arrayContaining([
+                "@vitejs/devtools",
+                "@vitejs/devtools-rolldown",
+                "@vitejs/devtools-vite",
+            ]),
+        );
+        expect(dev).not.toContain("@vitejs/devtools-oxc");
+        expect(readApp("vite.config.ts")).toContain("createViteConfig({\n    devtools: true,\n");
+    });
+
+    it("without the flag nothing about DevTools is written", () => {
+        expect(cli("my-app").status).toBe(0);
+        expect(readApp("package.json")).not.toContain("devtools");
+        expect(readApp("vite.config.ts")).not.toContain("devtools");
+    });
+
+    it("merge mode keeps the user's vite.config.ts and prints the line to add", () => {
+        writeFileSync(join(proj, "vite.config.ts"), "export default {};\n");
+        writeFileSync(
+            join(proj, "package.json"),
+            JSON.stringify({ name: "mine", devDependencies: { "@vitejs/devtools": "^0.8.0" } }),
+        );
+
+        const { status, output } = cli(".", "--devtools");
+
+        expect(status, output).toBe(0);
+        expect(readFileSync(join(proj, "vite.config.ts"), "utf8")).toBe("export default {};\n");
+        const pkg = JSON.parse(readFileSync(join(proj, "package.json"), "utf8"));
+        expect(pkg.devDependencies["@vitejs/devtools"]).toBe("^0.8.0");
+        expect(output).toContain("createViteConfig({ devtools: true })");
+    });
+
+    it("a symlinked package.json is not written through, and the CLI says so", () => {
+        rmSync(join(proj, "package.json"));
+        writeFileSync(join(outside, "package.json"), "{}");
+        symlinkSync("../outside/package.json", join(proj, "package.json"));
+
+        const { status, output } = cli(".", "--devtools");
+
+        expect(status, output).toBe(0);
+        expect(readFileSync(join(outside, "package.json"), "utf8")).toBe("{}");
+        expect(readFileSync(join(proj, "vite.config.ts"), "utf8")).not.toContain("devtools");
+        expect(output).toContain("Vite DevTools was not added");
+    });
+});

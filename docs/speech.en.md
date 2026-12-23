@@ -322,7 +322,24 @@ Chromium 159, desktop (24 cores, WASM with threads), whisper-tiny int8, 11 s of 
 | Decoder (24 tokens) | 297 |
 | **Total** | **778** |
 
-Load: 1,266 ms downloading 43.3 MB, 343 ms from cache. Reproduce with `npm run build && WHISPER_MODEL_DIR=/tmp/whisper-tiny node scripts/bench-whisper.mjs` (the download command is in the header of `e2e/speech-whisper.spec.ts`). On an entry-level Android, tiny int8 took 1.5× the audio's length; the measurement and the combination that meets the deadline are in [encoder on the GPU, decoder on WASM](#encoder-on-the-gpu-decoder-on-wasm). For the device that does not fit, there is [`createSpeechToText`'s deadline](speech-fallback.md#how-the-route-is-chosen).
+Load: 1,266 ms downloading 43.3 MB, 343 ms from cache. Reproduce with `npm run build && WHISPER_MODEL_DIR=/tmp/whisper-tiny node scripts/bench-whisper.mjs` (the download command is in the header of `e2e/speech-whisper.spec.ts`).
+
+### On an entry-level Android
+
+Redmi 12 (Helio G88, 8 cores), Android 15, Chrome 159, `crossOriginIsolated` page, same `jfk.flac`, second transcription (the first warms up):
+
+| Model | Load (download) | Load from cache | Encoder | Decoder | Total for 11 s | Total ÷ audio |
+| --- | --- | --- | --- | --- | --- | --- |
+| whisper-tiny int8, `["wasm"]` | 23.6 s (43 MB) | 4.2 s | 9.5 s | 4.1 s | 16.5 s | 1.50 |
+| whisper-base int8, `["wasm"]` | 18.0 s (79 MB) | 5.5 s | 19.3 s | 6.8 s | 28.7 s | 2.61 |
+| whisper-tiny fp16, `["webgpu", "wasm"]` | 17.5 s (79 MB) | 4.0 s | 3.3 s | 16.7 s | 22.7 s | 2.06 |
+
+- **None of the three runs in real time on that device.** With [`createSpeechToText`](speech-fallback.md#how-the-route-is-chosen) at its default (`realtimeFactor: 1`), every recording misses the deadline, goes to the server and the device is remembered as slow — that is what the fallback is for.
+- **The encoder is the bottleneck.** On WebGPU it gets 2.9× faster, but the decoder gets 4× slower: it is ~24 small steps, and each pays the GPU's fixed cost.
+- **The text came out right in all three**, with no `degenerate`.
+- **The combination that fits the deadline** is the fp16 encoder on WebGPU with the int8 decoder on WASM: 10.7 s for 11 s on the same device, tiny only. See [encoder on the GPU, decoder on WASM](#encoder-on-the-gpu-decoder-on-wasm).
+
+Reproduce with `npm run build && MODELS_DIR=… node scripts/bench-device.mjs`: the script starts an HTTPS server on the local network and prints a link to open on the phone, which runs the measurements and posts the numbers back (model folder layout in the script's header).
 
 ??? info "Why not `@huggingface/transformers`"
     | `@huggingface/transformers@4.3.2` | What it would cost the app |

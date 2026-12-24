@@ -11,6 +11,7 @@ import {
     shouldRetryClose,
     type WebSocketLostReason,
 } from "./resilience";
+import { WebSocketOpenError } from "./errors";
 import { decodeFrame } from "../utils/json-frame";
 import { ownerFingerprint } from "../utils/owner-fingerprint";
 import type { SchemaIssue, SchemaLike } from "../utils/schema-like";
@@ -230,7 +231,8 @@ export interface WebSocketController {
     setSilenceTimeout: (ms: number) => void;
     /**
      * Resolves on the first successful open, rejects when the socket is lost
-     * before ever opening.
+     * before ever opening, with a {@link WebSocketOpenError} whose `code` says
+     * why.
      *
      * Joining and dropping are different events: a call that never connected has
      * to be reported, while one that dropped mid-session should reconnect
@@ -512,7 +514,7 @@ export function createWebSocket<T = unknown>(
             const reject = failOpen;
             failOpen = null;
             settleOpen = null;
-            reject(new Error(`websocket_${reason}`));
+            reject(new WebSocketOpenError(`websocket_${reason}`));
         }
         onLost?.(reason);
     }
@@ -684,7 +686,7 @@ export function createWebSocket<T = unknown>(
             const reject = failOpen;
             failOpen = null;
             settleOpen = null;
-            reject(new Error("websocket_closed"));
+            reject(new WebSocketOpenError("websocket_closed"));
         }
         if (socket) {
             setStatus("closing");

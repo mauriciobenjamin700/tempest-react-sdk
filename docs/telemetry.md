@@ -424,6 +424,38 @@ export function AppTelemetry({ children }: { children: ReactNode }) {
     não eventos de produto. Precisa dos dois? Use este adapter para erros e um de
     analytics (PostHog) para eventos.
 
+## Mais de um destino: `combineTelemetryAdapters`
+
+O `TelemetryProvider` recebe um adapter só. Para mandar a mesma chamada a dois destinos, junte os adapters:
+
+```tsx
+import * as Sentry from "@sentry/browser";
+import type { ReactNode } from "react";
+import {
+  combineTelemetryAdapters,
+  createAppErrorReporter,
+  createAppErrorTelemetryAdapter,
+  createSentryTelemetryAdapter,
+  TelemetryProvider,
+} from "tempest-react-sdk";
+
+const reporter = createAppErrorReporter({ endpoint: "/api/app-errors" });
+
+const adapter = combineTelemetryAdapters(
+  createAppErrorTelemetryAdapter({ reporter }),
+  createSentryTelemetryAdapter({ sentry: Sentry }),
+);
+
+export function AppTelemetry({ children }: { children: ReactNode }) {
+  return <TelemetryProvider adapter={adapter}>{children}</TelemetryProvider>;
+}
+```
+
+Toda chamada vai para todos, na ordem em que você passou. Um adapter que lança, ou cujo `init`/`flush` rejeita, não impede os outros e não chega em quem chamou; em desenvolvimento a falha sai no `console.warn`. `init` e `flush` rodam em paralelo e resolvem quando todos terminam.
+
+!!! warning "Monte o adapter fora do componente"
+    O `TelemetryProvider` chama `flush` no adapter antigo e `init` no novo toda vez que a identidade muda. Criado dentro do render, isso acontece a cada render.
+
 ## Adapter custom
 
 Para Datadog, Amplitude, Mixpanel — escreva ~20 linhas:

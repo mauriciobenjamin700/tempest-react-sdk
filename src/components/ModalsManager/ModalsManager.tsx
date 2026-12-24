@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Modal } from "@/components/Modal";
 import type { ModalSize } from "@/components/Modal";
+import { MissingProviderError } from "@/utils/missing-provider-error";
 import styles from "./ModalsManager.module.css";
 
 /** Options accepted by {@link ModalsApi.open}. */
@@ -223,12 +224,16 @@ function ConfirmModal({ entry, close }: ConfirmModalProps) {
  * const modals = useModals();
  * modals.confirm({ message: "Excluir item?", danger: true, onConfirm: del });
  *
- * @throws Error when called outside a {@link ModalsProvider}.
+ * @throws {MissingProviderError} When called outside a {@link ModalsProvider}.
  */
 export function useModals(): ModalsApi {
     const api = useContext(ModalsContext);
     if (api === null) {
-        throw new Error("useModals must be used within a <ModalsProvider>");
+        throw new MissingProviderError(
+            "useModals",
+            "ModalsProvider",
+            "useModals must be used within a <ModalsProvider>",
+        );
     }
     return api;
 }

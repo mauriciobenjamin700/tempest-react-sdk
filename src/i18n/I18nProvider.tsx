@@ -1,5 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import { MissingProviderError } from "@/utils/missing-provider-error";
 import { createI18n, type Catalog } from "./create-i18n";
 import { I18nContext, type I18nContextValue } from "./i18n-context";
 
@@ -79,10 +80,18 @@ export function I18nProvider({
 
 /**
  * Access translation helpers. Must be used inside an {@link I18nProvider}.
+ *
+ * @throws {MissingProviderError} When called outside an {@link I18nProvider}.
  */
 export function useI18n(): I18nContextValue {
     const ctx = useContext(I18nContext);
-    if (!ctx) throw new Error("useI18n must be used inside an <I18nProvider>");
+    if (!ctx) {
+        throw new MissingProviderError(
+            "useI18n",
+            "I18nProvider",
+            "useI18n must be used inside an <I18nProvider>",
+        );
+    }
     return ctx;
 }
 

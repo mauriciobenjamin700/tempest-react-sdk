@@ -6,6 +6,23 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Adicionado
 
+- **`MissingProviderError` (#966).** `useTheme`, `useI18n`, `useTranslate`, `useToast`, `useModals`,
+  `useDataProvider`, `useFeatureFlag`, `useFlagValue` e o `ToggleGroupItem` lançam esta classe fora
+  do provider, com `hook` e `provider`, no lugar de um `Error` cru. O error boundary e o adapter de
+  telemetria separam erro de montagem de erro de runtime sem ler a mensagem. As mensagens não
+  mudam, exceto a do `useFlagValue`, que se apresentava como `useFeatureFlag`.
+- **`WebSocketOpenError` com `code` (#965).** O `opened` do `createWebSocket` rejeita com ela;
+  `code` é `"websocket_closed"`, `"websocket_rejected"` ou `"websocket_exhausted"`. A `message`
+  continua sendo o mesmo texto. Tipo novo: `WebSocketOpenErrorCode`.
+- **`PredictorNotReadyError` e `requestInit` no `/tabular` (#964).** O `predict` do
+  `useTabularPredictor` chamado antes de `isReady` rejeita com a classe nova, que herda de
+  `TabularError`. `loadEdgePackage({ requestInit })` manda `Authorization` ou `credentials` no
+  manifesto e no modelo; um `requestInit` dentro de `cache` vence para o modelo. Com
+  `cache: false` e um modelo ONNX, o SDK baixa os bytes, porque o ONNX Runtime busca a URL sem
+  essas opções.
+- **`combineTelemetryAdapters(...adapters)` (#970).** Junta adapters para o `TelemetryProvider`, que
+  recebe um só. Um adapter que lança ou rejeita não impede os outros e não chega em quem chamou;
+  em desenvolvimento a falha sai no `console.warn`. `init` e `flush` esperam todos terminarem.
 - **`onCacheError` nos loaders do `/speech` (#955).** `loadWhisper` recebe `({ file, error })` para
   cada arquivo que baixou mas o Cache Storage recusou guardar; `loadAudioModel`,
   `loadSoundClassifier` e `loadSileroVad` recebem o erro direto, como o `ModelCacheOptions` do
@@ -14,6 +31,14 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
   não é `instanceof Error` em todo ambiente). O modelo carrega mesmo assim desde o #958; isto só torna a recusa observável —
   medida no Redmi 12 com o decoder fp16 de 105 MB do whisper-base (`MODELS_DIR=… node
 scripts/bench-device.mjs`). Tipo novo: `WhisperCacheFailure`.
+
+### Budgets
+
+- **Tetos sobem com as classes de erro e o `combineTelemetryAdapters`** (`npm run build && npx
+size-limit --json`, contra a `main` em `8c7d5333`): barrel ESM 717 742 → 718 684 B (teto 717.8 →
+  718.8 kB); barrel CJS 861 028 → 862 606 B (861.1 → 862.8 kB); `slice: AIChat`
+  11 778 → 11 843 B brotli (11.8 → 11.9 kB) sem código novo nela: o bundle minificado tem os mesmos
+  34 123 B e os mesmos módulos nos dois lados, só os nomes curtos que o esbuild atribui mudam.
 
 ## [0.107.0] — 2026-12-24
 

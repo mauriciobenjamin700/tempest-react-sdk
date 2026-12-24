@@ -35,6 +35,7 @@ export type {
 export { chunk, groupBy, range, uniqueBy } from "./arrays";
 export { deepMerge, isEmpty, omit, pick } from "./objects";
 export type { DeepPartial } from "./objects";
+export { MissingProviderError } from "./missing-provider-error";
 export { assertNever, isDefined, isNumber, isPlainObject, isString } from "./guards";
 export { debounce, throttle, once, memoizeOne } from "./functions";
 export { sleep, withTimeout } from "./promises";

@@ -125,16 +125,22 @@ const socket = createWebSocket(url, {
 ### Entrar é diferente de cair
 
 ```ts
+import { createWebSocket, WebSocketOpenError } from "tempest-react-sdk";
+
 const socket = createWebSocket(url, { maxRetries: 0 });
 
 try {
   await socket.opened;
-} catch {
-  mostrarErroDeEntrada();
+} catch (error) {
+  if (error instanceof WebSocketOpenError && error.code === "websocket_rejected") {
+    mostrarTelaDeAcessoNegado();
+  } else {
+    mostrarErroDeEntrada();
+  }
 }
 ```
 
-`opened` resolve na primeira abertura e rejeita quando o socket morre **sem nunca ter aberto** (`websocket_rejected`, `websocket_exhausted` ou `websocket_closed`). Falhar ao entrar é um evento diferente de cair no meio: a primeira precisa ser reportada, a segunda deve reconectar em silêncio. Combine com `maxRetries: 0` quando a primeira tentativa tiver que falhar rápido em vez de gastar o cronograma inteiro contra um servidor que não está lá.
+`opened` resolve na primeira abertura e rejeita com `WebSocketOpenError` quando o socket morre **sem nunca ter aberto**. O `code` diz o motivo: `websocket_rejected` (o servidor recusou, ou desligou no handshake), `websocket_exhausted` (as tentativas acabaram) ou `websocket_closed` (você chamou `close()` antes). A `message` repete o `code`. Falhar ao entrar é um evento diferente de cair no meio: a primeira precisa ser reportada, a segunda deve reconectar em silêncio. Combine com `maxRetries: 0` quando a primeira tentativa tiver que falhar rápido em vez de gastar o cronograma inteiro contra um servidor que não está lá.
 
 !!! warning "`send()` é no-op quando o socket não está aberto"
     Se você chamar `send()` antes do status virar `"open"` (ou após um `close`), nada é enviado e o retorno é `false`. Sempre confira `status === "open"` (ou o boolean de retorno) antes de assumir que a mensagem saiu.
@@ -343,7 +349,7 @@ O que a opção garante:
 - Três falhas não disparam evento nenhum e têm knob próprio: handshake pendurado (`handshakeTimeout`), link morto em voo (`silenceTimeout`), rádio desligado (`waitForOnline`).
 - Reabrir depende do código de fechamento, não só de `wasClean`: `4400`–`4499` é recusa (menos `4408`, que é o heartbeat e **reabre**); `1000` limpo é despedida.
 - `onReconnecting` é estado discreto; `onLost` é o que merece UI e um botão de "tentar de novo".
-- `opened` separa "não consegui entrar" de "caiu no meio" — a primeira é erro, a segunda reconecta sozinha.
+- `opened` separa "não consegui entrar" de "caiu no meio" — a primeira é erro (`WebSocketOpenError`, com o motivo em `code`), a segunda reconecta sozinha.
 - `pingInterval` + `pingPayload` mantêm a conexão viva.
 - `schema` valida cada frame antes de entregar — o `pong` do heartbeat continua saindo mesmo quando o schema recusa o ping, e essa recusa não vira `onValidationError`.
 - `useWebSocket` amarra tudo ao componente e expõe `status`/`lastMessage`/`send`/`reconnect`/`setSilenceTimeout`.

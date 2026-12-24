@@ -5,6 +5,7 @@ export { createSentryTelemetryAdapter } from "./sentry-adapter";
 export type { CreateSentryTelemetryAdapterOptions, SentryLike } from "./sentry-adapter";
 export { createPostHogTelemetryAdapter } from "./posthog-adapter";
 export type { CreatePostHogTelemetryAdapterOptions, PostHogLike } from "./posthog-adapter";
+export { combineTelemetryAdapters } from "./combine-adapters";
 export { createAppErrorReporter } from "./app-error-reporter";
 export type {
     AppErrorFlushResult,

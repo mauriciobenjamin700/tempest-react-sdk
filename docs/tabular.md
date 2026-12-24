@@ -354,7 +354,23 @@ console.log(pkg.explain(probabilities[0]!));
     aba de volta até a esteira, seis meses depois.
 
 !!! check "O modelo é conferido contra o `sha256` do manifesto"
-    O cache é por URL e cache-first, então um modelo republicado no mesmo nome de arquivo continuava respondendo com os bytes antigos ao lado do manifesto novo — ordem de colunas nova, pesos velhos, nenhum erro. O `loadEdgePackage` agora calcula o SHA-256 dos bytes antes de entregá-los ao runtime; se não bate, busca de novo na rede uma vez (o que também troca a entrada do cache), e se ainda não bate lança `ModelFetchError`. Dois casos não são conferidos: `cache: false`, em que o runtime busca a URL sozinho e os bytes não passam por aqui, e contexto não seguro, que não tem `crypto.subtle` (nem Cache Storage).
+    O cache é por URL e cache-first, então um modelo republicado no mesmo nome de arquivo continuava respondendo com os bytes antigos ao lado do manifesto novo — ordem de colunas nova, pesos velhos, nenhum erro. O `loadEdgePackage` agora calcula o SHA-256 dos bytes antes de entregá-los ao runtime; se não bate, busca de novo na rede uma vez (o que também troca a entrada do cache), e se ainda não bate lança `ModelFetchError`. Dois casos não são conferidos: `cache: false`, que vai à rede toda vez e não tem cópia velha para pegar, e contexto não seguro, que não tem `crypto.subtle` (nem Cache Storage).
+
+### Pacote atrás de autenticação
+
+Passe as opções do `fetch` em `requestInit`. Elas valem para o manifesto e para o modelo:
+
+```tsx
+import { loadEdgePackage } from "tempest-react-sdk/tabular";
+
+export async function loadPrivateModel(token: string) {
+  return await loadEdgePackage("https://api.example.com/models/risk/", {
+    requestInit: { headers: { Authorization: `Bearer ${token}` } },
+  });
+}
+```
+
+Se o modelo mora em outro lugar que o manifesto, um `requestInit` dentro de `cache` vence só para os bytes do modelo: `cache: { requestInit: { credentials: "omit" } }`.
 
 ### Checar versão sem baixar o modelo
 
@@ -523,6 +539,7 @@ Todos herdam de `TabularError`, então dá pra pegar a família inteira. O
 | `ModelFetchError` | Offline e nada em cache — problema de deploy, não de modelo |
 | `FeatureShapeError` | Lote vazio, irregular ou da largura errada |
 | `InferenceError` | Rodou mas a saída não é legível (export com ZipMap) |
+| `PredictorNotReadyError` | `predict()` do `useTabularPredictor` chamado antes de `isReady` — espere, não trate como falha |
 | `CompactFormatError` | Pacote em formato compacto cujo cabeçalho o leitor não reconhece |
 
 ## API

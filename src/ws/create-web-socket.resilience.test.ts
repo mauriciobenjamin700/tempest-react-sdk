@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createWebSocket } from "./create-web-socket";
+import { WebSocketOpenError } from "./errors";
+import type { WebSocketOpenErrorCode } from "./errors";
 
 const CONNECTING = 0;
 const OPEN = 1;
@@ -303,6 +305,16 @@ describe("createWebSocket — reconnect callbacks", () => {
     });
 });
 
+/** `opened` rejected with the typed error, whose `message` is still the code. */
+async function expectOpenError(opened: Promise<void>, code: WebSocketOpenErrorCode): Promise<void> {
+    const error = await opened.then(
+        () => undefined,
+        (reason: unknown) => reason,
+    );
+    expect(error).toBeInstanceOf(WebSocketOpenError);
+    expect(error).toMatchObject({ code, message: code });
+}
+
 describe("createWebSocket — opened", () => {
     it("resolves on the first open", async () => {
         install();
@@ -320,21 +332,21 @@ describe("createWebSocket — opened", () => {
         });
         WSMock.instances[0].drop(1006);
         await vi.advanceTimersByTimeAsync(10);
-        await expect(controller.opened).rejects.toThrow("websocket_exhausted");
+        await expectOpenError(controller.opened, "websocket_exhausted");
     });
 
     it("rejects on a refusal, so a failed join is not hidden behind a spinner", async () => {
         install();
         const controller = createWebSocket("wss://x", { jitter: 0 });
         WSMock.instances[0].drop(4403, true);
-        await expect(controller.opened).rejects.toThrow("websocket_rejected");
+        await expectOpenError(controller.opened, "websocket_rejected");
     });
 
     it("rejects when the caller closes before the socket came up", async () => {
         install();
         const controller = createWebSocket("wss://x", { jitter: 0 });
         controller.close();
-        await expect(controller.opened).rejects.toThrow("websocket_closed");
+        await expectOpenError(controller.opened, "websocket_closed");
     });
 
     it("stays resolved when a later drop exhausts the schedule", async () => {

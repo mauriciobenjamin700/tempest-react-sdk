@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/utils/cn";
+import { MissingProviderError } from "@/utils/missing-provider-error";
 import styles from "./ToggleGroup.module.css";
 
 export type ToggleGroupType = "single" | "multiple";
@@ -16,7 +17,11 @@ const ToggleGroupContext = createContext<ToggleGroupContextValue | null>(null);
 function useToggleGroupContext(): ToggleGroupContextValue {
     const ctx = useContext(ToggleGroupContext);
     if (!ctx) {
-        throw new Error("ToggleGroupItem must be used within a ToggleGroup");
+        throw new MissingProviderError(
+            "ToggleGroupItem",
+            "ToggleGroup",
+            "ToggleGroupItem must be used within a ToggleGroup",
+        );
     }
     return ctx;
 }

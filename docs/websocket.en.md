@@ -125,16 +125,22 @@ const socket = createWebSocket(url, {
 ### Joining is not dropping
 
 ```ts
+import { createWebSocket, WebSocketOpenError } from "tempest-react-sdk";
+
 const socket = createWebSocket(url, { maxRetries: 0 });
 
 try {
   await socket.opened;
-} catch {
-  showJoinError();
+} catch (error) {
+  if (error instanceof WebSocketOpenError && error.code === "websocket_rejected") {
+    showAccessDenied();
+  } else {
+    showJoinError();
+  }
 }
 ```
 
-`opened` resolves on the first open and rejects when the socket dies **without ever having opened** (`websocket_rejected`, `websocket_exhausted` or `websocket_closed`). Failing to join is a different event from dropping mid-session: the first has to be reported, the second should reconnect quietly. Pair it with `maxRetries: 0` when the first attempt should fail fast instead of spending the whole schedule against a server that is not there.
+`opened` resolves on the first open and rejects with a `WebSocketOpenError` when the socket dies **without ever having opened**. Its `code` says why: `websocket_rejected` (the server refused, or hung up during the handshake), `websocket_exhausted` (the attempts ran out) or `websocket_closed` (you called `close()` first). `message` repeats the `code`. Failing to join is a different event from dropping mid-session: the first has to be reported, the second should reconnect quietly. Pair it with `maxRetries: 0` when the first attempt should fail fast instead of spending the whole schedule against a server that is not there.
 
 !!! warning "`send()` is a no-op when the socket isn't open"
     If you call `send()` before the status becomes `"open"` (or after a `close`), nothing is sent and the return value is `false`. Always check `status === "open"` (or the returned boolean) before assuming the message went out.
@@ -345,7 +351,7 @@ What the option guarantees:
 - Three failures fire no event at all and each has its own knob: a hung handshake (`handshakeTimeout`), a link that died in flight (`silenceTimeout`), a radio that is off (`waitForOnline`).
 - Reopening depends on the close code, not on `wasClean` alone: `4400`–`4499` is a refusal (minus `4408`, the heartbeat, which **does** reopen); a clean `1000` is a goodbye.
 - `onReconnecting` is a quiet state; `onLost` is what deserves UI and a "try again" button.
-- `opened` separates "could not join" from "dropped mid-session" — the first is an error, the second reconnects on its own.
+- `opened` separates "could not join" from "dropped mid-session" — the first is an error (`WebSocketOpenError`, with the reason in `code`), the second reconnects on its own.
 - `pingInterval` + `pingPayload` keep the connection alive.
 - `schema` validates each frame before delivering it — the heartbeat `pong` still goes out even when the schema refuses the ping, and that refusal does not become an `onValidationError`.
 - `useWebSocket` ties everything to the component and exposes `status`/`lastMessage`/`send`/`reconnect`/`setSilenceTimeout`.

@@ -34,6 +34,7 @@ vi.mock("onnxruntime-web", () => ({
     env: { wasm: { wasmPaths: undefined } },
 }));
 
+const { PredictorNotReadyError } = await import("./exceptions");
 const { useTabularPredictor } = await import("./use-tabular-predictor");
 
 const MODEL_BYTES = new Uint8Array([1, 2, 3]);
@@ -75,7 +76,18 @@ describe("tabular · useTabularPredictor", () => {
 
     it("refuses to predict before the model is ready", async () => {
         const { result } = renderHook(() => useTabularPredictor(MODEL_BYTES));
-        await expect(result.current.predict([[1, 2]])).rejects.toThrow(/isReady/);
+        const attempt = result.current.predict([[1, 2]]);
+        await expect(attempt).rejects.toBeInstanceOf(PredictorNotReadyError);
+        await expect(attempt).rejects.toThrow(/isReady/);
+    });
+
+    it("tells a failed inference apart from a model that is not ready", async () => {
+        const { result } = renderHook(() => useTabularPredictor(MODEL_BYTES));
+        await waitFor(() => expect(result.current.isReady).toBe(true));
+        runMock.mockRejectedValueOnce(new Error("kernel failed"));
+        await expect(result.current.predict([[1, 2]])).rejects.not.toBeInstanceOf(
+            PredictorNotReadyError,
+        );
     });
 
     it("surfaces a load failure without leaving a stale predictor", async () => {

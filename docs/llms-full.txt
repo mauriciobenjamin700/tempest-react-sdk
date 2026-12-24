@@ -21784,6 +21784,36 @@ export function LiveFeed({ socket }: { socket: WebSocket }) {
 !!! check "Abort não derruba a tela"
     Um `AbortError`, um `SessionSupersededError` ou um `ResumableUploadSupersededError` passado ao `throwError` é **descartado**, não propagado (#895): a request que a pessoa cancelou, ou que era de uma sessão que já acabou, não é um crash, e subir com ela trocaria a tela pelo fallback do boundary. A regra é a do [`isAbortLikeError`](./http.md#abort-nao-e-erro-isabortlikeerror).
 
+## Hook fora do provider: `MissingProviderError`
+
+Todo hook do SDK que exige provider (`useTheme`, `useI18n`, `useToast`, `useModals`, `useDataProvider`, `useFeatureFlag`, `useFlagValue`) lança `MissingProviderError` quando chamado fora dele, e o `ToggleGroupItem` faz o mesmo fora de um `ToggleGroup`. A mensagem é a de sempre; os campos `hook` e `provider` dizem o que faltou sem você ler texto:
+
+```tsx
+import type { ReactNode } from "react";
+import { ErrorBoundary, MissingProviderError, useTelemetry } from "tempest-react-sdk";
+
+export function Shell({ children }: { children: ReactNode }) {
+  const telemetry = useTelemetry();
+
+  return (
+    <ErrorBoundary
+      fallback={<p>Algo deu errado.</p>}
+      onError={(error) => {
+        const context =
+          error instanceof MissingProviderError
+            ? { kind: "wiring", hook: error.hook, provider: error.provider }
+            : { kind: "runtime" };
+        telemetry?.captureException(error, context);
+      }}
+    >
+      {children}
+    </ErrorBoundary>
+  );
+}
+```
+
+É erro de montagem, não de uso: aparece no primeiro render da tela que esqueceu o provider. Hook seu que exige provider pode lançar a mesma classe: `new MissingProviderError("useCart", "CartProvider")`.
+
 ## Como o AppProviders monta o boundary
 
 `AppProviders` já posiciona o `ErrorBoundary` como **a camada mais externa** (acima de Query, Theme e i18n), de modo que um erro de qualquer provider ou da própria UI cai no fallback. Ele é opt-in: o boundary só monta se você passar `errorBoundary` com um `fallback`.
@@ -21815,6 +21845,7 @@ A ordem interna é `ErrorBoundary → QueryProvider → ThemeProvider → I18nPr
 - `onError(error, info)` encaminha para telemetria; `info.componentStack` localiza a falha.
 - `resetKeys` reseta o boundary quando qualquer valor (por `Object.is`) muda — ótimo com `location.pathname`.
 - `useErrorHandler()` cobre erros **assíncronos** re-lançando no render; aceita `unknown` e normaliza para `Error`; descarta abort (`isAbortLikeError`).
+- `MissingProviderError` (`hook`, `provider`) é o que um hook do SDK lança fora do provider dele.
 - `AppProviders` monta o boundary como camada mais externa quando você passa `errorBoundary={{ fallback }}`.
 - Combine um boundary global com boundaries locais ao redor de widgets opcionais.
 
@@ -49724,7 +49755,23 @@ console.log(pkg.explain(probabilities[0]!));
     aba de volta até a esteira, seis meses depois.
 
 !!! check "O modelo é conferido contra o `sha256` do manifesto"
-    O cache é por URL e cache-first, então um modelo republicado no mesmo nome de arquivo continuava respondendo com os bytes antigos ao lado do manifesto novo — ordem de colunas nova, pesos velhos, nenhum erro. O `loadEdgePackage` agora calcula o SHA-256 dos bytes antes de entregá-los ao runtime; se não bate, busca de novo na rede uma vez (o que também troca a entrada do cache), e se ainda não bate lança `ModelFetchError`. Dois casos não são conferidos: `cache: false`, em que o runtime busca a URL sozinho e os bytes não passam por aqui, e contexto não seguro, que não tem `crypto.subtle` (nem Cache Storage).
+    O cache é por URL e cache-first, então um modelo republicado no mesmo nome de arquivo continuava respondendo com os bytes antigos ao lado do manifesto novo — ordem de colunas nova, pesos velhos, nenhum erro. O `loadEdgePackage` agora calcula o SHA-256 dos bytes antes de entregá-los ao runtime; se não bate, busca de novo na rede uma vez (o que também troca a entrada do cache), e se ainda não bate lança `ModelFetchError`. Dois casos não são conferidos: `cache: false`, que vai à rede toda vez e não tem cópia velha para pegar, e contexto não seguro, que não tem `crypto.subtle` (nem Cache Storage).
+
+### Pacote atrás de autenticação
+
+Passe as opções do `fetch` em `requestInit`. Elas valem para o manifesto e para o modelo:
+
+```tsx
+import { loadEdgePackage } from "tempest-react-sdk/tabular";
+
+export async function loadPrivateModel(token: string) {
+  return await loadEdgePackage("https://api.example.com/models/risk/", {
+    requestInit: { headers: { Authorization: `Bearer ${token}` } },
+  });
+}
+```
+
+Se o modelo mora em outro lugar que o manifesto, um `requestInit` dentro de `cache` vence só para os bytes do modelo: `cache: { requestInit: { credentials: "omit" } }`.
 
 ### Checar versão sem baixar o modelo
 
@@ -49893,6 +49940,7 @@ Todos herdam de `TabularError`, então dá pra pegar a família inteira. O
 | `ModelFetchError` | Offline e nada em cache — problema de deploy, não de modelo |
 | `FeatureShapeError` | Lote vazio, irregular ou da largura errada |
 | `InferenceError` | Rodou mas a saída não é legível (export com ZipMap) |
+| `PredictorNotReadyError` | `predict()` do `useTabularPredictor` chamado antes de `isReady` — espere, não trate como falha |
 | `CompactFormatError` | Pacote em formato compacto cujo cabeçalho o leitor não reconhece |
 
 ## API
@@ -50349,6 +50397,38 @@ export function AppTelemetry({ children }: { children: ReactNode }) {
     O backend tira o usuário do token, nunca do cliente, e a rota guarda erros,
     não eventos de produto. Precisa dos dois? Use este adapter para erros e um de
     analytics (PostHog) para eventos.
+
+## Mais de um destino: `combineTelemetryAdapters`
+
+O `TelemetryProvider` recebe um adapter só. Para mandar a mesma chamada a dois destinos, junte os adapters:
+
+```tsx
+import * as Sentry from "@sentry/browser";
+import type { ReactNode } from "react";
+import {
+  combineTelemetryAdapters,
+  createAppErrorReporter,
+  createAppErrorTelemetryAdapter,
+  createSentryTelemetryAdapter,
+  TelemetryProvider,
+} from "tempest-react-sdk";
+
+const reporter = createAppErrorReporter({ endpoint: "/api/app-errors" });
+
+const adapter = combineTelemetryAdapters(
+  createAppErrorTelemetryAdapter({ reporter }),
+  createSentryTelemetryAdapter({ sentry: Sentry }),
+);
+
+export function AppTelemetry({ children }: { children: ReactNode }) {
+  return <TelemetryProvider adapter={adapter}>{children}</TelemetryProvider>;
+}
+```
+
+Toda chamada vai para todos, na ordem em que você passou. Um adapter que lança, ou cujo `init`/`flush` rejeita, não impede os outros e não chega em quem chamou; em desenvolvimento a falha sai no `console.warn`. `init` e `flush` rodam em paralelo e resolvem quando todos terminam.
+
+!!! warning "Monte o adapter fora do componente"
+    O `TelemetryProvider` chama `flush` no adapter antigo e `init` no novo toda vez que a identidade muda. Criado dentro do render, isso acontece a cada render.
 
 ## Adapter custom
 
@@ -55915,16 +55995,22 @@ const socket = createWebSocket(url, {
 ### Entrar é diferente de cair
 
 ```ts
+import { createWebSocket, WebSocketOpenError } from "tempest-react-sdk";
+
 const socket = createWebSocket(url, { maxRetries: 0 });
 
 try {
   await socket.opened;
-} catch {
-  mostrarErroDeEntrada();
+} catch (error) {
+  if (error instanceof WebSocketOpenError && error.code === "websocket_rejected") {
+    mostrarTelaDeAcessoNegado();
+  } else {
+    mostrarErroDeEntrada();
+  }
 }
 ```
 
-`opened` resolve na primeira abertura e rejeita quando o socket morre **sem nunca ter aberto** (`websocket_rejected`, `websocket_exhausted` ou `websocket_closed`). Falhar ao entrar é um evento diferente de cair no meio: a primeira precisa ser reportada, a segunda deve reconectar em silêncio. Combine com `maxRetries: 0` quando a primeira tentativa tiver que falhar rápido em vez de gastar o cronograma inteiro contra um servidor que não está lá.
+`opened` resolve na primeira abertura e rejeita com `WebSocketOpenError` quando o socket morre **sem nunca ter aberto**. O `code` diz o motivo: `websocket_rejected` (o servidor recusou, ou desligou no handshake), `websocket_exhausted` (as tentativas acabaram) ou `websocket_closed` (você chamou `close()` antes). A `message` repete o `code`. Falhar ao entrar é um evento diferente de cair no meio: a primeira precisa ser reportada, a segunda deve reconectar em silêncio. Combine com `maxRetries: 0` quando a primeira tentativa tiver que falhar rápido em vez de gastar o cronograma inteiro contra um servidor que não está lá.
 
 !!! warning "`send()` é no-op quando o socket não está aberto"
     Se você chamar `send()` antes do status virar `"open"` (ou após um `close`), nada é enviado e o retorno é `false`. Sempre confira `status === "open"` (ou o boolean de retorno) antes de assumir que a mensagem saiu.
@@ -56133,7 +56219,7 @@ O que a opção garante:
 - Três falhas não disparam evento nenhum e têm knob próprio: handshake pendurado (`handshakeTimeout`), link morto em voo (`silenceTimeout`), rádio desligado (`waitForOnline`).
 - Reabrir depende do código de fechamento, não só de `wasClean`: `4400`–`4499` é recusa (menos `4408`, que é o heartbeat e **reabre**); `1000` limpo é despedida.
 - `onReconnecting` é estado discreto; `onLost` é o que merece UI e um botão de "tentar de novo".
-- `opened` separa "não consegui entrar" de "caiu no meio" — a primeira é erro, a segunda reconecta sozinha.
+- `opened` separa "não consegui entrar" de "caiu no meio" — a primeira é erro (`WebSocketOpenError`, com o motivo em `code`), a segunda reconecta sozinha.
 - `pingInterval` + `pingPayload` mantêm a conexão viva.
 - `schema` valida cada frame antes de entregar — o `pong` do heartbeat continua saindo mesmo quando o schema recusa o ping, e essa recusa não vira `onValidationError`.
 - `useWebSocket` amarra tudo ao componente e expõe `status`/`lastMessage`/`send`/`reconnect`/`setSilenceTimeout`.

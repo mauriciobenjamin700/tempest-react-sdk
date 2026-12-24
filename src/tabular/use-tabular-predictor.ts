@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useLatestRef } from "@/hooks/use-latest-ref";
 
 import { fetchModelBytes, type ModelCacheOptions } from "./cache";
+import { PredictorNotReadyError } from "./exceptions";
 import { TabularPredictor } from "./predictor";
 import type {
     FeatureRow,
@@ -47,7 +48,7 @@ export interface UseTabularPredictorResult {
     /**
      * Predict for a batch of rows.
      *
-     * @throws When called before the model is ready — awaiting `isReady`
+     * @throws {@link PredictorNotReadyError} when called before the model is ready — awaiting `isReady`
      *   is the caller's job, and a silent empty result would hide the bug.
      */
     readonly predict: (rows: readonly FeatureRow[]) => Promise<TabularPrediction>;
@@ -139,7 +140,7 @@ export function useTabularPredictor(
     const predict = useCallback(
         async (rows: readonly FeatureRow[]): Promise<TabularPrediction> => {
             if (predictor === null) {
-                throw new Error(
+                throw new PredictorNotReadyError(
                     "predict() was called before the model finished loading. " +
                         "Gate on `isReady`.",
                 );

@@ -177,6 +177,53 @@ describe("tabular · loadEdgePackage", () => {
         create.mockRestore();
     });
 
+    it("sends requestInit with the manifest and the cached download", async () => {
+        serveDual();
+        const requestInit: RequestInit = { headers: { Authorization: "Bearer t" } };
+        await loadEdgePackage("/models/risk/", { requestInit });
+        expect(vi.mocked(fetch).mock.calls).toEqual([
+            ["/models/risk/manifest.json", requestInit],
+            ["/models/risk/risk.tmc", requestInit],
+        ]);
+    });
+
+    it("lets the requestInit inside cache win for the model bytes", async () => {
+        serveDual();
+        const requestInit: RequestInit = { credentials: "include" };
+        const forModel: RequestInit = { credentials: "omit" };
+        await loadEdgePackage("/models/risk/", { requestInit, cache: { requestInit: forModel } });
+        expect(vi.mocked(fetch).mock.calls).toEqual([
+            ["/models/risk/manifest.json", requestInit],
+            ["/models/risk/risk.tmc", forModel],
+        ]);
+    });
+
+    it("sends requestInit with the compact model when caching is off", async () => {
+        serveDual();
+        const requestInit: RequestInit = { credentials: "include" };
+        const pkg = await loadEdgePackage("/models/risk/", { requestInit, cache: false });
+        expect(pkg.runtime).toBe("compact");
+        expect(vi.mocked(fetch).mock.calls).toEqual([
+            ["/models/risk/manifest.json", requestInit],
+            ["/models/risk/risk.tmc", requestInit],
+        ]);
+    });
+
+    it("downloads the ONNX model itself when caching is off and there is a requestInit", async () => {
+        servePackage();
+        const create = vi.spyOn(TabularPredictor, "create").mockResolvedValue({
+            info: {},
+        } as unknown as TabularPredictor);
+        const requestInit: RequestInit = { headers: { Authorization: "Bearer t" } };
+        await loadEdgePackage("/models/risk/", { requestInit, cache: false });
+        expect(vi.mocked(fetch).mock.calls.at(-1)).toEqual(["/models/risk/risk.onnx", requestInit]);
+        expect(create).toHaveBeenCalledWith(
+            new Uint8Array(packageFile("risk.onnx")),
+            expect.anything(),
+        );
+        create.mockRestore();
+    });
+
     it("loads the model the manifest names and predicts", async () => {
         servePackage();
         const pkg = await loadEdgePackage("/models/risk/");

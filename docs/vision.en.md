@@ -729,6 +729,17 @@ const cam = useCameraStream({
 });
 ```
 
+To explain the request before the browser's dialog, pass `prompt` (`true`, or the texts)
+with a `ModalsProvider` above. The hook opens a
+[`PermissionPrompt`](./components/feedback.md#permissionprompt); **Not now** does not call
+`getUserMedia` and becomes `kind: "permission-denied"`, and `retry()` asks again:
+
+```tsx
+const cam = useCameraStream({
+  prompt: { title: "Document photo", rationale: "The photo never leaves your device." },
+});
+```
+
 `error.kind` is a stable enum — map it to your UI, not `error.message`:
 
 | `kind`              | When it happens                                            |

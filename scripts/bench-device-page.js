@@ -368,7 +368,10 @@ async function record(button, reference, prompt) {
         audioMs: result.audioMs,
         rtf: transcribeMs / result.audioMs,
         degenerate: result.degenerate,
+        timings: result.timings,
+        visibility: document.visibilityState,
     });
+    say(`  etapas ${JSON.stringify(result.timings, (_k, v) => (typeof v === "number" ? Math.round(v) : v))}`);
     reference.value = "";
 }
 

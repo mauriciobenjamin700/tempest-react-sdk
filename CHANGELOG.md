@@ -4,6 +4,8 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+## [0.107.0] — 2026-12-24
+
 ### Adicionado
 
 - **`loadWhisper` aceita `encoder` e `decoder` com `dtype` e `providers` próprios (#956).**
@@ -42,14 +44,6 @@ errorMessages: [{ cause, message }] }`); só essas duas strings são copiadas. T
   um objeto vai para a opção `devtools` do Vite. Desligado por padrão. Vite anterior ao 8.3, que
   ignoraria a chave, vira erro na config.
 
-### Corrigido
-
-- **`tempestCsp()` bloqueava os ícones do dock do Vite DevTools.** O dock roda na página do app e
-  busca ícones em `https://api.iconify.design`; a política de dev recusava e eles viravam ⚠️, com
-  erro no console. A origem agora entra no `connect-src` só no dev e só com o DevTools ativo; a
-  política de produção não muda. Reproduzido no Chromium com `@vitejs/devtools` 0.9.2 num app do
-  `create-tempest-app`.
-
 ### Alterado
 
 - **O codificador do QR do `PixCheckout` entra por `lazy()`** e só é baixado quando a cobrança
@@ -61,6 +55,11 @@ errorMessages: [{ cause, message }] }`); só essas duas strings são copiadas. T
 
 ### Corrigido
 
+- **`tempestCsp()` bloqueava os ícones do dock do Vite DevTools.** O dock roda na página do app e
+  busca ícones em `https://api.iconify.design`; a política de dev recusava e eles viravam ⚠️, com
+  erro no console. A origem agora entra no `connect-src` só no dev e só com o DevTools ativo; a
+  política de produção não muda. Reproduzido no Chromium com `@vitejs/devtools` 0.9.2 num app do
+  `create-tempest-app`.
 - **Um modelo baixado não se perde mais quando o Cache Storage recusa guardá-lo (#955).**
   `fetchModelBytes` envolvia o download e o `cache.put` no mesmo `try`: se o `put` falhava, os
   bytes recém-baixados eram descartados e a carga lançava "The model is not cached and could not

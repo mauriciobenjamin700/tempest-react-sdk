@@ -371,7 +371,9 @@ async function record(button, reference, prompt) {
         timings: result.timings,
         visibility: document.visibilityState,
     });
-    say(`  etapas ${JSON.stringify(result.timings, (_k, v) => (typeof v === "number" ? Math.round(v) : v))}`);
+    say(
+        `  etapas ${JSON.stringify(result.timings, (_k, v) => (typeof v === "number" ? Math.round(v) : v))}`,
+    );
     reference.value = "";
 }
 

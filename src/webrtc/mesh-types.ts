@@ -1,4 +1,5 @@
 import type { LinkStats, LinkStatsKind } from "./link-stats";
+import type { MeshData } from "./mesh-data";
 
 /** What a slot carries. */
 export type MeshSlotKind = "audio" | "video";
@@ -119,7 +120,6 @@ export interface MeshQuality {
     fluidFloorKbps?: number;
 }
 
-/** Options for `createPeerMesh`. */
 /**
  * Ask the mesh to measure its own links.
  *
@@ -150,6 +150,7 @@ export interface MeshStatsOptions {
     onStats?: (peerId: string, stats: LinkStats) => void;
 }
 
+/** Options for `createPeerMesh`. */
 export interface PeerMeshOptions {
     /** The lanes every link negotiates, in the order they are allocated. */
     slots: readonly MeshSlot[];
@@ -161,6 +162,17 @@ export interface PeerMeshOptions {
     onPeers?: (peers: MeshPeer[]) => void;
     /** Called when the aggregate state changes, with an optional detail. */
     onState?: (state: MeshState, detail?: string) => void;
+    /**
+     * Called when a remote peer opens a data channel of its own with
+     * `openDataChannel`. The channel behind `sendData` never reaches this.
+     */
+    onDataChannel?: (peerId: string, channel: RTCDataChannel) => void;
+    /**
+     * Called for every message on a channel opened with `openDataChannel`, on
+     * either side, with the channel's label. Messages sent with `sendData` go to
+     * the listeners of `onData` instead.
+     */
+    onDataMessage?: (peerId: string, label: string, data: MeshData) => void;
     /** Called for a failure worth surfacing that is not fatal to the mesh. */
     onNotice?: (reason: string) => void;
     /**

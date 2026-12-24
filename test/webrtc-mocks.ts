@@ -69,6 +69,73 @@ export class FakeTransceiver {
     }
 }
 
+/**
+ * An `RTCDataChannel` whose far end is another one, once {@link FakeDataChannel.join}
+ * links them.
+ *
+ * It keeps the three refusals a caller has to survive: `send` throws while the
+ * channel is not open, throws on a message over {@link FakeDataChannel.maxMessageSize},
+ * and copies binary at call time, as the browser does.
+ */
+export class FakeDataChannel extends EventTarget {
+    readyState: RTCDataChannelState = "connecting";
+    /** Firefox's default, so a mesh that forgets to set it delivers a `Blob` type. */
+    binaryType: BinaryType = "blob";
+    maxMessageSize = 1024;
+    /** Every payload `send` took, in order. */
+    sent: unknown[] = [];
+    private far: FakeDataChannel | null = null;
+
+    constructor(
+        readonly label: string,
+        readonly init?: RTCDataChannelInit,
+    ) {
+        super();
+    }
+
+    /** Connect two ends and open both. */
+    static join(near: FakeDataChannel, far: FakeDataChannel): void {
+        near.far = far;
+        far.far = near;
+        for (const end of [near, far]) end.setState("open");
+    }
+
+    send(data: string | ArrayBuffer | ArrayBufferView): void {
+        if (this.readyState !== "open") {
+            throw new DOMException("the channel is not open", "InvalidStateError");
+        }
+        const bytes = typeof data === "string" ? data.length : data.byteLength;
+        if (bytes > this.maxMessageSize) throw new TypeError("message too large");
+        const wire =
+            typeof data === "string"
+                ? data
+                : new Uint8Array(
+                      ArrayBuffer.isView(data)
+                          ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+                          : new Uint8Array(data),
+                  ).buffer;
+        this.sent.push(wire);
+        this.far?.receive(wire);
+    }
+
+    /** Deliver one message, as the wire would. */
+    receive(data: unknown): void {
+        this.dispatchEvent(new MessageEvent("message", { data }));
+    }
+
+    close(): void {
+        if (this.readyState === "closed") return;
+        this.setState("closed");
+        this.far?.close();
+    }
+
+    /** Move to a state and fire its event. */
+    setState(state: "open" | "closed"): void {
+        this.readyState = state;
+        this.dispatchEvent(new Event(state === "open" ? "open" : "close"));
+    }
+}
+
 /** Options for {@link FakePeerConnection}. */
 export interface FakePeerConnectionInit {
     /** How many m-lines a remote offer brings. Defaults to 4. */
@@ -137,6 +204,9 @@ export class FakePeerConnection {
     ontrack: ((event: RTCTrackEvent) => void) | null = null;
     onconnectionstatechange: (() => void) | null = null;
     onnegotiationneeded: (() => void) | null = null;
+    ondatachannel: ((event: RTCDataChannelEvent) => void) | null = null;
+    /** Every channel opened on this side, in order. */
+    channels: FakeDataChannel[] = [];
 
     private transceivers: FakeTransceiver[] = [];
     private inFlight = new Set<(error: DOMException) => void>();
@@ -156,6 +226,22 @@ export class FakePeerConnection {
         transceiver.mid = String(this.transceivers.length);
         this.transceivers.push(transceiver);
         return transceiver;
+    }
+
+    createDataChannel(label: string, init?: RTCDataChannelInit): FakeDataChannel {
+        this.assertOpen();
+        const channel = new FakeDataChannel(label, init);
+        this.channels.push(channel);
+        return channel;
+    }
+
+    /**
+     * Deliver a channel the remote side opened.
+     *
+     * @param channel - The local end of it.
+     */
+    emitDataChannel(channel: FakeDataChannel): void {
+        this.ondatachannel?.({ channel } as unknown as RTCDataChannelEvent);
     }
 
     getTransceivers(): FakeTransceiver[] {
@@ -245,6 +331,7 @@ export class FakePeerConnection {
     close(): void {
         this.closed = true;
         this.connectionState = "closed";
+        for (const channel of this.channels) channel.close();
         const aborts = [...this.inFlight];
         this.inFlight.clear();
         if (FakePeerConnection.closeMode === "hang") return;

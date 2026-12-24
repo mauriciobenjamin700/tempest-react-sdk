@@ -6,6 +6,14 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Adicionado
 
+- **`createPeerMesh` troca dados entre os peers (#969).** `sendData(peerId, data)`, `broadcast(data)` e
+  `onData(listener)` usam um canal por link que a mesh abre sozinha; antes de ele abrir, até 256
+  mensagens (`MESH_DATA_QUEUE_LIMIT`) esperam em ordem, e `sendData` devolve `false` quando a fila
+  enche, o peer não existe, o canal fechou ou o browser recusa a mensagem. Mensagem da fila que o
+  browser recusa vira `onNotice("data_send_failed")`. `openDataChannel(peerId, label, init)`,
+  `onDataChannel` e `onDataMessage` cobrem canais seus. Mesma API e mesmo rótulo
+  (`BOOTSTRAP_DATA_CHANNEL_LABEL`) do `tempest-react-native-sdk`. Tipos novos: `MeshData`,
+  `MeshDataListener` e `WebRtcDataChannelInit`.
 - **`PermissionPrompt` e `usePermissionPrompt` (#967): explicar antes do diálogo do navegador.** Um
   **Bloquear** nele é permanente; o prompt aparece antes, e **Agora não**, o fundo e `Esc` fecham sem
   chamar `Notification.requestPermission`, `getCurrentPosition` nem `getUserMedia`.
@@ -51,8 +59,18 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
   medida no Redmi 12 com o decoder fp16 de 105 MB do whisper-base (`MODELS_DIR=… node
 scripts/bench-device.mjs`). Tipo novo: `WhisperCacheFailure`.
 
+### Alterado
+
+- **A oferta do `createPeerMesh` passa a levar uma seção `m=application`**, do canal de dados que a mesh
+  abre antes da primeira oferta (#969). Quem responde com um `RTCPeerConnection` próprio recebe no
+  `ondatachannel` um canal com o rótulo `__tempest_bootstrap__`: filtre ou escute nele.
+
 ### Budgets
 
+- **Sobem com os canais de dados do `createPeerMesh`** (`npm run build && npx size-limit --json`, contra a
+  `main` em `8c7d5333`): `slice: createPeerMesh` 3412 → 4022 B (teto 3.45 → 4.1 KB), que são a fila, o
+  canal compartilhado e os três métodos de mensagem; barrel ESM 717 742 → 719 497 B (717.8 →
+  719.6 kB); barrel CJS 861 028 → 863 083 B (861.1 → 863.2 kB).
 - **Tetos sobem com o `PermissionPrompt`** (`npm run build && npx size-limit --json`, contra a `main` em
   `8c7d5333`, incluindo as classes de erro abaixo): barrel ESM 717 742 → 725 997 B (teto 726.1 kB);
   barrel CJS 861 028 → 874 607 B (874.7 kB); `slice: audio capture` 6 708 → 7 694 B (7.8 kB), porque o

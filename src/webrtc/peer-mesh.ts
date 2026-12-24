@@ -6,6 +6,13 @@
  * `peer-link.ts` for the per-connection mechanics and `mesh-quality.ts` for the
  * division — and what is left is the coordination between them.
  */
+import {
+    BOOTSTRAP_DATA_CHANNEL_LABEL,
+    createMeshDataLanes,
+    type MeshData,
+    type MeshDataListener,
+    type WebRtcDataChannelInit,
+} from "./mesh-data";
 import { applyQualityToLink, resolveDegradation, scaleForRoom } from "./mesh-quality";
 import {
     acceptCandidate,
@@ -40,7 +47,10 @@ export interface PeerMesh {
      * implementing argument-less `setLocalDescription`.
      */
     addPeer: (peerId: string, options: { offerer: boolean }) => Promise<void>;
-    /** Close one link and give its share of the uplink back to the others. */
+    /**
+     * Close one link, and every data channel on it, and give its share of the
+     * uplink back to the others.
+     */
     removePeer: (peerId: string) => void;
     /** Feed the mesh an `offer`, `answer` or `ice` message from `from`. */
     accept: (message: MeshMessage & { from: string }) => Promise<void>;
@@ -83,9 +93,13 @@ export interface PeerMesh {
      * The connection carrying one peer's link, or `null`.
      *
      * The escape hatch for everything this mesh does not model. `getStats()`,
-     * `getSenders()`, an `RTCDataChannel`, an encoding tweak the `quality`
-     * shape has no field for — all of it lives on the connection, and a mesh
-     * that keeps it private turns adopting the mesh into losing a feature.
+     * `getSenders()`, an encoding tweak the `quality` shape has no field for —
+     * all of it lives on the connection, and a mesh that keeps it private turns
+     * adopting the mesh into losing a feature.
+     *
+     * Do not assign `ondatachannel` on it: that replaces the mesh's own handler,
+     * and the answering side then never receives the channel `sendData` uses.
+     * {@link PeerMeshOptions.onDataChannel} is the hook for incoming channels.
      *
      * {@link MeshPeer.connection} is the *state*, which is what a view needs;
      * this is the object, which is what a measurement needs. For the common
@@ -97,6 +111,54 @@ export interface PeerMesh {
      * @returns The connection, or `null` when there is no link for that id.
      */
     getConnection: (peerId: string) => RTCPeerConnection | null;
+    /**
+     * Open a data channel of your own on an existing link, for a delivery
+     * guarantee `sendData` does not offer (unordered, no retransmits).
+     *
+     * Either side may call it, and nothing renegotiates: the first offer already
+     * carries the SCTP section. The channel comes back `connecting`; send once it
+     * is `open`. Its messages reach {@link PeerMeshOptions.onDataMessage}.
+     *
+     * @param peerId - The id the peer was added under.
+     * @param label - The channel's label, seen by the other side.
+     * @param init - Delivery options.
+     * @returns The channel, or `null` when there is no link for that id or the
+     *   mesh stopped.
+     */
+    openDataChannel: (
+        peerId: string,
+        label: string,
+        init?: WebRtcDataChannelInit,
+    ) => RTCDataChannel | null;
+    /**
+     * Send one message to a peer over the link's shared data channel, which is
+     * ordered and reliable.
+     *
+     * Before the channel opens, messages wait in a queue of up to
+     * `MESH_DATA_QUEUE_LIMIT` and go out in order. A queued message the browser
+     * then refuses is reported as `onNotice("data_send_failed")`.
+     *
+     * @param peerId - The id the peer was added under.
+     * @param data - Text or binary payload. Binary arrives as an `ArrayBuffer`.
+     * @returns `true` when sent or queued; `false` when there is no link for that
+     *   id, the mesh stopped, the channel closed, the queue is full or the
+     *   browser refused the message (over its size limit, for one).
+     */
+    sendData: (peerId: string, data: MeshData) => boolean;
+    /**
+     * Send one message to every peer, as {@link PeerMesh.sendData} does.
+     *
+     * @param data - Text or binary payload.
+     * @returns How many peers it was sent or queued to.
+     */
+    broadcast: (data: MeshData) => number;
+    /**
+     * Listen to what peers send with `sendData` and `broadcast`.
+     *
+     * @param listener - Called with the sender's id and the payload.
+     * @returns Unsubscribe.
+     */
+    onData: (listener: MeshDataListener) => () => void;
 }
 
 /**
@@ -138,6 +200,7 @@ export function createPeerMesh(options: PeerMeshOptions): PeerMesh {
     let quality: MeshQuality = options.quality ?? {};
     let stopped = false;
     const samplers = new Map<string, LinkStatsSampler>();
+    const lanes = createMeshDataLanes(() => options.onNotice?.("data_send_failed"));
     let statsTimer: ReturnType<typeof setInterval> | null = null;
 
     const emptyStreams = (): Record<string, MediaStream | null> =>
@@ -392,8 +455,40 @@ export function createPeerMesh(options: PeerMeshOptions): PeerMesh {
             ),
         );
 
+    /**
+     * Track a channel of the app's, so the link closes it, and forward its
+     * messages while the link is live.
+     *
+     * @param link - The link the channel belongs to.
+     * @param channel - Opened here with `openDataChannel`, or by the peer.
+     */
+    const trackAppChannel = (link: PeerLink, channel: RTCDataChannel): void => {
+        lanes.track(link.peerId, channel);
+        channel.addEventListener("message", (event: MessageEvent<MeshData>) => {
+            if (isLive(link)) options.onDataMessage?.(link.peerId, channel.label, event.data);
+        });
+    };
+
+    /**
+     * Take a channel the remote peer opened: the shared one feeds `onData`, any
+     * other is the app's.
+     *
+     * @param link - The link the channel arrived on.
+     * @param channel - The incoming channel.
+     */
+    const acceptChannel = (link: PeerLink, channel: RTCDataChannel): void => {
+        if (!isLive(link)) return;
+        if (channel.label === BOOTSTRAP_DATA_CHANNEL_LABEL) {
+            lanes.adopt(link.peerId, channel, () => isLive(link));
+            return;
+        }
+        trackAppChannel(link, channel);
+        options.onDataChannel?.(link.peerId, channel);
+    };
+
     const removePeer = (peerId: string): void => {
         if (stopped) return;
+        lanes.drop(peerId);
         const link = links.get(peerId);
         if (link) {
             link.pc.close();
@@ -432,6 +527,7 @@ export function createPeerMesh(options: PeerMeshOptions): PeerMesh {
             isOfferer: offerer,
         };
         links.set(peerId, link);
+        lanes.open(peerId);
         peers.set(peerId, {
             peerId,
             connection: pc.connectionState,
@@ -455,6 +551,8 @@ export function createPeerMesh(options: PeerMeshOptions): PeerMesh {
 
         pc.ontrack = (event): void => attachRemoteTrack(link, event);
 
+        pc.ondatachannel = (event): void => acceptChannel(link, event.channel);
+
         pc.onconnectionstatechange = (): void => {
             if (!isLive(link)) return;
             const peer = peers.get(peerId);
@@ -474,7 +572,11 @@ export function createPeerMesh(options: PeerMeshOptions): PeerMesh {
         syncStatsTimer();
         emitPeers();
         refreshState();
-        if (offerer) await makeOffer(link);
+        if (offerer && isLive(link)) {
+            const shared = pc.createDataChannel(BOOTSTRAP_DATA_CHANNEL_LABEL);
+            lanes.adopt(peerId, shared, () => isLive(link));
+            await makeOffer(link);
+        }
     };
 
     const acceptOffer = async (from: string, sdp: string): Promise<void> => {
@@ -563,6 +665,7 @@ export function createPeerMesh(options: PeerMeshOptions): PeerMesh {
     const stop = (): void => {
         if (stopped) return;
         stopped = true;
+        lanes.clear();
         for (const link of links.values()) link.pc.close();
         links.clear();
         peers.clear();
@@ -586,6 +689,17 @@ export function createPeerMesh(options: PeerMeshOptions): PeerMesh {
         },
         stop,
         getConnection: (peerId: string): RTCPeerConnection | null => links.get(peerId)?.pc ?? null,
+        openDataChannel: (peerId, label, init): RTCDataChannel | null => {
+            const link = links.get(peerId);
+            if (!link) return null;
+            const channel = link.pc.createDataChannel(label, init);
+            trackAppChannel(link, channel);
+            return channel;
+        },
+        sendData: lanes.send,
+        broadcast: (data): number =>
+            [...links.keys()].filter((peerId) => lanes.send(peerId, data)).length,
+        onData: lanes.subscribe,
         get peers(): MeshPeer[] {
             return [...peers.values()].map((peer) => ({ ...peer }));
         },

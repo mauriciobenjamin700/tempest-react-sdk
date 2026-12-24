@@ -4,8 +4,6 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
-## [0.107.0] — 2026-12-24
-
 ### Adicionado
 
 - **`onCacheError` nos loaders do `/speech` (#955).** `loadWhisper` recebe `({ file, error })` para
@@ -16,6 +14,11 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
   não é `instanceof Error` em todo ambiente). O modelo carrega mesmo assim desde o #958; isto só torna a recusa observável —
   medida no Redmi 12 com o decoder fp16 de 105 MB do whisper-base (`MODELS_DIR=… node
 scripts/bench-device.mjs`). Tipo novo: `WhisperCacheFailure`.
+
+## [0.107.0] — 2026-12-24
+
+### Adicionado
+
 - **`loadWhisper` aceita `encoder` e `decoder` com `dtype` e `providers` próprios (#956).**
   O que cada um omite vem do `dtype`/`providers` de topo, então quem não passa nada carrega o
   mesmo de antes. Repassados ao worker por `loadWhisper({ worker })`. O modelo ganha `sessions`

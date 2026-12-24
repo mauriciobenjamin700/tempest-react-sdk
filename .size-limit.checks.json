@@ -203,7 +203,7 @@
     "import": {
       "./dist/speech.js": "{ createSpeechToText, loadWhisper }"
     },
-    "limit": "7.2 kB",
+    "limit": "7.3 kB",
     "ignore": [
       "react",
       "react-dom",

@@ -194,7 +194,11 @@ function defaultStorage(): Pick<Storage, "getItem" | "setItem" | "removeItem"> |
  *    `realtimeFactor`. Missing it cancels the run between decoder steps,
  *    sends the audio to the server and remembers the device as slow for
  *    `slowVerdictTtlMs` — "the device cannot keep up" is measured on this
- *    device, on this model, not guessed from `deviceMemory`.
+ *    device, on this model, not guessed from `deviceMemory`. Load the model
+ *    with a `worker` for the deadline to be met on time: without one the
+ *    encoder holds the page's thread, and the server is only asked when it
+ *    ends. A run that finishes late anyway keeps its text and still marks the
+ *    device as slow.
  *
  * A failure on one route falls through to the other when it is available;
  * the error is thrown only when neither produced text. A device run that
@@ -333,9 +337,11 @@ export function createSpeechToText<TServer = string>(
         const forward = (): void => controller.abort(call.signal?.reason);
         call.signal?.addEventListener("abort", forward, { once: true });
         let timer: ReturnType<typeof setTimeout> | undefined;
+        let due = Infinity;
         if (withDeadline) {
             const audioMs = (pcm.samples.length / 16_000) * 1000;
             const budget = Math.max(minBudgetMs, audioMs * realtimeFactor);
+            due = performance.now() + budget;
             timer = setTimeout(() => controller.abort(new DeadlineError("deadline")), budget);
         }
         try {
@@ -345,6 +351,7 @@ export function createSpeechToText<TServer = string>(
                 signal: controller.signal,
                 onPartial: call.onPartial,
             });
+            if (performance.now() > due) markSlow();
             if (withDeadline && transcription.degenerate) {
                 throw new DegenerateError(transcription.text);
             }

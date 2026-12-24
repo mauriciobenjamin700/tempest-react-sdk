@@ -162,6 +162,28 @@ describe("createSpeechToText", () => {
         expect(server).toHaveBeenCalledTimes(2);
     });
 
+    it("keeps the text of a run that finished late, and remembers the device as slow (#975)", async () => {
+        vi.useRealTimers();
+        const blocking = fakeModel();
+        blocking.transcribe.mockImplementation(async () => {
+            const until = performance.now() + 30;
+            while (performance.now() < until);
+            return { text: "de picos pra sobral", degenerate: false } as Transcription;
+        });
+        const { speech, server, storage } = setup({ minBudgetMs: 5, realtimeFactor: 0 }, blocking);
+        await speech.warmUp();
+        await expect(speech.transcribe(audio)).resolves.toMatchObject({
+            text: "de picos pra sobral",
+            source: "device",
+        });
+        expect(server).not.toHaveBeenCalled();
+        expect(Number(storage.data.get("tempest-speech-slow-until"))).toBeGreaterThan(Date.now());
+        await expect(speech.transcribe(audio)).resolves.toMatchObject({
+            source: "server",
+            reason: "device-remembered-slow",
+        });
+    });
+
     it("gives the device audio duration × realtimeFactor, never less than minBudgetMs", async () => {
         const { speech } = setup({ realtimeFactor: 2 }, fakeModel(9000));
         await speech.warmUp();

@@ -105,6 +105,13 @@ Sem `isServerAvailable`, o servidor conta como disponível sempre que `server` e
 !!! info "\"O aparelho não aguenta\" é medido, não chutado"
     O prazo é a duração do áudio × `realtimeFactor` (default `1`: 10 s de gravação têm 10 s), nunca menos que `minBudgetMs` (4 s). Se estourar, a execução é cancelada entre dois passos do decoder, o servidor responde, e o aparelho fica marcado como lento por `slowVerdictTtlMs` (7 dias), no `localStorage`. A decisão vem de uma execução real **neste** aparelho com **este** modelo, e não de `deviceMemory` ou do número de núcleos.
 
+!!! warning "Sem `worker`, o prazo só vale quando o encoder termina"
+    O modelo em WASM calcula na thread em que está. Num [worker](speech.md#4-tire-o-modelo-da-thread-principal-worker), a página continua livre: o prazo vence na hora e o servidor é chamado no tempo certo. Na thread principal, o relógio do prazo fica parado junto com a tela até o encoder acabar, e só então o servidor entra.
+
+    Quanto isso custa depende do encoder, que gasta o mesmo tempo para qualquer áudio de até 30 s. Num Redmi 12 (Helio G88, Chrome 159, whisper-base int8), ele levou **31,2 s** para uma gravação de 2 s (`node scripts/bench-device.mjs`). Num aparelho assim, sem `worker`, a pessoa espera esse tempo com a tela parada antes de o servidor ser chamado.
+
+    Se o aparelho terminar mesmo assim, mas depois do prazo, o texto dele é usado (`reason: "device"`) e o aparelho fica marcado como lento: a próxima gravação vai direto ao servidor.
+
 !!! warning "Texto em loop conta como falha"
     Um modelo pode "terminar" com lixo em vez de dar erro. No Chromium 159 com WebGPU num ambiente headless, o whisper-tiny fp16 devolveu `"Wars!!!!…"` por 224 tokens. O SDK aplica o teste do Whisper de referência: razão de compressão do texto (`compressionRatio`) acima de **2,4**, ou o decoder sem terminar, marca `degenerate`, e a gravação vai ao servidor. Medido: fala real comprime 1,0 a 1,34×; aquele loop, 14,9×.
 
@@ -194,6 +201,7 @@ Síncrono e sem carregar nada. Só descarta o claramente impossível: sem WebAss
 - `createSpeechToText({ loadModel, server, isServerAvailable, language, prompt })` → `transcribe(blob)` → `{ text, source, reason, transcription, server }`.
 - O `server` recebe `{ signal, language, prompt }`. Se ele lançar, a gravação volta para o aparelho.
 - O aparelho tem prazo de duração × `realtimeFactor` (mínimo 4 s). Se estourar, a gravação vai ao servidor e o aparelho fica marcado como lento por 7 dias.
+- Passe `worker` no `loadWhisper`: sem ele, o prazo só é visto quando o encoder termina.
 - Texto em loop (`compressionRatio` > 2,4) conta como falha.
 - Modelo ainda não carregado: o servidor responde e o modelo baixa em segundo plano. `warmUp()` baixa antes.
 - `serverText` mantém a resposta inteira do backend em `resultado.server`.

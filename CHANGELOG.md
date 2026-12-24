@@ -65,8 +65,26 @@ scripts/bench-device.mjs`). Tipo novo: `WhisperCacheFailure`.
   abre antes da primeira oferta (#969). Quem responde com um `RTCPeerConnection` próprio recebe no
   `ondatachannel` um canal com o rótulo `__tempest_bootstrap__`: filtre ou escute nele.
 
+### Corrigido
+
+- **`createSpeechToText` e `transcribe` obedecem ao prazo e ao cancelamento sem `worker` (#975).** O
+  `transcribe` rodava do começo ao fim sem devolver o controle ao navegador: o `setTimeout` do prazo
+  e o `AbortSignal` de quem chamou nunca eram vistos. Medido no Chromium 159 com o whisper-tiny int8
+  e um prazo de 100 ms, a gravação voltava do aparelho em 914 ms, o servidor não era chamado e o
+  aparelho não ficava marcado como lento. Agora ele devolve o controle antes do encoder e a cada
+  passo do decoder quando recebe `signal` ou `onPartial`: o servidor é chamado assim que o encoder
+  termina, e a legenda ao vivo aparece durante a transcrição (30 quadros desenhados em vez de 3). O
+  decoder não ficou mais lento (720 ms com `signal`, 725 ms sem, mediana de 15). O encoder em si
+  continua ocupando a thread; para o prazo valer na hora, use `worker`.
+- **Cancelar no worker para mesmo a execução (#975).** O worker só lia o pedido de cancelamento depois
+  de terminar a transcrição, e a gravação seguinte esperava a anterior acabar: 1 540 ms em vez dos 867
+  de uma transcrição normal, na mesma medição. Agora ele para no próximo passo do decoder.
+- **Aparelho que termina depois do prazo fica marcado como lento (#975).** O texto dele ainda é usado, e
+  a próxima gravação vai direto ao servidor.
+
 ### Budgets
 
+- **`slice: on-device speech`**: 7 212 B brotli, teto 7.2 → 7.3 kB (a volta ao laço de eventos no `transcribe`, #975).
 - **Budgets remedidos sobre a soma com a `main` ao mergear #974** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM, minified bytes` 727 752 B (teto 726.1 kB → 727.9 kB); `ceiling: full barrel CJS, minified bytes` 876 663 B (teto 874.7 kB → 876.8 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
 - **Sobem com os canais de dados do `createPeerMesh`** (`npm run build && npx size-limit --json`, contra a
   `main` em `8c7d5333`): `slice: createPeerMesh` 3412 → 4022 B (teto 3.45 → 4.1 KB), que são a fila, o

@@ -105,6 +105,13 @@ Without `isServerAvailable`, the server counts as available whenever `server` is
 !!! info "\"The device cannot keep up\" is measured, not guessed"
     The deadline is the audio duration × `realtimeFactor` (default `1`: a 10 s recording gets 10 s), never less than `minBudgetMs` (4 s). Past it, the run is cancelled between two decoder steps, the server answers, and the device is marked slow for `slowVerdictTtlMs` (7 days), in `localStorage`. The decision comes from a real run on **this** device with **this** model, not from `deviceMemory` or the core count.
 
+!!! warning "Without a `worker`, the deadline only counts once the encoder ends"
+    The WASM model computes on whatever thread it is on. In a [worker](speech.md#4-take-the-model-off-the-main-thread-worker) the page stays free: the deadline fires on time and the server is called right then. On the main thread, the deadline's clock stands still along with the screen until the encoder is done, and only then does the server step in.
+
+    How much that costs depends on the encoder, which takes the same time for any audio up to 30 s. On a Redmi 12 (Helio G88, Chrome 159, whisper-base int8) it took **31.2 s** for a 2 s recording (`node scripts/bench-device.mjs`). On a device like that, without a `worker`, the user waits that long on a frozen screen before the server is called.
+
+    If the device still finishes, but past the deadline, its text is used (`reason: "device"`) and the device is marked slow: the next recording goes straight to the server.
+
 !!! warning "Looping text counts as a failure"
     A model can "finish" with garbage instead of an error. On Chromium 159 with WebGPU in a headless environment, whisper-tiny fp16 returned `"Wars!!!!…"` for 224 tokens. The SDK applies the reference Whisper test: the text's compression ratio (`compressionRatio`) above **2.4**, or a decoder that never ended, marks it `degenerate`, and the recording goes to the server. Measured: real speech compresses 1.0 to 1.34×; that loop, 14.9×.
 
@@ -194,6 +201,7 @@ Synchronous, and loads nothing. It only rules out the clearly impossible: no Web
 - `createSpeechToText({ loadModel, server, isServerAvailable, language, prompt })` → `transcribe(blob)` → `{ text, source, reason, transcription, server }`.
 - `server` gets `{ signal, language, prompt }`. If it throws, the recording goes back to the device.
 - The device has a deadline of duration × `realtimeFactor` (4 s minimum). Past it, the recording goes to the server and the device is marked slow for 7 days.
+- Pass `worker` to `loadWhisper`: without it, the deadline is only seen once the encoder ends.
 - Looping text (`compressionRatio` > 2.4) counts as a failure.
 - Model not loaded yet: the server answers and the model downloads in the background. `warmUp()` downloads ahead.
 - `serverText` keeps the backend's whole answer in `result.server`.

@@ -5546,6 +5546,18 @@ o erro clássico.</p>
 <p>Cache-first, não network-first: um arquivo de modelo é imutável para uma dada
 versão, então revalidar a cada carga gasta uma ida à rede pra não aprender
 nada. Publique versão nova sob URL nova (ou passe <code>revalidate: true</code>).</p>
+<p>Se o navegador recusar guardar o modelo, a carga não falha: os bytes que
+acabaram de chegar voltam mesmo assim, e a próxima carga baixa de novo. O
+Chrome do Android recusa entradas grandes com <code>UnknownError: Failed to execute
+'put' on 'Cache'</code> mesmo com gigabytes de cota livre — medido com o decoder fp16
+de 105 MB do whisper-base num Redmi 12. Para saber quando isso acontece, passe
+<code>onCacheError</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">fetchModelBytes</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk/tabular"</span><span class="p">;</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">fetchModelBytes</span><span class="p">(</span><span class="s2">"/models/classifier-v3.onnx"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">onCacheError</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">error</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">console</span><span class="p">.</span><span class="nx">warn</span><span class="p">(</span><span class="s2">"modelo não ficou offline"</span><span class="p">,</span><span class="w"> </span><span class="nx">error</span><span class="p">),</span>
+<span class="p">});</span>
+</code></pre></div>
 <p>O hook faz isso sozinho quando a fonte é uma URL — <code>cache: false</code> desliga. O
 nome do Cache Storage usado é <code>DEFAULT_MODEL_CACHE</code>, exportado para um botão de
 "limpar modelos baixados" apagar exatamente o que o SDK criou.</p>

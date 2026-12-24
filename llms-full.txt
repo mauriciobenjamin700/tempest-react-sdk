@@ -17723,6 +17723,9 @@ O `useViaCEP` chama `https://viacep.com.br`. No build, essa origem entra **só s
 hook estiver no bundle**; no dev, sempre (o dev server ainda não conhece o grafo
 de módulos quando serve o `index.html`).
 
+Com o [Vite DevTools](./vite-config.md#vite-devtools) ligado, o dev libera também
+`https://api.iconify.design`, de onde o dock baixa os ícones. O build nunca a recebe.
+
 ## WebSocket: o gêmeo `wss:` de cada origem
 
 Medido no Chromium (Playwright, 23/09/2026) com uma página de `<meta>` CSP que
@@ -31203,6 +31206,7 @@ O que a tela mostra, por estado:
 
 - `qr_code_base64` (Mercado Pago manda) vira `data:image/png;base64,...` — **só** se for Base64 válido. Um valor estranho não vai parar no `src` de uma imagem.
 - Sem Base64 (a OpenPix manda URL), o QR é desenhado **localmente** a partir do `br_code`, com o mesmo `<QRCode>` do SDK. Buscar a URL entregaria o payload a um host de imagem à toa.
+- O codificador do QR entra por `lazy()` **só** nesse caminho. Quem usa Mercado Pago recebe o Base64 e nunca baixa o codificador. Medido na 0.106.0 num app Vite 8 que importa `{ PixCheckout }` do tarball instalado e renderiza uma cobrança do Mercado Pago (`npm pack`, `npx vite build`, brotli 11 por chunk): o chunk de entrada caiu de 64 071 para 62 047 B, e o codificador virou um chunk à parte de 3 123 B, baixado só quando a cobrança chega sem Base64. Enquanto ele carrega, uma caixa do mesmo tamanho e com o mesmo nome acessível segura o lugar.
 
 ### Push em vez de polling
 
@@ -31228,7 +31232,55 @@ O hook ignora atualização de **outra** cobrança — outro `provider_charge_id
 
 ## Passo 2 — Tokenizar o cartão
 
-O backend recebe `card_token`, `payment_method_id` e `installments` (o `CardChargeRequest`). Quem produz isso é o `useMercadoPagoCard`:
+O backend recebe `card_token`, `payment_method_id` e `installments` (o `CardChargeRequest`). O caminho curto é o formulário pronto, `MercadoPagoCardForm`:
+
+```tsx
+import { MercadoPagoCardForm, type CardChargeRequest } from "tempest-react-sdk";
+
+declare const PUBLIC_KEY: string;
+
+export function PagarComCartao({ amountCents, reference, email }: { amountCents: number; reference: string; email: string }) {
+  return (
+    <MercadoPagoCardForm
+      publicKey={PUBLIC_KEY}
+      amountCents={amountCents}
+      onToken={async ({ token, payment_method_id, installments }) => {
+        const body: CardChargeRequest = {
+          amount_cents: amountCents,
+          reference,
+          card_token: token,
+          payment_method_id,
+          installments,
+          payer: { email },
+        };
+        const response = await fetch("/api/card-charges", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      }}
+    />
+  );
+}
+```
+
+O que ele monta:
+
+- **Os três Secure Fields** (número, validade, CVV) em caixas desenhadas como o `Input` do SDK. A cor, o tamanho e a fonte do texto dentro do iframe são lidos do tema quando os campos são criados — o iframe é outro documento e não herda nada da página. Um tema trocado depois só chega ao iframe quando o formulário remonta.
+- **Nome impresso no cartão** e **documento**: CPF ou CNPJ, com a máscara e o dígito verificador do SDK (`CPFInput`, `CNPJInput`, `validateCPF`, `validateCNPJ`). Um CPF digitado errado para aqui, e não num `400` opaco do Mercado Pago. `documentTypes={["CPF"]}` tira o seletor.
+- **Parcelas** pelo BIN, com o texto do próprio provedor; a primeira opção já vem marcada quando o cartão é cotado.
+- **O erro de cada campo** embaixo do campo, assim que o Mercado Pago o reporta (o `validityChange` de cada Secure Field). Nome e documento são conferidos no envio.
+- **O botão** só habilita com o cartão cotado. Ele chama `tokenize()` e entrega a `onToken` exatamente `{ token, payment_method_id, installments }` — o único dado que sai do formulário. Se `tokenize` ou a sua `onToken` rejeitarem, o formulário mostra "Não foi possível processar o cartão" e chama `onError` com o erro.
+
+Texto em pt-BR sem provider e em inglês com `locale="en"` (o MercadoPago.js recebe `en-US`); qualquer frase se troca por `labels`.
+
+!!! tip "O que fica no estado do React"
+    Só o que o pagador digita nos campos **do próprio formulário**: nome e documento, que não são dado de cartão. Número, validade e CVV vivem nos iframes do Mercado Pago, e o formulário nunca os vê.
+
+### Montando o seu formulário com o hook
+
+Quando o layout pronto não serve, o mesmo comportamento vem do `useMercadoPagoCard`:
 
 ```tsx
 import { useState, type FormEvent } from "react";
@@ -31303,6 +31355,32 @@ Peça por peça:
 4. `tokenize` devolve exatamente `{ token, payment_method_id, installments }`. Ele recusa antes de chamar o Mercado Pago se os campos não carregaram, se a bandeira ainda não foi identificada ou se o número de parcelas não está entre as opções — cada um desses viraria um `400` opaco no backend.
 5. Depois de criado, o token é **amarrado à cotação**: o Mercado Pago devolve o `first_six_digits` do cartão tokenizado, e se ele não for o BIN para o qual a bandeira e as parcelas foram cotadas, `tokenize` rejeita. O `binChange` é atrasado dentro do iframe, então quem troca o número e envia na hora mandaria o cartão novo com a bandeira do antigo. Mostre o erro e deixe o pagador enviar de novo depois que as parcelas novas chegarem.
 6. Trocar a `publicKey` remonta os campos **vazios** e esquece o BIN, a bandeira e as parcelas do cartão anterior.
+7. `card.fieldErrors` traz o erro de cada Secure Field, vindo do evento `validityChange`: `{ cardNumber, expirationDate, securityCode }`, cada um uma lista de `{ cause, message }` (`cause` é `invalid_type`, `invalid_length` ou `invalid_value`). Lista vazia é campo válido — ou ainda não digitado, porque o Mercado Pago só avisa depois do input. O evento nunca traz o que foi digitado. Para mostrar o erro embaixo do campo:
+
+    ```tsx
+    import { useMercadoPagoCard } from "tempest-react-sdk";
+
+    declare const PUBLIC_KEY: string;
+
+    export function NumeroDoCartao() {
+      const card = useMercadoPagoCard({
+        publicKey: PUBLIC_KEY,
+        amountCents: 10964,
+        containers: { cardNumber: "mp-numero", expirationDate: "mp-validade", securityCode: "mp-cvv" },
+      });
+      const invalido = card.fieldErrors.cardNumber.length > 0;
+      return (
+        <>
+          <div id="mp-numero" aria-invalid={invalido || undefined} />
+          {invalido && <span role="alert">Confira o número do cartão.</span>}
+          <div id="mp-validade" />
+          <div id="mp-cvv" />
+        </>
+      );
+    }
+    ```
+
+8. `fieldOptions` aceita também uma função `(type) => options`, chamada uma vez por campo quando ele é criado — com os contêineres já no DOM. É como o `MercadoPagoCardForm` passa ao iframe a cor do tema lida do `getComputedStyle`.
 
 !!! info "Escopo PCI: por que Secure Fields e não `<input>`"
     Uma página que renderiza o próprio `<input>` do número e chama `createCardToken` com ele **manipulou** dado de cartão, por mais rápido que o descarte — e cai no SAQ A-EP. Com os Secure Fields o número nunca passa pelo seu JavaScript, que é a condição do SAQ A. Por isso o hook não aceita o número como parâmetro: não existe um jeito de usá-lo errado.
@@ -31382,19 +31460,22 @@ Do sandbox medido no backend (09/10/2026), com a conta **vendedora de teste**:
 | `usePixCharge` | Segue a cobrança via `refresh` (polling) e/ou `subscribe` (push) até ela ser final. |
 | `formatPixRemaining` | Formato da contagem: `mm:ss`, ou `h:mm:ss` acima de uma hora. |
 | `isFinalPaymentStatus` | `true` para `paid`, `expired`, `cancelled`, `refunded`, `charged_back`, `failed`. |
-| `useMercadoPagoCard` | Secure Fields + parcelas pelo BIN + `tokenize`. |
+| `MercadoPagoCardForm` | Formulário de cartão pronto: Secure Fields, titular, CPF/CNPJ, parcelas, erro por campo; entrega só `{ token, payment_method_id, installments }`. |
+| `useMercadoPagoCard` | Secure Fields + parcelas pelo BIN + `fieldErrors` + `tokenize`. |
 | `loadMercadoPago` | Carrega o MercadoPago.js uma vez por documento; uma falha não fica em cache. |
 | `MERCADO_PAGO_SCRIPT_URL` | `https://sdk.mercadopago.com/js/v2`. |
 | `describeCardCharge` | `CardCharge` → `{ status, tone, title, message, canRetry }`. |
 | `CARD_STATUS_DETAIL_MESSAGES` | Texto PT-BR por `status_detail` da API de Orders. |
 
-Tipos: `PixCharge`, `CardCharge`, `CardChargeRequest`, `PaymentPayer`, `PaymentStatus`, `PaymentOutcome`, `CardTokenResult`, `CardInstallmentOption`, `UseMercadoPagoCardOptions`, `UsePixChargeOptions`, `PixCheckoutProps`, `PixCheckoutLabels`, `MercadoPagoLike`, `MercadoPagoCardToken`.
+Tipos: `PixCharge`, `CardCharge`, `CardChargeRequest`, `PaymentPayer`, `PaymentStatus`, `PaymentOutcome`, `CardTokenResult`, `CardInstallmentOption`, `CardFieldErrors`, `CardFieldIssue`, `UseMercadoPagoCardOptions`, `MercadoPagoCardFormProps`, `MercadoPagoCardFormLabels`, `CardHolderDocumentType`, `UsePixChargeOptions`, `PixCheckoutProps`, `PixCheckoutLabels`, `MercadoPagoLike`, `MercadoPagoCardToken`.
 
 ## Recap
 
 - O backend decide que foi pago; a tela só mostra o que ele diz. 🔒
 - O cartão é digitado nos iframes do Mercado Pago; o seu código recebe só `{ token, payment_method_id, installments }`. ✅
 - Parcelas mostram o texto do provedor, com juros. 💡
+- `MercadoPagoCardForm` é o formulário pronto; o erro de cada campo vem do `validityChange`. 🧾
+- Quem recebe o QR em Base64 não baixa o codificador. 📦
 - Recusa é resposta (`status: "failed"` + `status_detail`), não erro de rede; `waiting_capture` é "reservado", não "pago". ⚠️
 
 ---
@@ -45705,6 +45786,31 @@ tempestPwaIcons({
 
 `--pwa` te entrega manifest + service worker + push + **cache offline** + **ícones gerados** + **SW em dev** + **background sync** + **range requests** + **splash screens**, já cabeados sobre o mesmo app base, usando `tempest-react-sdk/sw` (`installPushHandler`, `installPrecache`, `installRuntimeCache`, `installBackgroundSync`, `createPartialResponse`), `tempest-react-sdk/vite` (`tempestPwaManifest`, `tempestPwaIcons`, `tempestPwaDevSw`), `usePushSubscription` e `useBeforeInstallPrompt` — sem `vite-plugin-pwa`. Gere o VAPID no backend, preencha `VITE_VAPID_PUBLIC_KEY` no `.env`, troque o `public/icon.svg`, e teste com `npm run build && npm run preview`. 🚀
 
+## Vite DevTools (`--devtools`)
+
+A CLI também pergunta se você quer o Vite DevTools, o dock de inspeção que roda só no
+`npm run dev`:
+
+```text
+Add Vite DevTools (dev-only dock: Vite config, plugins, bundle analysis)? (y/N)
+```
+
+A resposta padrão é **não**. As flags e a regra fora do terminal são as mesmas do PWA, e as
+duas opções combinam:
+
+```bash
+npx -p tempest-react-sdk create-tempest-app . --devtools           # com DevTools
+npx -p tempest-react-sdk create-tempest-app . --pwa --devtools     # PWA com DevTools
+npx -p tempest-react-sdk create-tempest-app . --no-pwa --no-devtools   # nada, sem perguntar
+```
+
+Com `--devtools`, o `package.json` ganha `@vitejs/devtools`, `@vitejs/devtools-vite` e
+`@vitejs/devtools-rolldown`, e o `vite.config.ts` gerado ganha `devtools: true`. No modo merge,
+um `vite.config.ts` que já era seu fica intocado e a CLI imprime a linha a acrescentar.
+
+O que o dock faz, o código de autorização e a CSP estão em
+[Vite & alias](./vite-config.md#vite-devtools).
+
 ## Próximos passos
 
 Com o app rodando, aqui está como crescer a partir dele:
@@ -46257,6 +46363,7 @@ export async function oQueSeOuve(gravacao: Blob): Promise<string> {
 - O resultado traz `frames` (o score de cada classe em cada janela de 0,48 s, com `startMs`) e `top` (as `topK` classes com maior média; default 5).
 - Os nomes são os do AudioSet, em inglês: `"Siren"`, `"Vehicle horn, car horn, honking"`, `"Speech"`. A lista inteira fica em `classificador.labels`.
 - Conferido nessa exportação (Node 24, WASM): tom de 1 kHz → "Beep, bleep" 0,92; uma frase do FLEURS em português → "Speech" 0,73; silêncio → "Silence" 1,00. 14 s custaram 146 ms.
+- Num Android de entrada (Redmi 12, Helio G88, Chrome 159): carga de 3,1 s e 3,2 s para classificar 11 s de fala ("Speech" 0,94), ou ~0,3 s por segundo de áudio. Medido com `npm run build && MODELS_DIR=… node scripts/bench-device.mjs` (veja [Quanto custa](speech.md#num-android-de-entrada)).
 - `classificador.release()` libera o modelo.
 
 ## Ao vivo: `createSoundMonitor`
@@ -46767,10 +46874,49 @@ O Whisper lê o prompt como texto que veio antes da gravação e se inclina para
 | `onProgress` | — | `({ file, loaded, total })` durante o download, por arquivo. |
 | `persistStorage` | `false` | Pede `navigator.storage.persist()` antes de baixar, para o navegador não apagar o modelo quando falta disco. Fica desligado por default porque, no Firefox, o pedido abre um prompt de permissão. |
 | `providers` | `["wasm"]` | Backends do ONNX Runtime, em ordem de preferência. |
+| `encoder` | — | `{ dtype?, providers? }` só do encoder; o que faltar vem de `dtype`/`providers`. |
+| `decoder` | — | `{ dtype?, providers? }` só do decoder; o que faltar vem de `dtype`/`providers`. |
 | `cacheName` | `"tempest-speech-models"` | Nome do bucket no Cache Storage. |
 
 !!! warning "WebGPU não é o default"
-    `providers` aceita `["webgpu", "wasm"]`, mas o export int8 usa operações inteiras que o backend WebGPU devolve à CPU nó a nó, e o fp16 no WebGPU gerou lixo no ambiente medido. Até haver medição num aparelho real, o default é `["wasm"]`.
+    `providers` aceita `["webgpu", "wasm"]`, mas o export int8 usa operações inteiras que o backend WebGPU devolve à CPU nó a nó, e o modelo inteiro em fp16 no WebGPU ficou **mais lento** que o int8 no WASM num Android de entrada (tabela abaixo). O default segue `["wasm"]`.
+
+### Encoder na GPU, decoder no WASM
+
+O encoder é uma chamada grande por janela de 30 s: a GPU acelera. O decoder são ~24 passos pequenos: na GPU, cada passo paga um custo fixo e perde para o WASM. `encoder` e `decoder` dão a cada sessão seus próprios pesos e backends:
+
+```typescript
+import { loadWhisper } from "tempest-react-sdk/speech";
+
+async function loadTinyOnPhone() {
+    const whisper = await loadWhisper({
+        baseUrl: "/models/whisper-tiny",
+        encoder: { dtype: "fp16", providers: ["webgpu"] },
+        decoder: { dtype: "int8", providers: ["wasm"] },
+    });
+    console.log(whisper.sessions);
+    return whisper;
+}
+```
+
+A pasta precisa servir também `onnx/encoder_model_fp16.onnx` (some `onnx/encoder_model_fp16.onnx` à lista do `curl` do passo 1). O export fp16 recebe e devolve float32, então a saída dele entra direto no decoder int8 (conferido com as duas sessões em WASM: texto idêntico). Também funciona com `worker`: as opções atravessam para o worker.
+
+Redmi 12 (Helio G88, GPU Mali-G52), Android 15, Chrome 159, `jfk.flac` (11 s, `language: "en"`), segunda transcrição:
+
+| Variante | encoder | decoder | total | ÷ áudio | prazo `realtimeFactor = 1` |
+| --- | --- | --- | --- | --- | --- |
+| tiny int8, `["wasm"]` | 9 453 ms | 4 076 ms | 16 501 ms | 1,50 | estoura |
+| base int8, `["wasm"]` | 19 298 ms | 6 849 ms | 28 748 ms | 2,61 | estoura |
+| tiny fp16, `["webgpu", "wasm"]` | 3 347 ms | 16 675 ms | 22 707 ms | 2,06 | estoura |
+| **tiny: encoder fp16 webgpu + decoder int8 wasm** | **3 730 ms** | **3 962 ms** | **10 666 ms** | **0,97** | **dentro** |
+| base: encoder fp16 webgpu + decoder int8 wasm | 13 261 ms | 65 319 ms | 81 653 ms | 7,42 | estoura, `degenerate: true` |
+
+Medido com `MODELS_DIR=… node scripts/bench-device.mjs`.
+
+!!! warning "Vale para o tiny; o base degenerou nesta GPU"
+    O encoder fp16 do `whisper-base` produziu estados ruins na Mali-G52: "We are going to be. We are going to be…". O `degenerate` pega isso e o [`createSpeechToText`](speech-fallback.md) manda ao servidor, mas a transcrição no aparelho se perdeu. E lembre que o tiny erra uma palavra em cada três em português. Confira `degenerate` no aparelho-alvo antes de adotar a receita.
+
+`whisper.sessions` diz com o que cada sessão foi criada: `{ encoder: { dtype, providers }, decoder: { dtype, providers } }`. `whisper.dtype` e `whisper.providers` continuam existindo e são os do **decoder** (sem `encoder`/`decoder`, os mesmos de antes).
 
 ## Threads: isolamento cross-origin
 
@@ -46793,7 +46939,24 @@ Chromium 159, desktop (24 núcleos, WASM com threads), whisper-tiny int8, 11 s d
 | Decoder (24 tokens) | 297 |
 | **Total** | **778** |
 
-Carga: 1 266 ms com download de 43,3 MB, 343 ms do cache. Reproduza com `npm run build && WHISPER_MODEL_DIR=/tmp/whisper-tiny node scripts/bench-whisper.mjs` (o comando de download está no cabeçalho de `e2e/speech-whisper.spec.ts`). **Ainda não medido num Android de entrada**: é para isso que o [prazo do `createSpeechToText`](speech-fallback.md#como-a-rota-e-escolhida) existe.
+Carga: 1 266 ms com download de 43,3 MB, 343 ms do cache. Reproduza com `npm run build && WHISPER_MODEL_DIR=/tmp/whisper-tiny node scripts/bench-whisper.mjs` (o comando de download está no cabeçalho de `e2e/speech-whisper.spec.ts`).
+
+### Num Android de entrada
+
+Redmi 12 (Helio G88, 8 núcleos), Android 15, Chrome 159, página `crossOriginIsolated`, mesmo `jfk.flac`, segunda transcrição (a primeira aquece):
+
+| Modelo | Carga (download) | Carga do cache | Encoder | Decoder | Total para 11 s | Total ÷ áudio |
+| --- | --- | --- | --- | --- | --- | --- |
+| whisper-tiny int8, `["wasm"]` | 23,6 s (43 MB) | 4,2 s | 9,5 s | 4,1 s | 16,5 s | 1,50 |
+| whisper-base int8, `["wasm"]` | 18,0 s (79 MB) | 5,5 s | 19,3 s | 6,8 s | 28,7 s | 2,61 |
+| whisper-tiny fp16, `["webgpu", "wasm"]` | 17,5 s (79 MB) | 4,0 s | 3,3 s | 16,7 s | 22,7 s | 2,06 |
+
+- **Nenhum dos três roda em tempo real nesse aparelho.** Com o [`createSpeechToText`](speech-fallback.md#como-a-rota-e-escolhida) no default (`realtimeFactor: 1`), toda gravação estoura o prazo, vai ao servidor e o aparelho fica marcado como lento — o fallback existe para isso.
+- **O encoder é o gargalo.** No WebGPU ele fica 2,9× mais rápido, mas o decoder fica 4× mais lento: são ~24 passos pequenos, e cada um paga o custo fixo da GPU.
+- **O texto saiu certo nas três**, sem `degenerate`.
+- **A combinação que cabe no prazo** é o encoder fp16 no WebGPU com o decoder int8 no WASM: 10,7 s para 11 s no mesmo aparelho, só com o tiny. Veja [encoder na GPU, decoder no WASM](#encoder-na-gpu-decoder-no-wasm).
+
+Reproduza com `npm run build && MODELS_DIR=… node scripts/bench-device.mjs`: o script sobe um servidor HTTPS na rede local e imprime um link para abrir no celular, que roda as medições e devolve os números (layout da pasta de modelos no cabeçalho do script).
 
 ??? info "Por que não `@huggingface/transformers`"
     | `@huggingface/transformers@4.3.2` | O que custaria ao app |
@@ -46810,6 +46973,7 @@ Carga: 1 266 ms com download de 43,3 MB, 343 ms do cache. Reproduza com `npm run
 - `loadWhisper({ baseUrl })` → `transcribe(blob, { language: "pt" })` → `{ text, degenerate, timings, … }`.
 - `loadWhisper({ worker })` com um arquivo `exposeWhisperWorker()`: a tela segue desenhando durante a transcrição (3 → 45 frames em ~720 ms).
 - `prompt` com os nomes próprios esperados: WER de 15,9 % → 11,2 %.
+- `encoder: { dtype: "fp16", providers: ["webgpu"] }`: o tiny coube no tempo real num Redmi 12 (16 501 → 10 666 ms para 11 s). O base degenerou na mesma GPU.
 - Threads: COOP `same-origin` + COEP `credentialless` (RTF 0,248 → 0,109). `tempestOrtAssets({ crossOriginIsolation: true })` liga no dev.
 - Próximo: [aparelho ou servidor](speech-fallback.md), [fim da fala](speech-vad.md), [sons e modelo próprio](speech-sounds.md).
 
@@ -49624,6 +49788,21 @@ console.log(await isModelCached("/models/classifier-v3.onnx")); // true
 Cache-first, não network-first: um arquivo de modelo é imutável para uma dada
 versão, então revalidar a cada carga gasta uma ida à rede pra não aprender
 nada. Publique versão nova sob URL nova (ou passe `revalidate: true`).
+
+Se o navegador recusar guardar o modelo, a carga não falha: os bytes que
+acabaram de chegar voltam mesmo assim, e a próxima carga baixa de novo. O
+Chrome do Android recusa entradas grandes com `UnknownError: Failed to execute
+'put' on 'Cache'` mesmo com gigabytes de cota livre — medido com o decoder fp16
+de 105 MB do whisper-base num Redmi 12. Para saber quando isso acontece, passe
+`onCacheError`:
+
+```tsx
+import { fetchModelBytes } from "tempest-react-sdk/tabular";
+
+const bytes = await fetchModelBytes("/models/classifier-v3.onnx", {
+    onCacheError: (error) => console.warn("modelo não ficou offline", error),
+});
+```
 
 O hook faz isso sozinho quando a fonte é uma URL — `cache: false` desliga. O
 nome do Cache Storage usado é `DEFAULT_MODEL_CACHE`, exportado para um botão de
@@ -54890,6 +55069,42 @@ vermelho:
   suíte de consumidor **sem** o plugin e exige o erro. Se um dia o SDK importar no
   Vitest sem ajuda, o smoke reprova e esta seção é revista.
 
+## Vite DevTools
+
+O [Vite DevTools](https://devtools.vite.dev/guide/) é um dock no canto da página que
+mostra a config resolvida, os plugins e a análise do bundle. Vem desligado. Para ligar,
+instale os pacotes (Vite 8.3 ou mais novo):
+
+```bash
+npm install -D @vitejs/devtools @vitejs/devtools-vite @vitejs/devtools-rolldown
+```
+
+```ts
+// vite.config.ts
+import { createViteConfig, tempestCsp } from "tempest-react-sdk/vite";
+
+export default createViteConfig({
+    devtools: true,
+    plugins: [tempestCsp()],
+});
+```
+
+Projeto novo: `create-tempest-app --devtools` já faz os dois passos
+([Scaffold](./scaffold.md#vite-devtools-devtools)).
+
+- **Só no `npm run dev`.** `true` vira `{ apply: "serve" }`; nada entra no build. Um objeto
+  vai direto para a opção `devtools` do Vite (`{ apply: "all" }` liga no build também).
+- **O dock pede um código de 6 dígitos**, impresso no terminal do `npm run dev`. Ele lê
+  arquivos e executa comandos na sua máquina, então o SDK deixa essa autorização ligada.
+- **A CSP já está resolvida.** O `tempestCsp()` libera `https://api.iconify.design`, de onde o
+  dock baixa os ícones, só no dev e só com o DevTools ligado. A política de produção não muda.
+- **Vite mais antigo que 8.3 é erro na config**, em vez de um dock que nunca aparece.
+
+!!! note "`Install @vitejs/devtools-oxc`"
+    É o botão do painel **Oxc** dentro do dock. Ele inspeciona o oxlint e o oxfmt; o app do
+    scaffold usa ESLint e Prettier, então você pode ignorá-lo. Para escondê-lo:
+    `devtools: { builtinDevTools: { integrations: { oxc: false } } }`.
+
 ## PWA: o service worker no build de produção
 
 Um app PWA usa dois plugins do mesmo subpath: o `tempestPwaManifest()` emite o
@@ -55042,6 +55257,7 @@ Todas as opções são opcionais.
   `Unknown file extension ".css"`; com `vitest.config.ts` próprio, adicione-o.
 - `overrides` é o escape hatch: deep-merge por último, mesclando `plugins`/`resolve`/`server`
   em vez de substituí-los.
+- `devtools: true` liga o Vite DevTools só no dev (Vite 8.3+, pacotes à parte).
 - PWA: `tempestPwaManifest()` + `tempestPwaDevSw()` entregam `dist/sw.js` no `vite build`, e o
   build falha quando o manifesto sai sem worker ou `additionalUrls` aponta para o nada.
 

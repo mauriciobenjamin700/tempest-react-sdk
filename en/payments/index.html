@@ -3159,6 +3159,15 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#building-your-own-form-with-the-hook" class="md-nav__link">
+    <span class="md-ellipsis">
+      Building your own form with the hook
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#mercado-pagos-script" class="md-nav__link">
     <span class="md-ellipsis">
       Mercado Pago's script
@@ -4881,6 +4890,15 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#building-your-own-form-with-the-hook" class="md-nav__link">
+    <span class="md-ellipsis">
+      Building your own form with the hook
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#mercado-pagos-script" class="md-nav__link">
     <span class="md-ellipsis">
       Mercado Pago's script
@@ -5103,6 +5121,7 @@
 <ul>
 <li><code>qr_code_base64</code> (Mercado Pago sends it) becomes <code>data:image/png;base64,...</code> — <strong>only</strong> when it is valid Base64. A strange value never ends up in an image <code>src</code>.</li>
 <li>Without Base64 (OpenPix sends a URL), the QR is drawn <strong>locally</strong> from <code>br_code</code>, with the SDK's own <code>&lt;QRCode&gt;</code>. Fetching the URL would hand the payload to an image host for nothing.</li>
+<li>The QR encoder comes in through <code>lazy()</code> on that path <strong>only</strong>. A Mercado Pago integration gets the Base64 and never downloads the encoder. Measured on 0.106.0 in a Vite 8 app that imports <code>{ PixCheckout }</code> from the installed tarball and renders a Mercado Pago charge (<code>npm pack</code>, <code>npx vite build</code>, brotli 11 per chunk): the entry chunk went from 64,071 to 62,047 B, and the encoder became a separate 3,123 B chunk, downloaded only when the charge arrives without Base64. While it loads, a box of the same size and with the same accessible name holds its place.</li>
 </ul>
 <h3 id="push-instead-of-polling">Push instead of polling</h3>
 <p>If your backend publishes the charge over SSE or WebSocket, pass <code>subscribe</code>. It combines with <code>refresh</code>:</p>
@@ -5122,7 +5141,51 @@
 </code></pre></div>
 <p>The hook ignores an update for <strong>another</strong> charge — another <code>provider_charge_id</code> <strong>or</strong> another <code>provider</code>, because an id is only unique within one provider — and never moves a final state back to a non-final one. And a <code>paid</code> charge only moves on to <code>refunded</code> or <code>charged_back</code>: a late <code>expired</code> does not replace the payment. When polling and push arrive out of order, a payer who already paid never sees "waiting for payment" flash nor is told to "generate a new Pix". The other direction stays open: <code>expired</code> can still become <code>paid</code>, because a Pix sent in the last second can settle after the deadline.</p>
 <h2 id="step-2-tokenize-the-card">Step 2 — Tokenize the card</h2>
-<p>The backend receives <code>card_token</code>, <code>payment_method_id</code> and <code>installments</code> (the <code>CardChargeRequest</code>). <code>useMercadoPagoCard</code> is what produces them:</p>
+<p>The backend receives <code>card_token</code>, <code>payment_method_id</code> and <code>installments</code> (the <code>CardChargeRequest</code>). The short path is the ready-made form, <code>MercadoPagoCardForm</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">MercadoPagoCardForm</span><span class="p">,</span><span class="w"> </span><span class="kr">type</span><span class="w"> </span><span class="nx">CardChargeRequest</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="kr">declare</span><span class="w"> </span><span class="kd">const</span><span class="w"> </span><span class="nx">PUBLIC_KEY</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">PayByCard</span><span class="p">({</span><span class="w"> </span><span class="nx">amountCents</span><span class="p">,</span><span class="w"> </span><span class="nx">reference</span><span class="p">,</span><span class="w"> </span><span class="nx">email</span><span class="w"> </span><span class="p">}</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">amountCents</span><span class="o">:</span><span class="w"> </span><span class="kt">number</span><span class="p">;</span><span class="w"> </span><span class="nx">reference</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">;</span><span class="w"> </span><span class="nx">email</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">    </span><span class="p">&lt;</span><span class="nt">MercadoPagoCardForm</span>
+<span class="w">      </span><span class="na">publicKey</span><span class="o">=</span><span class="p">{</span><span class="nx">PUBLIC_KEY</span><span class="p">}</span>
+<span class="w">      </span><span class="na">amountCents</span><span class="o">=</span><span class="p">{</span><span class="nx">amountCents</span><span class="p">}</span>
+<span class="w">      </span><span class="na">onToken</span><span class="o">=</span><span class="p">{</span><span class="k">async</span><span class="w"> </span><span class="p">({</span><span class="w"> </span><span class="nx">token</span><span class="p">,</span><span class="w"> </span><span class="nx">payment_method_id</span><span class="p">,</span><span class="w"> </span><span class="nx">installments</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">body</span><span class="o">:</span><span class="w"> </span><span class="kt">CardChargeRequest</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="nx">amount_cents</span><span class="o">:</span><span class="w"> </span><span class="kt">amountCents</span><span class="p">,</span>
+<span class="w">          </span><span class="nx">reference</span><span class="p">,</span>
+<span class="w">          </span><span class="nx">card_token</span><span class="o">:</span><span class="w"> </span><span class="kt">token</span><span class="p">,</span>
+<span class="w">          </span><span class="nx">payment_method_id</span><span class="p">,</span>
+<span class="w">          </span><span class="nx">installments</span><span class="p">,</span>
+<span class="w">          </span><span class="nx">payer</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">email</span><span class="w"> </span><span class="p">},</span>
+<span class="w">        </span><span class="p">};</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">response</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">fetch</span><span class="p">(</span><span class="s2">"/api/card-charges"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="nx">method</span><span class="o">:</span><span class="w"> </span><span class="s2">"POST"</span><span class="p">,</span>
+<span class="w">          </span><span class="nx">headers</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="s2">"content-type"</span><span class="o">:</span><span class="w"> </span><span class="s2">"application/json"</span><span class="w"> </span><span class="p">},</span>
+<span class="w">          </span><span class="nx">body</span><span class="o">:</span><span class="w"> </span><span class="kt">JSON.stringify</span><span class="p">(</span><span class="nx">body</span><span class="p">),</span>
+<span class="w">        </span><span class="p">});</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">response</span><span class="p">.</span><span class="nx">ok</span><span class="p">)</span><span class="w"> </span><span class="k">throw</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="ne">Error</span><span class="p">(</span><span class="sb">`HTTP </span><span class="si">${</span><span class="nx">response</span><span class="p">.</span><span class="nx">status</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">      </span><span class="p">}}</span>
+<span class="w">    </span><span class="p">/&gt;</span>
+<span class="w">  </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>What it renders:</p>
+<ul>
+<li><strong>The three Secure Fields</strong> (number, expiry, CVV) in boxes drawn like the SDK's <code>Input</code>. The colour, size and font of the text inside the iframe are read from the theme when the fields are created — the iframe is another document and inherits nothing from the page. A theme switched afterwards only reaches the iframe when the form remounts.</li>
+<li><strong>Name on card</strong> and <strong>document</strong>: CPF or CNPJ, with the SDK's mask and check digits (<code>CPFInput</code>, <code>CNPJInput</code>, <code>validateCPF</code>, <code>validateCNPJ</code>). A mistyped CPF stops here, not as an opaque <code>400</code> from Mercado Pago. <code>documentTypes={["CPF"]}</code> removes the picker.</li>
+<li><strong>Installments</strong> by BIN, with the provider's own text; the first option is selected once the card is quoted.</li>
+<li><strong>Each field's error</strong> under the field, as soon as Mercado Pago reports it (each Secure Field's <code>validityChange</code>). Name and document are checked on submit.</li>
+<li><strong>The button</strong> is enabled only once the card is quoted. It calls <code>tokenize()</code> and hands <code>onToken</code> exactly <code>{ token, payment_method_id, installments }</code> — the only data that leaves the form. When <code>tokenize</code> or your <code>onToken</code> rejects, the form shows "could not process the card" and calls <code>onError</code> with the error.</li>
+</ul>
+<p>Text is pt-BR without a provider and English with <code>locale="en"</code> (MercadoPago.js gets <code>en-US</code>); any sentence can be replaced through <code>labels</code>.</p>
+<div class="admonition tip">
+<p class="admonition-title">What lives in React state</p>
+<p>Only what the payer types into the form's <strong>own</strong> fields: name and document, which are not card data. Number, expiry and CVV live in Mercado Pago's iframes, and the form never sees them.</p>
+</div>
+<h3 id="building-your-own-form-with-the-hook">Building your own form with the hook</h3>
+<p>When the ready-made layout does not fit, the same behaviour comes from <code>useMercadoPagoCard</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">useState</span><span class="p">,</span><span class="w"> </span><span class="kr">type</span><span class="w"> </span><span class="nx">FormEvent</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"react"</span><span class="p">;</span>
 <span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Button</span><span class="p">,</span><span class="w"> </span><span class="nx">Input</span><span class="p">,</span><span class="w"> </span><span class="nx">Select</span><span class="p">,</span><span class="w"> </span><span class="nx">useMercadoPagoCard</span><span class="p">,</span><span class="w"> </span><span class="kr">type</span><span class="w"> </span><span class="nx">CardChargeRequest</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
 
@@ -5194,6 +5257,33 @@
 <li><code>tokenize</code> returns exactly <code>{ token, payment_method_id, installments }</code>. It refuses before calling Mercado Pago when the fields have not loaded, the brand is not identified yet or the installment count is not among the options — each of those would become an opaque <code>400</code> on the backend.</li>
 <li>Once created, the token is <strong>bound to the quote</strong>: Mercado Pago returns the tokenized card's <code>first_six_digits</code>, and when they are not the BIN the brand and installments were quoted for, <code>tokenize</code> rejects. <code>binChange</code> is debounced inside the iframe, so a payer who swaps the number and submits at once would send the new card with the old card's brand. Show the error and let the payer submit again once the new installments arrive.</li>
 <li>Changing the <code>publicKey</code> remounts <strong>empty</strong> fields and forgets the previous card's BIN, brand and installments.</li>
+<li>
+<p><code>card.fieldErrors</code> holds each Secure Field's error, from the <code>validityChange</code> event: <code>{ cardNumber, expirationDate, securityCode }</code>, each a list of <code>{ cause, message }</code> (<code>cause</code> is <code>invalid_type</code>, <code>invalid_length</code> or <code>invalid_value</code>). An empty list is a valid field — or one not typed in yet, because Mercado Pago only reports after input. The event never carries what was typed. To show the error under the field:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">useMercadoPagoCard</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="kr">declare</span><span class="w"> </span><span class="kd">const</span><span class="w"> </span><span class="nx">PUBLIC_KEY</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">CardNumber</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">card</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">useMercadoPagoCard</span><span class="p">({</span>
+<span class="w">    </span><span class="nx">publicKey</span><span class="o">:</span><span class="w"> </span><span class="kt">PUBLIC_KEY</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">amountCents</span><span class="o">:</span><span class="w"> </span><span class="kt">10964</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">containers</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">cardNumber</span><span class="o">:</span><span class="w"> </span><span class="s2">"mp-number"</span><span class="p">,</span><span class="w"> </span><span class="nx">expirationDate</span><span class="o">:</span><span class="w"> </span><span class="s2">"mp-expiry"</span><span class="p">,</span><span class="w"> </span><span class="nx">securityCode</span><span class="o">:</span><span class="w"> </span><span class="s2">"mp-cvv"</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="p">});</span>
+<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">invalid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">card</span><span class="p">.</span><span class="nx">fieldErrors</span><span class="p">.</span><span class="nx">cardNumber</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">    </span><span class="p">&lt;&gt;</span>
+<span class="w">      </span><span class="p">&lt;</span><span class="nt">div</span><span class="w"> </span><span class="na">id</span><span class="o">=</span><span class="s">"mp-number"</span><span class="w"> </span><span class="na">aria-invalid</span><span class="o">=</span><span class="p">{</span><span class="nx">invalid</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="kc">undefined</span><span class="p">}</span><span class="w"> </span><span class="p">/&gt;</span>
+<span class="w">      </span><span class="p">{</span><span class="nx">invalid</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">span</span><span class="w"> </span><span class="na">role</span><span class="o">=</span><span class="s">"alert"</span><span class="p">&gt;</span><span class="nx">Check</span><span class="w"> </span><span class="nx">the</span><span class="w"> </span><span class="nx">card</span><span class="w"> </span><span class="kt">number</span><span class="p">.&lt;/</span><span class="nt">span</span><span class="p">&gt;}</span>
+<span class="w">      </span><span class="p">&lt;</span><span class="nt">div</span><span class="w"> </span><span class="na">id</span><span class="o">=</span><span class="s">"mp-expiry"</span><span class="w"> </span><span class="p">/&gt;</span>
+<span class="w">      </span><span class="p">&lt;</span><span class="nt">div</span><span class="w"> </span><span class="na">id</span><span class="o">=</span><span class="s">"mp-cvv"</span><span class="w"> </span><span class="p">/&gt;</span>
+<span class="w">    </span><span class="p">&lt;/&gt;</span>
+<span class="w">  </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+</li>
+<li>
+<p><code>fieldOptions</code> also takes a function <code>(type) =&gt; options</code>, called once per field when it is created — with the containers already in the DOM. That is how <code>MercadoPagoCardForm</code> hands the iframe the theme colour read from <code>getComputedStyle</code>.</p>
+</li>
 </ol>
 <div class="admonition info">
 <p class="admonition-title">PCI scope: why Secure Fields and not <code>&lt;input&gt;</code></p>
@@ -5302,8 +5392,12 @@ connect-src https://api.mercadopago.com https://api.mercadolibre.com
 <td><code>true</code> for <code>paid</code>, <code>expired</code>, <code>cancelled</code>, <code>refunded</code>, <code>charged_back</code>, <code>failed</code>.</td>
 </tr>
 <tr>
+<td><code>MercadoPagoCardForm</code></td>
+<td>Ready-made card form: Secure Fields, cardholder, CPF/CNPJ, installments, per-field errors; hands back only <code>{ token, payment_method_id, installments }</code>.</td>
+</tr>
+<tr>
 <td><code>useMercadoPagoCard</code></td>
-<td>Secure Fields + installments by BIN + <code>tokenize</code>.</td>
+<td>Secure Fields + installments by BIN + <code>fieldErrors</code> + <code>tokenize</code>.</td>
 </tr>
 <tr>
 <td><code>loadMercadoPago</code></td>
@@ -5323,12 +5417,14 @@ connect-src https://api.mercadopago.com https://api.mercadolibre.com
 </tr>
 </tbody>
 </table>
-<p>Types: <code>PixCharge</code>, <code>CardCharge</code>, <code>CardChargeRequest</code>, <code>PaymentPayer</code>, <code>PaymentStatus</code>, <code>PaymentOutcome</code>, <code>CardTokenResult</code>, <code>CardInstallmentOption</code>, <code>UseMercadoPagoCardOptions</code>, <code>UsePixChargeOptions</code>, <code>PixCheckoutProps</code>, <code>PixCheckoutLabels</code>, <code>MercadoPagoLike</code>, <code>MercadoPagoCardToken</code>.</p>
+<p>Types: <code>PixCharge</code>, <code>CardCharge</code>, <code>CardChargeRequest</code>, <code>PaymentPayer</code>, <code>PaymentStatus</code>, <code>PaymentOutcome</code>, <code>CardTokenResult</code>, <code>CardInstallmentOption</code>, <code>CardFieldErrors</code>, <code>CardFieldIssue</code>, <code>UseMercadoPagoCardOptions</code>, <code>MercadoPagoCardFormProps</code>, <code>MercadoPagoCardFormLabels</code>, <code>CardHolderDocumentType</code>, <code>UsePixChargeOptions</code>, <code>PixCheckoutProps</code>, <code>PixCheckoutLabels</code>, <code>MercadoPagoLike</code>, <code>MercadoPagoCardToken</code>.</p>
 <h2 id="recap">Recap</h2>
 <ul>
 <li>The backend decides it was paid; the screen only shows what it says. 🔒</li>
 <li>The card is typed into Mercado Pago's iframes; your code receives only <code>{ token, payment_method_id, installments }</code>. ✅</li>
 <li>Installments show the provider's text, with interest. 💡</li>
+<li><code>MercadoPagoCardForm</code> is the ready-made form; each field's error comes from <code>validityChange</code>. 🧾</li>
+<li>Whoever gets the QR as Base64 does not download the encoder. 📦</li>
 <li>A decline is an answer (<code>status: "failed"</code> + <code>status_detail</code>), not a network error; <code>waiting_capture</code> is "reserved", not "paid". ⚠️</li>
 </ul>
 

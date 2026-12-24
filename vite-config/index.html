@@ -1449,6 +1449,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#vite-devtools" class="md-nav__link">
+    <span class="md-ellipsis">
+      Vite DevTools
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#pwa-o-service-worker-no-build-de-producao" class="md-nav__link">
     <span class="md-ellipsis">
       PWA: o service worker no build de produção
@@ -4900,6 +4909,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#vite-devtools" class="md-nav__link">
+    <span class="md-ellipsis">
+      Vite DevTools
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#pwa-o-service-worker-no-build-de-producao" class="md-nav__link">
     <span class="md-ellipsis">
       PWA: o service worker no build de produção
@@ -5234,6 +5252,37 @@ vermelho:</p>
   suíte de consumidor <strong>sem</strong> o plugin e exige o erro. Se um dia o SDK importar no
   Vitest sem ajuda, o smoke reprova e esta seção é revista.</li>
 </ul>
+<h2 id="vite-devtools">Vite DevTools</h2>
+<p>O <a href="https://devtools.vite.dev/guide/">Vite DevTools</a> é um dock no canto da página que
+mostra a config resolvida, os plugins e a análise do bundle. Vem desligado. Para ligar,
+instale os pacotes (Vite 8.3 ou mais novo):</p>
+<div class="highlight"><pre><span></span><code>npm<span class="w"> </span>install<span class="w"> </span>-D<span class="w"> </span>@vitejs/devtools<span class="w"> </span>@vitejs/devtools-vite<span class="w"> </span>@vitejs/devtools-rolldown
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="c1">// vite.config.ts</span>
+<span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">createViteConfig</span><span class="p">,</span><span class="w"> </span><span class="nx">tempestCsp</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk/vite"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="k">default</span><span class="w"> </span><span class="nx">createViteConfig</span><span class="p">({</span>
+<span class="w">    </span><span class="nx">devtools</span><span class="o">:</span><span class="w"> </span><span class="kt">true</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">plugins</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="nx">tempestCsp</span><span class="p">()],</span>
+<span class="p">});</span>
+</code></pre></div>
+<p>Projeto novo: <code>create-tempest-app --devtools</code> já faz os dois passos
+(<a href="../scaffold/#vite-devtools-devtools">Scaffold</a>).</p>
+<ul>
+<li><strong>Só no <code>npm run dev</code>.</strong> <code>true</code> vira <code>{ apply: "serve" }</code>; nada entra no build. Um objeto
+  vai direto para a opção <code>devtools</code> do Vite (<code>{ apply: "all" }</code> liga no build também).</li>
+<li><strong>O dock pede um código de 6 dígitos</strong>, impresso no terminal do <code>npm run dev</code>. Ele lê
+  arquivos e executa comandos na sua máquina, então o SDK deixa essa autorização ligada.</li>
+<li><strong>A CSP já está resolvida.</strong> O <code>tempestCsp()</code> libera <code>https://api.iconify.design</code>, de onde o
+  dock baixa os ícones, só no dev e só com o DevTools ligado. A política de produção não muda.</li>
+<li><strong>Vite mais antigo que 8.3 é erro na config</strong>, em vez de um dock que nunca aparece.</li>
+</ul>
+<div class="admonition note">
+<p class="admonition-title"><code>Install @vitejs/devtools-oxc</code></p>
+<p>É o botão do painel <strong>Oxc</strong> dentro do dock. Ele inspeciona o oxlint e o oxfmt; o app do
+scaffold usa ESLint e Prettier, então você pode ignorá-lo. Para escondê-lo:
+<code>devtools: { builtinDevTools: { integrations: { oxc: false } } }</code>.</p>
+</div>
 <h2 id="pwa-o-service-worker-no-build-de-producao">PWA: o service worker no build de produção</h2>
 <p>Um app PWA usa dois plugins do mesmo subpath: o <code>tempestPwaManifest()</code> emite o
 <code>precache-manifest.json</code> que o <code>installPrecache</code> lê, e o <code>tempestPwaDevSw()</code>
@@ -5468,6 +5517,7 @@ no build padrão, o <code>build:sw</code> separado fica redundante e pode sair d
   <code>Unknown file extension ".css"</code>; com <code>vitest.config.ts</code> próprio, adicione-o.</li>
 <li><code>overrides</code> é o escape hatch: deep-merge por último, mesclando <code>plugins</code>/<code>resolve</code>/<code>server</code>
   em vez de substituí-los.</li>
+<li><code>devtools: true</code> liga o Vite DevTools só no dev (Vite 8.3+, pacotes à parte).</li>
 <li>PWA: <code>tempestPwaManifest()</code> + <code>tempestPwaDevSw()</code> entregam <code>dist/sw.js</code> no <code>vite build</code>, e o
   build falha quando o manifesto sai sem worker ou <code>additionalUrls</code> aponta para o nada.</li>
 </ul>

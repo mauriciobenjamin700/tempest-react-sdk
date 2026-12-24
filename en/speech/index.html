@@ -3417,6 +3417,21 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="loadWhisper options">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#encoder-on-the-gpu-decoder-on-wasm" class="md-nav__link">
+    <span class="md-ellipsis">
+      Encoder on the GPU, decoder on WASM
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3434,6 +3449,21 @@
       What it costs
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="What it costs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#on-an-entry-level-android" class="md-nav__link">
+    <span class="md-ellipsis">
+      On an entry-level Android
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -4882,6 +4912,21 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="loadWhisper options">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#encoder-on-the-gpu-decoder-on-wasm" class="md-nav__link">
+    <span class="md-ellipsis">
+      Encoder on the GPU, decoder on WASM
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -4899,6 +4944,21 @@
       What it costs
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="What it costs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#on-an-entry-level-android" class="md-nav__link">
+    <span class="md-ellipsis">
+      On an entry-level Android
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -5318,6 +5378,16 @@
 <td>ONNX Runtime backends, in order of preference.</td>
 </tr>
 <tr>
+<td><code>encoder</code></td>
+<td>—</td>
+<td><code>{ dtype?, providers? }</code> for the encoder alone; what is left out comes from <code>dtype</code>/<code>providers</code>.</td>
+</tr>
+<tr>
+<td><code>decoder</code></td>
+<td>—</td>
+<td><code>{ dtype?, providers? }</code> for the decoder alone; what is left out comes from <code>dtype</code>/<code>providers</code>.</td>
+</tr>
+<tr>
 <td><code>cacheName</code></td>
 <td><code>"tempest-speech-models"</code></td>
 <td>Cache Storage bucket name.</td>
@@ -5326,8 +5396,84 @@
 </table>
 <div class="admonition warning">
 <p class="admonition-title">WebGPU is not the default</p>
-<p><code>providers</code> accepts <code>["webgpu", "wasm"]</code>, but the int8 export uses integer ops the WebGPU backend hands back to the CPU node by node, and fp16 on WebGPU produced garbage in the measured environment. Until it is measured on a real device, the default is <code>["wasm"]</code>.</p>
+<p><code>providers</code> accepts <code>["webgpu", "wasm"]</code>, but the int8 export uses integer ops the WebGPU backend hands back to the CPU node by node, and the whole model in fp16 on WebGPU was <strong>slower</strong> than int8 on WASM on an entry-level Android (table below). The default stays <code>["wasm"]</code>.</p>
 </div>
+<h3 id="encoder-on-the-gpu-decoder-on-wasm">Encoder on the GPU, decoder on WASM</h3>
+<p>The encoder is one large call per 30 s window: the GPU speeds it up. The decoder is ~24 small steps: on the GPU, each step pays a fixed cost and loses to WASM. <code>encoder</code> and <code>decoder</code> give each session its own weights and backends:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">loadWhisper</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk/speech"</span><span class="p">;</span>
+
+<span class="k">async</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">loadTinyOnPhone</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">whisper</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">loadWhisper</span><span class="p">({</span>
+<span class="w">        </span><span class="nx">baseUrl</span><span class="o">:</span><span class="w"> </span><span class="s2">"/models/whisper-tiny"</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">encoder</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">dtype</span><span class="o">:</span><span class="w"> </span><span class="s2">"fp16"</span><span class="p">,</span><span class="w"> </span><span class="nx">providers</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"webgpu"</span><span class="p">]</span><span class="w"> </span><span class="p">},</span>
+<span class="w">        </span><span class="nx">decoder</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">dtype</span><span class="o">:</span><span class="w"> </span><span class="s2">"int8"</span><span class="p">,</span><span class="w"> </span><span class="nx">providers</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"wasm"</span><span class="p">]</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="w">    </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="nx">whisper</span><span class="p">.</span><span class="nx">sessions</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">whisper</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>The folder must also serve <code>onnx/encoder_model_fp16.onnx</code> (add <code>onnx/encoder_model_fp16.onnx</code> to the <code>curl</code> list in step 1). The fp16 export takes and returns float32, so its output feeds the int8 decoder unchanged (checked with both sessions on WASM: identical text). It also works with <code>worker</code>: the options cross over to the worker.</p>
+<p>Redmi 12 (Helio G88, Mali-G52 GPU), Android 15, Chrome 159, <code>jfk.flac</code> (11 s, <code>language: "en"</code>), second transcription:</p>
+<table>
+<thead>
+<tr>
+<th>Variant</th>
+<th>encoder</th>
+<th>decoder</th>
+<th>total</th>
+<th>÷ audio</th>
+<th><code>realtimeFactor = 1</code> deadline</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>tiny int8, <code>["wasm"]</code></td>
+<td>9,453 ms</td>
+<td>4,076 ms</td>
+<td>16,501 ms</td>
+<td>1.50</td>
+<td>missed</td>
+</tr>
+<tr>
+<td>base int8, <code>["wasm"]</code></td>
+<td>19,298 ms</td>
+<td>6,849 ms</td>
+<td>28,748 ms</td>
+<td>2.61</td>
+<td>missed</td>
+</tr>
+<tr>
+<td>tiny fp16, <code>["webgpu", "wasm"]</code></td>
+<td>3,347 ms</td>
+<td>16,675 ms</td>
+<td>22,707 ms</td>
+<td>2.06</td>
+<td>missed</td>
+</tr>
+<tr>
+<td><strong>tiny: encoder fp16 webgpu + decoder int8 wasm</strong></td>
+<td><strong>3,730 ms</strong></td>
+<td><strong>3,962 ms</strong></td>
+<td><strong>10,666 ms</strong></td>
+<td><strong>0.97</strong></td>
+<td><strong>met</strong></td>
+</tr>
+<tr>
+<td>base: encoder fp16 webgpu + decoder int8 wasm</td>
+<td>13,261 ms</td>
+<td>65,319 ms</td>
+<td>81,653 ms</td>
+<td>7.42</td>
+<td>missed, <code>degenerate: true</code></td>
+</tr>
+</tbody>
+</table>
+<p>Measured with <code>MODELS_DIR=… node scripts/bench-device.mjs</code>.</p>
+<div class="admonition warning">
+<p class="admonition-title">It holds for tiny; base degenerated on this GPU</p>
+<p>The <code>whisper-base</code> fp16 encoder produced bad states on the Mali-G52: "We are going to be. We are going to be…". <code>degenerate</code> catches it and <a href="../speech-fallback/"><code>createSpeechToText</code></a> sends it to the server, but the on-device transcription was lost. And remember tiny gets one word in three wrong in Portuguese. Check <code>degenerate</code> on the target device before adopting the recipe.</p>
+</div>
+<p><code>whisper.sessions</code> says what each session was created with: <code>{ encoder: { dtype, providers }, decoder: { dtype, providers } }</code>. <code>whisper.dtype</code> and <code>whisper.providers</code> still exist and are the <strong>decoder's</strong> (without <code>encoder</code>/<code>decoder</code>, the same as before).</p>
 <h2 id="threads-cross-origin-isolation">Threads: cross-origin isolation</h2>
 <p>ONNX Runtime's WASM uses several cores only on a <code>crossOriginIsolated</code> page, with the <code>Cross-Origin-Opener-Policy: same-origin</code> and <code>Cross-Origin-Embedder-Policy: credentialless</code> headers. Without them it runs on one thread and is <strong>2.3× slower</strong>: whisper-base went from RTF 0.109 to 0.248 on the same desktop, with the same WER (<code>ISOLATION=0 … node scripts/bench-whisper-wer.mjs</code>). On an entry-level phone, that is the difference between transcribing on the device and sending to the server.</p>
 <ul>
@@ -5368,7 +5514,58 @@
 </tr>
 </tbody>
 </table>
-<p>Load: 1,266 ms downloading 43.3 MB, 343 ms from cache. Reproduce with <code>npm run build &amp;&amp; WHISPER_MODEL_DIR=/tmp/whisper-tiny node scripts/bench-whisper.mjs</code> (the download command is in the header of <code>e2e/speech-whisper.spec.ts</code>). <strong>Not yet measured on an entry-level Android</strong>: that is what <a href="../speech-fallback/#how-the-route-is-chosen"><code>createSpeechToText</code>'s deadline</a> is for.</p>
+<p>Load: 1,266 ms downloading 43.3 MB, 343 ms from cache. Reproduce with <code>npm run build &amp;&amp; WHISPER_MODEL_DIR=/tmp/whisper-tiny node scripts/bench-whisper.mjs</code> (the download command is in the header of <code>e2e/speech-whisper.spec.ts</code>).</p>
+<h3 id="on-an-entry-level-android">On an entry-level Android</h3>
+<p>Redmi 12 (Helio G88, 8 cores), Android 15, Chrome 159, <code>crossOriginIsolated</code> page, same <code>jfk.flac</code>, second transcription (the first warms up):</p>
+<table>
+<thead>
+<tr>
+<th>Model</th>
+<th>Load (download)</th>
+<th>Load from cache</th>
+<th>Encoder</th>
+<th>Decoder</th>
+<th>Total for 11 s</th>
+<th>Total ÷ audio</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>whisper-tiny int8, <code>["wasm"]</code></td>
+<td>23.6 s (43 MB)</td>
+<td>4.2 s</td>
+<td>9.5 s</td>
+<td>4.1 s</td>
+<td>16.5 s</td>
+<td>1.50</td>
+</tr>
+<tr>
+<td>whisper-base int8, <code>["wasm"]</code></td>
+<td>18.0 s (79 MB)</td>
+<td>5.5 s</td>
+<td>19.3 s</td>
+<td>6.8 s</td>
+<td>28.7 s</td>
+<td>2.61</td>
+</tr>
+<tr>
+<td>whisper-tiny fp16, <code>["webgpu", "wasm"]</code></td>
+<td>17.5 s (79 MB)</td>
+<td>4.0 s</td>
+<td>3.3 s</td>
+<td>16.7 s</td>
+<td>22.7 s</td>
+<td>2.06</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>None of the three runs in real time on that device.</strong> With <a href="../speech-fallback/#how-the-route-is-chosen"><code>createSpeechToText</code></a> at its default (<code>realtimeFactor: 1</code>), every recording misses the deadline, goes to the server and the device is remembered as slow — that is what the fallback is for.</li>
+<li><strong>The encoder is the bottleneck.</strong> On WebGPU it gets 2.9× faster, but the decoder gets 4× slower: it is ~24 small steps, and each pays the GPU's fixed cost.</li>
+<li><strong>The text came out right in all three</strong>, with no <code>degenerate</code>.</li>
+<li><strong>The combination that fits the deadline</strong> is the fp16 encoder on WebGPU with the int8 decoder on WASM: 10.7 s for 11 s on the same device, tiny only. See <a href="#encoder-on-the-gpu-decoder-on-wasm">encoder on the GPU, decoder on WASM</a>.</li>
+</ul>
+<p>Reproduce with <code>npm run build &amp;&amp; MODELS_DIR=… node scripts/bench-device.mjs</code>: the script starts an HTTPS server on the local network and prints a link to open on the phone, which runs the measurements and posts the numbers back (model folder layout in the script's header).</p>
 <details class="info">
 <summary>Why not <code>@huggingface/transformers</code></summary>
 <table>
@@ -5398,6 +5595,7 @@
 <li><code>loadWhisper({ baseUrl })</code> → <code>transcribe(blob, { language: "pt" })</code> → <code>{ text, degenerate, timings, … }</code>.</li>
 <li><code>loadWhisper({ worker })</code> with a one-line <code>exposeWhisperWorker()</code> file: the screen keeps drawing during the transcription (3 → 45 frames in ~720 ms).</li>
 <li><code>prompt</code> with the expected proper nouns: WER 15.9 % → 11.2 %.</li>
+<li><code>encoder: { dtype: "fp16", providers: ["webgpu"] }</code>: tiny fit real time on a Redmi 12 (16,501 → 10,666 ms for 11 s). base degenerated on the same GPU.</li>
 <li>Threads: COOP <code>same-origin</code> + COEP <code>credentialless</code> (RTF 0.248 → 0.109). <code>tempestOrtAssets({ crossOriginIsolation: true })</code> turns it on in dev.</li>
 <li>Next: <a href="../speech-fallback/">device or server</a>, <a href="../speech-vad/">end of speech</a>, <a href="../speech-sounds/">sounds and your own model</a>.</li>
 </ul>

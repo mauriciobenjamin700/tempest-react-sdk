@@ -1605,6 +1605,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#vite-devtools-devtools" class="md-nav__link">
+    <span class="md-ellipsis">
+      Vite DevTools (--devtools)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#proximos-passos" class="md-nav__link">
     <span class="md-ellipsis">
       Próximos passos
@@ -5287,6 +5296,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#vite-devtools-devtools" class="md-nav__link">
+    <span class="md-ellipsis">
+      Vite DevTools (--devtools)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#proximos-passos" class="md-nav__link">
     <span class="md-ellipsis">
       Próximos passos
@@ -5864,6 +5882,22 @@ pergunta</strong>: sem flag, sai o app base, como antes da pergunta existir. <co
 </code></pre></div>
 <h3 id="recap-do-modo-pwa">Recap do modo PWA</h3>
 <p><code>--pwa</code> te entrega manifest + service worker + push + <strong>cache offline</strong> + <strong>ícones gerados</strong> + <strong>SW em dev</strong> + <strong>background sync</strong> + <strong>range requests</strong> + <strong>splash screens</strong>, já cabeados sobre o mesmo app base, usando <code>tempest-react-sdk/sw</code> (<code>installPushHandler</code>, <code>installPrecache</code>, <code>installRuntimeCache</code>, <code>installBackgroundSync</code>, <code>createPartialResponse</code>), <code>tempest-react-sdk/vite</code> (<code>tempestPwaManifest</code>, <code>tempestPwaIcons</code>, <code>tempestPwaDevSw</code>), <code>usePushSubscription</code> e <code>useBeforeInstallPrompt</code> — sem <code>vite-plugin-pwa</code>. Gere o VAPID no backend, preencha <code>VITE_VAPID_PUBLIC_KEY</code> no <code>.env</code>, troque o <code>public/icon.svg</code>, e teste com <code>npm run build &amp;&amp; npm run preview</code>. 🚀</p>
+<h2 id="vite-devtools-devtools">Vite DevTools (<code>--devtools</code>)</h2>
+<p>A CLI também pergunta se você quer o Vite DevTools, o dock de inspeção que roda só no
+<code>npm run dev</code>:</p>
+<div class="highlight"><pre><span></span><code>Add Vite DevTools (dev-only dock: Vite config, plugins, bundle analysis)? (y/N)
+</code></pre></div>
+<p>A resposta padrão é <strong>não</strong>. As flags e a regra fora do terminal são as mesmas do PWA, e as
+duas opções combinam:</p>
+<div class="highlight"><pre><span></span><code>npx<span class="w"> </span>-p<span class="w"> </span>tempest-react-sdk<span class="w"> </span>create-tempest-app<span class="w"> </span>.<span class="w"> </span>--devtools<span class="w">           </span><span class="c1"># com DevTools</span>
+npx<span class="w"> </span>-p<span class="w"> </span>tempest-react-sdk<span class="w"> </span>create-tempest-app<span class="w"> </span>.<span class="w"> </span>--pwa<span class="w"> </span>--devtools<span class="w">     </span><span class="c1"># PWA com DevTools</span>
+npx<span class="w"> </span>-p<span class="w"> </span>tempest-react-sdk<span class="w"> </span>create-tempest-app<span class="w"> </span>.<span class="w"> </span>--no-pwa<span class="w"> </span>--no-devtools<span class="w">   </span><span class="c1"># nada, sem perguntar</span>
+</code></pre></div>
+<p>Com <code>--devtools</code>, o <code>package.json</code> ganha <code>@vitejs/devtools</code>, <code>@vitejs/devtools-vite</code> e
+<code>@vitejs/devtools-rolldown</code>, e o <code>vite.config.ts</code> gerado ganha <code>devtools: true</code>. No modo merge,
+um <code>vite.config.ts</code> que já era seu fica intocado e a CLI imprime a linha a acrescentar.</p>
+<p>O que o dock faz, o código de autorização e a CSP estão em
+<a href="../vite-config/#vite-devtools">Vite &amp; alias</a>.</p>
 <h2 id="proximos-passos">Próximos passos</h2>
 <p>Com o app rodando, aqui está como crescer a partir dele:</p>
 <h3 id="1-adicione-uma-pagina">1. Adicione uma página</h3>

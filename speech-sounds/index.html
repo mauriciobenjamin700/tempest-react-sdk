@@ -4840,6 +4840,7 @@
 <li>O resultado traz <code>frames</code> (o score de cada classe em cada janela de 0,48 s, com <code>startMs</code>) e <code>top</code> (as <code>topK</code> classes com maior média; default 5).</li>
 <li>Os nomes são os do AudioSet, em inglês: <code>"Siren"</code>, <code>"Vehicle horn, car horn, honking"</code>, <code>"Speech"</code>. A lista inteira fica em <code>classificador.labels</code>.</li>
 <li>Conferido nessa exportação (Node 24, WASM): tom de 1 kHz → "Beep, bleep" 0,92; uma frase do FLEURS em português → "Speech" 0,73; silêncio → "Silence" 1,00. 14 s custaram 146 ms.</li>
+<li>Num Android de entrada (Redmi 12, Helio G88, Chrome 159): carga de 3,1 s e 3,2 s para classificar 11 s de fala ("Speech" 0,94), ou ~0,3 s por segundo de áudio. Medido com <code>npm run build &amp;&amp; MODELS_DIR=… node scripts/bench-device.mjs</code> (veja <a href="../speech/#num-android-de-entrada">Quanto custa</a>).</li>
 <li><code>classificador.release()</code> libera o modelo.</li>
 </ul>
 <h2 id="ao-vivo-createsoundmonitor">Ao vivo: <code>createSoundMonitor</code></h2>

@@ -5061,6 +5061,8 @@ Crie o <code>.env</code> (<code>cp .env.example .env</code>) ou liste a origem e
 <p>O <code>useViaCEP</code> chama <code>https://viacep.com.br</code>. No build, essa origem entra <strong>só se o
 hook estiver no bundle</strong>; no dev, sempre (o dev server ainda não conhece o grafo
 de módulos quando serve o <code>index.html</code>).</p>
+<p>Com o <a href="../vite-config/#vite-devtools">Vite DevTools</a> ligado, o dev libera também
+<code>https://api.iconify.design</code>, de onde o dock baixa os ícones. O build nunca a recebe.</p>
 <h2 id="websocket-o-gemeo-wss-de-cada-origem">WebSocket: o gêmeo <code>wss:</code> de cada origem</h2>
 <p>Medido no Chromium (Playwright, 23/09/2026) com uma página de <code>&lt;meta&gt;</code> CSP que
 tenta cada conexão e escuta <code>securitypolicyviolation</code>:</p>

@@ -5062,6 +5062,8 @@ the fallback — and <code>vite dev</code> will show the block in the console. C
 <p><code>useViaCEP</code> calls <code>https://viacep.com.br</code>. In a build that origin enters <strong>only if
 the hook is in the bundle</strong>; in dev, always (the dev server does not know the
 module graph yet when it serves <code>index.html</code>).</p>
+<p>With <a href="../vite-config/#vite-devtools">Vite DevTools</a> on, dev also allows
+<code>https://api.iconify.design</code>, where the dock fetches its icons. The build never gets it.</p>
 <h2 id="websocket-the-wss-twin-of-each-origin">WebSocket: the <code>wss:</code> twin of each origin</h2>
 <p>Measured in Chromium (Playwright, 23/09/2026) with a <code>&lt;meta&gt;</code> CSP page that tries
 each connection and listens for <code>securitypolicyviolation</code>:</p>

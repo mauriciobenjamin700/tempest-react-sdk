@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { openCapture } from "@/hooks/open-capture";
+import type { PermissionPromptSetting } from "@/hooks/permission-gate";
 import { useLatestRef } from "@/hooks/use-latest-ref";
+import { usePermissionGate } from "@/hooks/use-permission-gate";
 
 import {
     classifyMediaError,
@@ -44,6 +47,14 @@ export interface UseCameraStreamOptions {
      * also releases a stream that is already live.
      */
     enabled?: boolean;
+    /**
+     * Explain first, in a `PermissionPrompt`, and only then show the browser's
+     * prompt: `true` for the default texts, or the prompt's options. Needs a
+     * `ModalsProvider` above. "Agora não" never reaches the browser and ends like
+     * a refusal, with `error.kind === "permission-denied"`; `retry()` asks
+     * again. Default: off, the browser's prompt right away.
+     */
+    prompt?: PermissionPromptSetting;
     /**
      * The text of `error.message` for each error kind, replacing the SDK's sentence.
      * Kinds left out keep it: under an `I18nProvider` the app's catalog
@@ -147,6 +158,7 @@ function classifyError(err: unknown): CameraStreamError {
  * @returns The stream status, classified error, a `videoRef` to attach, the live
  *   `stream` for whatever needs the track itself, and a `retry()` to re-attempt
  *   acquisition.
+ * @throws {MissingProviderError} When `options.prompt` is on outside a `ModalsProvider`.
  */
 export function useCameraStream(options: UseCameraStreamOptions = {}): UseCameraStreamApi {
     const [status, setStatus] = useState<CameraStreamStatus>("loading");
@@ -157,6 +169,7 @@ export function useCameraStream(options: UseCameraStreamOptions = {}): UseCamera
     const constraintsRef = useLatestRef(options.constraints ?? DEFAULT_CONSTRAINTS);
 
     const enabled = options.enabled ?? true;
+    const gate = usePermissionGate(options.prompt, "useCameraStream");
     const localized = useMediaErrorMessage(
         CAMERA_MESSAGES,
         "camera",
@@ -196,7 +209,12 @@ export function useCameraStream(options: UseCameraStreamOptions = {}): UseCamera
             }
 
             try {
-                stream = await navigator.mediaDevices.getUserMedia(constraintsRef.current);
+                stream = await openCapture(
+                    "camera",
+                    gate,
+                    () => navigator.mediaDevices.getUserMedia(constraintsRef.current),
+                    () => cancelled,
+                );
                 if (cancelled) {
                     stream.getTracks().forEach((track) => track.stop());
                     return;
@@ -231,7 +249,7 @@ export function useCameraStream(options: UseCameraStreamOptions = {}): UseCamera
             }
             setLive(null);
         };
-    }, [retryToken, enabled, constraintsRef]);
+    }, [retryToken, enabled, gate, constraintsRef]);
 
     return {
         status,

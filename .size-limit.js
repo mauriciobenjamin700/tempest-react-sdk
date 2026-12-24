@@ -47,7 +47,8 @@ const dropCss = {
 };
 
 /**
- * Leave the lazy chunks — the outbox's tus client and the Pix QR encoder — out of
+ * Leave the lazy chunks — the outbox's tus client, the Pix QR encoder and the
+ * permission prompt — out of
  * every JavaScript check.
  *
  * `createOfflineSync` loads `createResumableUpload` with `import()` the first time an
@@ -70,8 +71,14 @@ const dropCss = {
  * 62,047 B br and the encoder became its own 3,123 B br chunk — while this check,
  * inlining the import, went **up** from 6.80 to 7.07 kB. Marked external, the
  * encoder is budgeted by the `QRCode` slice, which imports it statically.
+ *
+ * And for the permission prompt (#967), which the hooks with a `prompt` option load on
+ * the first ask. In a Vite 8 build importing only `{ useCameraStream }`, the prompt is a
+ * 7,126 B br chunk beside a 2,656 B br entry; inlined here, the device capture slice
+ * measured 15.2 kB instead of 7.2. The `chunk: PermissionPrompt` check budgets it.
  */
-const LAZY_CHUNKS = /(?:http\/resumable-upload|components\/QRCode\/index)\.js$/;
+const LAZY_CHUNKS =
+    /(?:http\/resumable-upload|components\/QRCode\/index|\/ask-with|\/permission-(?:capture|position))\.js$/;
 
 const lazyChunks = {
     name: "size-limit-lazy-chunks",

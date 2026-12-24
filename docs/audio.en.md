@@ -4,7 +4,7 @@ Audio in the browser, both directions.
 
 **Playback** — sound notifications (message chime, payment confirmation) with `playAudio`, `useAudio` and `createAudioPlayer`, plus the `AudioPlayer` component when you need a transport (play/pause, bar, times).
 
-**Capture** — `AudioRecorder` for a one-line voice note, and underneath it `useMediaPermission`, `useMediaDevices`, `useMicrophone`, `useAudioRecorder`, `createLevelMeter` and `blobToWav`. No new dependency: the whole slice measures **5.50 KB brotli**.
+**Capture** — `AudioRecorder` for a one-line voice note, and underneath it `useMediaPermission`, `useMediaDevices`, `useMicrophone`, `useAudioRecorder`, `createLevelMeter` and `blobToWav`. No new dependency: the whole slice measures **7.7 kB brotli** (`npx size-limit`, `slice: audio capture`).
 
 !!! tip "If you just want to record a voice note, skip to [Recording](#recording-start-with-the-component)"
     The rest of the page is the layer underneath, for when the component does not fit.
@@ -286,6 +286,20 @@ export function RecordButton({ onStart }: { onStart: () => void }) {
 
 The state is **live**: if the user changes the permission in site settings, the hook updates.
 
+To ask without recording anything yet, call `request()` from a click: it opens the microphone, stops the tracks at once and resolves the new state. With `prompt`, a [`PermissionPrompt`](./components/feedback.md#permissionprompt) explains first, and **Not now** does not call the browser:
+
+```tsx
+import { Button, useMediaPermission } from "tempest-react-sdk";
+
+export function AllowMicrophone() {
+  const { state, request } = useMediaPermission("microphone", {
+    prompt: { rationale: "The microphone is only on while you record." },
+  });
+  if (state === "granted") return <p>Microphone allowed.</p>;
+  return <Button onClick={() => void request()}>Allow microphone</Button>;
+}
+```
+
 ## Devices: microphone and output
 
 ```tsx
@@ -490,6 +504,8 @@ export function OwnRecorder() {
   );
 }
 ```
+
+With `useMicrophone({ prompt: true })`, `start()` opens a [`PermissionPrompt`](./components/feedback.md#permissionprompt) before the browser's dialog (it needs a `ModalsProvider` above). **Not now** does not call `getUserMedia` and becomes `error.kind === "permission-denied"`; another `start()` asks again.
 
 !!! danger "`stop()` on the microphone is not optional"
     Dropping the last reference to a `MediaStream` does **not** turn off the microphone. Every track has to be stopped by hand — otherwise the browser keeps showing its recording indicator, the OS keeps the device busy, and the **next** `getUserMedia` (in another tab of the same app, typically) fails with `NotReadableError`. `useMicrophone` stops tracks on `stop()`, on unmount, and before re-opening.

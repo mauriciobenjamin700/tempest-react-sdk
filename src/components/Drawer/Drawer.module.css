@@ -62,6 +62,13 @@
     animation-name: tempest-drawer-in-bottom;
 }
 
+/* After `.top` and `.bottom` on purpose: same specificity, so the order decides. */
+.fitContent {
+    height: auto;
+    max-height: min(70vh, 480px);
+    max-height: min(70dvh, 480px);
+}
+
 /* Bottom-sheet drag handle (4px pill at top center). */
 .handle {
     position: relative;

@@ -18,6 +18,7 @@ import {
 } from "tempest-react-sdk";
 import { Example } from "../Example";
 import { PermissionPageExample } from "./PermissionPageExample";
+import { PermissionPromptExample } from "./PermissionPromptExample";
 
 /** Muted preview of a live stream, so the share is visible while it records. */
 function Preview({ stream }: { stream: MediaStream | null }) {
@@ -328,6 +329,8 @@ const speech = useSpeechRecognition({
             </Example>
 
             <PermissionPageExample />
+
+            <PermissionPromptExample />
         </section>
     );
 }

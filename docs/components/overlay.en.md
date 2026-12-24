@@ -120,6 +120,7 @@ export function GavetaDeFiltros({ apply }: { apply: () => void }) {
 | `title`           | `ReactNode`                                                | —         |
 | `footer`          | `ReactNode`                                                | —         |
 | `showHandle`      | `boolean` (bottom-sheet style drag indicator)              | `false`   |
+| `fitContent`      | `boolean` (content height in `top`/`bottom`)               | `false`   |
 | `hideCloseButton` | `boolean`                                                  | `false`   |
 | `closeOnBackdrop` | `boolean`                                                  | `true`    |
 | `closeOnEsc`      | `boolean`                                                  | `true`    |
@@ -127,8 +128,36 @@ export function GavetaDeFiltros({ apply }: { apply: () => void }) {
 
 The `title` is an `<h2>` that names the dialog through `aria-labelledby`, as in `Modal`. Without a `title`, pass `aria-label`; the heading is only rendered when there is a title, so a close-button-only header leaves no empty heading behind. Up to 0.105.0 the title was an `<h3>` with no link to the dialog: the `Drawer` had no accessible name, failed `heading-order` over a page with an `<h1>`, and left an empty `<h3>` without a `title`. The panel also changed from `<aside>` to `<div>`, because the `dialog` role is not allowed on `<aside>`. The look does not change.
 
-!!! note "Drawer sizes to its content, not a `size` prop"
-    Unlike `Modal`, `Drawer` has no `size` prop — its width/height follows the content (and the placement CSS). For a mobile-first full-width, height-capped panel, prefer `BottomSheet` or `mobilePlacement="bottom"`.
+### Size: fixed, or the content's with `fitContent`
+
+`Drawer` has no `size` prop; the `placement` sets the measure:
+
+- `left`/`right`: full height, `min(420px, 92vw)` wide.
+- `top`/`bottom`: full width, a fixed `min(70dvh, 480px)` tall.
+
+In a bottom panel with little content — a confirmation, a filter with two options — the fixed height leaves a gap between the text and the footer. Pass `fitContent` and the panel takes the size of its content. `min(70dvh, 480px)` becomes the ceiling: past it the body scrolls and the footer stays in view.
+
+```tsx
+import { Button, Drawer } from "tempest-react-sdk";
+
+export function LeaveRoute({ open, onClose }: { open: boolean; onClose: () => void }) {
+    return (
+        <Drawer
+            open={open}
+            onClose={onClose}
+            placement="bottom"
+            fitContent
+            showHandle
+            title="Leave the route?"
+            footer={<Button onClick={onClose}>Leave</Button>}
+        >
+            <p>The remaining stops stay saved.</p>
+        </Drawer>
+    );
+}
+```
+
+On the sides the prop does nothing.
 
 ## `BottomSheet`
 

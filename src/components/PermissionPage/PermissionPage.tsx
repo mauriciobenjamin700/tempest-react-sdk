@@ -1,6 +1,5 @@
 import { useEffect, useId } from "react";
 import type { CSSProperties, ReactNode } from "react";
-import { Bell, Camera, MapPin, Mic } from "lucide-react";
 import { Button } from "@/components/Button";
 import { Spinner } from "@/components/Spinner";
 import { useLatestRef } from "@/hooks/use-latest-ref";
@@ -8,10 +7,11 @@ import { usePermissionStatus } from "@/hooks/use-permission-status";
 import type { PermissionKind } from "@/hooks/use-permission-status";
 import { PERMISSION_PAGE_MESSAGES } from "@/i18n/messages/permission-page";
 import { useTempestText } from "@/i18n/use-tempest-text";
-import type { TempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
+import { BrowserSteps } from "./BrowserSteps";
 import { currentPermissionBrowser } from "./browser-family";
 import type { PermissionBrowser } from "./browser-family";
+import { PERMISSION_ICONS } from "./permission-icons";
 import styles from "./PermissionPage.module.css";
 
 /** Props for {@link PermissionPage}. Same names as the React Native SDK's, where the Web allows. */
@@ -61,16 +61,6 @@ export interface PermissionPageProps {
 }
 
 type CopyKey = "title" | "rationale" | "denied" | "unsupported" | "name";
-
-type PermissionPageKey = keyof (typeof PERMISSION_PAGE_MESSAGES)["en"];
-
-const ICONS: Record<PermissionKind, ReactNode> = {
-    camera: <Camera size={24} aria-hidden="true" />,
-    microphone: <Mic size={24} aria-hidden="true" />,
-    geolocation: <MapPin size={24} aria-hidden="true" />,
-    location: <MapPin size={24} aria-hidden="true" />,
-    notifications: <Bell size={24} aria-hidden="true" />,
-};
 
 /**
  * Full-page gate for a browser permission: explains why the app needs it, asks,
@@ -127,7 +117,7 @@ export function PermissionPage({
 
     const kind = permission === "location" ? "geolocation" : permission;
     const copy = (key: CopyKey): string => text.t(`tempest.permission.${kind}.${key}`);
-    const resolvedIcon = icon === undefined ? ICONS[permission] : icon;
+    const resolvedIcon = icon === undefined ? PERMISSION_ICONS[permission] : icon;
     const recheck = recheckLabel ?? text.t("tempest.permission.recheck");
 
     if (state.isLoading) {
@@ -161,7 +151,7 @@ export function PermissionPage({
                     browser={browser ?? currentPermissionBrowser()}
                     name={copy("name")}
                     recheck={recheck}
-                    text={text}
+                    t={text.t}
                 />
             ) : (
                 instructions
@@ -199,31 +189,5 @@ export function PermissionPage({
                 {action && <div className={styles.action}>{action}</div>}
             </div>
         </section>
-    );
-}
-
-interface BrowserStepsProps {
-    browser: PermissionBrowser;
-    name: string;
-    recheck: string;
-    text: TempestText<PermissionPageKey>;
-}
-
-/**
- * The numbered steps to unblock a permission in one browser family.
- *
- * @param props - Family, permission name, re-check label and the text resolver.
- * @returns The titled ordered list.
- */
-function BrowserSteps({ browser, name, recheck, text }: BrowserStepsProps) {
-    return (
-        <div className={styles.steps}>
-            <p className={styles.stepsTitle}>{text.t("tempest.permission.howTo")}</p>
-            <ol className={styles.list} data-browser={browser}>
-                <li>{text.t(`tempest.permission.${browser}.1`, { permission: name })}</li>
-                <li>{text.t(`tempest.permission.${browser}.2`, { permission: name })}</li>
-                <li>{text.t("tempest.permission.back", { recheck })}</li>
-            </ol>
-        </div>
     );
 }

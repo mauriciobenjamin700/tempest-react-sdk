@@ -83,6 +83,7 @@ const WITHOUT_SECTION = {
     Kanban: "no gallery section yet — tracked in the docs-visual issue",
     NProgressBar: "top-of-page progress bar, invisible in a static capture",
     OfflineIndicator: "needs a real offline transition to show anything",
+    PERMISSION_PROMPT_DISMISSED_KEY: "a storage key, not a rendered component",
     QRCapacityError: "an error type, not a rendered component",
     ToastProvider: "a provider; the toasts it renders are in the feedback section",
 };

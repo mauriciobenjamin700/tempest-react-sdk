@@ -1,3 +1,4 @@
+import { askThroughGate, type PermissionPromptGate } from "@/hooks/permission-gate";
 import { isPushSupported, urlBase64ToUint8Array } from "./utils";
 
 export interface WebPushClientConfig {
@@ -21,6 +22,18 @@ export interface WebPushClientConfig {
      * register the SW yourself and want to reuse the registration.
      */
     getRegistration?: () => Promise<ServiceWorkerRegistration>;
+}
+
+/** Options of {@link WebPushClient.requestPermission} and {@link WebPushClient.subscribe}. */
+export interface WebPushPermissionOptions {
+    /**
+     * Explain first, in a `PermissionPrompt`, and only then show the browser's
+     * prompt: the `ask` of `usePermissionPrompt`, alone or with the prompt's options
+     * (`{ ask, title: "Avisos do pedido" }`). "Agora não" never reaches the browser
+     * and leaves the permission at `"default"`. Default: off, the browser's prompt
+     * right away.
+     */
+    prompt?: PermissionPromptGate;
 }
 
 export class WebPushUnsupportedError extends Error {
@@ -98,11 +111,18 @@ export class WebPushClient {
     /**
      * Ask the user for notification permission.
      *
+     * @param options - Pass `prompt` to explain before the browser asks.
      * @throws {WebPushUnsupportedError} If the runtime lacks the Notification API.
      * @returns The resulting `NotificationPermission` value.
      */
-    async requestPermission(): Promise<NotificationPermission> {
+    async requestPermission({
+        prompt,
+    }: WebPushPermissionOptions = {}): Promise<NotificationPermission> {
         if (typeof Notification === "undefined") throw new WebPushUnsupportedError();
+        if (prompt) {
+            await askThroughGate(prompt, "notifications");
+            return Notification.permission;
+        }
         return Notification.requestPermission();
     }
 
@@ -124,12 +144,14 @@ export class WebPushClient {
      * subscription if none exists, and forwards the JSON payload to
      * `onSubscribe` for backend persistence.
      *
+     * @param options - Pass `prompt` to explain before the browser asks.
      * @returns The active `PushSubscription`.
      * @throws {WebPushUnsupportedError} If Web Push is unavailable.
-     * @throws {WebPushPermissionDeniedError} If the user denies the prompt.
+     * @throws {WebPushPermissionDeniedError} If the user denies the prompt, or
+     *   answers "Agora não" to the pre-permission one.
      */
-    async subscribe(): Promise<PushSubscription> {
-        const permission = await this.requestPermission();
+    async subscribe(options: WebPushPermissionOptions = {}): Promise<PushSubscription> {
+        const permission = await this.requestPermission(options);
         if (permission !== "granted") throw new WebPushPermissionDeniedError();
 
         const registration = await this.registration();

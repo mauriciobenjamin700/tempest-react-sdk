@@ -132,7 +132,7 @@ reaches.
     what it does.
 
 !!! info "`styles.css` is still published — and app overrides always win via `@layer`"
-    One line, all 147 components, and nothing breaks. Because `styles.css` and
+    One line, all 148 components, and nothing breaks. Because `styles.css` and
     `styles/component/*.css` are distinct files, a component's stylesheet can land
     after your app's CSS in the document (for instance, on a lazy route). So a class
     you pass via `className` or `wrapperClassName` always wins on equal specificity,
@@ -1495,11 +1495,11 @@ SSR-safe — on the server it returns `xs` / `width: 0`, updating on mount.
 
 Internal padding and radius already shrink below 640px.
 
-#### `<Drawer>` — mobilePlacement + showHandle
+#### `<Drawer>` — mobilePlacement + showHandle + fitContent
 
 ```tsx
 // desktop: right drawer; mobile: bottom-sheet
-<Drawer placement="right" mobilePlacement="bottom" showHandle />
+<Drawer placement="right" mobilePlacement="bottom" showHandle fitContent />
 ```
 
 #### `<Table>` — priority + stackOnMobile

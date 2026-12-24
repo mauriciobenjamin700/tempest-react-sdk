@@ -42,6 +42,12 @@ export interface LoadAudioModelOptions {
     inputName?: string;
     /** Cache Storage bucket. Default the speech models' bucket. */
     cacheName?: string;
+    /**
+     * Called when the model downloaded but Cache Storage refused to keep it
+     * (quota, or Chrome on Android refusing a large entry, #955). The model
+     * loads anyway; the next load downloads again.
+     */
+    onCacheError?: (error: unknown) => void;
     /** Folder of ONNX Runtime's `.wasm` (see `tempestOrtAssets`). */
     ortAssetsUrl?: string;
 }
@@ -114,6 +120,7 @@ export async function loadAudioModel(options: LoadAudioModelOptions): Promise<Au
     }
     const bytes = await fetchModelBytes(options.modelUrl, {
         cacheName: options.cacheName ?? DEFAULT_SPEECH_MODEL_CACHE,
+        onCacheError: options.onCacheError,
     });
     const session = await runtime.InferenceSession.create(bytes, { executionProviders: ["wasm"] });
     return createAudioModel(runtime, session, options);

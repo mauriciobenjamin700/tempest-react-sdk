@@ -6,6 +6,7 @@ import {
     type TranscribeOptions,
     type Transcription,
     type WhisperDtype,
+    type WhisperCacheFailure,
     type WhisperLoadProgress,
     type WhisperModel,
     type WhisperSessions,
@@ -18,7 +19,7 @@ import {
 /** The serialisable part of {@link LoadWhisperOptions}, posted to the worker. */
 export type WorkerLoadOptions = Omit<
     LoadWhisperOptions,
-    "onProgress" | "worker" | "persistStorage"
+    "onProgress" | "onCacheError" | "worker" | "persistStorage"
 >;
 
 /** The serialisable part of {@link TranscribeOptions}. */
@@ -47,6 +48,12 @@ type WorkerResponse =
           sessions?: WhisperSessions;
       }
     | { id: number; type: "progress"; progress: WhisperLoadProgress }
+    | {
+          id: number;
+          type: "cache-error";
+          file: string;
+          error: { name: string; message: string };
+      }
     | { id: number; type: "partial"; text: string }
     | { id: number; type: "result"; result: Transcription }
     | { id: number; type: "released" }
@@ -117,6 +124,13 @@ export function exposeWhisperWorker(
                 ...request.options,
                 onProgress: (progress) =>
                     scope.postMessage({ id: request.id, type: "progress", progress }),
+                onCacheError: ({ file, error }) =>
+                    scope.postMessage({
+                        id: request.id,
+                        type: "cache-error",
+                        file,
+                        error: describeError(error),
+                    }),
             }).then((loaded) => {
                 model = loaded;
                 scope.postMessage({
@@ -157,11 +171,29 @@ export function exposeWhisperWorker(
     });
 }
 
+/**
+ * Name and message of anything thrown, read by shape rather than by
+ * `instanceof Error`: a `DOMException` (what Cache Storage throws) is not an
+ * `Error` in every realm, and only these two strings cross `postMessage`
+ * reliably.
+ *
+ * @param error What was thrown.
+ * @returns Its name and message.
+ */
+function describeError(error: unknown): { name: string; message: string } {
+    if (typeof error === "object" && error !== null) {
+        const { name, message } = error as { name?: unknown; message?: unknown };
+        if (typeof name === "string" && typeof message === "string") return { name, message };
+    }
+    return { name: "Error", message: String(error) };
+}
+
 /** A request waiting for its answer. */
 interface Pending {
     resolve: (message: WorkerResponse) => void;
     reject: (error: Error) => void;
     onProgress?: (progress: WhisperLoadProgress) => void;
+    onCacheError?: (failure: WhisperCacheFailure) => void;
     onPartial?: (text: string) => void;
 }
 
@@ -182,9 +214,12 @@ interface Pending {
  */
 export async function loadWhisperInWorker(
     worker: WhisperWorkerLike,
-    options: WorkerLoadOptions & { onProgress?: (progress: WhisperLoadProgress) => void },
+    options: WorkerLoadOptions & {
+        onProgress?: (progress: WhisperLoadProgress) => void;
+        onCacheError?: (failure: WhisperCacheFailure) => void;
+    },
 ): Promise<WhisperModel> {
-    const { onProgress, ...serialisable } = options;
+    const { onProgress, onCacheError, ...serialisable } = options;
     const pending = new Map<number, Pending>();
     let next = 0;
 
@@ -194,6 +229,12 @@ export async function loadWhisperInWorker(
         if (!waiting) return;
         if (message.type === "progress") {
             waiting.onProgress?.(message.progress);
+            return;
+        }
+        if (message.type === "cache-error") {
+            const error = new Error(message.error.message);
+            error.name = message.error.name;
+            waiting.onCacheError?.({ file: message.file, error });
             return;
         }
         if (message.type === "partial") {
@@ -222,7 +263,7 @@ export async function loadWhisperInWorker(
 
     const loaded = await call(
         { id: (next += 1), type: "load", options: serialisable },
-        { onProgress },
+        { onProgress, onCacheError },
     );
     const { dtype, providers, sessions } = loaded as Extract<WorkerResponse, { type: "loaded" }>;
 

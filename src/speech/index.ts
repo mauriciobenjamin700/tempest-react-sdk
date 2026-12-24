@@ -28,6 +28,7 @@ export type {
     TranscribeOptions,
     Transcription,
     TranscriptionTimings,
+    WhisperCacheFailure,
     WhisperDtype,
     WhisperLoadProgress,
     WhisperModel,

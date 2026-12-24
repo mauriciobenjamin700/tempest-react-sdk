@@ -83,6 +83,14 @@ export interface WhisperSessions {
     readonly decoder: WhisperSessionSetup;
 }
 
+/** A model file Cache Storage refused to keep, for {@link LoadWhisperOptions.onCacheError}. */
+export interface WhisperCacheFailure {
+    /** The file, relative to `baseUrl`, e.g. `"onnx/decoder_model_merged_fp16.onnx"`. */
+    file: string;
+    /** What the browser threw, e.g. `DOMException` `UnknownError`. */
+    error: unknown;
+}
+
 /** Options for {@link loadWhisper}. */
 export interface LoadWhisperOptions {
     /**
@@ -121,6 +129,14 @@ export interface LoadWhisperOptions {
     cacheName?: string;
     /** Download progress, per file. */
     onProgress?: (progress: WhisperLoadProgress) => void;
+    /**
+     * Called per file that downloaded but Cache Storage refused to keep —
+     * quota, or Chrome on Android refusing a large entry (whisper-base's
+     * 105 MB fp16 decoder on a Redmi 12, #955). The model loads anyway; the
+     * next load downloads that file again. With `worker`, `error` is rebuilt
+     * on the page from the worker's error name and message.
+     */
+    onCacheError?: (failure: WhisperCacheFailure) => void;
     /**
      * Folder the ONNX Runtime `.wasm` binaries are served from (copied from
      * `node_modules/onnxruntime-web/dist/`), e.g. `"/ort/"`. ONNX Runtime Web
@@ -365,6 +381,9 @@ export async function loadWhisper(options: LoadWhisperOptions): Promise<WhisperM
             cacheName,
             onProgress: options.onProgress
                 ? (loaded, total) => options.onProgress?.({ file, loaded, total })
+                : undefined,
+            onCacheError: options.onCacheError
+                ? (error) => options.onCacheError?.({ file, error })
                 : undefined,
         });
     const fetchJson = async <T>(file: string): Promise<T> =>

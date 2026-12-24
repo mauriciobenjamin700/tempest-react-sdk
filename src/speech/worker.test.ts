@@ -13,14 +13,23 @@ const fakeModel = {
     transcribe: vi.fn(),
     release: vi.fn(async () => undefined),
 };
-const fakeLoad = vi.fn(async (options: { onProgress?: (p: unknown) => void }) => {
-    options.onProgress?.({ file: "onnx/encoder_model_int8.onnx", loaded: 5, total: 10 });
-    return fakeModel as unknown as WhisperModel;
-});
+const fakeLoad = vi.fn(
+    async (options: {
+        onProgress?: (p: unknown) => void;
+        onCacheError?: (failure: { file: string; error: unknown }) => void;
+    }) => {
+        options.onProgress?.({ file: "onnx/encoder_model_int8.onnx", loaded: 5, total: 10 });
+        options.onCacheError?.({
+            file: "onnx/decoder_model_merged_fp16.onnx",
+            error: new DOMException("Unexpected internal error.", "UnknownError"),
+        });
+        return fakeModel as unknown as WhisperModel;
+    },
+);
 
 vi.mock("./whisper", async (original) => ({
     ...(await original<typeof WhisperModule>()),
-    loadWhisper: (options: { onProgress?: (p: unknown) => void }) => fakeLoad(options),
+    loadWhisper: (options: Parameters<typeof fakeLoad>[0]) => fakeLoad(options),
 }));
 
 vi.mock("@/audio/decode-pcm", () => ({
@@ -93,6 +102,19 @@ describe("Whisper in a worker", () => {
             total: 10,
         });
         expect(model).toMatchObject({ dtype: "int8", providers: ["wasm"] });
+    });
+
+    it("relays a refused cache store from the worker with the browser's error name (#955)", async () => {
+        const { worker } = channel();
+        const onCacheError = vi.fn();
+        await loadWhisperInWorker(worker, { baseUrl: "/models/whisper-base", onCacheError });
+        expect(onCacheError).toHaveBeenCalledExactlyOnceWith({
+            file: "onnx/decoder_model_merged_fp16.onnx",
+            error: expect.objectContaining({
+                name: "UnknownError",
+                message: "Unexpected internal error.",
+            }),
+        });
     });
 
     it("forwards per-session options to the worker and reports what each session got", async () => {

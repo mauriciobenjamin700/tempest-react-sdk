@@ -33,4 +33,24 @@ describe("loadSileroVad", () => {
         });
         await vad.release();
     });
+
+    it("reports a refused cache store and still loads (#955)", async () => {
+        const refusal = new DOMException("Unexpected internal error.", "UnknownError");
+        vi.stubGlobal("caches", {
+            open: async () => ({
+                match: async () => undefined,
+                put: async () => {
+                    throw refusal;
+                },
+            }),
+        });
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => new Response("onnx-bytes")),
+        );
+        const onCacheError = vi.fn();
+        const vad = await loadSileroVad({ modelUrl: "/models/silero_vad.onnx", onCacheError });
+        expect(onCacheError).toHaveBeenCalledExactlyOnceWith(refusal);
+        await vad.release();
+    });
 });

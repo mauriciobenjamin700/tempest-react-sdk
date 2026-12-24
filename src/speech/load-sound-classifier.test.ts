@@ -43,6 +43,30 @@ describe("loading audio models", () => {
         expect(model.outputNames).toEqual(["output_0"]);
     });
 
+    it("reports a refused cache store through loadSoundClassifier and still loads (#955)", async () => {
+        const refusal = new DOMException("Unexpected internal error.", "UnknownError");
+        vi.stubGlobal("caches", {
+            open: async () => ({
+                match: async () => undefined,
+                put: async () => {
+                    throw refusal;
+                },
+            }),
+        });
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => new Response("onnx")),
+        );
+        const onCacheError = vi.fn();
+        const classifier = await loadSoundClassifier({
+            modelUrl: "/m.onnx",
+            labels: ["Speech"],
+            onCacheError,
+        });
+        expect(onCacheError).toHaveBeenCalledExactlyOnceWith(refusal);
+        await classifier.release();
+    });
+
     it("reads the class map from labelsUrl, and releases through the classifier", async () => {
         vi.stubGlobal("caches", undefined);
         vi.stubGlobal(

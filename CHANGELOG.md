@@ -4,6 +4,8 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+## [0.107.0] — 2026-12-24
+
 ### Adicionado
 
 - **`loadWhisper` aceita `encoder` e `decoder` com `dtype` e `providers` próprios (#956).**

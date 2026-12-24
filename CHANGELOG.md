@@ -6,6 +6,14 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Adicionado
 
+- **`createPeerMesh` troca dados entre os peers (#969).** `sendData(peerId, data)`, `broadcast(data)` e
+  `onData(listener)` usam um canal por link que a mesh abre sozinha; antes de ele abrir, até 256
+  mensagens (`MESH_DATA_QUEUE_LIMIT`) esperam em ordem, e `sendData` devolve `false` quando a fila
+  enche, o peer não existe, o canal fechou ou o browser recusa a mensagem. Mensagem da fila que o
+  browser recusa vira `onNotice("data_send_failed")`. `openDataChannel(peerId, label, init)`,
+  `onDataChannel` e `onDataMessage` cobrem canais seus. Mesma API e mesmo rótulo
+  (`BOOTSTRAP_DATA_CHANNEL_LABEL`) do `tempest-react-native-sdk`. Tipos novos: `MeshData`,
+  `MeshDataListener` e `WebRtcDataChannelInit`.
 - **`onCacheError` nos loaders do `/speech` (#955).** `loadWhisper` recebe `({ file, error })` para
   cada arquivo que baixou mas o Cache Storage recusou guardar; `loadAudioModel`,
   `loadSoundClassifier` e `loadSileroVad` recebem o erro direto, como o `ModelCacheOptions` do
@@ -14,6 +22,19 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
   não é `instanceof Error` em todo ambiente). O modelo carrega mesmo assim desde o #958; isto só torna a recusa observável —
   medida no Redmi 12 com o decoder fp16 de 105 MB do whisper-base (`MODELS_DIR=… node
 scripts/bench-device.mjs`). Tipo novo: `WhisperCacheFailure`.
+
+### Alterado
+
+- **A oferta do `createPeerMesh` passa a levar uma seção `m=application`**, do canal de dados que a mesh
+  abre antes da primeira oferta (#969). Quem responde com um `RTCPeerConnection` próprio recebe no
+  `ondatachannel` um canal com o rótulo `__tempest_bootstrap__`: filtre ou escute nele.
+
+### Budgets
+
+- **Sobem com os canais de dados do `createPeerMesh`** (`npm run build && npx size-limit --json`, contra a
+  `main` em `8c7d5333`): `slice: createPeerMesh` 3412 → 4022 B (teto 3.45 → 4.1 KB), que são a fila, o
+  canal compartilhado e os três métodos de mensagem; barrel ESM 717 742 → 719 497 B (717.8 →
+  719.6 kB); barrel CJS 861 028 → 863 083 B (861.1 → 863.2 kB).
 
 ## [0.107.0] — 2026-12-24
 

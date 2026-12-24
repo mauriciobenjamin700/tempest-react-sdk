@@ -7,6 +7,9 @@ import {
     type MediaAccessError,
     type MediaAccessErrorKind,
 } from "./media-access";
+import { openCapture } from "@/hooks/open-capture";
+import type { PermissionPromptSetting } from "@/hooks/permission-gate";
+import { usePermissionGate } from "@/hooks/use-permission-gate";
 import { MICROPHONE_MESSAGES } from "@/i18n/messages/media-access";
 import { useMediaErrorMessage } from "./use-media-error-message";
 
@@ -36,6 +39,14 @@ export interface UseMicrophoneOptions {
     autoGainControl?: boolean;
     /** Escape hatch: full constraints, replacing everything above. */
     constraints?: MediaStreamConstraints;
+    /**
+     * Explain first, in a `PermissionPrompt`, and only then show the browser's
+     * prompt: `true` for the default texts, or the prompt's options. Needs a
+     * `ModalsProvider` above. "Agora não" never reaches the browser and ends like
+     * a refusal, with `error.kind === "permission-denied"`; `start()` asks
+     * again. Default: off, the browser's prompt right away.
+     */
+    prompt?: PermissionPromptSetting;
     /**
      * The text of `error.message` for each error kind, replacing the SDK's sentence.
      * Kinds left out keep it: under an `I18nProvider` the app's catalog
@@ -91,6 +102,7 @@ export interface UseMicrophoneResult {
  *
  * @param options - See {@link UseMicrophoneOptions}.
  * @returns The stream, its status, a classified error, and `start`/`stop`.
+ * @throws {MissingProviderError} When `prompt` is on outside a `ModalsProvider`.
  *
  * @example
  * const mic = useMicrophone();
@@ -106,7 +118,9 @@ export function useMicrophone(options: UseMicrophoneOptions = {}): UseMicrophone
         autoGainControl = true,
         constraints,
         messages,
+        prompt,
     } = options;
+    const gate = usePermissionGate(prompt, "useMicrophone");
 
     const [status, setStatus] = useState<MicrophoneStatus>("idle");
     const [stream, setStream] = useState<MediaStream | null>(null);
@@ -156,8 +170,12 @@ export function useMicrophone(options: UseMicrophoneOptions = {}): UseMicrophone
             video: false,
         };
 
-        void navigator.mediaDevices
-            .getUserMedia(request)
+        void openCapture(
+            "microphone",
+            gate,
+            () => navigator.mediaDevices.getUserMedia(request),
+            () => run !== generation.current,
+        )
             .then((next) => {
                 if (run !== generation.current) {
                     next.getTracks().forEach((track) => track.stop());
@@ -172,7 +190,7 @@ export function useMicrophone(options: UseMicrophoneOptions = {}): UseMicrophone
                 setCaught(classifyMediaError(err, "microphone"));
                 setStatus("error");
             });
-    }, [constraints, deviceId, echoCancellation, noiseSuppression, autoGainControl]);
+    }, [constraints, deviceId, echoCancellation, noiseSuppression, autoGainControl, gate]);
 
     useEffect(() => {
         if (autoStart) start();

@@ -1,12 +1,26 @@
 /* eslint-disable react-hooks/refs -- the ref is read inside deferred callbacks, not during render */
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { PermissionPromptSetting } from "@/hooks/permission-gate";
 import { useLatestRef } from "@/hooks/use-latest-ref";
+import { usePermissionGate } from "@/hooks/use-permission-gate";
 import {
     WebPushClient,
     WebPushUnsubscribeError,
     type WebPushClientConfig,
 } from "./web-push-client";
 import { isPushSupported } from "./utils";
+
+/** Configuration of {@link usePushSubscription}: the client's, plus the prompt. */
+export interface UsePushSubscriptionConfig extends WebPushClientConfig {
+    /**
+     * Make `subscribe()` explain first, in a `PermissionPrompt`, and only then show
+     * the browser's prompt: `true` for the default texts, or the prompt's options.
+     * Needs a `ModalsProvider` above. "Agora não" never reaches the browser and ends
+     * like a refusal, with a `WebPushPermissionDeniedError`. Default: off, the
+     * browser's prompt right away.
+     */
+    prompt?: PermissionPromptSetting;
+}
 
 export interface UsePushSubscriptionResult {
     /** True when the browser exposes the Push + Notification APIs. */
@@ -32,6 +46,8 @@ export interface UsePushSubscriptionResult {
  * The hook does NOT register the service worker — the host app must do that
  * (e.g. via `vite-plugin-pwa` or a manual `navigator.serviceWorker.register`).
  *
+ * @throws {MissingProviderError} When `prompt` is on outside a `ModalsProvider`.
+ *
  * @example
  * const push = usePushSubscription({
  *     vapidPublicKey: import.meta.env.VITE_VAPID_PUBLIC_KEY,
@@ -39,7 +55,8 @@ export interface UsePushSubscriptionResult {
  *     onUnsubscribe: () => api.delete("/webpush/my"),
  * });
  */
-export function usePushSubscription(config: WebPushClientConfig): UsePushSubscriptionResult {
+export function usePushSubscription(config: UsePushSubscriptionConfig): UsePushSubscriptionResult {
+    const gate = usePermissionGate(config.prompt, "usePushSubscription");
     const configRef = useLatestRef(config);
 
     const client = useMemo(
@@ -81,7 +98,7 @@ export function usePushSubscription(config: WebPushClientConfig): UsePushSubscri
         setLoading(true);
         setError(null);
         try {
-            await client.subscribe();
+            await client.subscribe({ prompt: gate ?? undefined });
             setSubscribed(true);
             setPermission(client.permission());
         } catch (err) {
@@ -90,7 +107,7 @@ export function usePushSubscription(config: WebPushClientConfig): UsePushSubscri
         } finally {
             setLoading(false);
         }
-    }, [client, supported]);
+    }, [client, gate, supported]);
 
     const unsubscribe = useCallback(async () => {
         if (!supported) return;

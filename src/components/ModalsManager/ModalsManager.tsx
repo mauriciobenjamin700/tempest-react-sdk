@@ -3,13 +3,22 @@
  * the stack that renders it live in one file so the returned promise and the mounted
  * element cannot drift apart.
  */
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
+import {
+    createContext,
+    useCallback,
+    useContext,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from "react";
 import type { ReactNode } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Modal } from "@/components/Modal";
 import type { ModalSize } from "@/components/Modal";
 import { MissingProviderError } from "@/utils/missing-provider-error";
 import styles from "./ModalsManager.module.css";
+import { ModalsPresenterContext, type ModalsPresenter } from "./presenter";
 
 /** Options accepted by {@link ModalsApi.open}. */
 export interface OpenModalOptions {
@@ -77,7 +86,14 @@ interface ConfirmEntry {
     options: ConfirmModalOptions;
 }
 
-type StackEntry = ContentEntry | ConfirmEntry;
+/** A dialog the SDK renders whole, through {@link ModalsPresenterContext}. */
+interface PresentedEntry {
+    kind: "presented";
+    id: string;
+    render: () => ReactNode;
+}
+
+type StackEntry = ContentEntry | ConfirmEntry | PresentedEntry;
 
 const ModalsContext = createContext<ModalsApi | null>(null);
 
@@ -98,19 +114,31 @@ export interface ModalsProviderProps {
 export function ModalsProvider({ children }: ModalsProviderProps) {
     const [stack, setStack] = useState<StackEntry[]>([]);
     const counter = useRef(0);
+    const evictions = useRef(new Map<string, () => void>());
+    const [shared] = useState(() => new Map<string, Promise<unknown>>());
 
     const nextId = useCallback((): string => {
         counter.current += 1;
         return `modal-${counter.current}`;
     }, []);
 
+    const evictAll = useCallback((): void => {
+        const pending = [...evictions.current.values()];
+        evictions.current.clear();
+        for (const onEvict of pending) onEvict();
+    }, []);
+
+    useEffect(() => evictAll, [evictAll]);
+
     const close = useCallback((id: string): void => {
+        evictions.current.delete(id);
         setStack((current) => current.filter((entry) => entry.id !== id));
     }, []);
 
     const closeAll = useCallback((): void => {
         setStack([]);
-    }, []);
+        evictAll();
+    }, [evictAll]);
 
     const open = useCallback(
         (options: OpenModalOptions): string => {
@@ -135,20 +163,43 @@ export function ModalsProvider({ children }: ModalsProviderProps) {
         [open, confirm, close, closeAll],
     );
 
+    const presenter = useMemo<ModalsPresenter>(
+        () => ({
+            present: (render, onEvict) => {
+                const id = nextId();
+                evictions.current.set(id, onEvict);
+                setStack((current) => [...current, { kind: "presented", id, render }]);
+                return id;
+            },
+            close,
+            shared,
+        }),
+        [nextId, close, shared],
+    );
+
     return (
         <ModalsContext.Provider value={api}>
-            {children}
-            <div className={styles.stack}>
-                {stack.map((entry) =>
-                    entry.kind === "content" ? (
-                        <ContentModal key={entry.id} entry={entry} close={close} />
-                    ) : (
-                        <ConfirmModal key={entry.id} entry={entry} close={close} />
-                    ),
-                )}
-            </div>
+            <ModalsPresenterContext.Provider value={presenter}>
+                {children}
+                <div className={styles.stack}>
+                    {stack.map((entry) => (
+                        <StackedEntry key={entry.id} entry={entry} close={close} />
+                    ))}
+                </div>
+            </ModalsPresenterContext.Provider>
         </ModalsContext.Provider>
     );
+}
+
+interface StackedEntryProps {
+    entry: StackEntry;
+    close: (id: string) => void;
+}
+
+function StackedEntry({ entry, close }: StackedEntryProps) {
+    if (entry.kind === "presented") return entry.render();
+    if (entry.kind === "content") return <ContentModal entry={entry} close={close} />;
+    return <ConfirmModal entry={entry} close={close} />;
 }
 
 interface ContentModalProps {

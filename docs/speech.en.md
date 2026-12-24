@@ -260,6 +260,7 @@ Whisper reads the prompt as text that came before the recording and leans toward
 | `encoder` | — | `{ dtype?, providers? }` for the encoder alone; what is left out comes from `dtype`/`providers`. |
 | `decoder` | — | `{ dtype?, providers? }` for the decoder alone; what is left out comes from `dtype`/`providers`. |
 | `cacheName` | `"tempest-speech-models"` | Cache Storage bucket name. |
+| `onCacheError` | — | `({ file, error })` when a file downloaded but Cache Storage refused to keep it. The model loads anyway; the next load downloads that file again. Chrome on Android refuses whisper-base's 105 MB fp16 decoder with `UnknownError`, with gigabytes of quota free (Redmi 12). With `worker`, `error` is rebuilt on the page from the worker's `name` and `message`. `loadAudioModel`, `loadSoundClassifier` and `loadSileroVad` take the same callback, with the error itself. |
 
 !!! warning "WebGPU is not the default"
     `providers` accepts `["webgpu", "wasm"]`, but the int8 export uses integer ops the WebGPU backend hands back to the CPU node by node, and the whole model in fp16 on WebGPU was **slower** than int8 on WASM on an entry-level Android (table below). The default stays `["wasm"]`.

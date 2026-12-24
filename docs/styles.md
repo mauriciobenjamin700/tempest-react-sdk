@@ -1479,11 +1479,11 @@ SSR-safe — no servidor retorna `xs` / `width: 0`, atualiza no mount.
 
 Padding interno e radius já reduzem abaixo de 640px.
 
-#### `<Drawer>` — mobilePlacement + showHandle
+#### `<Drawer>` — mobilePlacement + showHandle + fitContent
 
 ```tsx
 // desktop: right drawer; mobile: bottom-sheet
-<Drawer placement="right" mobilePlacement="bottom" showHandle />
+<Drawer placement="right" mobilePlacement="bottom" showHandle fitContent />
 ```
 
 #### `<Table>` — priority + stackOnMobile

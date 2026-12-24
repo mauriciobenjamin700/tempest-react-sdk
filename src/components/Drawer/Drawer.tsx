@@ -3,7 +3,7 @@
  * the whole point — a drawer that comes from the side on desktop and from the bottom
  * on a phone — and the rest is the dialog contract the SDK's Modal also has (open,
  * onClose, title, children, footer, closeOnBackdrop, closeOnEsc, hideCloseButton)
- * plus showHandle for the sheet affordance.
+ * plus showHandle and fitContent for the sheet affordance.
  */
 import { useEffect, useId, useRef } from "react";
 import type { ReactNode } from "react";
@@ -38,6 +38,12 @@ export interface DrawerProps {
     mobilePlacement?: DrawerPlacement;
     /** Render a drag handle indicator at the leading edge (bottom-sheet style). */
     showHandle?: boolean;
+    /**
+     * Size a `top`/`bottom` panel to its content instead of the fixed
+     * `min(70dvh, 480px)`, which becomes the ceiling: past it the body scrolls.
+     * Side panels are full height and ignore it. Default `false`.
+     */
+    fitContent?: boolean;
     /**
      * Accessible name for the dialog. Only needed when there is no `title` —
      * with a `title` the dialog is named by it through `aria-labelledby`.
@@ -74,12 +80,14 @@ export function Drawer({
     className,
     mobilePlacement,
     showHandle = false,
+    fitContent = false,
     "aria-label": ariaLabel,
 }: DrawerProps) {
     const text = useTempestText(COMMON_MESSAGES);
     const { isMobile } = useBreakpoint();
     const effectivePlacement: DrawerPlacement =
         isMobile && mobilePlacement ? mobilePlacement : placement;
+    const isSheet = effectivePlacement === "top" || effectivePlacement === "bottom";
 
     const titleId = useId();
     const panelRef = useRef<HTMLDivElement>(null);
@@ -113,18 +121,22 @@ export function Drawer({
                 aria-labelledby={title ? titleId : undefined}
                 aria-label={title ? undefined : ariaLabel}
                 tabIndex={-1}
-                className={cn(styles.panel, styles[effectivePlacement], className)}
+                className={cn(
+                    styles.panel,
+                    styles[effectivePlacement],
+                    isSheet && fitContent && styles.fitContent,
+                    className,
+                )}
             >
-                {showHandle &&
-                    (effectivePlacement === "bottom" || effectivePlacement === "top") && (
-                        <div
-                            className={cn(
-                                styles.handle,
-                                effectivePlacement === "top" && styles.handleTop,
-                            )}
-                            aria-hidden
-                        />
-                    )}
+                {showHandle && isSheet && (
+                    <div
+                        className={cn(
+                            styles.handle,
+                            effectivePlacement === "top" && styles.handleTop,
+                        )}
+                        aria-hidden
+                    />
+                )}
                 {(title || !hideCloseButton) && (
                     <header className={styles.header}>
                         {title && (

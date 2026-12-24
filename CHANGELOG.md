@@ -6,6 +6,9 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Adicionado
 
+- **`fitContent` no `Drawer` (#968).** Em `top`/`bottom` o painel fica do tamanho do conteúdo, com o
+  `min(70dvh, 480px)` de antes como teto e o corpo rolando acima dele. As laterais ignoram; sem a
+  prop nada muda.
 - **`MissingProviderError` (#966).** `useTheme`, `useI18n`, `useTranslate`, `useToast`, `useModals`,
   `useDataProvider`, `useFeatureFlag`, `useFlagValue` e o `ToggleGroupItem` lançam esta classe fora
   do provider, com `hook` e `provider`, no lugar de um `Error` cru. O error boundary e o adapter de

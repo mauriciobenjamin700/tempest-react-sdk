@@ -13,6 +13,7 @@ const MANAGEMENT_TABS = [
 
 export function NavigationSection() {
     const [drawer, setDrawer] = useState(false);
+    const [sheet, setSheet] = useState(false);
     const [managementTab, setManagementTab] = useState("medicines");
 
     return (
@@ -227,6 +228,9 @@ export function NavigationSection() {
                         <Button variant="danger">Hover (right)</Button>
                     </Tooltip>
                     <Button onClick={() => setDrawer(true)}>Abrir Drawer</Button>
+                    <Button variant="secondary" onClick={() => setSheet(true)}>
+                        Abrir Drawer com fitContent
+                    </Button>
                 </div>
 
                 <Drawer
@@ -244,6 +248,17 @@ export function NavigationSection() {
                 >
                     <p>Drawer lateral com lock de scroll + Esc fecha.</p>
                     <p>Slot de footer pra ações.</p>
+                </Drawer>
+                <Drawer
+                    open={sheet}
+                    onClose={() => setSheet(false)}
+                    placement="bottom"
+                    fitContent
+                    showHandle
+                    title="Sair da rota?"
+                    footer={<Button onClick={() => setSheet(false)}>Sair</Button>}
+                >
+                    <p>As paradas que faltam continuam salvas.</p>
                 </Drawer>
             </Example>
         </section>

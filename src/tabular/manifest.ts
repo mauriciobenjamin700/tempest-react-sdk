@@ -16,7 +16,7 @@
  * rather than rejected, so a package written by a newer SDK still loads.
  */
 
-import { fetchModelBytes, type ModelCacheOptions } from "./cache";
+import { downloadBytes, fetchModelBytes, type ModelCacheOptions } from "./cache";
 import { CompactPredictor } from "./compact";
 import { ModelFetchError } from "./exceptions";
 import { TabularPredictor } from "./predictor";
@@ -160,6 +160,16 @@ export interface LoadEdgePackageOptions extends TabularPredictorOptions {
      * then the runtime is already paid for and ONNX covers more estimators.
      */
     readonly runtime?: TabularRuntime | "auto";
+    /**
+     * `fetch` options for every request of the load — the manifest and the
+     * model — so a package behind authentication can be read with an
+     * `Authorization` header or with `credentials`.
+     *
+     * A `requestInit` inside the `cache` object wins for the model bytes. With
+     * `cache: false`, an ONNX model is downloaded here and handed over as bytes,
+     * because ONNX Runtime fetches a URL without these options.
+     */
+    readonly requestInit?: RequestInit;
 }
 
 /**
@@ -225,9 +235,9 @@ export async function fetchEdgeManifest(
  * cache-first, so a model republished in place under the same file name kept
  * answering from the old bytes next to the new manifest — new column order,
  * old weights, no error. A mismatch now refetches once from the network, and a
- * second mismatch throws. Two cases are not checked: `cache: false`, where the
- * runtime fetches the URL itself and the bytes never pass through here, and a
- * non-secure context, which has no `crypto.subtle` (nor Cache Storage).
+ * second mismatch throws. Two cases are not checked: `cache: false`, which goes
+ * to the network every time and so has no stale copy to catch, and a non-secure
+ * context, which has no `crypto.subtle` (nor Cache Storage).
  *
  * @example
  * ```ts
@@ -249,21 +259,28 @@ export async function loadEdgePackage(
     directoryUrl: string,
     options: LoadEdgePackageOptions = {},
 ): Promise<LoadedEdgePackage> {
-    const manifest = await fetchEdgeManifest(directoryUrl);
+    const { requestInit } = options;
+    const manifest = await fetchEdgeManifest(directoryUrl, requestInit);
     const base = directoryUrl.endsWith("/") ? directoryUrl : `${directoryUrl}/`;
     const runtime = chooseRuntime(manifest, options.runtime ?? "auto");
     const { file, sha256 } = fileFor(manifest, runtime);
     const modelUrl = `${base}${file}`;
 
     const cache = options.cache ?? true;
+    const cacheOptions = typeof cache === "object" ? cache : {};
     const source =
         cache === false
-            ? modelUrl
-            : await verifiedModelBytes(modelUrl, sha256, typeof cache === "object" ? cache : {});
+            ? runtime === "onnx" && requestInit !== undefined
+                ? await downloadBytes(modelUrl, requestInit)
+                : modelUrl
+            : await verifiedModelBytes(modelUrl, sha256, {
+                  ...cacheOptions,
+                  requestInit: cacheOptions.requestInit ?? requestInit,
+              });
 
     const predictor: PredictorLike =
         runtime === "compact"
-            ? await CompactPredictor.create(source)
+            ? await CompactPredictor.create(source, requestInit)
             : await TabularPredictor.create(source, {
                   providers: options.providers,
                   warmup: options.warmup,

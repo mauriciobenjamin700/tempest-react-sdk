@@ -166,12 +166,16 @@ export async function fetchModelBytes(
 /**
  * Download without touching the cache.
  *
+ * Internal to the module: `loadEdgePackage` uses it for the one case where the
+ * runtime would fetch the URL itself and drop the caller's `fetch` options.
+ *
  * @param url Where the model lives.
  * @param requestInit `fetch` options.
+ * @param onProgress Progress callback, if any.
  * @returns The model bytes.
  * @throws {@link ModelFetchError} when the request fails.
  */
-async function downloadBytes(
+export async function downloadBytes(
     url: string,
     requestInit?: RequestInit,
     onProgress?: (loaded: number, total: number | null) => void,

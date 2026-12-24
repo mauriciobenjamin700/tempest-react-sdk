@@ -75,6 +75,19 @@ export class InferenceError extends TabularError {
 }
 
 /**
+ * `predict` was called through `useTabularPredictor` before its model loaded.
+ *
+ * Its own class so a screen that races the load can tell "not yet" from a real
+ * {@link InferenceError}. Gate on `isReady`, or wait for `status === "ready"`.
+ */
+export class PredictorNotReadyError extends TabularError {
+    constructor(message: string, options?: ErrorOptions) {
+        super(message, options);
+        this.name = "PredictorNotReadyError";
+    }
+}
+
+/**
  * The model bytes could not be fetched or read from the cache.
  *
  * Distinct from {@link ModelLoadError}: this one means the app is offline

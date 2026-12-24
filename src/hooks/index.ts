@@ -134,6 +134,7 @@ export { useMediaPermission } from "./use-media-permission";
 export type {
     MediaPermissionName,
     MediaPermissionState,
+    UseMediaPermissionOptions,
     UseMediaPermissionResult,
 } from "./use-media-permission";
 export { usePermissionStatus } from "./use-permission-status";

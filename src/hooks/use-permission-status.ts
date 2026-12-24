@@ -1,29 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-/**
- * Browser permissions handled by {@link usePermissionStatus} and `PermissionPage`.
- *
- * `"geolocation"` is the Web name; `"location"` is the name the React Native SDK
- * uses for the same permission, accepted here so a screen shared between the two
- * SDKs compiles unchanged. Both read and request the same thing.
- */
-export type PermissionKind = "camera" | "microphone" | "geolocation" | "location" | "notifications";
+import {
+    isPermissionSupported,
+    readPermission,
+    requestPermission,
+    type BrowserPermissionStatus,
+    type PermissionKind,
+    type PermissionStatus,
+} from "./permission-driver";
 
-/**
- * Where a permission stands.
- *
- * - `"prompt"` — never asked, or the last prompt was dismissed. Asking now shows
- *   the browser prompt.
- * - `"granted"` — allowed.
- * - `"denied"` — blocked. **Sticky**: asking again rejects at once without a
- *   prompt, so the only way out is the browser's site settings.
- * - `"unknown"` — the browser cannot tell without asking (no Permissions API, or
- *   it rejects the name). Asking is how to find out.
- *
- * The React Native SDK calls `"prompt"` `"undetermined"` and has no `"unknown"`:
- * its system APIs always answer.
- */
-export type PermissionStatus = "prompt" | "granted" | "denied" | "unknown";
+export type { PermissionKind, PermissionStatus } from "./permission-driver";
 
 /** Value returned by {@link usePermissionStatus}. Same shape as the React Native SDK's, plus `supported` and `isRequesting`. */
 export interface PermissionState {
@@ -52,145 +38,6 @@ export interface PermissionState {
      * status when `supported` is `false`.
      */
     request: () => Promise<PermissionStatus>;
-}
-
-type BrowserPermissionStatus = Awaited<ReturnType<Permissions["query"]>>;
-
-interface PermissionRead {
-    status: PermissionStatus;
-    handle: BrowserPermissionStatus | null;
-}
-
-const QUERY_NAME: Record<PermissionKind, string> = {
-    camera: "camera",
-    microphone: "microphone",
-    geolocation: "geolocation",
-    location: "geolocation",
-    notifications: "notifications",
-};
-
-/**
- * How long a geolocation request waits for a fix after the permission is given.
- * The spec starts this clock only after the permission check, so it never cuts the
- * prompt short.
- */
-const GEOLOCATION_TIMEOUT_MS = 30_000;
-
-/**
- * Whether the browser exposes the API that asks for `kind`.
- *
- * @param kind - The permission.
- * @returns `true` when {@link PermissionState.request} can reach the browser prompt.
- */
-export function isPermissionSupported(kind: PermissionKind): boolean {
-    if (kind === "notifications") return typeof Notification !== "undefined";
-    if (typeof navigator === "undefined") return false;
-    if (kind === "geolocation" || kind === "location") return Boolean(navigator.geolocation);
-    return typeof navigator.mediaDevices?.getUserMedia === "function";
-}
-
-/**
- * Map `Notification.permission` to a {@link PermissionStatus}.
- *
- * @param permission - The browser's value.
- * @returns `"prompt"` for `"default"`, the same value otherwise.
- */
-function fromNotificationPermission(permission: NotificationPermission): PermissionStatus {
-    return permission === "default" ? "prompt" : permission;
-}
-
-/**
- * Query the Permissions API, swallowing the `TypeError` a browser throws for a
- * name it does not know (Firefox before 132 for `camera`/`microphone`).
- *
- * @param kind - The permission.
- * @returns The live `PermissionStatus` object, or `null` when there is no answer.
- */
-async function queryHandle(kind: PermissionKind): Promise<BrowserPermissionStatus | null> {
-    if (typeof navigator === "undefined" || typeof navigator.permissions?.query !== "function") {
-        return null;
-    }
-    try {
-        return await navigator.permissions.query({ name: QUERY_NAME[kind] as PermissionName });
-    } catch {
-        return null;
-    }
-}
-
-/**
- * Read the status without prompting.
- *
- * Notifications read `Notification.permission` first: it exists wherever the API
- * does, including Safari before 16 with no Permissions API, while the query only
- * supplies the `change` event. Everything else reads the query, `"unknown"` when
- * it cannot answer.
- *
- * @param kind - The permission.
- * @returns The status and the handle to subscribe to, if any.
- */
-async function readPermission(kind: PermissionKind): Promise<PermissionRead> {
-    const handle = await queryHandle(kind);
-    if (kind === "notifications" && typeof Notification !== "undefined") {
-        return { status: fromNotificationPermission(Notification.permission), handle };
-    }
-    return { status: handle ? (handle.state as PermissionStatus) : "unknown", handle };
-}
-
-/**
- * Whether a `getUserMedia` rejection is the person (or a policy) saying no, as
- * opposed to a missing or busy device.
- *
- * @param error - What `getUserMedia` rejected with.
- * @returns `true` for `NotAllowedError` and `SecurityError`.
- */
-function isRefusal(error: unknown): boolean {
-    const name = (error as { name?: unknown } | null)?.name;
-    return name === "NotAllowedError" || name === "SecurityError";
-}
-
-/**
- * Ask the browser for the permission, through the call that actually needs it.
- *
- * Camera and microphone open a stream and **stop every track at once**, so the
- * device light goes off and the app opens its own stream when it is ready.
- * Geolocation resolves `"granted"` on a position error other than
- * `PERMISSION_DENIED`: an unavailable fix or a timeout only happen after the
- * permission was given. Notifications accept the callback form of
- * `requestPermission` too, the only one old Safari has.
- *
- * @param kind - The permission.
- * @returns `"granted"`, `"denied"` (refused or dismissed), or `"prompt"` for a
- *   dismissed notification prompt.
- * @throws The `getUserMedia` error when it is not a refusal (no device, device in use).
- */
-async function askBrowser(kind: PermissionKind): Promise<PermissionStatus> {
-    if (kind === "notifications") {
-        const permission = await new Promise<NotificationPermission>((resolve, reject) => {
-            const result = Notification.requestPermission(resolve) as
-                Promise<NotificationPermission> | undefined;
-            result?.then(resolve, reject);
-        });
-        return fromNotificationPermission(permission);
-    }
-    if (kind === "geolocation" || kind === "location") {
-        return new Promise<PermissionStatus>((resolve) => {
-            navigator.geolocation.getCurrentPosition(
-                () => resolve("granted"),
-                (error) => resolve(error.code === 1 ? "denied" : "granted"),
-                { maximumAge: Infinity, timeout: GEOLOCATION_TIMEOUT_MS },
-            );
-        });
-    }
-    try {
-        const stream = await navigator.mediaDevices.getUserMedia(
-            kind === "camera" ? { video: true } : { audio: true },
-        );
-        stream.getTracks().forEach((track) => track.stop());
-        return "granted";
-    } catch (error) {
-        if (isRefusal(error)) return "denied";
-        throw error;
-    }
 }
 
 /**
@@ -273,11 +120,7 @@ export function usePermissionStatus(permission: PermissionKind): PermissionState
         setIsRequesting(true);
         setError(null);
         try {
-            let next = await askBrowser(permission);
-            if (next === "denied") {
-                const read = await readPermission(permission);
-                if (read.status === "prompt") next = "prompt";
-            }
+            const next = await requestPermission(permission);
             if (activePermission.current !== permission) return next;
             readId.current++;
             grantedByRequest.current = next === "granted";

@@ -72,6 +72,36 @@ export function LiveFeed({ socket }: { socket: WebSocket }) {
 !!! check "An abort does not take the screen down"
     An `AbortError`, a `SessionSupersededError` or a `ResumableUploadSupersededError` passed to `throwError` is **dropped**, not propagated (#895): a request the person called off, or one that belonged to a session that already ended, is not a crash, and escalating it would replace the screen with the boundary's fallback. The rule is [`isAbortLikeError`](./http.md#an-abort-is-not-an-error-isabortlikeerror)'s.
 
+## A hook outside its provider: `MissingProviderError`
+
+Every SDK hook that needs a provider (`useTheme`, `useI18n`, `useToast`, `useModals`, `useDataProvider`, `useFeatureFlag`, `useFlagValue`) throws `MissingProviderError` when called outside it, and `ToggleGroupItem` does the same outside a `ToggleGroup`. The message is the one it always was; the `hook` and `provider` fields say what is missing without parsing text:
+
+```tsx
+import type { ReactNode } from "react";
+import { ErrorBoundary, MissingProviderError, useTelemetry } from "tempest-react-sdk";
+
+export function Shell({ children }: { children: ReactNode }) {
+  const telemetry = useTelemetry();
+
+  return (
+    <ErrorBoundary
+      fallback={<p>Something went wrong.</p>}
+      onError={(error) => {
+        const context =
+          error instanceof MissingProviderError
+            ? { kind: "wiring", hook: error.hook, provider: error.provider }
+            : { kind: "runtime" };
+        telemetry?.captureException(error, context);
+      }}
+    >
+      {children}
+    </ErrorBoundary>
+  );
+}
+```
+
+It is a wiring mistake, not a usage one: it shows up on the first render of the screen that forgot the provider. A hook of yours that needs a provider can throw the same class: `new MissingProviderError("useCart", "CartProvider")`.
+
 ## How AppProviders mounts the boundary
 
 `AppProviders` already places the `ErrorBoundary` as **the outermost layer** (above Query, Theme and i18n), so an error from any provider or from the UI itself lands in the fallback. It is opt-in: the boundary only mounts if you pass `errorBoundary` with a `fallback`.
@@ -103,6 +133,7 @@ The internal order is `ErrorBoundary → QueryProvider → ThemeProvider → I18
 - `onError(error, info)` forwards to telemetry; `info.componentStack` locates the failure.
 - `resetKeys` resets the boundary when any value (by `Object.is`) changes — great with `location.pathname`.
 - `useErrorHandler()` covers **async** errors by re-throwing into render; it accepts `unknown` and normalizes to `Error`; drops an abort (`isAbortLikeError`).
+- `MissingProviderError` (`hook`, `provider`) is what an SDK hook throws outside its provider.
 - `AppProviders` mounts the boundary as the outermost layer when you pass `errorBoundary={{ fallback }}`.
 - Combine a global boundary with local boundaries around optional widgets.
 

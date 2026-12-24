@@ -702,7 +702,7 @@ Orçamento monitorado por `size-limit` no `make check`.
 
 **Reprodução** — notificação sonora (chime de mensagem, confirmação de pagamento) com `playAudio`, `useAudio` e `createAudioPlayer`, e o componente `AudioPlayer` quando você precisa de transporte (play/pause, barra, tempos).
 
-**Captura** — `AudioRecorder` pra uma nota de voz em uma linha, e por baixo `useMediaPermission`, `useMediaDevices`, `useMicrophone`, `useAudioRecorder`, `createLevelMeter` e `blobToWav`. Nenhuma dependência nova: a fatia inteira mede **5,50 KB brotli**.
+**Captura** — `AudioRecorder` pra uma nota de voz em uma linha, e por baixo `useMediaPermission`, `useMediaDevices`, `useMicrophone`, `useAudioRecorder`, `createLevelMeter` e `blobToWav`. Nenhuma dependência nova: a fatia inteira mede **7,7 kB brotli** (`npx size-limit`, `slice: audio capture`).
 
 !!! tip "Se você só quer gravar uma nota de voz, pule para [Gravação](#gravacao-comece-pelo-componente)"
     O resto da página é a camada de baixo, pra quando o componente não serve.
@@ -984,6 +984,20 @@ export function BotaoDeGravar({ onStart }: { onStart: () => void }) {
 
 O estado é **ao vivo**: se o usuário mudar a permissão nas configurações do site, o hook atualiza.
 
+Para pedir sem gravar nada ainda, chame `request()` num clique: ele abre o microfone, para as faixas na hora e resolve o novo estado. Com `prompt`, um [`PermissionPrompt`](./components/feedback.md#permissionprompt) explica antes, e **Agora não** não chama o navegador:
+
+```tsx
+import { Button, useMediaPermission } from "tempest-react-sdk";
+
+export function LiberarMicrofone() {
+  const { state, request } = useMediaPermission("microphone", {
+    prompt: { rationale: "O microfone só liga enquanto você grava." },
+  });
+  if (state === "granted") return <p>Microfone liberado.</p>;
+  return <Button onClick={() => void request()}>Liberar microfone</Button>;
+}
+```
+
 ## Dispositivos: microfone e saída
 
 ```tsx
@@ -1188,6 +1202,8 @@ export function GravadorProprio() {
   );
 }
 ```
+
+Com `useMicrophone({ prompt: true })`, o `start()` abre um [`PermissionPrompt`](./components/feedback.md#permissionprompt) antes do diálogo do navegador (precisa de um `ModalsProvider` acima). **Agora não** não chama o `getUserMedia` e vira `error.kind === "permission-denied"`; um novo `start()` pergunta de novo.
 
 !!! danger "`stop()` no microfone não é opcional"
     Soltar a última referência de um `MediaStream` **não** desliga o microfone. Cada track tem que ser parada à mão — senão o browser continua mostrando o indicador de gravação, o SO mantém o dispositivo ocupado, e o **próximo** `getUserMedia` (em outra aba do mesmo app, tipicamente) falha com `NotReadableError`. O `useMicrophone` para as tracks no `stop()`, no unmount e antes de reabrir.
@@ -7114,7 +7130,7 @@ O catálogo foi dividido por categoria para facilitar navegação. Cada arquivo 
 - **[Overlay](./components/overlay.md)** — Modal, Drawer, BottomSheet, ModalsManager, Lightbox
 - **[Layout](./components/layout.md)** — AppShell, Footer, Page, Container, Stack, Grid, Divider, Spacer, Center, AspectRatio, SafeArea, Show, Hide, SectionHeader/Section
 - **[Dados](./components/data.md)** — Table, VirtualList, VirtualTable, DataTable, ListTile, Accordion, Timeline, TreeView, Sparkline, BarList
-- **[Status & feedback](./components/feedback.md)** — Alert, Banner, Badge, Tag, Stat, Progress, NProgress, Spinner, Skeleton, RefreshIndicator, Toast, EmptyState, ErrorState, PermissionPage, OfflineIndicator, SyncStatusBadge, StorageUsage, UpdatePrompt, PerfHud, NotificationCenter (em [Web Push](./push.md#inbox-na-aplicacao-notificationcenter))
+- **[Status & feedback](./components/feedback.md)** — Alert, Banner, Badge, Tag, Stat, Progress, NProgress, Spinner, Skeleton, RefreshIndicator, Toast, EmptyState, ErrorState, PermissionPage, PermissionPrompt, OfflineIndicator, SyncStatusBadge, StorageUsage, UpdatePrompt, PerfHud, NotificationCenter (em [Web Push](./push.md#inbox-na-aplicacao-notificationcenter))
 - **Mídia & captura** — AudioPlayer, AudioRecorder (em [Áudio](./audio.md)), VideoPlayer, BarcodeScanner (em [Captura do dispositivo](./device-capture.md))
 - **[Identidade & micro](./components/identity.md)** — Avatar, AvatarGroup, Card, Kbd
 - **[Utilitários & headless](./components/utility.md)** — CopyButton, RelativeTime, Money, TruncateText, VisuallyHidden, Reveal, Portal, ClickOutside, ConditionalWrapper, For, ErrorText, Image, DataList, DescriptionList, CodeBlock, QRCode
@@ -12040,6 +12056,7 @@ Componentes que **comunicam estado** ao usuário — o que aconteceu, o que est�
 - **Rótulos de status**: `Badge` (status fixo), `Tag` (chip removível), `Stat` (KPI).
 - **Atividade/carregamento**: `Spinner`, `Progress`, `Skeleton`, `NProgressBar` (barra fixa no topo).
 - **Estados vazios/erro de tela**: `EmptyState`, `ErrorState`, `PermissionPage` (permissão do navegador).
+- **Antes do prompt do navegador**: `PermissionPrompt`, uma folha ou um diálogo que explica o pedido no meio de um fluxo.
 
 **Quando usar:** sempre que o usuário precisar saber o resultado de uma ação ou o estado de um dado. A regra de ouro: **nunca deixe uma ação assíncrona sem feedback** — mostre `Spinner`/`Skeleton` durante, `Toast`/`Alert` ao terminar.
 
@@ -12773,6 +12790,181 @@ no Chromium 159 com Playwright); versão mais antiga lê `"unknown"`:
 | `geolocation` | 43 | 46 | 16 |
 | `notifications` | 43 | 46 | 16.4 |
 
+## `PermissionPrompt`
+
+**Quando usar:** o app pede a permissão no meio de um fluxo — no toque em
+**Escanear**, em **Receber avisos** — e precisa explicar antes, sem trocar de tela.
+Para uma tela inteira que só existe com a permissão, use a
+[`PermissionPage`](#permissionpage).
+
+O diálogo do navegador não aceita texto seu, e um **Bloquear** nele é permanente: a
+página não consegue perguntar de novo. O `PermissionPrompt` aparece antes dele. Só
+**Permitir** chama o navegador; **Agora não**, o fundo e `Esc` fecham sem chamar, e a
+pergunta de verdade continua disponível para depois.
+
+### Num handler: `usePermissionPrompt`
+
+O caso mais comum. Monte um `ModalsProvider` na raiz e chame `ask`:
+
+```tsx
+import { Button, ModalsProvider, usePermissionPrompt } from "tempest-react-sdk";
+
+function BotaoEscanear({ onLiberado }: { onLiberado: () => void }) {
+    const { ask } = usePermissionPrompt();
+
+    async function escanear(): Promise<void> {
+        const status = await ask("camera", {
+            title: "Escanear o ingresso",
+            rationale: "A câmera só fica ligada enquanto você lê o código.",
+        });
+        if (status === "granted") onLiberado();
+    }
+
+    return <Button onClick={() => void escanear()}>Escanear</Button>;
+}
+
+export function App() {
+    return (
+        <ModalsProvider>
+            <BotaoEscanear onLiberado={() => console.info("abre o scanner")} />
+        </ModalsProvider>
+    );
+}
+```
+
+`ask` resolve o status quando o prompt fecha:
+
+| Situação | O que aparece | `ask` resolve |
+| --- | --- | --- |
+| já concedida | nada | `"granted"` |
+| `prompt` ou `unknown` | o pedido; **Permitir** chama o navegador | o que o navegador respondeu |
+| **Agora não**, fundo ou `Esc` | fecha, sem chamar o navegador | o status atual, normalmente `"prompt"` |
+| `denied` | os passos para liberar neste navegador e **Verificar de novo** | `"granted"` assim que a pessoa libera |
+| navegador sem a API | o motivo e **Fechar** | `"unknown"` |
+
+- A variante bloqueada relê a permissão quando a aba ou a janela volta ao foco, no
+  evento `change` e em **Verificar de novo**, e fecha sozinha quando ela é liberada.
+- `ask` **rejeita** quando o motivo não é uma recusa: câmera ausente ou em uso.
+- Pedidos simultâneos da mesma permissão dividem um prompt e uma promise.
+- `modals.closeAll()` fecha o prompt e resolve o status atual.
+- O código do prompt é um chunk à parte, baixado no primeiro `ask`.
+- Fora de um `ModalsProvider`, o hook lança
+  [`MissingProviderError`](../error-boundary.md).
+
+### Nos hooks que já pedem: `prompt`
+
+Os pontos do SDK que pedem permissão aceitam `prompt`: `true` para os textos padrão, ou
+as mesmas opções do `ask`. Sem ela, nada muda — o navegador é chamado direto.
+
+```tsx
+import { Button, usePushSubscription } from "tempest-react-sdk";
+
+export function ReceberAvisos() {
+    const push = usePushSubscription({
+        vapidPublicKey: "SUA_CHAVE_VAPID_PUBLICA",
+        onSubscribe: () => undefined,
+        prompt: { title: "Avisos do pedido", rationale: "Só quando o pedido mudar de status." },
+    });
+    return (
+        <Button loading={push.loading} onClick={push.subscribe}>
+            Receber avisos
+        </Button>
+    );
+}
+```
+
+| Onde | Como passar | **Agora não** vira |
+| --- | --- | --- |
+| [`useGeolocation`](../hooks.md) | `{ prompt }` | `error.code === 1` |
+| [`usePositionTracker`](../geo.md#explicar-antes-de-pedir-prompt) | `{ prompt }` | `lastError.code === 1` |
+| [`createPositionTracker`](../geo.md#explicar-antes-de-pedir-prompt) | `{ prompt: ask }` ou `{ prompt: { ask, title } }` | `lastError.code === 1` |
+| [`usePushSubscription`](../push.md#explicar-antes-de-pedir-prompt) | `{ prompt }` | `WebPushPermissionDeniedError` |
+| [`WebPushClient`](../push.md#explicar-antes-de-pedir-prompt) | `subscribe({ prompt: ask })`, `requestPermission({ prompt: ask })` | `WebPushPermissionDeniedError`; `"default"` |
+| [`useCameraStream`](../vision.md#usecamerastream-abrir-a-camera) | `{ prompt }` | `error.kind === "permission-denied"` |
+| [`useMicrophone`](../audio.md#montando-voce-mesmo-os-hooks) | `{ prompt }` | `error.kind === "permission-denied"` |
+| [`useMediaPermission`](../audio.md#permissao-sem-disparar-o-prompt) | `{ prompt }`, usado por `request()` | o estado não muda |
+
+Os hooks acham o `ModalsProvider` sozinhos. `createPositionTracker` e `WebPushClient`
+rodam fora do React, então recebem o `ask` do `usePermissionPrompt`. Quem abre um stream
+ou uma leitura usa **o próprio** pedido: **Permitir** no `useCameraStream` faz um
+`getUserMedia`, não dois.
+
+### Não insistir: `cooldownDays`
+
+```tsx
+import { Button, usePermissionPrompt } from "tempest-react-sdk";
+
+export function LojasPorPerto() {
+    const { ask } = usePermissionPrompt();
+    return (
+        <Button onClick={() => void ask("geolocation", { cooldownDays: 7 })}>
+            Lojas por perto
+        </Button>
+    );
+}
+```
+
+Depois de um **Agora não**, os pedidos seguintes resolvem o status atual sem mostrar o
+prompt por esses dias. A data fica no `localStorage`, na chave
+`PERMISSION_PROMPT_DISMISSED_KEY` + `/<permissão>`; passe `storage` para guardar em outro
+lugar. Desligado por padrão.
+
+### O componente controlado
+
+Quando você já tem o `open`, ou não quer um `ModalsProvider`:
+
+```tsx
+import { useState } from "react";
+import { Button, PermissionPrompt } from "tempest-react-sdk";
+
+export function UsarLocalizacao() {
+    const [aberto, setAberto] = useState(false);
+    return (
+        <>
+            <Button onClick={() => setAberto(true)}>Usar minha localização</Button>
+            <PermissionPrompt
+                permission="geolocation"
+                open={aberto}
+                onClose={() => setAberto(false)}
+                onResult={(status, desfecho) => console.info(status, desfecho)}
+            />
+        </>
+    );
+}
+```
+
+| Prop | Tipo | Padrão | Descrição |
+| --- | --- | --- | --- |
+| `permission` | `PermissionKind` | — | `"camera"`, `"microphone"`, `"geolocation"` (ou `"location"`), `"notifications"`. |
+| `open` · `onClose` | `boolean` · `() => void` | — | `open` lê o status primeiro; `onClose` vem depois do `onResult`. |
+| `onResult` | `(status, outcome) => void` | — | Uma vez por abertura. `outcome`: `"already"`, `"system"`, `"dismissed"` ou `"settings"`. |
+| `onError` | `(error: Error) => void` | aviso no console em desenvolvimento | Falha que não é recusa. |
+| `presentation` | `"sheet" \| "dialog"` | por largura | Folha de baixo (`Drawer`) abaixo de `md`, diálogo central (`Modal`) a partir dele. |
+| `icon` | `ReactNode` | o ícone da permissão | `null` esconde. |
+| `title` · `rationale` | `string` | `tempest.permission.*` | Diga o que a pessoa ganha, não o nome da API. |
+| `labels` | `{ allow, notNow, recheck }` | `tempest.permission.*` | Textos dos botões. |
+| `locale` | `"pt-BR" \| "en"` | o do `I18nProvider` | Idioma dos textos padrão. |
+| `driver` | `PermissionDriver` | as APIs do navegador | `{ get, request, subscribe? }` para outra fonte ou para teste. |
+
+As opções do `ask` são as mesmas de `presentation` para baixo, mais `cooldownDays` e
+`storage`.
+
+Tipos exportados, para tipar o que você repassa: `PermissionAsk` (o `ask`),
+`PermissionPromptOptions` (o que ele aceita; `PermissionPromptContent` é a parte comum com o
+componente, `PermissionPromptLabels` os botões), `PermissionPromptOutcome`,
+`PermissionPromptStorage` (`getItem`/`setItem`, síncronos ou não), `PermissionPromptSetting`
+(o `prompt` dos hooks) e `PermissionPromptGate` (o `prompt` do `createPositionTracker` e do
+`WebPushClient`).
+
+!!! warning "Não use o prompt para esconder a pergunta"
+    Ele só adia. Chame `ask` no gesto que precisa da permissão, nunca na abertura do app:
+    um pedido sem contexto recebe **Agora não**, com ou sem explicação.
+
+No `tempest-react-native-sdk`, `PermissionPrompt` e `usePermissionPrompt` têm os mesmos
+nomes. O que muda na Web: `labels.recheck` no lugar de `labels.settings` (página não abre
+as configurações do navegador), o diálogo central em tela larga, e o `usePermissionPrompt`
+pede um `ModalsProvider`.
+
 ## `OfflineIndicator`
 
 **Quando usar:** avisar que o app está offline e confirmar quando a conexão volta. Guiado por `useOnline` — não renderiza nada online, então monte na raiz sem `if`.
@@ -12936,6 +13128,7 @@ Renderiza nada com `open={false}`. `onDismiss` (opcional) mostra o botão de dis
 - `EmptyState` = sucesso sem dados; `ErrorState` = falha com retry. Não troque um pelo outro.
 - `Toast` só para feedback descartável; erros acionáveis ficam em `Alert`/`ErrorState`.
 - `PermissionPage` explica antes de pedir e, se bloqueado, ensina a liberar no navegador da pessoa.
+- `PermissionPrompt` faz o mesmo por cima da tela atual; **Agora não** nunca chama o navegador. Nos hooks, é a opção `prompt`.
 
 Páginas relacionadas:
 
@@ -16356,6 +16549,7 @@ export function GavetaDeFiltros({ apply }: { apply: () => void }) {
 | `title`           | `ReactNode`                                                   | —         |
 | `footer`          | `ReactNode`                                                   | —         |
 | `showHandle`      | `boolean` (drag indicator estilo bottom-sheet)                | `false`   |
+| `fitContent`      | `boolean` (altura do conteúdo em `top`/`bottom`)              | `false`   |
 | `hideCloseButton` | `boolean`                                                     | `false`   |
 | `closeOnBackdrop` | `boolean`                                                     | `true`    |
 | `closeOnEsc`      | `boolean`                                                     | `true`    |
@@ -16363,8 +16557,36 @@ export function GavetaDeFiltros({ apply }: { apply: () => void }) {
 
 O `title` é um `<h2>` que dá nome ao diálogo por `aria-labelledby`, como no `Modal`. Sem `title`, passe `aria-label`; o heading só é renderizado quando há título, então um cabeçalho só com o botão de fechar não deixa heading vazio. Até a 0.105.0 o título era um `<h3>` sem ligação com o diálogo: o `Drawer` não tinha nome acessível, reprovava `heading-order` sobre página com `<h1>` e deixava um `<h3>` vazio sem `title`. O painel também passou de `<aside>` para `<div>`, porque o papel `dialog` não é permitido em `<aside>`. O visual não muda.
 
-!!! note "Drawer dimensiona pelo conteúdo, não por `size`"
-    Diferente do `Modal`, o `Drawer` não tem prop `size` — a largura/altura segue o conteúdo (e o CSS do placement). Para um painel mobile-first com largura total e altura limitada, prefira `BottomSheet` ou `mobilePlacement="bottom"`.
+### Tamanho: fixo, ou do conteúdo com `fitContent`
+
+O `Drawer` não tem prop `size`; quem define a medida é o `placement`:
+
+- `left`/`right`: altura toda, largura `min(420px, 92vw)`.
+- `top`/`bottom`: largura toda, altura fixa `min(70dvh, 480px)`.
+
+Num painel de baixo com pouco conteúdo — uma confirmação, um filtro com duas opções — a altura fixa deixa um vão entre o texto e o rodapé. Passe `fitContent` e o painel fica do tamanho do conteúdo. O `min(70dvh, 480px)` vira teto: acima dele o corpo rola e o rodapé continua à vista.
+
+```tsx
+import { Button, Drawer } from "tempest-react-sdk";
+
+export function SairDaRota({ open, onClose }: { open: boolean; onClose: () => void }) {
+    return (
+        <Drawer
+            open={open}
+            onClose={onClose}
+            placement="bottom"
+            fitContent
+            showHandle
+            title="Sair da rota?"
+            footer={<Button onClick={onClose}>Sair</Button>}
+        >
+            <p>As paradas que faltam continuam salvas.</p>
+        </Drawer>
+    );
+}
+```
+
+Nas laterais a prop não faz nada.
 
 ## `BottomSheet`
 
@@ -21784,6 +22006,36 @@ export function LiveFeed({ socket }: { socket: WebSocket }) {
 !!! check "Abort não derruba a tela"
     Um `AbortError`, um `SessionSupersededError` ou um `ResumableUploadSupersededError` passado ao `throwError` é **descartado**, não propagado (#895): a request que a pessoa cancelou, ou que era de uma sessão que já acabou, não é um crash, e subir com ela trocaria a tela pelo fallback do boundary. A regra é a do [`isAbortLikeError`](./http.md#abort-nao-e-erro-isabortlikeerror).
 
+## Hook fora do provider: `MissingProviderError`
+
+Todo hook do SDK que exige provider (`useTheme`, `useI18n`, `useToast`, `useModals`, `useDataProvider`, `useFeatureFlag`, `useFlagValue`) lança `MissingProviderError` quando chamado fora dele, e o `ToggleGroupItem` faz o mesmo fora de um `ToggleGroup`. A mensagem é a de sempre; os campos `hook` e `provider` dizem o que faltou sem você ler texto:
+
+```tsx
+import type { ReactNode } from "react";
+import { ErrorBoundary, MissingProviderError, useTelemetry } from "tempest-react-sdk";
+
+export function Shell({ children }: { children: ReactNode }) {
+  const telemetry = useTelemetry();
+
+  return (
+    <ErrorBoundary
+      fallback={<p>Algo deu errado.</p>}
+      onError={(error) => {
+        const context =
+          error instanceof MissingProviderError
+            ? { kind: "wiring", hook: error.hook, provider: error.provider }
+            : { kind: "runtime" };
+        telemetry?.captureException(error, context);
+      }}
+    >
+      {children}
+    </ErrorBoundary>
+  );
+}
+```
+
+É erro de montagem, não de uso: aparece no primeiro render da tela que esqueceu o provider. Hook seu que exige provider pode lançar a mesma classe: `new MissingProviderError("useCart", "CartProvider")`.
+
 ## Como o AppProviders monta o boundary
 
 `AppProviders` já posiciona o `ErrorBoundary` como **a camada mais externa** (acima de Query, Theme e i18n), de modo que um erro de qualquer provider ou da própria UI cai no fallback. Ele é opt-in: o boundary só monta se você passar `errorBoundary` com um `fallback`.
@@ -21815,6 +22067,7 @@ A ordem interna é `ErrorBoundary → QueryProvider → ThemeProvider → I18nPr
 - `onError(error, info)` encaminha para telemetria; `info.componentStack` localiza a falha.
 - `resetKeys` reseta o boundary quando qualquer valor (por `Object.is`) muda — ótimo com `location.pathname`.
 - `useErrorHandler()` cobre erros **assíncronos** re-lançando no render; aceita `unknown` e normaliza para `Error`; descarta abort (`isAbortLikeError`).
+- `MissingProviderError` (`hook`, `provider`) é o que um hook do SDK lança fora do provider dele.
 - `AppProviders` monta o boundary como camada mais externa quando você passa `errorBoundary={{ fallback }}`.
 - Combine um boundary global com boundaries locais ao redor de widgets opcionais.
 
@@ -23433,6 +23686,32 @@ export function StatusDoRastreio() {
 }
 ```
 
+### Explicar antes de pedir: `prompt`
+
+Com `prompt`, o `start()` abre um [`PermissionPrompt`](./components/feedback.md#permissionprompt)
+antes do diálogo do navegador. **Agora não** não chama o `watchPosition` e termina como
+uma recusa: `status` `"error"` com `lastError.code === 1`. Precisa de um `ModalsProvider`
+acima; sem `prompt`, nada muda.
+
+```tsx
+import { Button, usePositionTracker } from "tempest-react-sdk";
+
+export function RastrearEntrega() {
+    const { isTracking, start, stop } = usePositionTracker({
+        prompt: {
+            title: "Rastrear a entrega",
+            rationale: "O cliente vê onde você está até a entrega terminar.",
+        },
+    });
+    return <Button onClick={isTracking ? stop : start}>{isTracking ? "Parar" : "Rastrear"}</Button>;
+}
+```
+
+O `status` continua `"idle"` enquanto o prompt está aberto, e um `stop()` nesse intervalo
+cancela o início. Fora do React, passe o `ask` do `usePermissionPrompt`:
+`createPositionTracker({ prompt: ask })`, ou `{ prompt: { ask, title: "…" } }`. O
+`useGeolocation` aceita a mesma opção do hook.
+
 ### Versão imperativa — `createPositionTracker`
 
 Fora do React (services), o controller expõe `start`/`stop`/`clear` + getters `points`/`distanceKm`/`status`/`lastError`:
@@ -24131,7 +24410,7 @@ granulares, testados e independentes — importe só o que precisar.
 | `useIdle(timeout?)`                               | True quando usuário ocioso por `timeout` ms.                                                                 |
 | `useFullscreen(ref?)`                             | `{ isFullscreen, supported, enter, exit, toggle }` — modo imersivo com estado dirigido por `fullscreenchange`, então `Esc` e o botão do próprio browser atualizam a UI. Par puro: `isFullscreenSupported`. |
 | `usePushToTalk({ code, onDown, onUp })`           | Segure para transmitir. `blur` solta (alt-tab não entrega o `keyup`), auto-repeat é ignorado e campo de texto ganha. Pares: `pushToTalkKeyLabel`, `PUSH_TO_TALK_KEYS`.                                    |
-| `useGeolocation(opts?)`                           | Position + erro + loading.                                                                                   |
+| `useGeolocation(opts?)`                           | Position + erro + loading. `prompt` [explica antes de pedir](./components/feedback.md#permissionprompt).                                                                                   |
 | `usePermissionStatus(permission)`               | `{ status, granted, canAskAgain, supported, isLoading, isRequesting, error, refresh, request }` de câmera, microfone, localização ou notificações — lê sem disparar o prompt e acompanha a mudança nas configurações do site. Usado pela [`PermissionPage`](./components/feedback.md#permissionpage). |
 | `useClickOutside(handler)`                        | Retorna um ref; chama `handler` em `mousedown`/`touchstart` fora do elemento. safe sem `window`.                      |
 | `useDocumentTitle(title)`                         | Seta `document.title` enquanto montado, restaurando o anterior no unmount. safe sem `window`.                         |
@@ -26617,7 +26896,7 @@ As chaves, com o padrão em pt-BR / en:
 
 | Chave                                | pt-BR                                          | en                                   | Onde                                           |
 | ------------------------------------ | ---------------------------------------------- | ------------------------------------ | ---------------------------------------------- |
-| `tempest.common.close`               | Fechar                                         | Close                                | botão fechar de `Modal`, `Drawer`, `Banner`, `Alert` |
+| `tempest.common.close`               | Fechar                                         | Close                                | botão fechar de `Modal`, `Drawer`, `Banner`, `Alert`, `PermissionPrompt` |
 | `tempest.errorState.title`           | Algo deu errado                                | Something went wrong                 | `ErrorState`                                   |
 | `tempest.errorState.description`     | Não foi possível carregar essas informações.   | We couldn't load this information.   | `ErrorState`                                   |
 | `tempest.errorState.retry`           | Tentar novamente                               | Try again                            | `ErrorState`                                   |
@@ -26835,19 +27114,20 @@ As chaves, com o padrão em pt-BR / en:
 | `tempest.wizard.back` | Voltar | Back | `Wizard` |
 | `tempest.wizard.finish` | Concluir | Finish | `Wizard` |
 | `tempest.wizard.optional` | (opcional) | (optional) | `Wizard` |
-| `tempest.permission.<permissão>.title` | Acesso à câmera (por permissão) | Camera access (per permission) | `PermissionPage` |
-| `tempest.permission.<permissão>.rationale` | Precisamos da câmera para capturar fotos e escanear códigos. | We need the camera to take photos and scan codes. | `PermissionPage` |
-| `tempest.permission.<permissão>.denied` | O acesso à câmera está bloqueado neste navegador. Libere nas configurações do site para continuar. | Camera access is blocked in this browser. Allow it in the site settings to continue. | `PermissionPage` |
-| `tempest.permission.<permissão>.unsupported` | Este navegador não dá acesso à câmera. Confira se a página está em HTTPS ou use outro navegador. | This browser has no camera access. Check that the page is on HTTPS or try another browser. | `PermissionPage` |
-| `tempest.permission.<permissão>.name` | Câmera | Camera | `PermissionPage` (o `{permission}` dos passos) |
-| `tempest.permission.allow` | Permitir | Allow | `PermissionPage` |
-| `tempest.permission.recheck` | Verificar de novo | Check again | `PermissionPage` |
+| `tempest.permission.<permissão>.title` | Acesso à câmera (por permissão) | Camera access (per permission) | `PermissionPage`, `PermissionPrompt` |
+| `tempest.permission.<permissão>.rationale` | Precisamos da câmera para capturar fotos e escanear códigos. | We need the camera to take photos and scan codes. | `PermissionPage`, `PermissionPrompt` |
+| `tempest.permission.<permissão>.denied` | O acesso à câmera está bloqueado neste navegador. Libere nas configurações do site para continuar. | Camera access is blocked in this browser. Allow it in the site settings to continue. | `PermissionPage`, `PermissionPrompt` |
+| `tempest.permission.<permissão>.unsupported` | Este navegador não dá acesso à câmera. Confira se a página está em HTTPS ou use outro navegador. | This browser has no camera access. Check that the page is on HTTPS or try another browser. | `PermissionPage`, `PermissionPrompt` |
+| `tempest.permission.<permissão>.name` | Câmera | Camera | `PermissionPage`, `PermissionPrompt` (o `{permission}` dos passos) |
+| `tempest.permission.allow` | Permitir | Allow | `PermissionPage`, `PermissionPrompt` |
+| `tempest.permission.notNow` | Agora não | Not now | `PermissionPrompt` |
+| `tempest.permission.recheck` | Verificar de novo | Check again | `PermissionPage`, `PermissionPrompt` |
 | `tempest.permission.retry` | Tentar de novo | Try again | `PermissionPage` |
 | `tempest.permission.loading` | Verificando a permissão | Checking the permission | `PermissionPage` |
 | `tempest.permission.errorTitle` | Não foi possível pedir a permissão | Couldn't ask for the permission | `PermissionPage` |
-| `tempest.permission.howTo` | Como liberar | How to allow it | `PermissionPage` |
-| `tempest.permission.<navegador>.1` / `.2` | passos de `chromium`, `firefox`, `safari`, `ios`, `other` | steps for each family | `PermissionPage` |
-| `tempest.permission.back` | Volte para esta página e toque em “{recheck}”. | Come back to this page and tap “{recheck}”. | `PermissionPage` |
+| `tempest.permission.howTo` | Como liberar | How to allow it | `PermissionPage`, `PermissionPrompt` |
+| `tempest.permission.<navegador>.1` / `.2` | passos de `chromium`, `firefox`, `safari`, `ios`, `other` | steps for each family | `PermissionPage`, `PermissionPrompt` |
+| `tempest.permission.back` | Volte para esta página e toque em “{recheck}”. | Come back to this page and tap “{recheck}”. | `PermissionPage`, `PermissionPrompt` |
 
 ### Componentes que antes falavam inglês
 
@@ -32222,6 +32502,31 @@ O hook expõe `supported`, `permission`, `subscribed`, `loading`, `error`, `subs
 2. Pega a registration (`navigator.serviceWorker.ready`, ou o seu `getRegistration`).
 3. **Se já existe inscrição neste navegador, reusa ela** e chama `onSubscribe` de novo.
 4. Se não existe, cria com `pushManager.subscribe({ userVisibleOnly: true, applicationServerKey })` e chama `onSubscribe`.
+
+#### Explicar antes de pedir: `prompt`
+
+Um **Bloquear** no diálogo de notificações é definitivo. Com `prompt`, o `subscribe()`
+abre um [`PermissionPrompt`](./components/feedback.md#permissionprompt) antes dele, com o
+seu texto. Precisa de um `ModalsProvider` acima:
+
+```tsx
+import { Button, usePushSubscription } from "tempest-react-sdk";
+
+export function AvisosDoPedido() {
+    const push = usePushSubscription({
+        vapidPublicKey: "SUA_CHAVE_VAPID_PUBLICA",
+        onSubscribe: () => undefined,
+        prompt: { title: "Avisos do pedido", rationale: "Só quando o pedido mudar de status." },
+    });
+    return <Button onClick={push.subscribe}>Receber avisos</Button>;
+}
+```
+
+**Agora não** não chama `Notification.requestPermission`: o `subscribe()` lança
+`WebPushPermissionDeniedError`, como numa recusa, mas `permission` continua `"default"` e
+dá para perguntar outro dia. Com o `WebPushClient`, a opção é por chamada e recebe o `ask`
+do `usePermissionPrompt`: `client.subscribe({ prompt: ask })` ou
+`client.requestPermission({ prompt: { ask, title: "Avisos do pedido" } })`.
 
 #### O que acontece quando já existe inscrição
 
@@ -47910,7 +48215,7 @@ o app não alcança.
     faz.
 
 !!! info "`styles.css` continua publicado — e overrides do app vencem sempre via `@layer`"
-    Uma linha, todos os 147 componentes, e nada quebra. Como `styles.css` e os
+    Uma linha, todos os 148 componentes, e nada quebra. Como `styles.css` e os
     `styles/component/*.css` são arquivos distintos, o CSS do componente pode entrar
     no documento depois do CSS do seu app (por exemplo, numa rota lazy). Para que uma
     classe sua passada em `className` ou `wrapperClassName` sempre vença com a mesma
@@ -49259,11 +49564,11 @@ SSR-safe — no servidor retorna `xs` / `width: 0`, atualiza no mount.
 
 Padding interno e radius já reduzem abaixo de 640px.
 
-#### `<Drawer>` — mobilePlacement + showHandle
+#### `<Drawer>` — mobilePlacement + showHandle + fitContent
 
 ```tsx
 // desktop: right drawer; mobile: bottom-sheet
-<Drawer placement="right" mobilePlacement="bottom" showHandle />
+<Drawer placement="right" mobilePlacement="bottom" showHandle fitContent />
 ```
 
 #### `<Table>` — priority + stackOnMobile
@@ -49732,7 +50037,23 @@ console.log(pkg.explain(probabilities[0]!));
     aba de volta até a esteira, seis meses depois.
 
 !!! check "O modelo é conferido contra o `sha256` do manifesto"
-    O cache é por URL e cache-first, então um modelo republicado no mesmo nome de arquivo continuava respondendo com os bytes antigos ao lado do manifesto novo — ordem de colunas nova, pesos velhos, nenhum erro. O `loadEdgePackage` agora calcula o SHA-256 dos bytes antes de entregá-los ao runtime; se não bate, busca de novo na rede uma vez (o que também troca a entrada do cache), e se ainda não bate lança `ModelFetchError`. Dois casos não são conferidos: `cache: false`, em que o runtime busca a URL sozinho e os bytes não passam por aqui, e contexto não seguro, que não tem `crypto.subtle` (nem Cache Storage).
+    O cache é por URL e cache-first, então um modelo republicado no mesmo nome de arquivo continuava respondendo com os bytes antigos ao lado do manifesto novo — ordem de colunas nova, pesos velhos, nenhum erro. O `loadEdgePackage` agora calcula o SHA-256 dos bytes antes de entregá-los ao runtime; se não bate, busca de novo na rede uma vez (o que também troca a entrada do cache), e se ainda não bate lança `ModelFetchError`. Dois casos não são conferidos: `cache: false`, que vai à rede toda vez e não tem cópia velha para pegar, e contexto não seguro, que não tem `crypto.subtle` (nem Cache Storage).
+
+### Pacote atrás de autenticação
+
+Passe as opções do `fetch` em `requestInit`. Elas valem para o manifesto e para o modelo:
+
+```tsx
+import { loadEdgePackage } from "tempest-react-sdk/tabular";
+
+export async function loadPrivateModel(token: string) {
+  return await loadEdgePackage("https://api.example.com/models/risk/", {
+    requestInit: { headers: { Authorization: `Bearer ${token}` } },
+  });
+}
+```
+
+Se o modelo mora em outro lugar que o manifesto, um `requestInit` dentro de `cache` vence só para os bytes do modelo: `cache: { requestInit: { credentials: "omit" } }`.
 
 ### Checar versão sem baixar o modelo
 
@@ -49901,6 +50222,7 @@ Todos herdam de `TabularError`, então dá pra pegar a família inteira. O
 | `ModelFetchError` | Offline e nada em cache — problema de deploy, não de modelo |
 | `FeatureShapeError` | Lote vazio, irregular ou da largura errada |
 | `InferenceError` | Rodou mas a saída não é legível (export com ZipMap) |
+| `PredictorNotReadyError` | `predict()` do `useTabularPredictor` chamado antes de `isReady` — espere, não trate como falha |
 | `CompactFormatError` | Pacote em formato compacto cujo cabeçalho o leitor não reconhece |
 
 ## API
@@ -50358,6 +50680,38 @@ export function AppTelemetry({ children }: { children: ReactNode }) {
     não eventos de produto. Precisa dos dois? Use este adapter para erros e um de
     analytics (PostHog) para eventos.
 
+## Mais de um destino: `combineTelemetryAdapters`
+
+O `TelemetryProvider` recebe um adapter só. Para mandar a mesma chamada a dois destinos, junte os adapters:
+
+```tsx
+import * as Sentry from "@sentry/browser";
+import type { ReactNode } from "react";
+import {
+  combineTelemetryAdapters,
+  createAppErrorReporter,
+  createAppErrorTelemetryAdapter,
+  createSentryTelemetryAdapter,
+  TelemetryProvider,
+} from "tempest-react-sdk";
+
+const reporter = createAppErrorReporter({ endpoint: "/api/app-errors" });
+
+const adapter = combineTelemetryAdapters(
+  createAppErrorTelemetryAdapter({ reporter }),
+  createSentryTelemetryAdapter({ sentry: Sentry }),
+);
+
+export function AppTelemetry({ children }: { children: ReactNode }) {
+  return <TelemetryProvider adapter={adapter}>{children}</TelemetryProvider>;
+}
+```
+
+Toda chamada vai para todos, na ordem em que você passou. Um adapter que lança, ou cujo `init`/`flush` rejeita, não impede os outros e não chega em quem chamou; em desenvolvimento a falha sai no `console.warn`. `init` e `flush` rodam em paralelo e resolvem quando todos terminam.
+
+!!! warning "Monte o adapter fora do componente"
+    O `TelemetryProvider` chama `flush` no adapter antigo e `init` no novo toda vez que a identidade muda. Criado dentro do render, isso acontece a cada render.
+
 ## Adapter custom
 
 Para Datadog, Amplitude, Mixpanel — escreva ~20 linhas:
@@ -50745,7 +51099,7 @@ const theme = createTheme({ primary: "#7c3aed" });
 applyTheme(theme);
 ```
 
-Pronto: os 147 componentes passam a usar a marca nova, no claro e no escuro.
+Pronto: os 148 componentes passam a usar a marca nova, no claro e no escuro.
 
 ### O que ele gera
 
@@ -54354,6 +54708,17 @@ const cam = useCameraStream({
 });
 ```
 
+Pra explicar o pedido antes do diálogo do navegador, passe `prompt` (`true`, ou os textos)
+com um `ModalsProvider` acima. O hook abre um
+[`PermissionPrompt`](./components/feedback.md#permissionprompt); **Agora não** não chama o
+`getUserMedia` e vira `kind: "permission-denied"`, e o `retry()` pergunta de novo:
+
+```tsx
+const cam = useCameraStream({
+  prompt: { title: "Foto do documento", rationale: "A foto não sai do seu aparelho." },
+});
+```
+
 O `error.kind` é um enum estável — mapeie-o pra UI, não pra `error.message`:
 
 | `kind`              | Quando acontece                                             |
@@ -55695,13 +56060,74 @@ O mesmo valor cai em `MeshPeer.stats`, então quem já lê a lista de peers não
 ```ts
 const pc = mesh.getConnection("peer-1");
 if (pc) {
-  const canal = pc.createDataChannel("chat");
+  const senders = pc.getSenders();
 }
 ```
 
-É a escotilha de escape para tudo que a mesh não modela — `getSenders()`, um `RTCDataChannel`, um ajuste de encoding para o qual o shape de `quality` não tem campo. Uma mesh que guardasse a conexão para si transformaria adotar a mesh em perder uma feature.
+É a escotilha de escape para tudo que a mesh não modela — `getSenders()`, um ajuste de encoding para o qual o shape de `quality` não tem campo. Uma mesh que guardasse a conexão para si transformaria adotar a mesh em perder uma feature.
 
 Para o caso comum, que é medir, prefira `stats` acima: ele já resolve a regra do sampler por conexão.
+
+### Trocar dados: `sendData`, `broadcast` e `onData`
+
+Chat, cursor compartilhado, reação: a mesh já abre um canal de dados por link, e você manda mensagem por ele sem tocar em `RTCDataChannel`:
+
+```ts
+import { createPeerMesh, type MeshMessage } from "tempest-react-sdk";
+
+export function joinRoom(send: (message: MeshMessage) => void) {
+  const mesh = createPeerMesh({ slots: [{ name: "mic", kind: "audio" }], send });
+
+  const stopListening = mesh.onData((peerId, data) => {
+    if (typeof data === "string") console.log(peerId, JSON.parse(data));
+  });
+
+  return {
+    react: (emoji: string) => mesh.broadcast(JSON.stringify({ emoji })),
+    whisper: (peerId: string, text: string) => mesh.sendData(peerId, JSON.stringify({ text })),
+    leave: () => {
+      stopListening();
+      mesh.stop();
+    },
+  };
+}
+```
+
+- `sendData(peerId, data)` manda para um peer, em ordem e sem perda. Antes de o canal abrir, a mensagem espera numa fila de até `MESH_DATA_QUEUE_LIMIT` (256) e sai quando ele abre.
+- Devolve `true` se mandou ou enfileirou. Devolve `false` se não há link para `peerId`, a mesh parou, o canal fechou, a fila encheu ou o browser recusou a mensagem (acima do tamanho máximo, por exemplo).
+- `broadcast(data)` faz o mesmo para todos e devolve para quantos foi.
+- `onData((peerId, data) => ...)` recebe o que os outros mandaram e devolve a função que cancela a inscrição. Binário chega sempre como `ArrayBuffer`.
+
+Quando precisa de outra garantia de entrega, abra um canal seu. Qualquer lado pode, e nada renegocia:
+
+```ts
+import { createPeerMesh, type MeshMessage } from "tempest-react-sdk";
+
+export function createCursorMesh(send: (message: MeshMessage) => void) {
+  const mesh = createPeerMesh({
+    slots: [{ name: "mic", kind: "audio" }],
+    send,
+    onDataChannel: (peerId, channel) => console.log(peerId, "abriu", channel.label),
+    onDataMessage: (peerId, label, data) => console.log(peerId, label, data),
+  });
+
+  return {
+    mesh,
+    openCursor: (peerId: string) =>
+      mesh.openDataChannel(peerId, "cursor", { ordered: false, maxRetransmits: 0 }),
+  };
+}
+```
+
+- `openDataChannel(peerId, label, init?)` devolve o canal em `connecting` — envie depois do `open` — ou `null` se não há link para `peerId`.
+- `onDataChannel` avisa quando o **outro lado** abriu um canal. `onDataMessage` recebe as mensagens dos canais abertos por `openDataChannel`, dos dois lados.
+- `removePeer` e `stop()` fecham todos os canais do link.
+
+!!! warning "Não troque o `ondatachannel` da conexão"
+    Atribuir `mesh.getConnection(id).ondatachannel` substitui o handler da mesh, e o lado que responde deixa de receber o canal do `sendData`. Use `onDataChannel`.
+
+!!! info "O outro lado não é uma mesh do SDK?"
+    O canal compartilhado tem o rótulo `BOOTSTRAP_DATA_CHANNEL_LABEL` (`"__tempest_bootstrap__"`), o mesmo do `tempest-react-native-sdk`. Um `RTCPeerConnection` cru que responde à oferta recebe esse canal no `ondatachannel`: filtre pelo rótulo ou escute nele. Quando é ele quem oferece, abra um canal com esse rótulo antes da oferta; sem isso o `sendData` do lado da mesh só enfileira.
 
 ### O Opus continua seu: `setLocalDescription`
 
@@ -55785,6 +56211,7 @@ Slot que os caps não mencionam mantém a preferência: nada foi dito sobre a co
 - `setSenderBitrate` limita o **envio**, que é o que satura o uplink numa mesh.
 - `useLinkStats(pc)` dá `kbps`, resolução, fps e RTT com pausa em aba oculta; `createLinkStatsSampler()` faz o mesmo fora do React, **um por conexão**.
 - `readRoundTripMs(report)` lê o par de candidatos **selecionado**, não o primeiro `succeeded` — é a diferença entre 42 ms e um número que pula.
+- `sendData`/`broadcast`/`onData` trocam mensagens pelo canal que a mesh já abre; `openDataChannel` é para outra garantia de entrega.
 - Taxa é delta: `reset()` depois de ICE restart, reconexão ou pausa longa.
 
 ## Veja também
@@ -55923,16 +56350,22 @@ const socket = createWebSocket(url, {
 ### Entrar é diferente de cair
 
 ```ts
+import { createWebSocket, WebSocketOpenError } from "tempest-react-sdk";
+
 const socket = createWebSocket(url, { maxRetries: 0 });
 
 try {
   await socket.opened;
-} catch {
-  mostrarErroDeEntrada();
+} catch (error) {
+  if (error instanceof WebSocketOpenError && error.code === "websocket_rejected") {
+    mostrarTelaDeAcessoNegado();
+  } else {
+    mostrarErroDeEntrada();
+  }
 }
 ```
 
-`opened` resolve na primeira abertura e rejeita quando o socket morre **sem nunca ter aberto** (`websocket_rejected`, `websocket_exhausted` ou `websocket_closed`). Falhar ao entrar é um evento diferente de cair no meio: a primeira precisa ser reportada, a segunda deve reconectar em silêncio. Combine com `maxRetries: 0` quando a primeira tentativa tiver que falhar rápido em vez de gastar o cronograma inteiro contra um servidor que não está lá.
+`opened` resolve na primeira abertura e rejeita com `WebSocketOpenError` quando o socket morre **sem nunca ter aberto**. O `code` diz o motivo: `websocket_rejected` (o servidor recusou, ou desligou no handshake), `websocket_exhausted` (as tentativas acabaram) ou `websocket_closed` (você chamou `close()` antes). A `message` repete o `code`. Falhar ao entrar é um evento diferente de cair no meio: a primeira precisa ser reportada, a segunda deve reconectar em silêncio. Combine com `maxRetries: 0` quando a primeira tentativa tiver que falhar rápido em vez de gastar o cronograma inteiro contra um servidor que não está lá.
 
 !!! warning "`send()` é no-op quando o socket não está aberto"
     Se você chamar `send()` antes do status virar `"open"` (ou após um `close`), nada é enviado e o retorno é `false`. Sempre confira `status === "open"` (ou o boolean de retorno) antes de assumir que a mensagem saiu.
@@ -56141,7 +56574,7 @@ O que a opção garante:
 - Três falhas não disparam evento nenhum e têm knob próprio: handshake pendurado (`handshakeTimeout`), link morto em voo (`silenceTimeout`), rádio desligado (`waitForOnline`).
 - Reabrir depende do código de fechamento, não só de `wasClean`: `4400`–`4499` é recusa (menos `4408`, que é o heartbeat e **reabre**); `1000` limpo é despedida.
 - `onReconnecting` é estado discreto; `onLost` é o que merece UI e um botão de "tentar de novo".
-- `opened` separa "não consegui entrar" de "caiu no meio" — a primeira é erro, a segunda reconecta sozinha.
+- `opened` separa "não consegui entrar" de "caiu no meio" — a primeira é erro (`WebSocketOpenError`, com o motivo em `code`), a segunda reconecta sozinha.
 - `pingInterval` + `pingPayload` mantêm a conexão viva.
 - `schema` valida cada frame antes de entregar — o `pong` do heartbeat continua saindo mesmo quando o schema recusa o ping, e essa recusa não vira `onValidationError`.
 - `useWebSocket` amarra tudo ao componente e expõe `status`/`lastMessage`/`send`/`reconnect`/`setSilenceTimeout`.

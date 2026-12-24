@@ -11,8 +11,8 @@ import {
     stubProperty,
     type FakePermissionStatus,
 } from "../../test/permission-mocks";
+import { isPermissionSupported } from "./permission-driver";
 import {
-    isPermissionSupported,
     usePermissionStatus,
     type PermissionKind,
     type PermissionStatus,

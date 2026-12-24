@@ -1,3 +1,5 @@
+import { beginPosition } from "@/hooks/begin-position";
+import type { PermissionPromptGate } from "@/hooks/permission-gate";
 import { haversineKm } from "./distance";
 import type { TrackPoint } from "./types";
 
@@ -61,6 +63,15 @@ export interface CreatePositionTrackerOptions {
     onError?: (error: GeolocationPositionError) => void;
     /** Called whenever the status changes. */
     onStatusChange?: (status: TrackerStatus) => void;
+    /**
+     * Explain first, in a `PermissionPrompt`, and only then show the browser's
+     * prompt: the `ask` of `usePermissionPrompt`, alone or with the prompt's
+     * options (`{ ask, title: "Rastrear a entrega" }`). The status stays `"idle"`
+     * until the prompt is answered. "Agora não" never reaches the browser and ends
+     * like a refusal, with `lastError.code === 1`. Default: off, the browser's
+     * prompt right away.
+     */
+    prompt?: PermissionPromptGate;
 }
 
 /** Imperative controller returned by {@link createPositionTracker}. */
@@ -128,6 +139,7 @@ export function createPositionTracker(options: CreatePositionTrackerOptions = {}
         onPoint,
         onError,
         onStatusChange,
+        prompt,
     } = options;
 
     let points: TrackPoint[] = [];
@@ -135,6 +147,7 @@ export function createPositionTracker(options: CreatePositionTrackerOptions = {}
     let lastKept: TrackPoint | null = null;
     let watchId: number | null = null;
     let watching = false;
+    let asking: AbortController | null = null;
     let status: TrackerStatus = "idle";
     let lastError: GeolocationPositionError | null = null;
 
@@ -181,26 +194,31 @@ export function createPositionTracker(options: CreatePositionTrackerOptions = {}
         onUpdate?.(points);
     }
 
-    function handleError(error: GeolocationPositionError): void {
-        if (!watching) return;
-        if (error.code === PERMISSION_DENIED) releaseWatch();
+    function report(error: GeolocationPositionError): void {
         lastError = error;
         setStatus("error");
         onError?.(error);
     }
 
-    function start(): void {
-        if (watching) return;
-        if (typeof navigator === "undefined" || !navigator.geolocation) {
-            setStatus("error");
-            return;
-        }
+    function handleError(error: GeolocationPositionError): void {
+        if (!watching) return;
+        if (error.code === PERMISSION_DENIED) releaseWatch();
+        report(error);
+    }
+
+    function watch(settle?: (error: GeolocationPositionError | null) => void): void {
         watching = true;
         lastError = null;
         setStatus("tracking");
         const id = navigator.geolocation.watchPosition(
-            handlePosition,
-            handleError,
+            (position) => {
+                settle?.(null);
+                handlePosition(position);
+            },
+            (error) => {
+                settle?.(error);
+                handleError(error);
+            },
             positionOptions,
         );
         if (watching) {
@@ -210,7 +228,28 @@ export function createPositionTracker(options: CreatePositionTrackerOptions = {}
         }
     }
 
+    async function askThenWatch(gate: PermissionPromptGate): Promise<void> {
+        const controller = new AbortController();
+        asking = controller;
+        const refusal = await beginPosition(gate, watch, controller.signal);
+        if (controller.signal.aborted) return;
+        asking = null;
+        if (refusal) report(refusal);
+    }
+
+    function start(): void {
+        if (watching || asking !== null) return;
+        if (typeof navigator === "undefined" || !navigator.geolocation) {
+            setStatus("error");
+            return;
+        }
+        if (prompt) void askThenWatch(prompt);
+        else watch();
+    }
+
     function stop(): void {
+        asking?.abort();
+        asking = null;
         releaseWatch();
         lastError = null;
         setStatus("idle");

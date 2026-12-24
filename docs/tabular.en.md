@@ -359,7 +359,23 @@ console.log(pkg.explain(probabilities[0]!));
     model running in a tab back to the pipeline, six months later.
 
 !!! check "The model is checked against the manifest's `sha256`"
-    The cache is keyed by URL and read cache-first, so a model republished under the same file name kept answering from the old bytes next to the new manifest — new column order, old weights, no error. `loadEdgePackage` now hashes the bytes before handing them to the runtime; on a mismatch it refetches from the network once (which also replaces the cache entry), and a second mismatch throws `ModelFetchError`. Two cases are not checked: `cache: false`, where the runtime fetches the URL itself and the bytes never pass through here, and a non-secure context, which has no `crypto.subtle` (nor Cache Storage).
+    The cache is keyed by URL and read cache-first, so a model republished under the same file name kept answering from the old bytes next to the new manifest — new column order, old weights, no error. `loadEdgePackage` now hashes the bytes before handing them to the runtime; on a mismatch it refetches from the network once (which also replaces the cache entry), and a second mismatch throws `ModelFetchError`. Two cases are not checked: `cache: false`, which goes to the network every time and has no stale copy to catch, and a non-secure context, which has no `crypto.subtle` (nor Cache Storage).
+
+### A package behind authentication
+
+Pass the `fetch` options as `requestInit`. They apply to the manifest and to the model:
+
+```tsx
+import { loadEdgePackage } from "tempest-react-sdk/tabular";
+
+export async function loadPrivateModel(token: string) {
+  return await loadEdgePackage("https://api.example.com/models/risk/", {
+    requestInit: { headers: { Authorization: `Bearer ${token}` } },
+  });
+}
+```
+
+When the model lives somewhere else than the manifest, a `requestInit` inside `cache` wins for the model bytes only: `cache: { requestInit: { credentials: "omit" } }`.
 
 ### Check the version without downloading the model
 
@@ -532,6 +548,7 @@ reported `error.name === "t"` before that was fixed.
 | `ModelFetchError` | Offline with nothing cached — a deployment problem, not a model problem |
 | `FeatureShapeError` | Empty, ragged, or wrong-width batch |
 | `InferenceError` | It ran but the output is unreadable (ZipMap export) |
+| `PredictorNotReadyError` | `useTabularPredictor`'s `predict()` called before `isReady` — wait, do not treat it as a failure |
 | `CompactFormatError` | A compact-format package whose header the reader does not recognise |
 
 ## API

@@ -329,6 +329,31 @@ The hook exposes `supported`, `permission`, `subscribed`, `loading`, `error`, `s
 3. **If a subscription already exists in this browser, it reuses it** and calls `onSubscribe` again.
 4. If none exists, it creates one with `pushManager.subscribe({ userVisibleOnly: true, applicationServerKey })` and calls `onSubscribe`.
 
+#### Explain before asking: `prompt`
+
+A **Block** on the notifications dialog is final. With `prompt`, `subscribe()` opens a
+[`PermissionPrompt`](./components/feedback.md#permissionprompt) before it, with your text.
+It needs a `ModalsProvider` above:
+
+```tsx
+import { Button, usePushSubscription } from "tempest-react-sdk";
+
+export function OrderUpdates() {
+    const push = usePushSubscription({
+        vapidPublicKey: "YOUR_PUBLIC_VAPID_KEY",
+        onSubscribe: () => undefined,
+        prompt: { title: "Order updates", rationale: "Only when the order changes status." },
+    });
+    return <Button onClick={push.subscribe}>Get updates</Button>;
+}
+```
+
+**Not now** does not call `Notification.requestPermission`: `subscribe()` throws
+`WebPushPermissionDeniedError`, as on a refusal, but `permission` stays `"default"` and you
+can ask another day. With `WebPushClient` the option is per call and takes the `ask` of
+`usePermissionPrompt`: `client.subscribe({ prompt: ask })` or
+`client.requestPermission({ prompt: { ask, title: "Order updates" } })`.
+
 #### What happens when a subscription already exists
 
 Step 3 is deliberate, and it is what makes the button double as a **re-sync**:

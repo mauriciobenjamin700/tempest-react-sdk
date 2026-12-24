@@ -14,6 +14,7 @@ import {
     InferenceError,
     ModelFetchError,
     ModelLoadError,
+    PredictorNotReadyError,
     TabularError,
     UnsupportedGraphError,
 } from "./exceptions";
@@ -26,6 +27,7 @@ describe("tabular · errors", () => {
         expect(new FeatureShapeError("x").name).toBe("FeatureShapeError");
         expect(new InferenceError("x").name).toBe("InferenceError");
         expect(new ModelFetchError("x").name).toBe("ModelFetchError");
+        expect(new PredictorNotReadyError("x").name).toBe("PredictorNotReadyError");
     });
 
     it("lets a caller catch the whole family at once", () => {

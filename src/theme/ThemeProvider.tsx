@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useLatestRef } from "@/hooks/use-latest-ref";
+import { MissingProviderError } from "@/utils/missing-provider-error";
 import { storage } from "@/utils/storage";
 import type { ResolvedTheme, ThemeMode } from "./types";
 
@@ -164,9 +165,11 @@ export function ThemeProvider({
 
 /**
  * Read and mutate the current theme. Must be used inside a {@link ThemeProvider}.
+ *
+ * @throws {MissingProviderError} When called outside a {@link ThemeProvider}.
  */
 export function useTheme(): ThemeContextValue {
     const ctx = useContext(ThemeContext);
-    if (!ctx) throw new Error("useTheme must be used inside a <ThemeProvider>");
+    if (!ctx) throw new MissingProviderError("useTheme", "ThemeProvider");
     return ctx;
 }

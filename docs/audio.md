@@ -4,7 +4,7 @@
 
 **Reprodução** — notificação sonora (chime de mensagem, confirmação de pagamento) com `playAudio`, `useAudio` e `createAudioPlayer`, e o componente `AudioPlayer` quando você precisa de transporte (play/pause, barra, tempos).
 
-**Captura** — `AudioRecorder` pra uma nota de voz em uma linha, e por baixo `useMediaPermission`, `useMediaDevices`, `useMicrophone`, `useAudioRecorder`, `createLevelMeter` e `blobToWav`. Nenhuma dependência nova: a fatia inteira mede **5,50 KB brotli**.
+**Captura** — `AudioRecorder` pra uma nota de voz em uma linha, e por baixo `useMediaPermission`, `useMediaDevices`, `useMicrophone`, `useAudioRecorder`, `createLevelMeter` e `blobToWav`. Nenhuma dependência nova: a fatia inteira mede **7,7 kB brotli** (`npx size-limit`, `slice: audio capture`).
 
 !!! tip "Se você só quer gravar uma nota de voz, pule para [Gravação](#gravacao-comece-pelo-componente)"
     O resto da página é a camada de baixo, pra quando o componente não serve.
@@ -286,6 +286,20 @@ export function BotaoDeGravar({ onStart }: { onStart: () => void }) {
 
 O estado é **ao vivo**: se o usuário mudar a permissão nas configurações do site, o hook atualiza.
 
+Para pedir sem gravar nada ainda, chame `request()` num clique: ele abre o microfone, para as faixas na hora e resolve o novo estado. Com `prompt`, um [`PermissionPrompt`](./components/feedback.md#permissionprompt) explica antes, e **Agora não** não chama o navegador:
+
+```tsx
+import { Button, useMediaPermission } from "tempest-react-sdk";
+
+export function LiberarMicrofone() {
+  const { state, request } = useMediaPermission("microphone", {
+    prompt: { rationale: "O microfone só liga enquanto você grava." },
+  });
+  if (state === "granted") return <p>Microfone liberado.</p>;
+  return <Button onClick={() => void request()}>Liberar microfone</Button>;
+}
+```
+
 ## Dispositivos: microfone e saída
 
 ```tsx
@@ -490,6 +504,8 @@ export function GravadorProprio() {
   );
 }
 ```
+
+Com `useMicrophone({ prompt: true })`, o `start()` abre um [`PermissionPrompt`](./components/feedback.md#permissionprompt) antes do diálogo do navegador (precisa de um `ModalsProvider` acima). **Agora não** não chama o `getUserMedia` e vira `error.kind === "permission-denied"`; um novo `start()` pergunta de novo.
 
 !!! danger "`stop()` no microfone não é opcional"
     Soltar a última referência de um `MediaStream` **não** desliga o microfone. Cada track tem que ser parada à mão — senão o browser continua mostrando o indicador de gravação, o SO mantém o dispositivo ocupado, e o **próximo** `getUserMedia` (em outra aba do mesmo app, tipicamente) falha com `NotReadableError`. O `useMicrophone` para as tracks no `stop()`, no unmount e antes de reabrir.

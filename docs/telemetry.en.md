@@ -426,6 +426,38 @@ export function AppTelemetry({ children }: { children: ReactNode }) {
     route stores errors, not product events. Need both? Use this adapter for
     errors and an analytics one (PostHog) for events.
 
+## More than one destination: `combineTelemetryAdapters`
+
+`TelemetryProvider` takes a single adapter. To send the same call to two destinations, join the adapters:
+
+```tsx
+import * as Sentry from "@sentry/browser";
+import type { ReactNode } from "react";
+import {
+  combineTelemetryAdapters,
+  createAppErrorReporter,
+  createAppErrorTelemetryAdapter,
+  createSentryTelemetryAdapter,
+  TelemetryProvider,
+} from "tempest-react-sdk";
+
+const reporter = createAppErrorReporter({ endpoint: "/api/app-errors" });
+
+const adapter = combineTelemetryAdapters(
+  createAppErrorTelemetryAdapter({ reporter }),
+  createSentryTelemetryAdapter({ sentry: Sentry }),
+);
+
+export function AppTelemetry({ children }: { children: ReactNode }) {
+  return <TelemetryProvider adapter={adapter}>{children}</TelemetryProvider>;
+}
+```
+
+Every call goes to all of them, in the order you passed. An adapter that throws, or whose `init`/`flush` rejects, neither stops the others nor reaches the caller; in development the failure goes to `console.warn`. `init` and `flush` run in parallel and resolve once all of them finish.
+
+!!! warning "Build the adapter outside the component"
+    `TelemetryProvider` calls `flush` on the old adapter and `init` on the new one whenever its identity changes. Created inside render, that happens on every render.
+
 ## Custom adapter
 
 For Datadog, Amplitude, Mixpanel — write ~20 lines:

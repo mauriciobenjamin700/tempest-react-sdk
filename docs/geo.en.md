@@ -196,6 +196,32 @@ export function TrackingStatus() {
 }
 ```
 
+### Explain before asking: `prompt`
+
+With `prompt`, `start()` opens a [`PermissionPrompt`](./components/feedback.md#permissionprompt)
+before the browser's dialog. **Not now** does not call `watchPosition` and ends like a
+refusal: `status` `"error"` with `lastError.code === 1`. It needs a `ModalsProvider` above;
+without `prompt` nothing changes.
+
+```tsx
+import { Button, usePositionTracker } from "tempest-react-sdk";
+
+export function TrackDelivery() {
+    const { isTracking, start, stop } = usePositionTracker({
+        prompt: {
+            title: "Track the delivery",
+            rationale: "The customer sees where you are until the delivery ends.",
+        },
+    });
+    return <Button onClick={isTracking ? stop : start}>{isTracking ? "Stop" : "Track"}</Button>;
+}
+```
+
+`status` stays `"idle"` while the prompt is open, and a `stop()` in that window cancels the
+start. Outside React, pass the `ask` of `usePermissionPrompt`:
+`createPositionTracker({ prompt: ask })`, or `{ prompt: { ask, title: "…" } }`.
+`useGeolocation` takes the same option as the hook.
+
 ### Imperative version — `createPositionTracker`
 
 Outside React (services), the controller exposes `start`/`stop`/`clear` + `points`/`distanceKm`/`status`/`lastError` getters:

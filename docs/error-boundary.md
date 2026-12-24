@@ -72,6 +72,36 @@ export function LiveFeed({ socket }: { socket: WebSocket }) {
 !!! check "Abort não derruba a tela"
     Um `AbortError`, um `SessionSupersededError` ou um `ResumableUploadSupersededError` passado ao `throwError` é **descartado**, não propagado (#895): a request que a pessoa cancelou, ou que era de uma sessão que já acabou, não é um crash, e subir com ela trocaria a tela pelo fallback do boundary. A regra é a do [`isAbortLikeError`](./http.md#abort-nao-e-erro-isabortlikeerror).
 
+## Hook fora do provider: `MissingProviderError`
+
+Todo hook do SDK que exige provider (`useTheme`, `useI18n`, `useToast`, `useModals`, `useDataProvider`, `useFeatureFlag`, `useFlagValue`) lança `MissingProviderError` quando chamado fora dele, e o `ToggleGroupItem` faz o mesmo fora de um `ToggleGroup`. A mensagem é a de sempre; os campos `hook` e `provider` dizem o que faltou sem você ler texto:
+
+```tsx
+import type { ReactNode } from "react";
+import { ErrorBoundary, MissingProviderError, useTelemetry } from "tempest-react-sdk";
+
+export function Shell({ children }: { children: ReactNode }) {
+  const telemetry = useTelemetry();
+
+  return (
+    <ErrorBoundary
+      fallback={<p>Algo deu errado.</p>}
+      onError={(error) => {
+        const context =
+          error instanceof MissingProviderError
+            ? { kind: "wiring", hook: error.hook, provider: error.provider }
+            : { kind: "runtime" };
+        telemetry?.captureException(error, context);
+      }}
+    >
+      {children}
+    </ErrorBoundary>
+  );
+}
+```
+
+É erro de montagem, não de uso: aparece no primeiro render da tela que esqueceu o provider. Hook seu que exige provider pode lançar a mesma classe: `new MissingProviderError("useCart", "CartProvider")`.
+
 ## Como o AppProviders monta o boundary
 
 `AppProviders` já posiciona o `ErrorBoundary` como **a camada mais externa** (acima de Query, Theme e i18n), de modo que um erro de qualquer provider ou da própria UI cai no fallback. Ele é opt-in: o boundary só monta se você passar `errorBoundary` com um `fallback`.
@@ -103,6 +133,7 @@ A ordem interna é `ErrorBoundary → QueryProvider → ThemeProvider → I18nPr
 - `onError(error, info)` encaminha para telemetria; `info.componentStack` localiza a falha.
 - `resetKeys` reseta o boundary quando qualquer valor (por `Object.is`) muda — ótimo com `location.pathname`.
 - `useErrorHandler()` cobre erros **assíncronos** re-lançando no render; aceita `unknown` e normaliza para `Error`; descarta abort (`isAbortLikeError`).
+- `MissingProviderError` (`hook`, `provider`) é o que um hook do SDK lança fora do provider dele.
 - `AppProviders` monta o boundary como camada mais externa quando você passa `errorBoundary={{ fallback }}`.
 - Combine um boundary global com boundaries locais ao redor de widgets opcionais.
 

@@ -1,0 +1,51 @@
+/* ============================================================
+ * PermissionPrompt — the body and the buttons; the surface is the
+ * Drawer's or the Modal's. Both are capped so a sheet on a wide
+ * screen keeps the text and the buttons in one readable column.
+ * ============================================================ */
+.body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--tempest-space-3);
+    width: 100%;
+    max-width: 440px;
+    margin-inline: auto;
+    text-align: center;
+}
+
+.badge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 56px;
+    height: 56px;
+    border-radius: var(--tempest-radius-full);
+    background-color: var(--tempest-primary-soft);
+    color: var(--tempest-primary-on-soft);
+}
+
+.title {
+    margin: 0;
+    font-size: var(--tempest-text-xl);
+    font-weight: var(--tempest-weight-semibold);
+    line-height: var(--tempest-leading-snug);
+    color: var(--tempest-text);
+}
+
+.text {
+    margin: 0;
+    font-size: var(--tempest-text-base);
+    line-height: var(--tempest-leading-normal);
+    color: var(--tempest-text-muted);
+}
+
+.actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tempest-space-2);
+    width: 100%;
+    max-width: 440px;
+    margin-inline: auto;
+}

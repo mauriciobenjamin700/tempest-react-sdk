@@ -419,13 +419,74 @@ The same value lands on `MeshPeer.stats`, so anything already reading the peer l
 ```ts
 const pc = mesh.getConnection("peer-1");
 if (pc) {
-  const channel = pc.createDataChannel("chat");
+  const senders = pc.getSenders();
 }
 ```
 
-It is the escape hatch for everything the mesh does not model — `getSenders()`, an `RTCDataChannel`, an encoding tweak the `quality` shape has no field for. A mesh that kept the connection to itself would turn adopting the mesh into losing a feature.
+It is the escape hatch for everything the mesh does not model — `getSenders()`, an encoding tweak the `quality` shape has no field for. A mesh that kept the connection to itself would turn adopting the mesh into losing a feature.
 
 For the common case, which is measuring, prefer `stats` above: it already handles the one-sampler-per-connection rule.
+
+### Exchanging data: `sendData`, `broadcast` and `onData`
+
+Chat, a shared cursor, a reaction: the mesh already opens one data channel per link, and you send messages over it without touching `RTCDataChannel`:
+
+```ts
+import { createPeerMesh, type MeshMessage } from "tempest-react-sdk";
+
+export function joinRoom(send: (message: MeshMessage) => void) {
+  const mesh = createPeerMesh({ slots: [{ name: "mic", kind: "audio" }], send });
+
+  const stopListening = mesh.onData((peerId, data) => {
+    if (typeof data === "string") console.log(peerId, JSON.parse(data));
+  });
+
+  return {
+    react: (emoji: string) => mesh.broadcast(JSON.stringify({ emoji })),
+    whisper: (peerId: string, text: string) => mesh.sendData(peerId, JSON.stringify({ text })),
+    leave: () => {
+      stopListening();
+      mesh.stop();
+    },
+  };
+}
+```
+
+- `sendData(peerId, data)` sends to one peer, in order and without loss. Before the channel opens, the message waits in a queue of up to `MESH_DATA_QUEUE_LIMIT` (256) and goes out when it does.
+- It returns `true` when sent or queued. It returns `false` when there is no link for `peerId`, the mesh stopped, the channel closed, the queue is full or the browser refused the message (over the maximum size, for example).
+- `broadcast(data)` does the same for everyone and returns how many it reached.
+- `onData((peerId, data) => ...)` receives what the others sent and returns the unsubscribe. Binary always arrives as an `ArrayBuffer`.
+
+When you need another delivery guarantee, open a channel of your own. Either side can, and nothing renegotiates:
+
+```ts
+import { createPeerMesh, type MeshMessage } from "tempest-react-sdk";
+
+export function createCursorMesh(send: (message: MeshMessage) => void) {
+  const mesh = createPeerMesh({
+    slots: [{ name: "mic", kind: "audio" }],
+    send,
+    onDataChannel: (peerId, channel) => console.log(peerId, "opened", channel.label),
+    onDataMessage: (peerId, label, data) => console.log(peerId, label, data),
+  });
+
+  return {
+    mesh,
+    openCursor: (peerId: string) =>
+      mesh.openDataChannel(peerId, "cursor", { ordered: false, maxRetransmits: 0 }),
+  };
+}
+```
+
+- `openDataChannel(peerId, label, init?)` returns the channel while it is `connecting` — send after `open` — or `null` when there is no link for `peerId`.
+- `onDataChannel` tells you the **other side** opened a channel. `onDataMessage` receives the messages of channels opened with `openDataChannel`, on both sides.
+- `removePeer` and `stop()` close every channel of the link.
+
+!!! warning "Do not replace the connection's `ondatachannel`"
+    Assigning `mesh.getConnection(id).ondatachannel` replaces the mesh's handler, and the answering side stops receiving the channel `sendData` uses. Use `onDataChannel`.
+
+!!! info "Is the other side not an SDK mesh?"
+    The shared channel is labelled `BOOTSTRAP_DATA_CHANNEL_LABEL` (`"__tempest_bootstrap__"`), the same as in `tempest-react-native-sdk`. A bare `RTCPeerConnection` answering the offer receives that channel in its `ondatachannel`: filter it by label or listen on it. When it is the one offering, open a channel with that label before the offer; without it, `sendData` on the mesh side only queues.
 
 ### The Opus profile stays yours: `setLocalDescription`
 
@@ -509,6 +570,7 @@ A slot the caps do not mention keeps the preference: nothing has been said about
 - `setSenderBitrate` caps the **send** side, which is what saturates the uplink in a mesh.
 - `useLinkStats(pc)` gives `kbps`, resolution, fps and round trip, pausing while the tab is hidden; `createLinkStatsSampler()` does the same outside React, **one per connection**.
 - `readRoundTripMs(report)` reads the **selected** candidate pair, not the first `succeeded` one — that is the difference between 42 ms and a number that jumps.
+- `sendData`/`broadcast`/`onData` exchange messages over the channel the mesh already opens; `openDataChannel` is for another delivery guarantee.
 - The rate is a delta: call `reset()` after an ICE restart, a reconnect or a long pause.
 
 ## See also

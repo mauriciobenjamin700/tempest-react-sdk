@@ -6,6 +6,19 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Adicionado
 
+- **`onCacheError` nos loaders do `/speech` (#955).** `loadWhisper` recebe `({ file, error })` para
+  cada arquivo que baixou mas o Cache Storage recusou guardar; `loadAudioModel`,
+  `loadSoundClassifier` e `loadSileroVad` recebem o erro direto, como o `ModelCacheOptions` do
+  `/tabular`. Com `worker`, a falha volta à página como mensagem `cache-error` e o `error` é
+  refeito com o `name` e a `message` do worker, lidos pela forma do objeto (um `DOMException`
+  não é `instanceof Error` em todo ambiente). O modelo carrega mesmo assim desde o #958; isto só torna a recusa observável —
+  medida no Redmi 12 com o decoder fp16 de 105 MB do whisper-base (`MODELS_DIR=… node
+scripts/bench-device.mjs`). Tipo novo: `WhisperCacheFailure`.
+
+## [0.107.0] — 2026-12-24
+
+### Adicionado
+
 - **`loadWhisper` aceita `encoder` e `decoder` com `dtype` e `providers` próprios (#956).**
   O que cada um omite vem do `dtype`/`providers` de topo, então quem não passa nada carrega o
   mesmo de antes. Repassados ao worker por `loadWhisper({ worker })`. O modelo ganha `sessions`
@@ -42,14 +55,6 @@ errorMessages: [{ cause, message }] }`); só essas duas strings são copiadas. T
   um objeto vai para a opção `devtools` do Vite. Desligado por padrão. Vite anterior ao 8.3, que
   ignoraria a chave, vira erro na config.
 
-### Corrigido
-
-- **`tempestCsp()` bloqueava os ícones do dock do Vite DevTools.** O dock roda na página do app e
-  busca ícones em `https://api.iconify.design`; a política de dev recusava e eles viravam ⚠️, com
-  erro no console. A origem agora entra no `connect-src` só no dev e só com o DevTools ativo; a
-  política de produção não muda. Reproduzido no Chromium com `@vitejs/devtools` 0.9.2 num app do
-  `create-tempest-app`.
-
 ### Alterado
 
 - **O codificador do QR do `PixCheckout` entra por `lazy()`** e só é baixado quando a cobrança
@@ -61,6 +66,11 @@ errorMessages: [{ cause, message }] }`); só essas duas strings são copiadas. T
 
 ### Corrigido
 
+- **`tempestCsp()` bloqueava os ícones do dock do Vite DevTools.** O dock roda na página do app e
+  busca ícones em `https://api.iconify.design`; a política de dev recusava e eles viravam ⚠️, com
+  erro no console. A origem agora entra no `connect-src` só no dev e só com o DevTools ativo; a
+  política de produção não muda. Reproduzido no Chromium com `@vitejs/devtools` 0.9.2 num app do
+  `create-tempest-app`.
 - **Um modelo baixado não se perde mais quando o Cache Storage recusa guardá-lo (#955).**
   `fetchModelBytes` envolvia o download e o `cache.put` no mesmo `try`: se o `put` falhava, os
   bytes recém-baixados eram descartados e a carga lançava "The model is not cached and could not

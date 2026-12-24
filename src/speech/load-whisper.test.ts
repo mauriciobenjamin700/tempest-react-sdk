@@ -38,6 +38,23 @@ const FILES: Record<string, unknown> = {
 let requested: string[] = [];
 
 /**
+ * A Cache Storage that finds nothing and refuses every store, as Chrome on
+ * Android does with a large entry (#955).
+ *
+ * @returns The stand-in for `caches`.
+ */
+function refusingCaches() {
+    return {
+        open: async () => ({
+            match: async () => undefined,
+            put: async () => {
+                throw new DOMException("Unexpected internal error.", "UnknownError");
+            },
+        }),
+    };
+}
+
+/**
  * The file each session was built from, and the providers it was given, in creation order.
  *
  * @returns One entry per `InferenceSession.create` call.
@@ -144,6 +161,21 @@ describe("loadWhisper", () => {
         });
         expect(requested).toContain("https://cdn.example/whisper-tiny/onnx/encoder_model.onnx");
         expect(create.mock.calls[0]?.[1]).toEqual({ executionProviders: ["webgpu", "wasm"] });
+    });
+
+    it("reports a refused cache store per file and still loads (#955)", async () => {
+        vi.stubGlobal("caches", refusingCaches());
+        const onCacheError = vi.fn();
+        const model = await loadWhisper({
+            baseUrl: "https://cdn.example/whisper-tiny",
+            onCacheError,
+        });
+        expect(model.dtype).toBe("int8");
+        expect(onCacheError).toHaveBeenCalledTimes(5);
+        expect(onCacheError).toHaveBeenCalledWith({
+            file: "onnx/decoder_model_merged_int8.onnx",
+            error: expect.objectContaining({ name: "UnknownError" }),
+        });
     });
 
     it("reports download progress per file", async () => {

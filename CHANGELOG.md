@@ -15,6 +15,23 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
   medida no Redmi 12 com o decoder fp16 de 105 MB do whisper-base (`MODELS_DIR=… node
 scripts/bench-device.mjs`). Tipo novo: `WhisperCacheFailure`.
 
+### Corrigido
+
+- **`createSpeechToText` e `transcribe` obedecem ao prazo e ao cancelamento sem `worker` (#975).** O
+  `transcribe` rodava do começo ao fim sem devolver o controle ao navegador: o `setTimeout` do prazo
+  e o `AbortSignal` de quem chamou nunca eram vistos. Medido no Chromium 159 com o whisper-tiny int8
+  e um prazo de 100 ms, a gravação voltava do aparelho em 914 ms, o servidor não era chamado e o
+  aparelho não ficava marcado como lento. Agora ele devolve o controle antes do encoder e a cada
+  passo do decoder quando recebe `signal` ou `onPartial`: o servidor é chamado assim que o encoder
+  termina, e a legenda ao vivo aparece durante a transcrição (30 quadros desenhados em vez de 3). O
+  decoder não ficou mais lento (720 ms com `signal`, 725 ms sem, mediana de 15). O encoder em si
+  continua ocupando a thread; para o prazo valer na hora, use `worker`.
+- **Cancelar no worker para mesmo a execução (#975).** O worker só lia o pedido de cancelamento depois
+  de terminar a transcrição, e a gravação seguinte esperava a anterior acabar: 1 540 ms em vez dos 867
+  de uma transcrição normal, na mesma medição. Agora ele para no próximo passo do decoder.
+- **Aparelho que termina depois do prazo fica marcado como lento (#975).** O texto dele ainda é usado, e
+  a próxima gravação vai direto ao servidor.
+
 ## [0.107.0] — 2026-12-24
 
 ### Adicionado

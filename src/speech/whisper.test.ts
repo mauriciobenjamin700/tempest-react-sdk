@@ -145,6 +145,16 @@ function parts(script: [number, number?][]) {
 
 const second = (): Float32Array => new Float32Array(16_000);
 
+/**
+ * Hold the thread, as the WASM backend does while it computes.
+ *
+ * @param ms How long, on the real clock.
+ */
+function blockThread(ms: number): void {
+    const until = performance.now() + ms;
+    while (performance.now() < until);
+}
+
 describe("createWhisperModel", () => {
     it("prompts with start, language, task and no-timestamps, then feeds one token per step", async () => {
         const { value, feeds } = parts([[10], [11], [EOT]]);
@@ -289,6 +299,58 @@ describe("createWhisperModel", () => {
             onPartial: () => controller.abort(new Error("stop")),
         });
         await expect(run).rejects.toThrow("stop");
+    });
+
+    it("honours an abort that came due while the encoder held the thread (#975)", async () => {
+        const { value, encoder, decoder } = parts([[10]]);
+        const encode = encoder.run.getMockImplementation() as typeof encoder.run;
+        encoder.run.mockImplementation(async (input) => {
+            blockThread(30);
+            return encode(input);
+        });
+        const controller = new AbortController();
+        setTimeout(() => controller.abort(new Error("deadline")), 5);
+        const run = createWhisperModel(value).transcribe(second(), {
+            language: "pt",
+            signal: controller.signal,
+        });
+        await expect(run).rejects.toThrow("deadline");
+        expect(decoder.run.mock.calls.length).toBeLessThan(5);
+    });
+
+    it("lets the page run between tokens, so a live caption can paint (#975)", async () => {
+        const { value } = parts([[10], [11], [10], [11], [EOT]]);
+        const seen: number[] = [];
+        let partials = 0;
+        const channel = new MessageChannel();
+        let open = true;
+        channel.port1.onmessage = () => {
+            seen.push(partials);
+            if (open) channel.port2.postMessage(null);
+        };
+        channel.port2.postMessage(null);
+        await createWhisperModel(value).transcribe(second(), {
+            language: "pt",
+            onPartial: () => {
+                partials += 1;
+            },
+        });
+        open = false;
+        channel.port1.close();
+        expect(new Set(seen).size).toBeGreaterThan(2);
+    });
+
+    it("honours an abort that came due while the audio was prepared, before the encoder (#975)", async () => {
+        const { value, encoder } = parts([[10]]);
+        const controller = new AbortController();
+        const run = createWhisperModel(value).transcribe(new Blob([new Uint8Array(4)]), {
+            language: "pt",
+            signal: controller.signal,
+        });
+        setTimeout(() => controller.abort(new Error("cancelled")), 0);
+        blockThread(5);
+        await expect(run).rejects.toThrow("cancelled");
+        expect(encoder.run).not.toHaveBeenCalled();
     });
 
     it("refuses an unknown language or task", async () => {

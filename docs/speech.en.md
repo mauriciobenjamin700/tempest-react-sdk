@@ -160,7 +160,7 @@ What `transcribe` takes and what it does:
 - **Input:** a `Blob` (what `MediaRecorder` recorded: webm/opus, mp4/aac, wav, mp3), a mono `Float32Array` at 16 kHz, or `MonoPcm` at any rate.
 - **Over 30 s:** processed in 30 s windows, one after the other.
 - **`language` omitted:** detected on the first window, at the cost of one extra decoder step.
-- **`onPartial(text)`:** gets the partial text after every token, for a live caption. **`signal`** cancels.
+- **`onPartial(text)`:** gets the partial text after every token, for a live caption. **`signal`** cancels: the stage under way (the encoder or one decoder step) finishes first. With either of them, the page gets to draw between one token and the next.
 - **`degenerate: true`:** the model got stuck in a loop ("Wars!!!!…"). Treat it as a failure. [`createSpeechToText`](speech-fallback.md) does that for you.
 - **Cache:** the files go to Cache Storage (`tempest-speech-models`). The second load downloads nothing and works offline.
 - **`whisper.release()`** frees the model's memory.

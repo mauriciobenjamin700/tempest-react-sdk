@@ -6,6 +6,7 @@ import { WHISPER_LOG_MEL_80, logMelSpectrogram } from "@/audio/log-mel";
 import { resamplePcm } from "@/audio/resample";
 import { configuredOrtAssetPath } from "@/tabular/assets";
 import { fetchModelBytes } from "@/tabular/cache";
+import { yieldToEventLoop } from "@/utils/yield-to-event-loop";
 
 import {
     createWhisperTokenizer,
@@ -193,9 +194,17 @@ export interface TranscribeOptions {
      * repeating itself.
      */
     maxNewTokens?: number;
-    /** Stops between decoder steps; the promise rejects with the reason. */
+    /**
+     * Stops before the encoder or between decoder steps; the promise rejects
+     * with the reason. A stage already running finishes first: without a
+     * `worker` the WASM backend holds the page's thread meanwhile, so an abort
+     * (or a timer that fires it) is only seen when the stage ends.
+     */
     signal?: AbortSignal;
-    /** Called with the text so far after every token, for a live caption. */
+    /**
+     * Called with the text so far after every token, for a live caption. The
+     * event loop runs between tokens, so the page can paint it.
+     */
     onPartial?: (text: string) => void;
 }
 
@@ -547,6 +556,11 @@ export function createWhisperModel(parts: WhisperParts): WhisperModel {
                 decoderMs: 0,
                 totalMs: 0,
             };
+            const checkpoint = async (): Promise<void> => {
+                if (!signal && !onPartial) return;
+                await yieldToEventLoop();
+                signal?.throwIfAborted();
+            };
             signal?.throwIfAborted();
             let mark = performance.now();
             const samples = await toPcm(audio);
@@ -583,6 +597,7 @@ export function createWhisperModel(parts: WhisperParts): WhisperModel {
                 mark = performance.now();
                 const mel = logMelSpectrogram(chunk, melConfig);
                 timings.featuresMs += since(mark);
+                await checkpoint();
 
                 mark = performance.now();
                 const encoded = await encoder.run({
@@ -597,7 +612,7 @@ export function createWhisperModel(parts: WhisperParts): WhisperModel {
 
                 mark = performance.now();
                 if (languageId === undefined) {
-                    signal?.throwIfAborted();
+                    await checkpoint();
                     const probe = await step(
                         [generation.decoder_start_token_id],
                         hidden,
@@ -617,7 +632,7 @@ export function createWhisperModel(parts: WhisperParts): WhisperModel {
                 let past = emptyPast();
                 let ended = false;
                 for (let generated = 0; generated < maxNewTokens; generated += 1) {
-                    signal?.throwIfAborted();
+                    await checkpoint();
                     const next = await step(ids, hidden, past, generated > 0);
                     past = next.present;
                     const id = argmax(

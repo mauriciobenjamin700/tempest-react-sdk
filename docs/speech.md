@@ -160,7 +160,7 @@ O que o `transcribe` aceita e o que ele faz:
 - **Entrada:** `Blob` (o que o `MediaRecorder` gravou: webm/opus, mp4/aac, wav, mp3), `Float32Array` mono a 16 kHz, ou `MonoPcm` em qualquer taxa.
 - **Mais de 30 s:** processado em janelas de 30 s, uma depois da outra.
 - **`language` omitido:** detectado na primeira janela, ao custo de um passo extra do decoder.
-- **`onPartial(texto)`:** recebe o texto parcial a cada token, para legenda ao vivo. **`signal`** cancela.
+- **`onPartial(texto)`:** recebe o texto parcial a cada token, para legenda ao vivo. **`signal`** cancela: a etapa em andamento (o encoder ou um passo do decoder) termina antes. Com qualquer um dos dois, a página volta a desenhar entre um token e outro.
 - **`degenerate: true`:** o modelo entrou em loop ("Wars!!!!…"). Trate como falha. O [`createSpeechToText`](speech-fallback.md) faz isso por você.
 - **Cache:** os arquivos vão para o Cache Storage (`tempest-speech-models`). A segunda carga não baixa nada e funciona offline.
 - **`whisper.release()`** libera a memória do modelo.

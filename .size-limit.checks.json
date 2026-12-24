@@ -203,7 +203,7 @@
     "import": {
       "./dist/speech.js": "{ createSpeechToText, loadWhisper }"
     },
-    "limit": "7.2 kB",
+    "limit": "7.3 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -845,7 +845,7 @@
   {
     "name": "ceiling: full barrel CJS, minified bytes (no tree-shaking — worst case for require() consumers; raw, not brotli: see #778)",
     "path": "dist/tempest-react-sdk.cjs",
-    "limit": "861.1 kB",
+    "limit": "861.2 kB",
     "ignore": [
       "react",
       "react-dom",

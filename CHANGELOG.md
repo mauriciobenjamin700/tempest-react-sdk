@@ -32,6 +32,11 @@ scripts/bench-device.mjs`). Tipo novo: `WhisperCacheFailure`.
 - **Aparelho que termina depois do prazo fica marcado como lento (#975).** O texto dele ainda é usado, e
   a próxima gravação vai direto ao servidor.
 
+### Budgets
+
+- **`slice: on-device speech`**: 7 217 B brotli, teto 7.2 → 7.3 kB (a volta ao laço de eventos no `transcribe`, #975).
+- **Barrel CJS**: 861 028 → 861 104 B, teto 861.1 → 861.2 kB (`yieldToEventLoop` saiu do `zip.ts` para um módulo próprio).
+
 ## [0.107.0] — 2026-12-24
 
 ### Adicionado

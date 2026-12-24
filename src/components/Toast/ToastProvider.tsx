@@ -21,6 +21,7 @@ import { createPortal } from "react-dom";
 import { TOAST_MESSAGES } from "@/i18n/messages/toast";
 import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
+import { MissingProviderError } from "@/utils/missing-provider-error";
 import styles from "./Toast.module.css";
 import { usePortalHost } from "../Portal/portal-host";
 
@@ -109,10 +110,11 @@ const ToastContext = createContext<ToastApi | null>(null);
  * Access the toast API. Must be used inside a {@link ToastProvider}.
  *
  * @returns Methods to show and dismiss toasts.
+ * @throws {MissingProviderError} When called outside a {@link ToastProvider}.
  */
 export function useToast(): ToastApi {
     const ctx = useContext(ToastContext);
-    if (!ctx) throw new Error("useToast must be used inside a <ToastProvider>");
+    if (!ctx) throw new MissingProviderError("useToast", "ToastProvider");
     return ctx;
 }
 

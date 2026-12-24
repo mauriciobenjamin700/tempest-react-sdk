@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
+import { MissingProviderError } from "@/utils/missing-provider-error";
 import type { FeatureFlagsAdapter, FlagValue } from "./types";
 
 const FeatureFlagsContext = createContext<FeatureFlagsAdapter | null>(null);
@@ -16,9 +17,22 @@ export function FeatureFlagsProvider({ adapter, children }: FeatureFlagsProvider
     return <FeatureFlagsContext.Provider value={value}>{children}</FeatureFlagsContext.Provider>;
 }
 
-function useAdapter(): FeatureFlagsAdapter {
+/**
+ * Read the adapter from context.
+ *
+ * @param hook - The public hook asking, named in the error.
+ * @returns The adapter of the nearest {@link FeatureFlagsProvider}.
+ * @throws {MissingProviderError} When there is no provider above.
+ */
+function useAdapter(hook: string): FeatureFlagsAdapter {
     const ctx = useContext(FeatureFlagsContext);
-    if (!ctx) throw new Error("useFeatureFlag requires <FeatureFlagsProvider>");
+    if (!ctx) {
+        throw new MissingProviderError(
+            hook,
+            "FeatureFlagsProvider",
+            `${hook} requires <FeatureFlagsProvider>`,
+        );
+    }
     return ctx;
 }
 
@@ -27,9 +41,11 @@ function useAdapter(): FeatureFlagsAdapter {
  *
  * @example
  * const showNewFeed = useFeatureFlag("new-feed", false);
+ *
+ * @throws {MissingProviderError} When called outside a {@link FeatureFlagsProvider}.
  */
 export function useFeatureFlag(key: string, defaultValue = false): boolean {
-    const adapter = useAdapter();
+    const adapter = useAdapter("useFeatureFlag");
     const subscribe = (listener: () => void): (() => void) =>
         adapter.onChange ? adapter.onChange(listener) : () => undefined;
     const get = (): boolean => adapter.isEnabled(key, defaultValue);
@@ -39,9 +55,11 @@ export function useFeatureFlag(key: string, defaultValue = false): boolean {
 /**
  * Read a typed flag value (string / number / boolean / null) and re-render
  * on change.
+ *
+ * @throws {MissingProviderError} When called outside a {@link FeatureFlagsProvider}.
  */
 export function useFlagValue<T extends FlagValue = FlagValue>(key: string, defaultValue?: T): T {
-    const adapter = useAdapter();
+    const adapter = useAdapter("useFlagValue");
     const subscribe = (listener: () => void): (() => void) =>
         adapter.onChange ? adapter.onChange(listener) : () => undefined;
     const get = (): T => adapter.get<T>(key, defaultValue);

@@ -10,6 +10,7 @@ Componentes que **comunicam estado** ao usuário — o que aconteceu, o que est�
 - **Rótulos de status**: `Badge` (status fixo), `Tag` (chip removível), `Stat` (KPI).
 - **Atividade/carregamento**: `Spinner`, `Progress`, `Skeleton`, `NProgressBar` (barra fixa no topo).
 - **Estados vazios/erro de tela**: `EmptyState`, `ErrorState`, `PermissionPage` (permissão do navegador).
+- **Antes do prompt do navegador**: `PermissionPrompt`, uma folha ou um diálogo que explica o pedido no meio de um fluxo.
 
 **Quando usar:** sempre que o usuário precisar saber o resultado de uma ação ou o estado de um dado. A regra de ouro: **nunca deixe uma ação assíncrona sem feedback** — mostre `Spinner`/`Skeleton` durante, `Toast`/`Alert` ao terminar.
 
@@ -743,6 +744,181 @@ no Chromium 159 com Playwright); versão mais antiga lê `"unknown"`:
 | `geolocation` | 43 | 46 | 16 |
 | `notifications` | 43 | 46 | 16.4 |
 
+## `PermissionPrompt`
+
+**Quando usar:** o app pede a permissão no meio de um fluxo — no toque em
+**Escanear**, em **Receber avisos** — e precisa explicar antes, sem trocar de tela.
+Para uma tela inteira que só existe com a permissão, use a
+[`PermissionPage`](#permissionpage).
+
+O diálogo do navegador não aceita texto seu, e um **Bloquear** nele é permanente: a
+página não consegue perguntar de novo. O `PermissionPrompt` aparece antes dele. Só
+**Permitir** chama o navegador; **Agora não**, o fundo e `Esc` fecham sem chamar, e a
+pergunta de verdade continua disponível para depois.
+
+### Num handler: `usePermissionPrompt`
+
+O caso mais comum. Monte um `ModalsProvider` na raiz e chame `ask`:
+
+```tsx
+import { Button, ModalsProvider, usePermissionPrompt } from "tempest-react-sdk";
+
+function BotaoEscanear({ onLiberado }: { onLiberado: () => void }) {
+    const { ask } = usePermissionPrompt();
+
+    async function escanear(): Promise<void> {
+        const status = await ask("camera", {
+            title: "Escanear o ingresso",
+            rationale: "A câmera só fica ligada enquanto você lê o código.",
+        });
+        if (status === "granted") onLiberado();
+    }
+
+    return <Button onClick={() => void escanear()}>Escanear</Button>;
+}
+
+export function App() {
+    return (
+        <ModalsProvider>
+            <BotaoEscanear onLiberado={() => console.info("abre o scanner")} />
+        </ModalsProvider>
+    );
+}
+```
+
+`ask` resolve o status quando o prompt fecha:
+
+| Situação | O que aparece | `ask` resolve |
+| --- | --- | --- |
+| já concedida | nada | `"granted"` |
+| `prompt` ou `unknown` | o pedido; **Permitir** chama o navegador | o que o navegador respondeu |
+| **Agora não**, fundo ou `Esc` | fecha, sem chamar o navegador | o status atual, normalmente `"prompt"` |
+| `denied` | os passos para liberar neste navegador e **Verificar de novo** | `"granted"` assim que a pessoa libera |
+| navegador sem a API | o motivo e **Fechar** | `"unknown"` |
+
+- A variante bloqueada relê a permissão quando a aba ou a janela volta ao foco, no
+  evento `change` e em **Verificar de novo**, e fecha sozinha quando ela é liberada.
+- `ask` **rejeita** quando o motivo não é uma recusa: câmera ausente ou em uso.
+- Pedidos simultâneos da mesma permissão dividem um prompt e uma promise.
+- `modals.closeAll()` fecha o prompt e resolve o status atual.
+- O código do prompt é um chunk à parte, baixado no primeiro `ask`.
+- Fora de um `ModalsProvider`, o hook lança
+  [`MissingProviderError`](../error-boundary.md).
+
+### Nos hooks que já pedem: `prompt`
+
+Os pontos do SDK que pedem permissão aceitam `prompt`: `true` para os textos padrão, ou
+as mesmas opções do `ask`. Sem ela, nada muda — o navegador é chamado direto.
+
+```tsx
+import { Button, usePushSubscription } from "tempest-react-sdk";
+
+export function ReceberAvisos() {
+    const push = usePushSubscription({
+        vapidPublicKey: "SUA_CHAVE_VAPID_PUBLICA",
+        onSubscribe: () => undefined,
+        prompt: { title: "Avisos do pedido", rationale: "Só quando o pedido mudar de status." },
+    });
+    return (
+        <Button loading={push.loading} onClick={push.subscribe}>
+            Receber avisos
+        </Button>
+    );
+}
+```
+
+| Onde | Como passar | **Agora não** vira |
+| --- | --- | --- |
+| [`useGeolocation`](../hooks.md) | `{ prompt }` | `error.code === 1` |
+| [`usePositionTracker`](../geo.md#explicar-antes-de-pedir-prompt) | `{ prompt }` | `lastError.code === 1` |
+| [`createPositionTracker`](../geo.md#explicar-antes-de-pedir-prompt) | `{ prompt: ask }` ou `{ prompt: { ask, title } }` | `lastError.code === 1` |
+| [`usePushSubscription`](../push.md#explicar-antes-de-pedir-prompt) | `{ prompt }` | `WebPushPermissionDeniedError` |
+| [`WebPushClient`](../push.md#explicar-antes-de-pedir-prompt) | `subscribe({ prompt: ask })`, `requestPermission({ prompt: ask })` | `WebPushPermissionDeniedError`; `"default"` |
+| [`useCameraStream`](../vision.md#usecamerastream-abrir-a-camera) | `{ prompt }` | `error.kind === "permission-denied"` |
+| [`useMicrophone`](../audio.md#montando-voce-mesmo-os-hooks) | `{ prompt }` | `error.kind === "permission-denied"` |
+| [`useMediaPermission`](../audio.md#permissao-sem-disparar-o-prompt) | `{ prompt }`, usado por `request()` | o estado não muda |
+
+Os hooks acham o `ModalsProvider` sozinhos. `createPositionTracker` e `WebPushClient`
+rodam fora do React, então recebem o `ask` do `usePermissionPrompt`. Quem abre um stream
+ou uma leitura usa **o próprio** pedido: **Permitir** no `useCameraStream` faz um
+`getUserMedia`, não dois.
+
+### Não insistir: `cooldownDays`
+
+```tsx
+import { Button, usePermissionPrompt } from "tempest-react-sdk";
+
+export function LojasPorPerto() {
+    const { ask } = usePermissionPrompt();
+    return (
+        <Button onClick={() => void ask("geolocation", { cooldownDays: 7 })}>
+            Lojas por perto
+        </Button>
+    );
+}
+```
+
+Depois de um **Agora não**, os pedidos seguintes resolvem o status atual sem mostrar o
+prompt por esses dias. A data fica no `localStorage`, na chave
+`PERMISSION_PROMPT_DISMISSED_KEY` + `/<permissão>`; passe `storage` para guardar em outro
+lugar. Desligado por padrão.
+
+### O componente controlado
+
+Quando você já tem o `open`, ou não quer um `ModalsProvider`:
+
+```tsx
+import { useState } from "react";
+import { Button, PermissionPrompt } from "tempest-react-sdk";
+
+export function UsarLocalizacao() {
+    const [aberto, setAberto] = useState(false);
+    return (
+        <>
+            <Button onClick={() => setAberto(true)}>Usar minha localização</Button>
+            <PermissionPrompt
+                permission="geolocation"
+                open={aberto}
+                onClose={() => setAberto(false)}
+                onResult={(status, desfecho) => console.info(status, desfecho)}
+            />
+        </>
+    );
+}
+```
+
+| Prop | Tipo | Padrão | Descrição |
+| --- | --- | --- | --- |
+| `permission` | `PermissionKind` | — | `"camera"`, `"microphone"`, `"geolocation"` (ou `"location"`), `"notifications"`. |
+| `open` · `onClose` | `boolean` · `() => void` | — | `open` lê o status primeiro; `onClose` vem depois do `onResult`. |
+| `onResult` | `(status, outcome) => void` | — | Uma vez por abertura. `outcome`: `"already"`, `"system"`, `"dismissed"` ou `"settings"`. |
+| `onError` | `(error: Error) => void` | aviso no console em desenvolvimento | Falha que não é recusa. |
+| `presentation` | `"sheet" \| "dialog"` | por largura | Folha de baixo (`Drawer`) abaixo de `md`, diálogo central (`Modal`) a partir dele. |
+| `icon` | `ReactNode` | o ícone da permissão | `null` esconde. |
+| `title` · `rationale` | `string` | `tempest.permission.*` | Diga o que a pessoa ganha, não o nome da API. |
+| `labels` | `{ allow, notNow, recheck }` | `tempest.permission.*` | Textos dos botões. |
+| `locale` | `"pt-BR" \| "en"` | o do `I18nProvider` | Idioma dos textos padrão. |
+| `driver` | `PermissionDriver` | as APIs do navegador | `{ get, request, subscribe? }` para outra fonte ou para teste. |
+
+As opções do `ask` são as mesmas de `presentation` para baixo, mais `cooldownDays` e
+`storage`.
+
+Tipos exportados, para tipar o que você repassa: `PermissionAsk` (o `ask`),
+`PermissionPromptOptions` (o que ele aceita; `PermissionPromptContent` é a parte comum com o
+componente, `PermissionPromptLabels` os botões), `PermissionPromptOutcome`,
+`PermissionPromptStorage` (`getItem`/`setItem`, síncronos ou não), `PermissionPromptSetting`
+(o `prompt` dos hooks) e `PermissionPromptGate` (o `prompt` do `createPositionTracker` e do
+`WebPushClient`).
+
+!!! warning "Não use o prompt para esconder a pergunta"
+    Ele só adia. Chame `ask` no gesto que precisa da permissão, nunca na abertura do app:
+    um pedido sem contexto recebe **Agora não**, com ou sem explicação.
+
+No `tempest-react-native-sdk`, `PermissionPrompt` e `usePermissionPrompt` têm os mesmos
+nomes. O que muda na Web: `labels.recheck` no lugar de `labels.settings` (página não abre
+as configurações do navegador), o diálogo central em tela larga, e o `usePermissionPrompt`
+pede um `ModalsProvider`.
+
 ## `OfflineIndicator`
 
 **Quando usar:** avisar que o app está offline e confirmar quando a conexão volta. Guiado por `useOnline` — não renderiza nada online, então monte na raiz sem `if`.
@@ -906,6 +1082,7 @@ Renderiza nada com `open={false}`. `onDismiss` (opcional) mostra o botão de dis
 - `EmptyState` = sucesso sem dados; `ErrorState` = falha com retry. Não troque um pelo outro.
 - `Toast` só para feedback descartável; erros acionáveis ficam em `Alert`/`ErrorState`.
 - `PermissionPage` explica antes de pedir e, se bloqueado, ensina a liberar no navegador da pessoa.
+- `PermissionPrompt` faz o mesmo por cima da tela atual; **Agora não** nunca chama o navegador. Nos hooks, é a opção `prompt`.
 
 Páginas relacionadas:
 

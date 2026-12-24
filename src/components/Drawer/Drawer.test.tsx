@@ -51,6 +51,33 @@ describe("Drawer — placement, handle and backdrop", () => {
         expect(document.querySelector("[class*='handle']")).toBeNull();
     });
 
+    it.each(["top", "bottom"] as const)("fits its content in a %s placement", (placement) => {
+        render(
+            <Drawer open onClose={vi.fn()} placement={placement} fitContent>
+                body
+            </Drawer>,
+        );
+        expect(screen.getByRole("dialog").className).toContain("fitContent");
+    });
+
+    it.each(["left", "right"] as const)("ignores fitContent in a %s placement", (placement) => {
+        render(
+            <Drawer open onClose={vi.fn()} placement={placement} fitContent>
+                body
+            </Drawer>,
+        );
+        expect(screen.getByRole("dialog").className).not.toContain("fitContent");
+    });
+
+    it("keeps the fixed height without fitContent", () => {
+        render(
+            <Drawer open onClose={vi.fn()} placement="bottom">
+                body
+            </Drawer>,
+        );
+        expect(screen.getByRole("dialog").className).not.toContain("fitContent");
+    });
+
     it("marks the handle for a top placement", () => {
         render(
             <Drawer open onClose={vi.fn()} placement="top" showHandle>

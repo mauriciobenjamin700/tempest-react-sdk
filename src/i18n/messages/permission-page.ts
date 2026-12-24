@@ -1,7 +1,7 @@
 import type { MessageTable } from "../use-tempest-text";
 
 /**
- * `PermissionPage` defaults (#925): per-permission title, rationale, denial text
+ * `PermissionPage` (#925) and `PermissionPrompt` (#967) defaults: per-permission title, rationale, denial text
  * and unsupported text, plus the steps to unblock in each browser family.
  *
  * `{permission}` in the steps is the permission's name as the browser's site
@@ -42,6 +42,7 @@ export const PERMISSION_PAGE_MESSAGES = {
             "Este navegador não envia notificações. No iPhone e no iPad, adicione o app à tela de início para recebê-las.",
         "tempest.permission.notifications.name": "Notificações",
         "tempest.permission.allow": "Permitir",
+        "tempest.permission.notNow": "Agora não",
         "tempest.permission.recheck": "Verificar de novo",
         "tempest.permission.retry": "Tentar de novo",
         "tempest.permission.loading": "Verificando a permissão",
@@ -98,6 +99,7 @@ export const PERMISSION_PAGE_MESSAGES = {
             "This browser does not send notifications. On iPhone and iPad, add the app to the Home Screen to get them.",
         "tempest.permission.notifications.name": "Notifications",
         "tempest.permission.allow": "Allow",
+        "tempest.permission.notNow": "Not now",
         "tempest.permission.recheck": "Check again",
         "tempest.permission.retry": "Try again",
         "tempest.permission.loading": "Checking the permission",

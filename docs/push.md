@@ -327,6 +327,31 @@ O hook expõe `supported`, `permission`, `subscribed`, `loading`, `error`, `subs
 3. **Se já existe inscrição neste navegador, reusa ela** e chama `onSubscribe` de novo.
 4. Se não existe, cria com `pushManager.subscribe({ userVisibleOnly: true, applicationServerKey })` e chama `onSubscribe`.
 
+#### Explicar antes de pedir: `prompt`
+
+Um **Bloquear** no diálogo de notificações é definitivo. Com `prompt`, o `subscribe()`
+abre um [`PermissionPrompt`](./components/feedback.md#permissionprompt) antes dele, com o
+seu texto. Precisa de um `ModalsProvider` acima:
+
+```tsx
+import { Button, usePushSubscription } from "tempest-react-sdk";
+
+export function AvisosDoPedido() {
+    const push = usePushSubscription({
+        vapidPublicKey: "SUA_CHAVE_VAPID_PUBLICA",
+        onSubscribe: () => undefined,
+        prompt: { title: "Avisos do pedido", rationale: "Só quando o pedido mudar de status." },
+    });
+    return <Button onClick={push.subscribe}>Receber avisos</Button>;
+}
+```
+
+**Agora não** não chama `Notification.requestPermission`: o `subscribe()` lança
+`WebPushPermissionDeniedError`, como numa recusa, mas `permission` continua `"default"` e
+dá para perguntar outro dia. Com o `WebPushClient`, a opção é por chamada e recebe o `ask`
+do `usePermissionPrompt`: `client.subscribe({ prompt: ask })` ou
+`client.requestPermission({ prompt: { ask, title: "Avisos do pedido" } })`.
+
 #### O que acontece quando já existe inscrição
 
 O passo 3 é de propósito, e é o que faz o botão servir de **re-sincronização**:

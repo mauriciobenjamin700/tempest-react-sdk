@@ -14,6 +14,8 @@ happening, and what isn't there. They group by intent:
 - **Activity/loading**: `Spinner`, `Progress`, `Skeleton`, `NProgressBar` (fixed
   top bar).
 - **Empty/error screen states**: `EmptyState`, `ErrorState`, `PermissionPage` (browser permission).
+- **Before the browser's prompt**: `PermissionPrompt`, a sheet or a dialog that explains the
+  request in the middle of a flow.
 
 **When to use:** whenever the user needs to know the outcome of an action or the
 state of some data. The golden rule: **never leave an async action without
@@ -798,6 +800,182 @@ checked in Chromium 159 with Playwright); older versions read `"unknown"`:
 | `geolocation` | 43 | 46 | 16 |
 | `notifications` | 43 | 46 | 16.4 |
 
+## `PermissionPrompt`
+
+**When to use:** the app asks for the permission in the middle of a flow — on the tap on
+**Scan**, on **Get updates** — and needs to explain first, without changing screens.
+For a whole screen that only exists with the permission, use
+[`PermissionPage`](#permissionpage).
+
+The browser's dialog takes no text of yours, and a **Block** on it is permanent: the page
+cannot ask again. `PermissionPrompt` shows before it. Only **Allow** calls the browser;
+**Not now**, the backdrop and `Esc` close it without calling, and the real question stays
+available for later.
+
+### In a handler: `usePermissionPrompt`
+
+The most common case. Mount a `ModalsProvider` at the root and call `ask`:
+
+```tsx
+import { Button, ModalsProvider, usePermissionPrompt } from "tempest-react-sdk";
+
+function ScanButton({ onAllowed }: { onAllowed: () => void }) {
+    const { ask } = usePermissionPrompt();
+
+    async function scan(): Promise<void> {
+        const status = await ask("camera", {
+            title: "Scan the ticket",
+            rationale: "The camera only stays on while you read the code.",
+        });
+        if (status === "granted") onAllowed();
+    }
+
+    return <Button onClick={() => void scan()}>Scan</Button>;
+}
+
+export function App() {
+    return (
+        <ModalsProvider>
+            <ScanButton onAllowed={() => console.info("open the scanner")} />
+        </ModalsProvider>
+    );
+}
+```
+
+`ask` resolves the status when the prompt closes:
+
+| Situation | What shows | `ask` resolves |
+| --- | --- | --- |
+| already granted | nothing | `"granted"` |
+| `prompt` or `unknown` | the ask; **Allow** calls the browser | what the browser answered |
+| **Not now**, backdrop or `Esc` | closes, without calling the browser | the current status, usually `"prompt"` |
+| `denied` | the steps to unblock in this browser and **Check again** | `"granted"` as soon as the person allows it |
+| browser without the API | why, and **Close** | `"unknown"` |
+
+- The blocked variant reads the permission again when the tab or the window regains
+  focus, on the `change` event and on **Check again**, and closes by itself once it is
+  allowed.
+- `ask` **rejects** when the reason is not a refusal: camera missing or in use.
+- Simultaneous asks for the same permission share one prompt and one promise.
+- `modals.closeAll()` closes the prompt and resolves the current status.
+- The prompt's code is a chunk of its own, downloaded on the first `ask`.
+- Outside a `ModalsProvider` the hook throws
+  [`MissingProviderError`](../error-boundary.md).
+
+### In the hooks that already ask: `prompt`
+
+Every place in the SDK that asks for a permission accepts `prompt`: `true` for the default
+texts, or the same options as `ask`. Without it nothing changes — the browser is called
+right away.
+
+```tsx
+import { Button, usePushSubscription } from "tempest-react-sdk";
+
+export function GetUpdates() {
+    const push = usePushSubscription({
+        vapidPublicKey: "YOUR_PUBLIC_VAPID_KEY",
+        onSubscribe: () => undefined,
+        prompt: { title: "Order updates", rationale: "Only when the order changes status." },
+    });
+    return (
+        <Button loading={push.loading} onClick={push.subscribe}>
+            Get updates
+        </Button>
+    );
+}
+```
+
+| Where | How to pass it | **Not now** becomes |
+| --- | --- | --- |
+| [`useGeolocation`](../hooks.md) | `{ prompt }` | `error.code === 1` |
+| [`usePositionTracker`](../geo.md#explain-before-asking-prompt) | `{ prompt }` | `lastError.code === 1` |
+| [`createPositionTracker`](../geo.md#explain-before-asking-prompt) | `{ prompt: ask }` or `{ prompt: { ask, title } }` | `lastError.code === 1` |
+| [`usePushSubscription`](../push.md#explain-before-asking-prompt) | `{ prompt }` | `WebPushPermissionDeniedError` |
+| [`WebPushClient`](../push.md#explain-before-asking-prompt) | `subscribe({ prompt: ask })`, `requestPermission({ prompt: ask })` | `WebPushPermissionDeniedError`; `"default"` |
+| [`useCameraStream`](../vision.md#usecamerastream-open-the-camera) | `{ prompt }` | `error.kind === "permission-denied"` |
+| [`useMicrophone`](../audio.md#building-it-yourself-the-hooks) | `{ prompt }` | `error.kind === "permission-denied"` |
+| [`useMediaPermission`](../audio.md#permission-without-firing-the-prompt) | `{ prompt }`, used by `request()` | the state does not change |
+
+The hooks find the `ModalsProvider` by themselves. `createPositionTracker` and
+`WebPushClient` run outside React, so they take the `ask` of `usePermissionPrompt`. Whoever
+opens a stream or a reading uses **its own** request: **Allow** in `useCameraStream` makes
+one `getUserMedia` call, not two.
+
+### Not insisting: `cooldownDays`
+
+```tsx
+import { Button, usePermissionPrompt } from "tempest-react-sdk";
+
+export function StoresNearby() {
+    const { ask } = usePermissionPrompt();
+    return (
+        <Button onClick={() => void ask("geolocation", { cooldownDays: 7 })}>
+            Stores nearby
+        </Button>
+    );
+}
+```
+
+After a **Not now**, the next asks resolve the current status without showing the prompt
+for that many days. The date lives in `localStorage`, under
+`PERMISSION_PROMPT_DISMISSED_KEY` + `/<permission>`; pass `storage` to keep it somewhere
+else. Off by default.
+
+### The controlled component
+
+When you already own the `open`, or do not want a `ModalsProvider`:
+
+```tsx
+import { useState } from "react";
+import { Button, PermissionPrompt } from "tempest-react-sdk";
+
+export function UseLocation() {
+    const [open, setOpen] = useState(false);
+    return (
+        <>
+            <Button onClick={() => setOpen(true)}>Use my location</Button>
+            <PermissionPrompt
+                permission="geolocation"
+                open={open}
+                onClose={() => setOpen(false)}
+                onResult={(status, outcome) => console.info(status, outcome)}
+            />
+        </>
+    );
+}
+```
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `permission` | `PermissionKind` | — | `"camera"`, `"microphone"`, `"geolocation"` (or `"location"`), `"notifications"`. |
+| `open` · `onClose` | `boolean` · `() => void` | — | `open` reads the status first; `onClose` comes after `onResult`. |
+| `onResult` | `(status, outcome) => void` | — | Once per opening. `outcome`: `"already"`, `"system"`, `"dismissed"` or `"settings"`. |
+| `onError` | `(error: Error) => void` | console warning in development | A failure that is not a refusal. |
+| `presentation` | `"sheet" \| "dialog"` | by width | Bottom sheet (`Drawer`) below `md`, centred dialog (`Modal`) from it up. |
+| `icon` | `ReactNode` | the permission's icon | `null` hides it. |
+| `title` · `rationale` | `string` | `tempest.permission.*` | Say what the person gets, not the name of the API. |
+| `labels` | `{ allow, notNow, recheck }` | `tempest.permission.*` | Button texts. |
+| `locale` | `"pt-BR" \| "en"` | the `I18nProvider`'s | Language of the default texts. |
+| `driver` | `PermissionDriver` | the browser's APIs | `{ get, request, subscribe? }` for another source, or for a test. |
+
+`ask` takes the same options from `presentation` down, plus `cooldownDays` and `storage`.
+
+Exported types, for what you pass along: `PermissionAsk` (the `ask`),
+`PermissionPromptOptions` (what it takes; `PermissionPromptContent` is the part shared with
+the component, `PermissionPromptLabels` the buttons), `PermissionPromptOutcome`,
+`PermissionPromptStorage` (`getItem`/`setItem`, sync or async), `PermissionPromptSetting`
+(the hooks' `prompt`) and `PermissionPromptGate` (the `prompt` of `createPositionTracker`
+and `WebPushClient`).
+
+!!! warning "Do not use the prompt to hide the question"
+    It only postpones it. Call `ask` in the gesture that needs the permission, never when
+    the app opens: a request with no context gets a **Not now**, explanation or not.
+
+In `tempest-react-native-sdk`, `PermissionPrompt` and `usePermissionPrompt` have the same
+names. What changes on the web: `labels.recheck` instead of `labels.settings` (a page
+cannot open the browser's settings), the centred dialog on a wide screen, and
+`usePermissionPrompt` needs a `ModalsProvider`.
+
 ## `OfflineIndicator`
 
 **When to use:** warn that the app is offline and confirm when the connection returns. Driven by `useOnline` — renders nothing while online, so mount it at the root without an `if`.
@@ -974,6 +1152,8 @@ Renders nothing when `open={false}`. `onDismiss` (optional) shows the dismiss bu
   swap one for the other.
 - `PermissionPage` explains before asking and, once blocked, shows how to unblock
   it in the person's browser.
+- `PermissionPrompt` does the same on top of the current screen; **Not now** never calls
+  the browser. In the hooks it is the `prompt` option.
 - `Toast` only for dismissible feedback; actionable errors stay in
   `Alert`/`ErrorState`.
 

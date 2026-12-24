@@ -6,6 +6,33 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Adicionado
 
+- **`createPeerMesh` troca dados entre os peers (#969).** `sendData(peerId, data)`, `broadcast(data)` e
+  `onData(listener)` usam um canal por link que a mesh abre sozinha; antes de ele abrir, até 256
+  mensagens (`MESH_DATA_QUEUE_LIMIT`) esperam em ordem, e `sendData` devolve `false` quando a fila
+  enche, o peer não existe, o canal fechou ou o browser recusa a mensagem. Mensagem da fila que o
+  browser recusa vira `onNotice("data_send_failed")`. `openDataChannel(peerId, label, init)`,
+  `onDataChannel` e `onDataMessage` cobrem canais seus. Mesma API e mesmo rótulo
+  (`BOOTSTRAP_DATA_CHANNEL_LABEL`) do `tempest-react-native-sdk`. Tipos novos: `MeshData`,
+  `MeshDataListener` e `WebRtcDataChannelInit`.
+- **`PermissionPrompt` e `usePermissionPrompt` (#967): explicar antes do diálogo do navegador.** Um
+  **Bloquear** nele é permanente; o prompt aparece antes, e **Agora não**, o fundo e `Esc` fecham sem
+  chamar `Notification.requestPermission`, `getCurrentPosition` nem `getUserMedia`.
+  `await ask("camera", { title, rationale })` resolve o status e, com a permissão já concedida, não
+  mostra nada. Bloqueada, mostra os passos do navegador da pessoa e relê a permissão no `change`, na
+  volta do foco e em **Verificar de novo**. Folha de baixo abaixo de `md`, diálogo central a partir
+  dele (`presentation` força um). `cooldownDays` não pergunta de novo por N dias depois de um
+  **Agora não**. O hook pede um `ModalsProvider`; o código do prompt é um chunk baixado no primeiro
+  `ask`. Mesmos nomes do `tempest-react-native-sdk`. Chave nova: `tempest.permission.notNow`.
+- **Opção `prompt` em quem pede permissão (#967)**: `useGeolocation`, `usePositionTracker`,
+  `createPositionTracker`, `usePushSubscription`, `WebPushClient.subscribe`/`requestPermission`,
+  `useCameraStream`, `useMicrophone` e `useMediaPermission`. Opt-in: sem ela o navegador é chamado
+  direto, como antes. **Agora não** termina como uma recusa (`code` 1, `permission-denied`,
+  `WebPushPermissionDeniedError`).
+- **`useMediaPermission().request()` (#967)** pede a permissão num clique: abre o dispositivo, para as
+  faixas na hora e resolve o novo estado.
+- **`fitContent` no `Drawer` (#968).** Em `top`/`bottom` o painel fica do tamanho do conteúdo, com o
+  `min(70dvh, 480px)` de antes como teto e o corpo rolando acima dele. As laterais ignoram; sem a
+  prop nada muda.
 - **`MissingProviderError` (#966).** `useTheme`, `useI18n`, `useTranslate`, `useToast`, `useModals`,
   `useDataProvider`, `useFeatureFlag`, `useFlagValue` e o `ToggleGroupItem` lançam esta classe fora
   do provider, com `hook` e `provider`, no lugar de um `Error` cru. O error boundary e o adapter de
@@ -32,8 +59,25 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
   medida no Redmi 12 com o decoder fp16 de 105 MB do whisper-base (`MODELS_DIR=… node
 scripts/bench-device.mjs`). Tipo novo: `WhisperCacheFailure`.
 
+### Alterado
+
+- **A oferta do `createPeerMesh` passa a levar uma seção `m=application`**, do canal de dados que a mesh
+  abre antes da primeira oferta (#969). Quem responde com um `RTCPeerConnection` próprio recebe no
+  `ondatachannel` um canal com o rótulo `__tempest_bootstrap__`: filtre ou escute nele.
+
 ### Budgets
 
+- **Budgets remedidos sobre a soma com a `main` ao mergear #974** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM, minified bytes` 727 752 B (teto 726.1 kB → 727.9 kB); `ceiling: full barrel CJS, minified bytes` 876 663 B (teto 874.7 kB → 876.8 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
+- **Sobem com os canais de dados do `createPeerMesh`** (`npm run build && npx size-limit --json`, contra a
+  `main` em `8c7d5333`): `slice: createPeerMesh` 3412 → 4022 B (teto 3.45 → 4.1 KB), que são a fila, o
+  canal compartilhado e os três métodos de mensagem; barrel ESM 717 742 → 719 497 B (717.8 →
+  719.6 kB); barrel CJS 861 028 → 863 083 B (861.1 → 863.2 kB).
+- **Tetos sobem com o `PermissionPrompt`** (`npm run build && npx size-limit --json`, contra a `main` em
+  `8c7d5333`, incluindo as classes de erro abaixo): barrel ESM 717 742 → 725 997 B (teto 726.1 kB);
+  barrel CJS 861 028 → 874 607 B (874.7 kB); `slice: audio capture` 6 708 → 7 694 B (7.8 kB), porque o
+  `useMediaPermission` agora também pede; `slice: device capture` 6 773 → 7 247 B (7.3 kB);
+  `vision entry` 17 746 → 18 031 B (18.1 kB); `styles.css` 35 471 → 35 527 B (35.6 kB). O prompt em si
+  é um chunk à parte com teto próprio, `chunk: PermissionPrompt` (8 290 B, teto 8.4 kB).
 - **Tetos sobem com as classes de erro e o `combineTelemetryAdapters`** (`npm run build && npx
 size-limit --json`, contra a `main` em `8c7d5333`): barrel ESM 717 742 → 718 684 B (teto 717.8 →
   718.8 kB); barrel CJS 861 028 → 862 606 B (861.1 → 862.8 kB); `slice: AIChat`

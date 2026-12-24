@@ -140,6 +140,24 @@ export { ErrorState } from "./ErrorState";
 export type { ErrorStateProps } from "./ErrorState";
 export { PermissionPage } from "./PermissionPage";
 export type { PermissionBrowser, PermissionPageProps } from "./PermissionPage";
+export {
+    PermissionPrompt,
+    PERMISSION_PROMPT_DISMISSED_KEY,
+    usePermissionPrompt,
+} from "./PermissionPrompt";
+export type {
+    PermissionAsk,
+    PermissionDriver,
+    PermissionPromptContent,
+    PermissionPromptGate,
+    PermissionPromptLabels,
+    PermissionPromptOptions,
+    PermissionPromptOutcome,
+    PermissionPromptProps,
+    PermissionPromptSetting,
+    PermissionPromptStorage,
+    UsePermissionPromptResult,
+} from "./PermissionPrompt";
 
 export { FileUpload } from "./FileUpload";
 export type { FileUploadProps } from "./FileUpload";

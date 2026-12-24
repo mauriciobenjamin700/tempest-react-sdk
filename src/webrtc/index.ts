@@ -16,6 +16,8 @@ export type {
 } from "./link-stats";
 export { useLinkStats } from "./use-link-stats";
 export type { UseLinkStatsOptions } from "./use-link-stats";
+export { BOOTSTRAP_DATA_CHANNEL_LABEL, MESH_DATA_QUEUE_LIMIT } from "./mesh-data";
+export type { MeshData, MeshDataListener, WebRtcDataChannelInit } from "./mesh-data";
 export { createPeerMesh } from "./peer-mesh";
 export type { PeerMesh } from "./peer-mesh";
 export { scaleForRoom, resolveDegradation } from "./mesh-quality";

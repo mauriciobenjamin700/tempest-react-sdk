@@ -117,6 +117,7 @@ export function GavetaDeFiltros({ apply }: { apply: () => void }) {
 | `title`           | `ReactNode`                                                   | —         |
 | `footer`          | `ReactNode`                                                   | —         |
 | `showHandle`      | `boolean` (drag indicator estilo bottom-sheet)                | `false`   |
+| `fitContent`      | `boolean` (altura do conteúdo em `top`/`bottom`)              | `false`   |
 | `hideCloseButton` | `boolean`                                                     | `false`   |
 | `closeOnBackdrop` | `boolean`                                                     | `true`    |
 | `closeOnEsc`      | `boolean`                                                     | `true`    |
@@ -124,8 +125,36 @@ export function GavetaDeFiltros({ apply }: { apply: () => void }) {
 
 O `title` é um `<h2>` que dá nome ao diálogo por `aria-labelledby`, como no `Modal`. Sem `title`, passe `aria-label`; o heading só é renderizado quando há título, então um cabeçalho só com o botão de fechar não deixa heading vazio. Até a 0.105.0 o título era um `<h3>` sem ligação com o diálogo: o `Drawer` não tinha nome acessível, reprovava `heading-order` sobre página com `<h1>` e deixava um `<h3>` vazio sem `title`. O painel também passou de `<aside>` para `<div>`, porque o papel `dialog` não é permitido em `<aside>`. O visual não muda.
 
-!!! note "Drawer dimensiona pelo conteúdo, não por `size`"
-    Diferente do `Modal`, o `Drawer` não tem prop `size` — a largura/altura segue o conteúdo (e o CSS do placement). Para um painel mobile-first com largura total e altura limitada, prefira `BottomSheet` ou `mobilePlacement="bottom"`.
+### Tamanho: fixo, ou do conteúdo com `fitContent`
+
+O `Drawer` não tem prop `size`; quem define a medida é o `placement`:
+
+- `left`/`right`: altura toda, largura `min(420px, 92vw)`.
+- `top`/`bottom`: largura toda, altura fixa `min(70dvh, 480px)`.
+
+Num painel de baixo com pouco conteúdo — uma confirmação, um filtro com duas opções — a altura fixa deixa um vão entre o texto e o rodapé. Passe `fitContent` e o painel fica do tamanho do conteúdo. O `min(70dvh, 480px)` vira teto: acima dele o corpo rola e o rodapé continua à vista.
+
+```tsx
+import { Button, Drawer } from "tempest-react-sdk";
+
+export function SairDaRota({ open, onClose }: { open: boolean; onClose: () => void }) {
+    return (
+        <Drawer
+            open={open}
+            onClose={onClose}
+            placement="bottom"
+            fitContent
+            showHandle
+            title="Sair da rota?"
+            footer={<Button onClick={onClose}>Sair</Button>}
+        >
+            <p>As paradas que faltam continuam salvas.</p>
+        </Drawer>
+    );
+}
+```
+
+Nas laterais a prop não faz nada.
 
 ## `BottomSheet`
 

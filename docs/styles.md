@@ -130,7 +130,7 @@ o app não alcança.
     faz.
 
 !!! info "`styles.css` continua publicado — e overrides do app vencem sempre via `@layer`"
-    Uma linha, todos os 147 componentes, e nada quebra. Como `styles.css` e os
+    Uma linha, todos os 148 componentes, e nada quebra. Como `styles.css` e os
     `styles/component/*.css` são arquivos distintos, o CSS do componente pode entrar
     no documento depois do CSS do seu app (por exemplo, numa rota lazy). Para que uma
     classe sua passada em `className` ou `wrapperClassName` sempre vença com a mesma
@@ -1479,11 +1479,11 @@ SSR-safe — no servidor retorna `xs` / `width: 0`, atualiza no mount.
 
 Padding interno e radius já reduzem abaixo de 640px.
 
-#### `<Drawer>` — mobilePlacement + showHandle
+#### `<Drawer>` — mobilePlacement + showHandle + fitContent
 
 ```tsx
 // desktop: right drawer; mobile: bottom-sheet
-<Drawer placement="right" mobilePlacement="bottom" showHandle />
+<Drawer placement="right" mobilePlacement="bottom" showHandle fitContent />
 ```
 
 #### `<Table>` — priority + stackOnMobile

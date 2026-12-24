@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { PermissionPromptSetting } from "@/hooks/permission-gate";
 import { useLatestRef } from "@/hooks/use-latest-ref";
+import { usePermissionGate } from "@/hooks/use-permission-gate";
 import {
     createPositionTracker,
     type CreatePositionTrackerOptions,
@@ -10,15 +12,24 @@ import type { TrackPoint } from "./types";
 
 /**
  * Options of {@link usePositionTracker}: the tracker's, minus the two callbacks
- * the hook turns into state. `onPoint` and `onError` are read from the latest
- * render, so an inline arrow sees the current props and state.
+ * the hook turns into state, and with a `prompt` that finds its own provider.
+ * `onPoint` and `onError` are read from the latest render, so an inline arrow sees
+ * the current props and state.
  */
 export interface UsePositionTrackerOptions extends Omit<
     CreatePositionTrackerOptions,
-    "onUpdate" | "onStatusChange"
+    "onUpdate" | "onStatusChange" | "prompt"
 > {
     /** Start tracking automatically on mount. Default: `false`. */
     autoStart?: boolean;
+    /**
+     * Explain first, in a `PermissionPrompt`, and only then show the browser's
+     * prompt: `true` for the default texts, or the prompt's options. Needs a
+     * `ModalsProvider` above. "Agora não" never reaches the browser and ends like
+     * a refusal, with `lastError.code === 1`. Default: off, the browser's prompt
+     * right away.
+     */
+    prompt?: PermissionPromptSetting;
 }
 
 export interface UsePositionTrackerResult {
@@ -58,6 +69,8 @@ export interface UsePositionTrackerResult {
  * watching `lastPoint` in an effect: two readings that arrive before one render
  * become one `lastPoint`, and the effect never sees the first.
  *
+ * @throws {MissingProviderError} When `prompt` is on outside a `ModalsProvider`.
+ *
  * @example
  * const { points, distanceKm, isTracking, start, stop } = usePositionTracker({
  *   minDistanceKm: 0.01,
@@ -73,7 +86,8 @@ export interface UsePositionTrackerResult {
 export function usePositionTracker(
     options: UsePositionTrackerOptions = {},
 ): UsePositionTrackerResult {
-    const { autoStart = false, onError, onPoint, ...trackerOptions } = options;
+    const { autoStart = false, onError, onPoint, prompt, ...trackerOptions } = options;
+    const gate = usePermissionGate(prompt, "usePositionTracker");
 
     const [points, setPoints] = useState<readonly TrackPoint[]>([]);
     const [distanceKm, setDistanceKm] = useState<number>(0);
@@ -87,6 +101,7 @@ export function usePositionTracker(
     useEffect(() => {
         const tracker = createPositionTracker({
             ...trackerOptions,
+            prompt: gate ?? undefined,
             onUpdate: (next) => {
                 setPoints([...next]);
                 setDistanceKm(tracker.distanceKm);

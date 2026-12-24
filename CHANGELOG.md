@@ -67,6 +67,7 @@ scripts/bench-device.mjs`). Tipo novo: `WhisperCacheFailure`.
 
 ### Budgets
 
+- **Budgets remedidos sobre a soma com a `main` ao mergear #974** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM, minified bytes` 727 752 B (teto 726.1 kB → 727.9 kB); `ceiling: full barrel CJS, minified bytes` 876 663 B (teto 874.7 kB → 876.8 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
 - **Sobem com os canais de dados do `createPeerMesh`** (`npm run build && npx size-limit --json`, contra a
   `main` em `8c7d5333`): `slice: createPeerMesh` 3412 → 4022 B (teto 3.45 → 4.1 KB), que são a fila, o
   canal compartilhado e os três métodos de mensagem; barrel ESM 717 742 → 719 497 B (717.8 →

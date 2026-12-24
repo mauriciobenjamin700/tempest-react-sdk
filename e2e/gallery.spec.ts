@@ -348,11 +348,28 @@ test.describe("accessibility sweep", () => {
      * It already earned its place. The quote author shipped as
      * `--tempest-primary`, which measured **4.35:1** over `--tempest-surface-2` —
      * under 4.5:1 for a 12px label, and invisible to the jsdom sweep.
+     *
+     * The attachments are not in the first commit. `ChatBubble` reaches
+     * `ChatAttachments` through `lazy()`, so the bubble paints an
+     * `attachmentsFallback` and the file row (`fileName`, `fileMeta`) arrives in
+     * a later commit, after the chunk resolves — while the quote and the tombstone
+     * are already there. `networkidle` does not cover it: the chunk is requested
+     * by the render, measured at ~520 ms after `loadEventEnd` on an idle machine,
+     * right at the 500 ms quiet window. With Chromium's CPU throttled 8× (issue
+     * #961) the chunk finished downloading at ~5.4 s and the three fallbacks were
+     * still mounted at ~8.7 s, when the measurement ran: 3 of 5 runs failed on
+     * `fileMeta`. So the test waits for the fallbacks to be gone — the lazy
+     * attachments committed — not for a fixed delay.
      */
     test("keeps the messenger bubble's own pairs above the floor", async ({ page }) => {
         for (const theme of ["light", "dark"] as const) {
             await enterCell(page, { theme, width: 1280 });
-            await page.locator("#chat-messenger").scrollIntoViewIfNeeded();
+            const messenger = page.locator("#chat-messenger");
+            await messenger.scrollIntoViewIfNeeded();
+            await expect(
+                messenger.locator("[class*='attachmentsFallback']"),
+                `${theme}: the lazy attachments never replaced their fallback`,
+            ).toHaveCount(0);
 
             const measured = await page.evaluate(() => {
                 const luminance = (colour: string): number => {

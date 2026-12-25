@@ -11,12 +11,17 @@ import { ortRuntime } from "../core/runtime";
 import type * as ort from "onnxruntime-web";
 
 import { createCanvas, get2DContext, imageDataToRGB, rgbToImageData } from "../core/canvas";
+import { ImageLoadError } from "../core/exceptions";
 import { RGBImage } from "../types";
 
-/** Resize an image to `(targetWidth, targetHeight)` using high-quality canvas resampling. */
+/**
+ * Resize an image to `(targetWidth, targetHeight)` using high-quality canvas resampling.
+ *
+ * @throws {@link ImageLoadError} when either target side is not positive.
+ */
 export function resize(image: RGBImage, targetWidth: number, targetHeight: number): RGBImage {
     if (targetWidth <= 0 || targetHeight <= 0) {
-        throw new Error(`Invalid resize target ${targetWidth}x${targetHeight}.`);
+        throw new ImageLoadError(`Invalid resize target ${targetWidth}x${targetHeight}.`);
     }
     if (targetWidth === image.width && targetHeight === image.height) {
         return image;
@@ -77,6 +82,7 @@ export function toFloat32(image: RGBImage, scale: number = 1 / 255): Float32Arra
  * Transpose interleaved HWC data to planar CHW layout.
  *
  * @param hwc Source array of length `width * height * channels`.
+ * @throws {@link ImageLoadError} when `hwc` has any other length.
  */
 export function toCHW(
     hwc: Float32Array,
@@ -86,7 +92,7 @@ export function toCHW(
 ): Float32Array {
     const expected = width * height * channels;
     if (hwc.length !== expected) {
-        throw new Error(
+        throw new ImageLoadError(
             `toCHW: expected length ${expected} for ${width}x${height}x${channels}, got ${hwc.length}.`,
         );
     }
@@ -130,10 +136,11 @@ export function toTensor(image: RGBImage): Float32Array {
  * want to feed them to the SDK without going through a canvas decode.
  *
  * @param bgr Flat BGR Uint8Array of length `width * height * 3`.
+ * @throws {@link ImageLoadError} when `bgr` has any other length.
  */
 export function fromCv2(bgr: Uint8Array, width: number, height: number): RGBImage {
     if (bgr.length !== width * height * 3) {
-        throw new Error(
+        throw new ImageLoadError(
             `fromCv2: data length ${bgr.length} does not match width * height * 3 = ${width * height * 3}.`,
         );
     }

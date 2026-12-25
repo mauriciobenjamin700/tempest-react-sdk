@@ -58,15 +58,46 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
   não é `instanceof Error` em todo ambiente). O modelo carrega mesmo assim desde o #958; isto só torna a recusa observável —
   medida no Redmi 12 com o decoder fp16 de 105 MB do whisper-base (`MODELS_DIR=… node
 scripts/bench-device.mjs`). Tipo novo: `WhisperCacheFailure`.
+- **`nms` e `batchedNms` do `/vision` aceitam `{ maxDetections }`** (vem com o re-vendor do #963).
+  Param de manter caixas ao chegar no limite e devolvem exatamente as primeiras `maxDetections` da
+  resposta sem limite; sem a opção nada muda.
 
 ### Alterado
 
 - **A oferta do `createPeerMesh` passa a levar uma seção `m=application`**, do canal de dados que a mesh
   abre antes da primeira oferta (#969). Quem responde com um `RTCPeerConnection` próprio recebe no
   `ondatachannel` um canal com o rótulo `__tempest_bootstrap__`: filtre ou escute nele.
+- **NMS de detector de uma classe no `/vision` várias vezes mais rápido, com a mesma saída** (re-vendor
+  do #963). As caixas mantidas ficam numa grade, então cada candidata só se compara com as próximas, e
+  os decoders param em `maxDetections`. Medianas do upstream (`node scripts/bench_web.mjs --reps 100
+--warmup 30` no `ort-vision-sdk`, contra o código da 0.14.0, Node 24.15.0): `nms` sobre 2000 caixas
+  espalhadas 7,97 → 1,24 ms; decode de uma classe com 2000 candidatas espalhadas 12,77 → 0,41 ms.
+  `test/nms.equivalence.test.ts` do upstream compara os índices com a implementação anterior.
 
 ### Corrigido
 
+- **`error.name` do `/vision` sobrevive ao minificador (#963).** `OrtVisionError` lia o nome de
+  `new.target.name`, e o minificador renomeia a classe: empacotadas com `esbuild --minify`, as oito
+  classes reportavam uma letra (`ModelLoadError` → `"t"`). Cada classe agora declara o nome como
+  literal, como `/tabular` e `/imaging` já faziam.
+- **Falha de tarefa, decoder e preprocess do `/vision` é `OrtVisionError` (#963).** Na 0.14.0
+  vendorada, `grep -rn "throw new Error(" src/vision` achava 23 lançamentos em 7 arquivos, e todos
+  escapavam do `catch` com `instanceof OrtVisionError` que a doc ensina. A issue listava 15 em 5 arquivos;
+  `decodeYolo`/`decodeYoloAnchors`, as duas pipelines e o `fromCv2` também lançavam `Error`. Agora
+  `head` não suportado é `ModelLoadError`; saída ausente, vazia ou com shape errado, `InferenceError`;
+  alvo de resize/letterbox sem área e buffer do tamanho errado (`resize`, `toCHW`, `fromCv2`),
+  `ImageLoadError`. Mensagens iguais, e todas continuam `instanceof Error`. Opção contraditória
+  (`normalization` com `mean`/`std`) continua `RangeError`. Corrigido no upstream e re-vendorizado
+  com `npm run vendor:vision` do `main` do `ort-vision-sdk` (`web-v0.14.0-31-g1cd8e9c`), ainda sem
+  release da web.
+- **`npm run vendor:vision` carimba o commit quando o upstream não está numa release.** O cabeçalho
+  de `src/vision/index.ts` dizia `ort-vision-sdk-web@<versão do package.json>` mesmo num checkout
+  depois da tag, o que teria chamado de `0.14.0` o código acima. Fora da tag `web-v<versão>` ele
+  passa a dizer o `git describe` (`web-v0.14.0-31-g1cd8e9c`, `-dirty` com edição não commitada); na
+  tag, o texto é o mesmo de antes.
+- **Teste que varre as classes de erro do SDK** (`test/error-names.test.ts`): nenhum arquivo de `src/`
+  lê `new.target.name` ou `this.constructor.name`, e toda subclasse de `Error` exportada, renomeada
+  como o minificador faria, continua reportando o próprio nome.
 - **`createSpeechToText` e `transcribe` obedecem ao prazo e ao cancelamento sem `worker` (#975).** O
   `transcribe` rodava do começo ao fim sem devolver o controle ao navegador: o `setTimeout` do prazo
   e o `AbortSignal` de quem chamou nunca eram vistos. Medido no Chromium 159 com o whisper-tiny int8

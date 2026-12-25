@@ -2,7 +2,8 @@
  * `tempest-react-sdk/vision` — browser computer-vision inference with ONNX
  * Runtime Web (classification, detection, segmentation).
  *
- * Vendored from `@mauriciobenjamin700/ort-vision-sdk-web@0.14.0` (MIT, same
+ * Vendored from `@mauriciobenjamin700/ort-vision-sdk-web` at upstream
+ * `web-v0.14.0-31-g1cd8e9c`, commits not released after 0.14.0 (MIT, same
  * author) so it ships inside this SDK without an extra package install.
  * `onnxruntime-web` stays an optional peer dependency — install it (and ship
  * the matching `.wasm` files) only when you use this subpath.

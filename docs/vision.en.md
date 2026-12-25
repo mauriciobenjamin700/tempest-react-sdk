@@ -52,7 +52,7 @@ npm i onnxruntime-web
 
 !!! warning "Upgrading: `onnxruntime-web` now has to be >= 1.22"
     Below 1.22, `onnxruntime-web` does not report a session's input and output
-    shapes. The vendored vision (`0.14.0`) reads those shapes from the `.onnx`
+    shapes. The vendored vision (`0.15.0`) reads those shapes from the `.onnx`
     itself when the runtime reports none, so a model still opens at the right
     size — but 1.22 onward is what it is tested against on a real runtime.
     `/tabular` reads the same data to learn how many features the model

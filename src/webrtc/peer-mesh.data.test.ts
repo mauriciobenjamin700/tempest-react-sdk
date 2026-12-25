@@ -286,6 +286,26 @@ describe("createPeerMesh — the app's own channels", () => {
         expect(incoming.readyState).toBe("closed");
     });
 
+    it("lets go of a channel once it closes, so a peer cycling channels piles nothing up", async () => {
+        const { bia, far } = await pair();
+        const cycled = ["files", BOOTSTRAP_DATA_CHANNEL_LABEL, "late"].map((label) => {
+            const channel = new FakeDataChannel(label);
+            const close = vi.spyOn(channel, "close");
+            if (label === "late") channel.setState("closed");
+            far.emitDataChannel(channel);
+            if (label !== "late") channel.setState("closed");
+            return close;
+        });
+        const live = new FakeDataChannel("chat");
+        const closeLive = vi.spyOn(live, "close");
+        far.emitDataChannel(live);
+
+        bia.removePeer("ana");
+
+        for (const close of cycled) expect(close).not.toHaveBeenCalled();
+        expect(closeLive).toHaveBeenCalledTimes(1);
+    });
+
     it("ignores a channel and its messages once the mesh stopped", async () => {
         const onDataChannel = vi.fn();
         const onDataMessage = vi.fn();

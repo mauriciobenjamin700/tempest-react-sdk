@@ -5513,7 +5513,7 @@
 <h1 id="audio">Audio</h1>
 <p>Audio in the browser, both directions.</p>
 <p><strong>Playback</strong> — sound notifications (message chime, payment confirmation) with <code>playAudio</code>, <code>useAudio</code> and <code>createAudioPlayer</code>, plus the <code>AudioPlayer</code> component when you need a transport (play/pause, bar, times).</p>
-<p><strong>Capture</strong> — <code>AudioRecorder</code> for a one-line voice note, and underneath it <code>useMediaPermission</code>, <code>useMediaDevices</code>, <code>useMicrophone</code>, <code>useAudioRecorder</code>, <code>createLevelMeter</code> and <code>blobToWav</code>. No new dependency: the whole slice measures <strong>5.50 KB brotli</strong>.</p>
+<p><strong>Capture</strong> — <code>AudioRecorder</code> for a one-line voice note, and underneath it <code>useMediaPermission</code>, <code>useMediaDevices</code>, <code>useMicrophone</code>, <code>useAudioRecorder</code>, <code>createLevelMeter</code> and <code>blobToWav</code>. No new dependency: the whole slice measures <strong>7.7 kB brotli</strong> (<code>npx size-limit</code>, <code>slice: audio capture</code>).</p>
 <div class="admonition tip">
 <p class="admonition-title">If you just want to record a voice note, skip to <a href="#recording-start-with-the-component">Recording</a></p>
 <p>The rest of the page is the layer underneath, for when the component does not fit.</p>
@@ -5903,6 +5903,17 @@ for that whole stretch. If your recorder already told you the length, pass it
 </tbody>
 </table>
 <p>The state is <strong>live</strong>: if the user changes the permission in site settings, the hook updates.</p>
+<p>To ask without recording anything yet, call <code>request()</code> from a click: it opens the microphone, stops the tracks at once and resolves the new state. With <code>prompt</code>, a <a href="../components/feedback/#permissionprompt"><code>PermissionPrompt</code></a> explains first, and <strong>Not now</strong> does not call the browser:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Button</span><span class="p">,</span><span class="w"> </span><span class="nx">useMediaPermission</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">AllowMicrophone</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">state</span><span class="p">,</span><span class="w"> </span><span class="nx">request</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">useMediaPermission</span><span class="p">(</span><span class="s2">"microphone"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">prompt</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">rationale</span><span class="o">:</span><span class="w"> </span><span class="s2">"The microphone is only on while you record."</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="p">});</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">state</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s2">"granted"</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span><span class="nx">Microphone</span><span class="w"> </span><span class="nx">allowed</span><span class="p">.&lt;/</span><span class="nt">p</span><span class="p">&gt;;</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">Button</span><span class="w"> </span><span class="na">onClick</span><span class="o">=</span><span class="p">{()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="ow">void</span><span class="w"> </span><span class="nx">request</span><span class="p">()}&gt;</span><span class="nx">Allow</span><span class="w"> </span><span class="nx">microphone</span><span class="p">&lt;/</span><span class="nt">Button</span><span class="p">&gt;;</span>
+<span class="p">}</span>
+</code></pre></div>
 <h2 id="devices-microphone-and-output">Devices: microphone and output</h2>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">useMediaDevices</span><span class="p">,</span><span class="w"> </span><span class="nx">isAudioOutputSelectionSupported</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
 
@@ -6116,6 +6127,7 @@ for that whole stretch. If your recorder already told you the length, pass it
 <span class="w">  </span><span class="p">);</span>
 <span class="p">}</span>
 </code></pre></div>
+<p>With <code>useMicrophone({ prompt: true })</code>, <code>start()</code> opens a <a href="../components/feedback/#permissionprompt"><code>PermissionPrompt</code></a> before the browser's dialog (it needs a <code>ModalsProvider</code> above). <strong>Not now</strong> does not call <code>getUserMedia</code> and becomes <code>error.kind === "permission-denied"</code>; another <code>start()</code> asks again.</p>
 <div class="admonition danger">
 <p class="admonition-title"><code>stop()</code> on the microphone is not optional</p>
 <p>Dropping the last reference to a <code>MediaStream</code> does <strong>not</strong> turn off the microphone. Every track has to be stopped by hand — otherwise the browser keeps showing its recording indicator, the OS keeps the device busy, and the <strong>next</strong> <code>getUserMedia</code> (in another tab of the same app, typically) fails with <code>NotReadableError</code>. <code>useMicrophone</code> stops tracks on <code>stop()</code>, on unmount, and before re-opening.</p>

@@ -4318,9 +4318,9 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#drawer-mobileplacement-showhandle" class="md-nav__link">
+  <a href="#drawer-mobileplacement-showhandle-fitcontent" class="md-nav__link">
     <span class="md-ellipsis">
-      &lt;Drawer&gt; — mobilePlacement + showHandle
+      &lt;Drawer&gt; — mobilePlacement + showHandle + fitContent
     </span>
   </a>
   
@@ -6055,9 +6055,9 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#drawer-mobileplacement-showhandle" class="md-nav__link">
+  <a href="#drawer-mobileplacement-showhandle-fitcontent" class="md-nav__link">
     <span class="md-ellipsis">
-      &lt;Drawer&gt; — mobilePlacement + showHandle
+      &lt;Drawer&gt; — mobilePlacement + showHandle + fitContent
     </span>
   </a>
   
@@ -6329,7 +6329,7 @@ what it does.</p>
 </div>
 <div class="admonition info">
 <p class="admonition-title"><code>styles.css</code> is still published — and app overrides always win via <code>@layer</code></p>
-<p>One line, all 147 components, and nothing breaks. Because <code>styles.css</code> and
+<p>One line, all 148 components, and nothing breaks. Because <code>styles.css</code> and
 <code>styles/component/*.css</code> are distinct files, a component's stylesheet can land
 after your app's CSS in the document (for instance, on a lazy route). So a class
 you pass via <code>className</code> or <code>wrapperClassName</code> always wins on equal specificity,
@@ -7865,9 +7865,9 @@ the columns react to the <strong>container</strong> width, not the viewport.</p>
 <span class="p">&lt;</span><span class="nt">Modal</span><span class="w"> </span><span class="na">fullscreenOnMobile</span><span class="w"> </span><span class="p">/&gt;</span><span class="w">          </span><span class="c1">// auto-fullscreen &lt; 640px</span>
 </code></pre></div>
 <p>Internal padding and radius already shrink below 640px.</p>
-<h4 id="drawer-mobileplacement-showhandle"><code>&lt;Drawer&gt;</code> — mobilePlacement + showHandle</h4>
+<h4 id="drawer-mobileplacement-showhandle-fitcontent"><code>&lt;Drawer&gt;</code> — mobilePlacement + showHandle + fitContent</h4>
 <div class="highlight"><pre><span></span><code><span class="c1">// desktop: right drawer; mobile: bottom-sheet</span>
-<span class="p">&lt;</span><span class="nt">Drawer</span><span class="w"> </span><span class="na">placement</span><span class="o">=</span><span class="s">"right"</span><span class="w"> </span><span class="na">mobilePlacement</span><span class="o">=</span><span class="s">"bottom"</span><span class="w"> </span><span class="na">showHandle</span><span class="w"> </span><span class="p">/&gt;</span>
+<span class="p">&lt;</span><span class="nt">Drawer</span><span class="w"> </span><span class="na">placement</span><span class="o">=</span><span class="s">"right"</span><span class="w"> </span><span class="na">mobilePlacement</span><span class="o">=</span><span class="s">"bottom"</span><span class="w"> </span><span class="na">showHandle</span><span class="w"> </span><span class="na">fitContent</span><span class="w"> </span><span class="p">/&gt;</span>
 </code></pre></div>
 <h4 id="table-priority-stackonmobile"><code>&lt;Table&gt;</code> — priority + stackOnMobile</h4>
 <div class="highlight"><pre><span></span><code><span class="p">&lt;</span><span class="nt">Table</span>

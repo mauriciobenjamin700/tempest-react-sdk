@@ -2336,6 +2336,57 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#permissionprompt" class="md-nav__link">
+    <span class="md-ellipsis">
+      PermissionPrompt
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="PermissionPrompt">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#in-a-handler-usepermissionprompt" class="md-nav__link">
+    <span class="md-ellipsis">
+      In a handler: usePermissionPrompt
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#in-the-hooks-that-already-ask-prompt" class="md-nav__link">
+    <span class="md-ellipsis">
+      In the hooks that already ask: prompt
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#not-insisting-cooldowndays" class="md-nav__link">
+    <span class="md-ellipsis">
+      Not insisting: cooldownDays
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-controlled-component" class="md-nav__link">
+    <span class="md-ellipsis">
+      The controlled component
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#offlineindicator" class="md-nav__link">
     <span class="md-ellipsis">
       OfflineIndicator
@@ -5118,6 +5169,57 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#permissionprompt" class="md-nav__link">
+    <span class="md-ellipsis">
+      PermissionPrompt
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="PermissionPrompt">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#in-a-handler-usepermissionprompt" class="md-nav__link">
+    <span class="md-ellipsis">
+      In a handler: usePermissionPrompt
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#in-the-hooks-that-already-ask-prompt" class="md-nav__link">
+    <span class="md-ellipsis">
+      In the hooks that already ask: prompt
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#not-insisting-cooldowndays" class="md-nav__link">
+    <span class="md-ellipsis">
+      Not insisting: cooldownDays
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-controlled-component" class="md-nav__link">
+    <span class="md-ellipsis">
+      The controlled component
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#offlineindicator" class="md-nav__link">
     <span class="md-ellipsis">
       OfflineIndicator
@@ -5224,6 +5326,8 @@ happening, and what isn't there. They group by intent:</p>
 <li><strong>Activity/loading</strong>: <code>Spinner</code>, <code>Progress</code>, <code>Skeleton</code>, <code>NProgressBar</code> (fixed
   top bar).</li>
 <li><strong>Empty/error screen states</strong>: <code>EmptyState</code>, <code>ErrorState</code>, <code>PermissionPage</code> (browser permission).</li>
+<li><strong>Before the browser's prompt</strong>: <code>PermissionPrompt</code>, a sheet or a dialog that explains the
+  request in the middle of a flow.</li>
 </ul>
 <p><strong>When to use:</strong> whenever the user needs to know the outcome of an action or the
 state of some data. The golden rule: <strong>never leave an async action without
@@ -6286,6 +6390,287 @@ checked in Chromium 159 with Playwright); older versions read <code>"unknown"</c
 </tr>
 </tbody>
 </table>
+<h2 id="permissionprompt"><code>PermissionPrompt</code></h2>
+<p><strong>When to use:</strong> the app asks for the permission in the middle of a flow — on the tap on
+<strong>Scan</strong>, on <strong>Get updates</strong> — and needs to explain first, without changing screens.
+For a whole screen that only exists with the permission, use
+<a href="#permissionpage"><code>PermissionPage</code></a>.</p>
+<p>The browser's dialog takes no text of yours, and a <strong>Block</strong> on it is permanent: the page
+cannot ask again. <code>PermissionPrompt</code> shows before it. Only <strong>Allow</strong> calls the browser;
+<strong>Not now</strong>, the backdrop and <code>Esc</code> close it without calling, and the real question stays
+available for later.</p>
+<h3 id="in-a-handler-usepermissionprompt">In a handler: <code>usePermissionPrompt</code></h3>
+<p>The most common case. Mount a <code>ModalsProvider</code> at the root and call <code>ask</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Button</span><span class="p">,</span><span class="w"> </span><span class="nx">ModalsProvider</span><span class="p">,</span><span class="w"> </span><span class="nx">usePermissionPrompt</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="kd">function</span><span class="w"> </span><span class="nx">ScanButton</span><span class="p">({</span><span class="w"> </span><span class="nx">onAllowed</span><span class="w"> </span><span class="p">}</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">onAllowed</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="ow">void</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">ask</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">usePermissionPrompt</span><span class="p">();</span>
+
+<span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">scan</span><span class="p">()</span><span class="o">:</span><span class="w"> </span><span class="nb">Promise</span><span class="p">&lt;</span><span class="nt">void</span><span class="p">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">ask</span><span class="p">(</span><span class="s2">"camera"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">title</span><span class="o">:</span><span class="w"> </span><span class="s2">"Scan the ticket"</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">rationale</span><span class="o">:</span><span class="w"> </span><span class="s2">"The camera only stays on while you read the code."</span><span class="p">,</span>
+<span class="w">        </span><span class="p">});</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">status</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s2">"granted"</span><span class="p">)</span><span class="w"> </span><span class="nx">onAllowed</span><span class="p">();</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">Button</span><span class="w"> </span><span class="na">onClick</span><span class="o">=</span><span class="p">{()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="ow">void</span><span class="w"> </span><span class="nx">scan</span><span class="p">()}&gt;</span><span class="nx">Scan</span><span class="p">&lt;/</span><span class="nt">Button</span><span class="p">&gt;;</span>
+<span class="p">}</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">App</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">        </span><span class="p">&lt;</span><span class="nt">ModalsProvider</span><span class="p">&gt;</span>
+<span class="w">            </span><span class="p">&lt;</span><span class="nt">ScanButton</span><span class="w"> </span><span class="na">onAllowed</span><span class="o">=</span><span class="p">{()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">console</span><span class="p">.</span><span class="nx">info</span><span class="p">(</span><span class="s2">"open the scanner"</span><span class="p">)}</span><span class="w"> </span><span class="p">/&gt;</span>
+<span class="w">        </span><span class="p">&lt;/</span><span class="nt">ModalsProvider</span><span class="p">&gt;</span>
+<span class="w">    </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p><code>ask</code> resolves the status when the prompt closes:</p>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>What shows</th>
+<th><code>ask</code> resolves</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>already granted</td>
+<td>nothing</td>
+<td><code>"granted"</code></td>
+</tr>
+<tr>
+<td><code>prompt</code> or <code>unknown</code></td>
+<td>the ask; <strong>Allow</strong> calls the browser</td>
+<td>what the browser answered</td>
+</tr>
+<tr>
+<td><strong>Not now</strong>, backdrop or <code>Esc</code></td>
+<td>closes, without calling the browser</td>
+<td>the current status, usually <code>"prompt"</code></td>
+</tr>
+<tr>
+<td><code>denied</code></td>
+<td>the steps to unblock in this browser and <strong>Check again</strong></td>
+<td><code>"granted"</code> as soon as the person allows it</td>
+</tr>
+<tr>
+<td>browser without the API</td>
+<td>why, and <strong>Close</strong></td>
+<td><code>"unknown"</code></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>The blocked variant reads the permission again when the tab or the window regains
+  focus, on the <code>change</code> event and on <strong>Check again</strong>, and closes by itself once it is
+  allowed.</li>
+<li><code>ask</code> <strong>rejects</strong> when the reason is not a refusal: camera missing or in use.</li>
+<li>Simultaneous asks for the same permission share one prompt and one promise.</li>
+<li><code>modals.closeAll()</code> closes the prompt and resolves the current status.</li>
+<li>The prompt's code is a chunk of its own, downloaded on the first <code>ask</code>.</li>
+<li>Outside a <code>ModalsProvider</code> the hook throws
+  <a href="../../error-boundary/"><code>MissingProviderError</code></a>.</li>
+</ul>
+<h3 id="in-the-hooks-that-already-ask-prompt">In the hooks that already ask: <code>prompt</code></h3>
+<p>Every place in the SDK that asks for a permission accepts <code>prompt</code>: <code>true</code> for the default
+texts, or the same options as <code>ask</code>. Without it nothing changes — the browser is called
+right away.</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Button</span><span class="p">,</span><span class="w"> </span><span class="nx">usePushSubscription</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">GetUpdates</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">push</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">usePushSubscription</span><span class="p">({</span>
+<span class="w">        </span><span class="nx">vapidPublicKey</span><span class="o">:</span><span class="w"> </span><span class="s2">"YOUR_PUBLIC_VAPID_KEY"</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">onSubscribe</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="kc">undefined</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">prompt</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">title</span><span class="o">:</span><span class="w"> </span><span class="s2">"Order updates"</span><span class="p">,</span><span class="w"> </span><span class="nx">rationale</span><span class="o">:</span><span class="w"> </span><span class="s2">"Only when the order changes status."</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">        </span><span class="p">&lt;</span><span class="nt">Button</span><span class="w"> </span><span class="na">loading</span><span class="o">=</span><span class="p">{</span><span class="nx">push</span><span class="p">.</span><span class="nx">loading</span><span class="p">}</span><span class="w"> </span><span class="na">onClick</span><span class="o">=</span><span class="p">{</span><span class="nx">push</span><span class="p">.</span><span class="nx">subscribe</span><span class="p">}&gt;</span>
+<span class="w">            </span><span class="nx">Get</span><span class="w"> </span><span class="nx">updates</span>
+<span class="w">        </span><span class="p">&lt;/</span><span class="nt">Button</span><span class="p">&gt;</span>
+<span class="w">    </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Where</th>
+<th>How to pass it</th>
+<th><strong>Not now</strong> becomes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="../../hooks/"><code>useGeolocation</code></a></td>
+<td><code>{ prompt }</code></td>
+<td><code>error.code === 1</code></td>
+</tr>
+<tr>
+<td><a href="../../geo/#explain-before-asking-prompt"><code>usePositionTracker</code></a></td>
+<td><code>{ prompt }</code></td>
+<td><code>lastError.code === 1</code></td>
+</tr>
+<tr>
+<td><a href="../../geo/#explain-before-asking-prompt"><code>createPositionTracker</code></a></td>
+<td><code>{ prompt: ask }</code> or <code>{ prompt: { ask, title } }</code></td>
+<td><code>lastError.code === 1</code></td>
+</tr>
+<tr>
+<td><a href="../../push/#explain-before-asking-prompt"><code>usePushSubscription</code></a></td>
+<td><code>{ prompt }</code></td>
+<td><code>WebPushPermissionDeniedError</code></td>
+</tr>
+<tr>
+<td><a href="../../push/#explain-before-asking-prompt"><code>WebPushClient</code></a></td>
+<td><code>subscribe({ prompt: ask })</code>, <code>requestPermission({ prompt: ask })</code></td>
+<td><code>WebPushPermissionDeniedError</code>; <code>"default"</code></td>
+</tr>
+<tr>
+<td><a href="../../vision/#usecamerastream-open-the-camera"><code>useCameraStream</code></a></td>
+<td><code>{ prompt }</code></td>
+<td><code>error.kind === "permission-denied"</code></td>
+</tr>
+<tr>
+<td><a href="../../audio/#building-it-yourself-the-hooks"><code>useMicrophone</code></a></td>
+<td><code>{ prompt }</code></td>
+<td><code>error.kind === "permission-denied"</code></td>
+</tr>
+<tr>
+<td><a href="../../audio/#permission-without-firing-the-prompt"><code>useMediaPermission</code></a></td>
+<td><code>{ prompt }</code>, used by <code>request()</code></td>
+<td>the state does not change</td>
+</tr>
+</tbody>
+</table>
+<p>The hooks find the <code>ModalsProvider</code> by themselves. <code>createPositionTracker</code> and
+<code>WebPushClient</code> run outside React, so they take the <code>ask</code> of <code>usePermissionPrompt</code>. Whoever
+opens a stream or a reading uses <strong>its own</strong> request: <strong>Allow</strong> in <code>useCameraStream</code> makes
+one <code>getUserMedia</code> call, not two.</p>
+<h3 id="not-insisting-cooldowndays">Not insisting: <code>cooldownDays</code></h3>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Button</span><span class="p">,</span><span class="w"> </span><span class="nx">usePermissionPrompt</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">StoresNearby</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">ask</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">usePermissionPrompt</span><span class="p">();</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">        </span><span class="p">&lt;</span><span class="nt">Button</span><span class="w"> </span><span class="na">onClick</span><span class="o">=</span><span class="p">{()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="ow">void</span><span class="w"> </span><span class="nx">ask</span><span class="p">(</span><span class="s2">"geolocation"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">cooldownDays</span><span class="o">:</span><span class="w"> </span><span class="kt">7</span><span class="w"> </span><span class="p">})}&gt;</span>
+<span class="w">            </span><span class="nx">Stores</span><span class="w"> </span><span class="nx">nearby</span>
+<span class="w">        </span><span class="p">&lt;/</span><span class="nt">Button</span><span class="p">&gt;</span>
+<span class="w">    </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>After a <strong>Not now</strong>, the next asks resolve the current status without showing the prompt
+for that many days. The date lives in <code>localStorage</code>, under
+<code>PERMISSION_PROMPT_DISMISSED_KEY</code> + <code>/&lt;permission&gt;</code>; pass <code>storage</code> to keep it somewhere
+else. Off by default.</p>
+<h3 id="the-controlled-component">The controlled component</h3>
+<p>When you already own the <code>open</code>, or do not want a <code>ModalsProvider</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">useState</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"react"</span><span class="p">;</span>
+<span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Button</span><span class="p">,</span><span class="w"> </span><span class="nx">PermissionPrompt</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">UseLocation</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="p">[</span><span class="nx">open</span><span class="p">,</span><span class="w"> </span><span class="nx">setOpen</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">useState</span><span class="p">(</span><span class="kc">false</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">        </span><span class="p">&lt;&gt;</span>
+<span class="w">            </span><span class="p">&lt;</span><span class="nt">Button</span><span class="w"> </span><span class="na">onClick</span><span class="o">=</span><span class="p">{()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">setOpen</span><span class="p">(</span><span class="kc">true</span><span class="p">)}&gt;</span><span class="nx">Use</span><span class="w"> </span><span class="nx">my</span><span class="w"> </span><span class="nx">location</span><span class="p">&lt;/</span><span class="nt">Button</span><span class="p">&gt;</span>
+<span class="w">            </span><span class="p">&lt;</span><span class="nt">PermissionPrompt</span>
+<span class="w">                </span><span class="na">permission</span><span class="o">=</span><span class="s">"geolocation"</span>
+<span class="w">                </span><span class="na">open</span><span class="o">=</span><span class="p">{</span><span class="nx">open</span><span class="p">}</span>
+<span class="w">                </span><span class="na">onClose</span><span class="o">=</span><span class="p">{()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">setOpen</span><span class="p">(</span><span class="kc">false</span><span class="p">)}</span>
+<span class="w">                </span><span class="na">onResult</span><span class="o">=</span><span class="p">{(</span><span class="nx">status</span><span class="p">,</span><span class="w"> </span><span class="nx">outcome</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">console</span><span class="p">.</span><span class="nx">info</span><span class="p">(</span><span class="nx">status</span><span class="p">,</span><span class="w"> </span><span class="nx">outcome</span><span class="p">)}</span>
+<span class="w">            </span><span class="p">/&gt;</span>
+<span class="w">        </span><span class="p">&lt;/&gt;</span>
+<span class="w">    </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Prop</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>permission</code></td>
+<td><code>PermissionKind</code></td>
+<td>—</td>
+<td><code>"camera"</code>, <code>"microphone"</code>, <code>"geolocation"</code> (or <code>"location"</code>), <code>"notifications"</code>.</td>
+</tr>
+<tr>
+<td><code>open</code> · <code>onClose</code></td>
+<td><code>boolean</code> · <code>() =&gt; void</code></td>
+<td>—</td>
+<td><code>open</code> reads the status first; <code>onClose</code> comes after <code>onResult</code>.</td>
+</tr>
+<tr>
+<td><code>onResult</code></td>
+<td><code>(status, outcome) =&gt; void</code></td>
+<td>—</td>
+<td>Once per opening. <code>outcome</code>: <code>"already"</code>, <code>"system"</code>, <code>"dismissed"</code> or <code>"settings"</code>.</td>
+</tr>
+<tr>
+<td><code>onError</code></td>
+<td><code>(error: Error) =&gt; void</code></td>
+<td>console warning in development</td>
+<td>A failure that is not a refusal.</td>
+</tr>
+<tr>
+<td><code>presentation</code></td>
+<td><code>"sheet" \| "dialog"</code></td>
+<td>by width</td>
+<td>Bottom sheet (<code>Drawer</code>) below <code>md</code>, centred dialog (<code>Modal</code>) from it up.</td>
+</tr>
+<tr>
+<td><code>icon</code></td>
+<td><code>ReactNode</code></td>
+<td>the permission's icon</td>
+<td><code>null</code> hides it.</td>
+</tr>
+<tr>
+<td><code>title</code> · <code>rationale</code></td>
+<td><code>string</code></td>
+<td><code>tempest.permission.*</code></td>
+<td>Say what the person gets, not the name of the API.</td>
+</tr>
+<tr>
+<td><code>labels</code></td>
+<td><code>{ allow, notNow, recheck }</code></td>
+<td><code>tempest.permission.*</code></td>
+<td>Button texts.</td>
+</tr>
+<tr>
+<td><code>locale</code></td>
+<td><code>"pt-BR" \| "en"</code></td>
+<td>the <code>I18nProvider</code>'s</td>
+<td>Language of the default texts.</td>
+</tr>
+<tr>
+<td><code>driver</code></td>
+<td><code>PermissionDriver</code></td>
+<td>the browser's APIs</td>
+<td><code>{ get, request, subscribe? }</code> for another source, or for a test.</td>
+</tr>
+</tbody>
+</table>
+<p><code>ask</code> takes the same options from <code>presentation</code> down, plus <code>cooldownDays</code> and <code>storage</code>.</p>
+<p>Exported types, for what you pass along: <code>PermissionAsk</code> (the <code>ask</code>),
+<code>PermissionPromptOptions</code> (what it takes; <code>PermissionPromptContent</code> is the part shared with
+the component, <code>PermissionPromptLabels</code> the buttons), <code>PermissionPromptOutcome</code>,
+<code>PermissionPromptStorage</code> (<code>getItem</code>/<code>setItem</code>, sync or async), <code>PermissionPromptSetting</code>
+(the hooks' <code>prompt</code>) and <code>PermissionPromptGate</code> (the <code>prompt</code> of <code>createPositionTracker</code>
+and <code>WebPushClient</code>).</p>
+<div class="admonition warning">
+<p class="admonition-title">Do not use the prompt to hide the question</p>
+<p>It only postpones it. Call <code>ask</code> in the gesture that needs the permission, never when
+the app opens: a request with no context gets a <strong>Not now</strong>, explanation or not.</p>
+</div>
+<p>In <code>tempest-react-native-sdk</code>, <code>PermissionPrompt</code> and <code>usePermissionPrompt</code> have the same
+names. What changes on the web: <code>labels.recheck</code> instead of <code>labels.settings</code> (a page
+cannot open the browser's settings), the centred dialog on a wide screen, and
+<code>usePermissionPrompt</code> needs a <code>ModalsProvider</code>.</p>
 <h2 id="offlineindicator"><code>OfflineIndicator</code></h2>
 <p><strong>When to use:</strong> warn that the app is offline and confirm when the connection returns. Driven by <code>useOnline</code> — renders nothing while online, so mount it at the root without an <code>if</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">OfflineIndicator</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
@@ -6495,6 +6880,8 @@ checked in Chromium 159 with Playwright); older versions read <code>"unknown"</c
   swap one for the other.</li>
 <li><code>PermissionPage</code> explains before asking and, once blocked, shows how to unblock
   it in the person's browser.</li>
+<li><code>PermissionPrompt</code> does the same on top of the current screen; <strong>Not now</strong> never calls
+  the browser. In the hooks it is the <code>prompt</code> option.</li>
 <li><code>Toast</code> only for dismissible feedback; actionable errors stay in
   <code>Alert</code>/<code>ErrorState</code>.</li>
 </ul>

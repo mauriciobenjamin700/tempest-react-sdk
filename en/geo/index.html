@@ -3132,6 +3132,15 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#explain-before-asking-prompt" class="md-nav__link">
+    <span class="md-ellipsis">
+      Explain before asking: prompt
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#imperative-version-createpositiontracker" class="md-nav__link">
     <span class="md-ellipsis">
       Imperative version — createPositionTracker
@@ -5064,6 +5073,15 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#explain-before-asking-prompt" class="md-nav__link">
+    <span class="md-ellipsis">
+      Explain before asking: prompt
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#imperative-version-createpositiontracker" class="md-nav__link">
     <span class="md-ellipsis">
       Imperative version — createPositionTracker
@@ -5431,6 +5449,27 @@ is about to override instead of restating it and drifting.</p>
 <span class="w">  </span><span class="p">);</span>
 <span class="p">}</span>
 </code></pre></div>
+<h3 id="explain-before-asking-prompt">Explain before asking: <code>prompt</code></h3>
+<p>With <code>prompt</code>, <code>start()</code> opens a <a href="../components/feedback/#permissionprompt"><code>PermissionPrompt</code></a>
+before the browser's dialog. <strong>Not now</strong> does not call <code>watchPosition</code> and ends like a
+refusal: <code>status</code> <code>"error"</code> with <code>lastError.code === 1</code>. It needs a <code>ModalsProvider</code> above;
+without <code>prompt</code> nothing changes.</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Button</span><span class="p">,</span><span class="w"> </span><span class="nx">usePositionTracker</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">TrackDelivery</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">isTracking</span><span class="p">,</span><span class="w"> </span><span class="nx">start</span><span class="p">,</span><span class="w"> </span><span class="nx">stop</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">usePositionTracker</span><span class="p">({</span>
+<span class="w">        </span><span class="nx">prompt</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">title</span><span class="o">:</span><span class="w"> </span><span class="s2">"Track the delivery"</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">rationale</span><span class="o">:</span><span class="w"> </span><span class="s2">"The customer sees where you are until the delivery ends."</span><span class="p">,</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">Button</span><span class="w"> </span><span class="na">onClick</span><span class="o">=</span><span class="p">{</span><span class="nx">isTracking</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">stop</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="kt">start</span><span class="p">}&gt;{</span><span class="nx">isTracking</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="s2">"Stop"</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s2">"Track"</span><span class="p">}&lt;/</span><span class="nt">Button</span><span class="p">&gt;;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p><code>status</code> stays <code>"idle"</code> while the prompt is open, and a <code>stop()</code> in that window cancels the
+start. Outside React, pass the <code>ask</code> of <code>usePermissionPrompt</code>:
+<code>createPositionTracker({ prompt: ask })</code>, or <code>{ prompt: { ask, title: "…" } }</code>.
+<code>useGeolocation</code> takes the same option as the hook.</p>
 <h3 id="imperative-version-createpositiontracker">Imperative version — <code>createPositionTracker</code></h3>
 <p>Outside React (services), the controller exposes <code>start</code>/<code>stop</code>/<code>clear</code> + <code>points</code>/<code>distanceKm</code>/<code>status</code>/<code>lastError</code> getters:</p>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">createPositionTracker</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>

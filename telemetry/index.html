@@ -3943,6 +3943,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#mais-de-um-destino-combinetelemetryadapters" class="md-nav__link">
+    <span class="md-ellipsis">
+      Mais de um destino: combineTelemetryAdapters
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#adapter-custom" class="md-nav__link">
     <span class="md-ellipsis">
       Adapter custom
@@ -4982,6 +4991,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#mais-de-um-destino-combinetelemetryadapters" class="md-nav__link">
+    <span class="md-ellipsis">
+      Mais de um destino: combineTelemetryAdapters
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#adapter-custom" class="md-nav__link">
     <span class="md-ellipsis">
       Adapter custom
@@ -5563,6 +5581,34 @@ hash, que não viram token de volta. O token continua só onde o app o guarda.</
 <p>O backend tira o usuário do token, nunca do cliente, e a rota guarda erros,
 não eventos de produto. Precisa dos dois? Use este adapter para erros e um de
 analytics (PostHog) para eventos.</p>
+</div>
+<h2 id="mais-de-um-destino-combinetelemetryadapters">Mais de um destino: <code>combineTelemetryAdapters</code></h2>
+<p>O <code>TelemetryProvider</code> recebe um adapter só. Para mandar a mesma chamada a dois destinos, junte os adapters:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="kr">as</span><span class="w"> </span><span class="nx">Sentry</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"@sentry/browser"</span><span class="p">;</span>
+<span class="k">import</span><span class="w"> </span><span class="kr">type</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">ReactNode</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"react"</span><span class="p">;</span>
+<span class="k">import</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">combineTelemetryAdapters</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">createAppErrorReporter</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">createAppErrorTelemetryAdapter</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">createSentryTelemetryAdapter</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">TelemetryProvider</span><span class="p">,</span>
+<span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">reporter</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">createAppErrorReporter</span><span class="p">({</span><span class="w"> </span><span class="nx">endpoint</span><span class="o">:</span><span class="w"> </span><span class="s2">"/api/app-errors"</span><span class="w"> </span><span class="p">});</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">adapter</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">combineTelemetryAdapters</span><span class="p">(</span>
+<span class="w">  </span><span class="nx">createAppErrorTelemetryAdapter</span><span class="p">({</span><span class="w"> </span><span class="nx">reporter</span><span class="w"> </span><span class="p">}),</span>
+<span class="w">  </span><span class="nx">createSentryTelemetryAdapter</span><span class="p">({</span><span class="w"> </span><span class="nx">sentry</span><span class="o">:</span><span class="w"> </span><span class="kt">Sentry</span><span class="w"> </span><span class="p">}),</span>
+<span class="p">);</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">AppTelemetry</span><span class="p">({</span><span class="w"> </span><span class="nx">children</span><span class="w"> </span><span class="p">}</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">children</span><span class="o">:</span><span class="w"> </span><span class="kt">ReactNode</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">TelemetryProvider</span><span class="w"> </span><span class="na">adapter</span><span class="o">=</span><span class="p">{</span><span class="nx">adapter</span><span class="p">}&gt;{</span><span class="nx">children</span><span class="p">}&lt;/</span><span class="nt">TelemetryProvider</span><span class="p">&gt;;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Toda chamada vai para todos, na ordem em que você passou. Um adapter que lança, ou cujo <code>init</code>/<code>flush</code> rejeita, não impede os outros e não chega em quem chamou; em desenvolvimento a falha sai no <code>console.warn</code>. <code>init</code> e <code>flush</code> rodam em paralelo e resolvem quando todos terminam.</p>
+<div class="admonition warning">
+<p class="admonition-title">Monte o adapter fora do componente</p>
+<p>O <code>TelemetryProvider</code> chama <code>flush</code> no adapter antigo e <code>init</code> no novo toda vez que a identidade muda. Criado dentro do render, isso acontece a cada render.</p>
 </div>
 <h2 id="adapter-custom">Adapter custom</h2>
 <p>Para Datadog, Amplitude, Mixpanel — escreva ~20 linhas:</p>

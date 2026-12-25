@@ -3556,6 +3556,15 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#a-package-behind-authentication" class="md-nav__link">
+    <span class="md-ellipsis">
+      A package behind authentication
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#check-the-version-without-downloading-the-model" class="md-nav__link">
     <span class="md-ellipsis">
       Check the version without downloading the model
@@ -4998,6 +5007,15 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#a-package-behind-authentication" class="md-nav__link">
+    <span class="md-ellipsis">
+      A package behind authentication
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#check-the-version-without-downloading-the-model" class="md-nav__link">
     <span class="md-ellipsis">
       Check the version without downloading the model
@@ -5499,8 +5517,19 @@ model running in a tab back to the pipeline, six months later.</p>
 </div>
 <div class="admonition check">
 <p class="admonition-title">The model is checked against the manifest's <code>sha256</code></p>
-<p>The cache is keyed by URL and read cache-first, so a model republished under the same file name kept answering from the old bytes next to the new manifest — new column order, old weights, no error. <code>loadEdgePackage</code> now hashes the bytes before handing them to the runtime; on a mismatch it refetches from the network once (which also replaces the cache entry), and a second mismatch throws <code>ModelFetchError</code>. Two cases are not checked: <code>cache: false</code>, where the runtime fetches the URL itself and the bytes never pass through here, and a non-secure context, which has no <code>crypto.subtle</code> (nor Cache Storage).</p>
+<p>The cache is keyed by URL and read cache-first, so a model republished under the same file name kept answering from the old bytes next to the new manifest — new column order, old weights, no error. <code>loadEdgePackage</code> now hashes the bytes before handing them to the runtime; on a mismatch it refetches from the network once (which also replaces the cache entry), and a second mismatch throws <code>ModelFetchError</code>. Two cases are not checked: <code>cache: false</code>, which goes to the network every time and has no stale copy to catch, and a non-secure context, which has no <code>crypto.subtle</code> (nor Cache Storage).</p>
 </div>
+<h3 id="a-package-behind-authentication">A package behind authentication</h3>
+<p>Pass the <code>fetch</code> options as <code>requestInit</code>. They apply to the manifest and to the model:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">loadEdgePackage</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk/tabular"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">loadPrivateModel</span><span class="p">(</span><span class="nx">token</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">loadEdgePackage</span><span class="p">(</span><span class="s2">"https://api.example.com/models/risk/"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">requestInit</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">headers</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Authorization</span><span class="o">:</span><span class="w"> </span><span class="sb">`Bearer </span><span class="si">${</span><span class="nx">token</span><span class="si">}</span><span class="sb">`</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="p">});</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>When the model lives somewhere else than the manifest, a <code>requestInit</code> inside <code>cache</code> wins for the model bytes only: <code>cache: { requestInit: { credentials: "omit" } }</code>.</p>
 <h3 id="check-the-version-without-downloading-the-model">Check the version without downloading the model</h3>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">fetchEdgeManifest</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk/tabular"</span><span class="p">;</span>
 
@@ -5663,6 +5692,10 @@ reported <code>error.name === "t"</code> before that was fixed.</p>
 <tr>
 <td><code>InferenceError</code></td>
 <td>It ran but the output is unreadable (ZipMap export)</td>
+</tr>
+<tr>
+<td><code>PredictorNotReadyError</code></td>
+<td><code>useTabularPredictor</code>'s <code>predict()</code> called before <code>isReady</code> — wait, do not treat it as a failure</td>
 </tr>
 <tr>
 <td><code>CompactFormatError</code></td>

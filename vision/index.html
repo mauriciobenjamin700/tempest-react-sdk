@@ -6226,6 +6226,14 @@ expõem. Pra sobrescrever, passe <code>constraints</code>:</p>
 <span class="w">  </span><span class="nx">constraints</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">video</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">facingMode</span><span class="o">:</span><span class="w"> </span><span class="s2">"user"</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nx">audio</span><span class="o">:</span><span class="w"> </span><span class="kt">false</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="c1">// câmera frontal</span>
 <span class="p">});</span>
 </code></pre></div>
+<p>Pra explicar o pedido antes do diálogo do navegador, passe <code>prompt</code> (<code>true</code>, ou os textos)
+com um <code>ModalsProvider</code> acima. O hook abre um
+<a href="../components/feedback/#permissionprompt"><code>PermissionPrompt</code></a>; <strong>Agora não</strong> não chama o
+<code>getUserMedia</code> e vira <code>kind: "permission-denied"</code>, e o <code>retry()</code> pergunta de novo:</p>
+<div class="highlight"><pre><span></span><code><span class="kd">const</span><span class="w"> </span><span class="nx">cam</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">useCameraStream</span><span class="p">({</span>
+<span class="w">  </span><span class="nx">prompt</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">title</span><span class="o">:</span><span class="w"> </span><span class="s2">"Foto do documento"</span><span class="p">,</span><span class="w"> </span><span class="nx">rationale</span><span class="o">:</span><span class="w"> </span><span class="s2">"A foto não sai do seu aparelho."</span><span class="w"> </span><span class="p">},</span>
+<span class="p">});</span>
+</code></pre></div>
 <p>O <code>error.kind</code> é um enum estável — mapeie-o pra UI, não pra <code>error.message</code>:</p>
 <table>
 <thead>

@@ -5121,15 +5121,21 @@
 <li><code>onLost(reason)</code> — desistiu. É <strong>este</strong> que merece UI, porque é o único estado sobre o qual a pessoa pode agir: ofereça um "tentar de novo" que chama <code>reconnect()</code>.</li>
 </ul>
 <h3 id="entrar-e-diferente-de-cair">Entrar é diferente de cair</h3>
-<div class="highlight"><pre><span></span><code><span class="kd">const</span><span class="w"> </span><span class="nx">socket</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">createWebSocket</span><span class="p">(</span><span class="nx">url</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">maxRetries</span><span class="o">:</span><span class="w"> </span><span class="kt">0</span><span class="w"> </span><span class="p">});</span>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">createWebSocket</span><span class="p">,</span><span class="w"> </span><span class="nx">WebSocketOpenError</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">socket</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">createWebSocket</span><span class="p">(</span><span class="nx">url</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">maxRetries</span><span class="o">:</span><span class="w"> </span><span class="kt">0</span><span class="w"> </span><span class="p">});</span>
 
 <span class="k">try</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="k">await</span><span class="w"> </span><span class="nx">socket</span><span class="p">.</span><span class="nx">opened</span><span class="p">;</span>
-<span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="nx">mostrarErroDeEntrada</span><span class="p">();</span>
+<span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="nx">error</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">error</span><span class="w"> </span><span class="ow">instanceof</span><span class="w"> </span><span class="nx">WebSocketOpenError</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">error</span><span class="p">.</span><span class="nx">code</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s2">"websocket_rejected"</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">mostrarTelaDeAcessoNegado</span><span class="p">();</span>
+<span class="w">  </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">mostrarErroDeEntrada</span><span class="p">();</span>
+<span class="w">  </span><span class="p">}</span>
 <span class="p">}</span>
 </code></pre></div>
-<p><code>opened</code> resolve na primeira abertura e rejeita quando o socket morre <strong>sem nunca ter aberto</strong> (<code>websocket_rejected</code>, <code>websocket_exhausted</code> ou <code>websocket_closed</code>). Falhar ao entrar é um evento diferente de cair no meio: a primeira precisa ser reportada, a segunda deve reconectar em silêncio. Combine com <code>maxRetries: 0</code> quando a primeira tentativa tiver que falhar rápido em vez de gastar o cronograma inteiro contra um servidor que não está lá.</p>
+<p><code>opened</code> resolve na primeira abertura e rejeita com <code>WebSocketOpenError</code> quando o socket morre <strong>sem nunca ter aberto</strong>. O <code>code</code> diz o motivo: <code>websocket_rejected</code> (o servidor recusou, ou desligou no handshake), <code>websocket_exhausted</code> (as tentativas acabaram) ou <code>websocket_closed</code> (você chamou <code>close()</code> antes). A <code>message</code> repete o <code>code</code>. Falhar ao entrar é um evento diferente de cair no meio: a primeira precisa ser reportada, a segunda deve reconectar em silêncio. Combine com <code>maxRetries: 0</code> quando a primeira tentativa tiver que falhar rápido em vez de gastar o cronograma inteiro contra um servidor que não está lá.</p>
 <div class="admonition warning">
 <p class="admonition-title"><code>send()</code> é no-op quando o socket não está aberto</p>
 <p>Se você chamar <code>send()</code> antes do status virar <code>"open"</code> (ou após um <code>close</code>), nada é enviado e o retorno é <code>false</code>. Sempre confira <code>status === "open"</code> (ou o boolean de retorno) antes de assumir que a mensagem saiu.</p>
@@ -5332,7 +5338,7 @@ chega no seu logger em produção, onde ninguém está olhando console.</p>
 <li>Três falhas não disparam evento nenhum e têm knob próprio: handshake pendurado (<code>handshakeTimeout</code>), link morto em voo (<code>silenceTimeout</code>), rádio desligado (<code>waitForOnline</code>).</li>
 <li>Reabrir depende do código de fechamento, não só de <code>wasClean</code>: <code>4400</code>–<code>4499</code> é recusa (menos <code>4408</code>, que é o heartbeat e <strong>reabre</strong>); <code>1000</code> limpo é despedida.</li>
 <li><code>onReconnecting</code> é estado discreto; <code>onLost</code> é o que merece UI e um botão de "tentar de novo".</li>
-<li><code>opened</code> separa "não consegui entrar" de "caiu no meio" — a primeira é erro, a segunda reconecta sozinha.</li>
+<li><code>opened</code> separa "não consegui entrar" de "caiu no meio" — a primeira é erro (<code>WebSocketOpenError</code>, com o motivo em <code>code</code>), a segunda reconecta sozinha.</li>
 <li><code>pingInterval</code> + <code>pingPayload</code> mantêm a conexão viva.</li>
 <li><code>schema</code> valida cada frame antes de entregar — o <code>pong</code> do heartbeat continua saindo mesmo quando o schema recusa o ping, e essa recusa não vira <code>onValidationError</code>.</li>
 <li><code>useWebSocket</code> amarra tudo ao componente e expõe <code>status</code>/<code>lastMessage</code>/<code>send</code>/<code>reconnect</code>/<code>setSilenceTimeout</code>.</li>

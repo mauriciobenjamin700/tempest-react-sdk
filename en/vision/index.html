@@ -6226,6 +6226,14 @@ to the single camera they expose. To override, pass <code>constraints</code>:</p
 <span class="w">  </span><span class="nx">constraints</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">video</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">facingMode</span><span class="o">:</span><span class="w"> </span><span class="s2">"user"</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nx">audio</span><span class="o">:</span><span class="w"> </span><span class="kt">false</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="c1">// front camera</span>
 <span class="p">});</span>
 </code></pre></div>
+<p>To explain the request before the browser's dialog, pass <code>prompt</code> (<code>true</code>, or the texts)
+with a <code>ModalsProvider</code> above. The hook opens a
+<a href="../components/feedback/#permissionprompt"><code>PermissionPrompt</code></a>; <strong>Not now</strong> does not call
+<code>getUserMedia</code> and becomes <code>kind: "permission-denied"</code>, and <code>retry()</code> asks again:</p>
+<div class="highlight"><pre><span></span><code><span class="kd">const</span><span class="w"> </span><span class="nx">cam</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">useCameraStream</span><span class="p">({</span>
+<span class="w">  </span><span class="nx">prompt</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">title</span><span class="o">:</span><span class="w"> </span><span class="s2">"Document photo"</span><span class="p">,</span><span class="w"> </span><span class="nx">rationale</span><span class="o">:</span><span class="w"> </span><span class="s2">"The photo never leaves your device."</span><span class="w"> </span><span class="p">},</span>
+<span class="p">});</span>
+</code></pre></div>
 <p><code>error.kind</code> is a stable enum — map it to your UI, not <code>error.message</code>:</p>
 <table>
 <thead>

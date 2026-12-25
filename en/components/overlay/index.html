@@ -2108,6 +2108,21 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Drawer">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#size-fixed-or-the-contents-with-fitcontent" class="md-nav__link">
+    <span class="md-ellipsis">
+      Size: fixed, or the content's with fitContent
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -4806,6 +4821,21 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Drawer">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#size-fixed-or-the-contents-with-fitcontent" class="md-nav__link">
+    <span class="md-ellipsis">
+      Size: fixed, or the content's with fitContent
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -5110,6 +5140,11 @@ on mobile via <code>mobilePlacement</code>.</p>
 <td><code>false</code></td>
 </tr>
 <tr>
+<td><code>fitContent</code></td>
+<td><code>boolean</code> (content height in <code>top</code>/<code>bottom</code>)</td>
+<td><code>false</code></td>
+</tr>
+<tr>
 <td><code>hideCloseButton</code></td>
 <td><code>boolean</code></td>
 <td><code>false</code></td>
@@ -5132,10 +5167,32 @@ on mobile via <code>mobilePlacement</code>.</p>
 </tbody>
 </table>
 <p>The <code>title</code> is an <code>&lt;h2&gt;</code> that names the dialog through <code>aria-labelledby</code>, as in <code>Modal</code>. Without a <code>title</code>, pass <code>aria-label</code>; the heading is only rendered when there is a title, so a close-button-only header leaves no empty heading behind. Up to 0.105.0 the title was an <code>&lt;h3&gt;</code> with no link to the dialog: the <code>Drawer</code> had no accessible name, failed <code>heading-order</code> over a page with an <code>&lt;h1&gt;</code>, and left an empty <code>&lt;h3&gt;</code> without a <code>title</code>. The panel also changed from <code>&lt;aside&gt;</code> to <code>&lt;div&gt;</code>, because the <code>dialog</code> role is not allowed on <code>&lt;aside&gt;</code>. The look does not change.</p>
-<div class="admonition note">
-<p class="admonition-title">Drawer sizes to its content, not a <code>size</code> prop</p>
-<p>Unlike <code>Modal</code>, <code>Drawer</code> has no <code>size</code> prop — its width/height follows the content (and the placement CSS). For a mobile-first full-width, height-capped panel, prefer <code>BottomSheet</code> or <code>mobilePlacement="bottom"</code>.</p>
-</div>
+<h3 id="size-fixed-or-the-contents-with-fitcontent">Size: fixed, or the content's with <code>fitContent</code></h3>
+<p><code>Drawer</code> has no <code>size</code> prop; the <code>placement</code> sets the measure:</p>
+<ul>
+<li><code>left</code>/<code>right</code>: full height, <code>min(420px, 92vw)</code> wide.</li>
+<li><code>top</code>/<code>bottom</code>: full width, a fixed <code>min(70dvh, 480px)</code> tall.</li>
+</ul>
+<p>In a bottom panel with little content — a confirmation, a filter with two options — the fixed height leaves a gap between the text and the footer. Pass <code>fitContent</code> and the panel takes the size of its content. <code>min(70dvh, 480px)</code> becomes the ceiling: past it the body scrolls and the footer stays in view.</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Button</span><span class="p">,</span><span class="w"> </span><span class="nx">Drawer</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">LeaveRoute</span><span class="p">({</span><span class="w"> </span><span class="nx">open</span><span class="p">,</span><span class="w"> </span><span class="nx">onClose</span><span class="w"> </span><span class="p">}</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">open</span><span class="o">:</span><span class="w"> </span><span class="kt">boolean</span><span class="p">;</span><span class="w"> </span><span class="nx">onClose</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="ow">void</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">        </span><span class="p">&lt;</span><span class="nt">Drawer</span>
+<span class="w">            </span><span class="na">open</span><span class="o">=</span><span class="p">{</span><span class="nx">open</span><span class="p">}</span>
+<span class="w">            </span><span class="na">onClose</span><span class="o">=</span><span class="p">{</span><span class="nx">onClose</span><span class="p">}</span>
+<span class="w">            </span><span class="na">placement</span><span class="o">=</span><span class="s">"bottom"</span>
+<span class="w">            </span><span class="na">fitContent</span>
+<span class="w">            </span><span class="na">showHandle</span>
+<span class="w">            </span><span class="na">title</span><span class="o">=</span><span class="s">"Leave the route?"</span>
+<span class="w">            </span><span class="na">footer</span><span class="o">=</span><span class="p">{&lt;</span><span class="nt">Button</span><span class="w"> </span><span class="na">onClick</span><span class="o">=</span><span class="p">{</span><span class="nx">onClose</span><span class="p">}&gt;</span><span class="nx">Leave</span><span class="p">&lt;/</span><span class="nt">Button</span><span class="p">&gt;}</span>
+<span class="w">        </span><span class="p">&gt;</span>
+<span class="w">            </span><span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span><span class="nx">The</span><span class="w"> </span><span class="nx">remaining</span><span class="w"> </span><span class="nx">stops</span><span class="w"> </span><span class="nx">stay</span><span class="w"> </span><span class="nx">saved</span><span class="p">.&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+<span class="w">        </span><span class="p">&lt;/</span><span class="nt">Drawer</span><span class="p">&gt;</span>
+<span class="w">    </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>On the sides the prop does nothing.</p>
 <h2 id="bottomsheet"><code>BottomSheet</code></h2>
 <!-- gallery:feedback-extra -->
 <p><a href="../../gallery/"><img alt="Alert · Timeline · BottomSheet in the gallery" src="../../../assets/gallery/feedback-extra.webp" /></a></p>

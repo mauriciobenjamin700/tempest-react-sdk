@@ -3243,6 +3243,15 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#trocar-dados-senddata-broadcast-e-ondata" class="md-nav__link">
+    <span class="md-ellipsis">
+      Trocar dados: sendData, broadcast e onData
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#o-opus-continua-seu-setlocaldescription" class="md-nav__link">
     <span class="md-ellipsis">
       O Opus continua seu: setLocalDescription
@@ -5193,6 +5202,15 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#trocar-dados-senddata-broadcast-e-ondata" class="md-nav__link">
+    <span class="md-ellipsis">
+      Trocar dados: sendData, broadcast e onData
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#o-opus-continua-seu-setlocaldescription" class="md-nav__link">
     <span class="md-ellipsis">
       O Opus continua seu: setLocalDescription
@@ -5724,11 +5742,69 @@
 <p><code>MeshPeer.connection</code> é o <strong>estado</strong>, que é o que uma view precisa. <code>getConnection(peerId)</code> é o <strong>objeto</strong>, que é o que uma medição precisa:</p>
 <div class="highlight"><pre><span></span><code><span class="kd">const</span><span class="w"> </span><span class="nx">pc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">mesh</span><span class="p">.</span><span class="nx">getConnection</span><span class="p">(</span><span class="s2">"peer-1"</span><span class="p">);</span>
 <span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">pc</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">canal</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">pc</span><span class="p">.</span><span class="nx">createDataChannel</span><span class="p">(</span><span class="s2">"chat"</span><span class="p">);</span>
+<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">senders</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">pc</span><span class="p">.</span><span class="nx">getSenders</span><span class="p">();</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>É a escotilha de escape para tudo que a mesh não modela — <code>getSenders()</code>, um <code>RTCDataChannel</code>, um ajuste de encoding para o qual o shape de <code>quality</code> não tem campo. Uma mesh que guardasse a conexão para si transformaria adotar a mesh em perder uma feature.</p>
+<p>É a escotilha de escape para tudo que a mesh não modela — <code>getSenders()</code>, um ajuste de encoding para o qual o shape de <code>quality</code> não tem campo. Uma mesh que guardasse a conexão para si transformaria adotar a mesh em perder uma feature.</p>
 <p>Para o caso comum, que é medir, prefira <code>stats</code> acima: ele já resolve a regra do sampler por conexão.</p>
+<h3 id="trocar-dados-senddata-broadcast-e-ondata">Trocar dados: <code>sendData</code>, <code>broadcast</code> e <code>onData</code></h3>
+<p>Chat, cursor compartilhado, reação: a mesh já abre um canal de dados por link, e você manda mensagem por ele sem tocar em <code>RTCDataChannel</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">createPeerMesh</span><span class="p">,</span><span class="w"> </span><span class="kr">type</span><span class="w"> </span><span class="nx">MeshMessage</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">joinRoom</span><span class="p">(</span><span class="nx">send</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">message</span><span class="o">:</span><span class="w"> </span><span class="kt">MeshMessage</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="ow">void</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">mesh</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">createPeerMesh</span><span class="p">({</span><span class="w"> </span><span class="nx">slots</span><span class="o">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s2">"mic"</span><span class="p">,</span><span class="w"> </span><span class="nx">kind</span><span class="o">:</span><span class="w"> </span><span class="s2">"audio"</span><span class="w"> </span><span class="p">}],</span><span class="w"> </span><span class="nx">send</span><span class="w"> </span><span class="p">});</span>
+
+<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">stopListening</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">mesh</span><span class="p">.</span><span class="nx">onData</span><span class="p">((</span><span class="nx">peerId</span><span class="p">,</span><span class="w"> </span><span class="nx">data</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="ow">typeof</span><span class="w"> </span><span class="nx">data</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s2">"string"</span><span class="p">)</span><span class="w"> </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="nx">peerId</span><span class="p">,</span><span class="w"> </span><span class="nb">JSON</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="nx">data</span><span class="p">));</span>
+<span class="w">  </span><span class="p">});</span>
+
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">react</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">emoji</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">mesh</span><span class="p">.</span><span class="nx">broadcast</span><span class="p">(</span><span class="nb">JSON</span><span class="p">.</span><span class="nx">stringify</span><span class="p">({</span><span class="w"> </span><span class="nx">emoji</span><span class="w"> </span><span class="p">})),</span>
+<span class="w">    </span><span class="nx">whisper</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">peerId</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">,</span><span class="w"> </span><span class="nx">text</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">mesh</span><span class="p">.</span><span class="nx">sendData</span><span class="p">(</span><span class="nx">peerId</span><span class="p">,</span><span class="w"> </span><span class="nb">JSON</span><span class="p">.</span><span class="nx">stringify</span><span class="p">({</span><span class="w"> </span><span class="nx">text</span><span class="w"> </span><span class="p">})),</span>
+<span class="w">    </span><span class="nx">leave</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nx">stopListening</span><span class="p">();</span>
+<span class="w">      </span><span class="nx">mesh</span><span class="p">.</span><span class="nx">stop</span><span class="p">();</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">  </span><span class="p">};</span>
+<span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><code>sendData(peerId, data)</code> manda para um peer, em ordem e sem perda. Antes de o canal abrir, a mensagem espera numa fila de até <code>MESH_DATA_QUEUE_LIMIT</code> (256) e sai quando ele abre.</li>
+<li>Devolve <code>true</code> se mandou ou enfileirou. Devolve <code>false</code> se não há link para <code>peerId</code>, a mesh parou, o canal fechou, a fila encheu ou o browser recusou a mensagem (acima do tamanho máximo, por exemplo).</li>
+<li><code>broadcast(data)</code> faz o mesmo para todos e devolve para quantos foi.</li>
+<li><code>onData((peerId, data) =&gt; ...)</code> recebe o que os outros mandaram e devolve a função que cancela a inscrição. Binário chega sempre como <code>ArrayBuffer</code>.</li>
+</ul>
+<p>Quando precisa de outra garantia de entrega, abra um canal seu. Qualquer lado pode, e nada renegocia:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">createPeerMesh</span><span class="p">,</span><span class="w"> </span><span class="kr">type</span><span class="w"> </span><span class="nx">MeshMessage</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">createCursorMesh</span><span class="p">(</span><span class="nx">send</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">message</span><span class="o">:</span><span class="w"> </span><span class="kt">MeshMessage</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="ow">void</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">mesh</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">createPeerMesh</span><span class="p">({</span>
+<span class="w">    </span><span class="nx">slots</span><span class="o">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s2">"mic"</span><span class="p">,</span><span class="w"> </span><span class="nx">kind</span><span class="o">:</span><span class="w"> </span><span class="s2">"audio"</span><span class="w"> </span><span class="p">}],</span>
+<span class="w">    </span><span class="nx">send</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">onDataChannel</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">peerId</span><span class="p">,</span><span class="w"> </span><span class="nx">channel</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="nx">peerId</span><span class="p">,</span><span class="w"> </span><span class="s2">"abriu"</span><span class="p">,</span><span class="w"> </span><span class="nx">channel</span><span class="p">.</span><span class="nx">label</span><span class="p">),</span>
+<span class="w">    </span><span class="nx">onDataMessage</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">peerId</span><span class="p">,</span><span class="w"> </span><span class="nx">label</span><span class="p">,</span><span class="w"> </span><span class="nx">data</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="nx">peerId</span><span class="p">,</span><span class="w"> </span><span class="nx">label</span><span class="p">,</span><span class="w"> </span><span class="nx">data</span><span class="p">),</span>
+<span class="w">  </span><span class="p">});</span>
+
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">mesh</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">openCursor</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">peerId</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span>
+<span class="w">      </span><span class="nx">mesh</span><span class="p">.</span><span class="nx">openDataChannel</span><span class="p">(</span><span class="nx">peerId</span><span class="p">,</span><span class="w"> </span><span class="s2">"cursor"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">ordered</span><span class="o">:</span><span class="w"> </span><span class="kt">false</span><span class="p">,</span><span class="w"> </span><span class="nx">maxRetransmits</span><span class="o">:</span><span class="w"> </span><span class="kt">0</span><span class="w"> </span><span class="p">}),</span>
+<span class="w">  </span><span class="p">};</span>
+<span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><code>openDataChannel(peerId, label, init?)</code> devolve o canal em <code>connecting</code> — envie depois do <code>open</code> — ou <code>null</code> se não há link para <code>peerId</code>.</li>
+<li><code>onDataChannel</code> avisa quando o <strong>outro lado</strong> abriu um canal. <code>onDataMessage</code> recebe as mensagens dos canais abertos por <code>openDataChannel</code>, dos dois lados.</li>
+<li><code>removePeer</code> e <code>stop()</code> fecham todos os canais do link. Um canal que fecha antes disso sai da conta na hora: um peer que abre e fecha canais o tempo todo não acumula memória na sua aba.</li>
+</ul>
+<div class="admonition warning">
+<p class="admonition-title">Não troque o <code>ondatachannel</code> da conexão</p>
+<p>Atribuir <code>mesh.getConnection(id).ondatachannel</code> substitui o handler da mesh, e o lado que responde deixa de receber o canal do <code>sendData</code>. Use <code>onDataChannel</code>.</p>
+</div>
+<div class="admonition info">
+<p class="admonition-title">O outro lado não é uma mesh do SDK?</p>
+<p>O canal compartilhado tem o rótulo <code>BOOTSTRAP_DATA_CHANNEL_LABEL</code> (<code>"__tempest_bootstrap__"</code>), o mesmo do <code>tempest-react-native-sdk</code>. Um <code>RTCPeerConnection</code> cru que responde à oferta recebe esse canal no <code>ondatachannel</code>: filtre pelo rótulo ou escute nele. Quando é ele quem oferece, abra um canal com esse rótulo antes da oferta; sem isso o <code>sendData</code> do lado da mesh só enfileira.</p>
+</div>
 <h3 id="o-opus-continua-seu-setlocaldescription">O Opus continua seu: <code>setLocalDescription</code></h3>
 <p>A mesh é quem cria toda oferta e toda resposta, então sem um ponto de entrada aqui não sobraria lugar para o <code>setTunedLocalDescription</code> — e uma chamada que adotasse a mesh <strong>perderia em silêncio</strong> o bitrate e o layout de canais que já tinha negociado. Por isso a aplicação da descrição local é um parâmetro:</p>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">createPeerMesh</span><span class="p">,</span><span class="w"> </span><span class="nx">setTunedLocalDescription</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
@@ -5800,6 +5876,7 @@
 <li><code>setSenderBitrate</code> limita o <strong>envio</strong>, que é o que satura o uplink numa mesh.</li>
 <li><code>useLinkStats(pc)</code> dá <code>kbps</code>, resolução, fps e RTT com pausa em aba oculta; <code>createLinkStatsSampler()</code> faz o mesmo fora do React, <strong>um por conexão</strong>.</li>
 <li><code>readRoundTripMs(report)</code> lê o par de candidatos <strong>selecionado</strong>, não o primeiro <code>succeeded</code> — é a diferença entre 42 ms e um número que pula.</li>
+<li><code>sendData</code>/<code>broadcast</code>/<code>onData</code> trocam mensagens pelo canal que a mesh já abre; <code>openDataChannel</code> é para outra garantia de entrega.</li>
 <li>Taxa é delta: <code>reset()</code> depois de ICE restart, reconexão ou pausa longa.</li>
 </ul>
 <h2 id="veja-tambem">Veja também</h2>

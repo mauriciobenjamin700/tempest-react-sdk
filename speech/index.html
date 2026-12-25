@@ -5216,7 +5216,7 @@
 <li><strong>Entrada:</strong> <code>Blob</code> (o que o <code>MediaRecorder</code> gravou: webm/opus, mp4/aac, wav, mp3), <code>Float32Array</code> mono a 16 kHz, ou <code>MonoPcm</code> em qualquer taxa.</li>
 <li><strong>Mais de 30 s:</strong> processado em janelas de 30 s, uma depois da outra.</li>
 <li><strong><code>language</code> omitido:</strong> detectado na primeira janela, ao custo de um passo extra do decoder.</li>
-<li><strong><code>onPartial(texto)</code>:</strong> recebe o texto parcial a cada token, para legenda ao vivo. <strong><code>signal</code></strong> cancela.</li>
+<li><strong><code>onPartial(texto)</code>:</strong> recebe o texto parcial a cada token, para legenda ao vivo. <strong><code>signal</code></strong> cancela: a etapa em andamento (o encoder ou um passo do decoder) termina antes. Com qualquer um dos dois, a página volta a desenhar entre um token e outro.</li>
 <li><strong><code>degenerate: true</code>:</strong> o modelo entrou em loop ("Wars!!!!…"). Trate como falha. O <a href="../speech-fallback/"><code>createSpeechToText</code></a> faz isso por você.</li>
 <li><strong>Cache:</strong> os arquivos vão para o Cache Storage (<code>tempest-speech-models</code>). A segunda carga não baixa nada e funciona offline.</li>
 <li><strong><code>whisper.release()</code></strong> libera a memória do modelo.</li>
@@ -5391,6 +5391,11 @@
 <td><code>cacheName</code></td>
 <td><code>"tempest-speech-models"</code></td>
 <td>Nome do bucket no Cache Storage.</td>
+</tr>
+<tr>
+<td><code>onCacheError</code></td>
+<td>—</td>
+<td><code>({ file, error })</code> quando um arquivo baixou mas o Cache Storage recusou guardá-lo. O modelo carrega mesmo assim; a próxima carga baixa esse arquivo de novo. O Chrome do Android recusa o decoder fp16 de 105 MB do whisper-base com <code>UnknownError</code>, com gigabytes de cota livre (Redmi 12). Com <code>worker</code>, o <code>error</code> é refeito na página com o <code>name</code> e a <code>message</code> do worker. <code>loadAudioModel</code>, <code>loadSoundClassifier</code> e <code>loadSileroVad</code> têm o mesmo callback, com o erro direto.</td>
 </tr>
 </tbody>
 </table>

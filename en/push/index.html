@@ -3226,6 +3226,15 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#explain-before-asking-prompt" class="md-nav__link">
+    <span class="md-ellipsis">
+      Explain before asking: prompt
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#what-happens-when-a-subscription-already-exists" class="md-nav__link">
     <span class="md-ellipsis">
       What happens when a subscription already exists
@@ -5137,6 +5146,15 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#explain-before-asking-prompt" class="md-nav__link">
+    <span class="md-ellipsis">
+      Explain before asking: prompt
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#what-happens-when-a-subscription-already-exists" class="md-nav__link">
     <span class="md-ellipsis">
       What happens when a subscription already exists
@@ -5728,6 +5746,26 @@ create a duplicate row.</p>
 <li><strong>If a subscription already exists in this browser, it reuses it</strong> and calls <code>onSubscribe</code> again.</li>
 <li>If none exists, it creates one with <code>pushManager.subscribe({ userVisibleOnly: true, applicationServerKey })</code> and calls <code>onSubscribe</code>.</li>
 </ol>
+<h4 id="explain-before-asking-prompt">Explain before asking: <code>prompt</code></h4>
+<p>A <strong>Block</strong> on the notifications dialog is final. With <code>prompt</code>, <code>subscribe()</code> opens a
+<a href="../components/feedback/#permissionprompt"><code>PermissionPrompt</code></a> before it, with your text.
+It needs a <code>ModalsProvider</code> above:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Button</span><span class="p">,</span><span class="w"> </span><span class="nx">usePushSubscription</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">OrderUpdates</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">push</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">usePushSubscription</span><span class="p">({</span>
+<span class="w">        </span><span class="nx">vapidPublicKey</span><span class="o">:</span><span class="w"> </span><span class="s2">"YOUR_PUBLIC_VAPID_KEY"</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">onSubscribe</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="kc">undefined</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">prompt</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">title</span><span class="o">:</span><span class="w"> </span><span class="s2">"Order updates"</span><span class="p">,</span><span class="w"> </span><span class="nx">rationale</span><span class="o">:</span><span class="w"> </span><span class="s2">"Only when the order changes status."</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">Button</span><span class="w"> </span><span class="na">onClick</span><span class="o">=</span><span class="p">{</span><span class="nx">push</span><span class="p">.</span><span class="nx">subscribe</span><span class="p">}&gt;</span><span class="nx">Get</span><span class="w"> </span><span class="nx">updates</span><span class="p">&lt;/</span><span class="nt">Button</span><span class="p">&gt;;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p><strong>Not now</strong> does not call <code>Notification.requestPermission</code>: <code>subscribe()</code> throws
+<code>WebPushPermissionDeniedError</code>, as on a refusal, but <code>permission</code> stays <code>"default"</code> and you
+can ask another day. With <code>WebPushClient</code> the option is per call and takes the <code>ask</code> of
+<code>usePermissionPrompt</code>: <code>client.subscribe({ prompt: ask })</code> or
+<code>client.requestPermission({ prompt: { ask, title: "Order updates" } })</code>.</p>
 <h4 id="what-happens-when-a-subscription-already-exists">What happens when a subscription already exists</h4>
 <p>Step 3 is deliberate, and it is what makes the button double as a <strong>re-sync</strong>:
 calling <code>subscribe()</code> in a browser that is already subscribed creates nothing new

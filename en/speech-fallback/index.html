@@ -5060,6 +5060,12 @@
 <p>The deadline is the audio duration × <code>realtimeFactor</code> (default <code>1</code>: a 10 s recording gets 10 s), never less than <code>minBudgetMs</code> (4 s). Past it, the run is cancelled between two decoder steps, the server answers, and the device is marked slow for <code>slowVerdictTtlMs</code> (7 days), in <code>localStorage</code>. The decision comes from a real run on <strong>this</strong> device with <strong>this</strong> model, not from <code>deviceMemory</code> or the core count.</p>
 </div>
 <div class="admonition warning">
+<p class="admonition-title">Without a <code>worker</code>, the deadline only counts once the encoder ends</p>
+<p>The WASM model computes on whatever thread it is on. In a <a href="../speech/#4-take-the-model-off-the-main-thread-worker">worker</a> the page stays free: the deadline fires on time and the server is called right then. On the main thread, the deadline's clock stands still along with the screen until the encoder is done, and only then does the server step in.</p>
+<p>How much that costs depends on the encoder, which takes the same time for any audio up to 30 s. On a Redmi 12 (Helio G88, Chrome 159, whisper-base int8) it took <strong>31.2 s</strong> for a 2 s recording (<code>node scripts/bench-device.mjs</code>). On a device like that, without a <code>worker</code>, the user waits that long on a frozen screen before the server is called.</p>
+<p>If the device still finishes, but past the deadline, its text is used (<code>reason: "device"</code>) and the device is marked slow: the next recording goes straight to the server.</p>
+</div>
+<div class="admonition warning">
 <p class="admonition-title">Looping text counts as a failure</p>
 <p>A model can "finish" with garbage instead of an error. On Chromium 159 with WebGPU in a headless environment, whisper-tiny fp16 returned <code>"Wars!!!!…"</code> for 224 tokens. The SDK applies the reference Whisper test: the text's compression ratio (<code>compressionRatio</code>) above <strong>2.4</strong>, or a decoder that never ended, marks it <code>degenerate</code>, and the recording goes to the server. Measured: real speech compresses 1.0 to 1.34×; that loop, 14.9×.</p>
 </div>
@@ -5190,6 +5196,7 @@
 <li><code>createSpeechToText({ loadModel, server, isServerAvailable, language, prompt })</code> → <code>transcribe(blob)</code> → <code>{ text, source, reason, transcription, server }</code>.</li>
 <li><code>server</code> gets <code>{ signal, language, prompt }</code>. If it throws, the recording goes back to the device.</li>
 <li>The device has a deadline of duration × <code>realtimeFactor</code> (4 s minimum). Past it, the recording goes to the server and the device is marked slow for 7 days.</li>
+<li>Pass <code>worker</code> to <code>loadWhisper</code>: without it, the deadline is only seen once the encoder ends.</li>
 <li>Looping text (<code>compressionRatio</code> &gt; 2.4) counts as a failure.</li>
 <li>Model not loaded yet: the server answers and the model downloads in the background. <code>warmUp()</code> downloads ahead.</li>
 <li><code>serverText</code> keeps the backend's whole answer in <code>result.server</code>.</li>

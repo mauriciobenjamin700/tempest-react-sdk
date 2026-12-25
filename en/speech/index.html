@@ -5216,7 +5216,7 @@
 <li><strong>Input:</strong> a <code>Blob</code> (what <code>MediaRecorder</code> recorded: webm/opus, mp4/aac, wav, mp3), a mono <code>Float32Array</code> at 16 kHz, or <code>MonoPcm</code> at any rate.</li>
 <li><strong>Over 30 s:</strong> processed in 30 s windows, one after the other.</li>
 <li><strong><code>language</code> omitted:</strong> detected on the first window, at the cost of one extra decoder step.</li>
-<li><strong><code>onPartial(text)</code>:</strong> gets the partial text after every token, for a live caption. <strong><code>signal</code></strong> cancels.</li>
+<li><strong><code>onPartial(text)</code>:</strong> gets the partial text after every token, for a live caption. <strong><code>signal</code></strong> cancels: the stage under way (the encoder or one decoder step) finishes first. With either of them, the page gets to draw between one token and the next.</li>
 <li><strong><code>degenerate: true</code>:</strong> the model got stuck in a loop ("Wars!!!!…"). Treat it as a failure. <a href="../speech-fallback/"><code>createSpeechToText</code></a> does that for you.</li>
 <li><strong>Cache:</strong> the files go to Cache Storage (<code>tempest-speech-models</code>). The second load downloads nothing and works offline.</li>
 <li><strong><code>whisper.release()</code></strong> frees the model's memory.</li>
@@ -5391,6 +5391,11 @@
 <td><code>cacheName</code></td>
 <td><code>"tempest-speech-models"</code></td>
 <td>Cache Storage bucket name.</td>
+</tr>
+<tr>
+<td><code>onCacheError</code></td>
+<td>—</td>
+<td><code>({ file, error })</code> when a file downloaded but Cache Storage refused to keep it. The model loads anyway; the next load downloads that file again. Chrome on Android refuses whisper-base's 105 MB fp16 decoder with <code>UnknownError</code>, with gigabytes of quota free (Redmi 12). With <code>worker</code>, <code>error</code> is rebuilt on the page from the worker's <code>name</code> and <code>message</code>. <code>loadAudioModel</code>, <code>loadSoundClassifier</code> and <code>loadSileroVad</code> take the same callback, with the error itself.</td>
 </tr>
 </tbody>
 </table>

@@ -3952,6 +3952,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#hook-fora-do-provider-missingprovidererror" class="md-nav__link">
+    <span class="md-ellipsis">
+      Hook fora do provider: MissingProviderError
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#como-o-appproviders-monta-o-boundary" class="md-nav__link">
     <span class="md-ellipsis">
       Como o AppProviders monta o boundary
@@ -4784,6 +4793,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#hook-fora-do-provider-missingprovidererror" class="md-nav__link">
+    <span class="md-ellipsis">
+      Hook fora do provider: MissingProviderError
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#como-o-appproviders-monta-o-boundary" class="md-nav__link">
     <span class="md-ellipsis">
       Como o AppProviders monta o boundary
@@ -4919,6 +4937,31 @@
 <p class="admonition-title">Abort não derruba a tela</p>
 <p>Um <code>AbortError</code>, um <code>SessionSupersededError</code> ou um <code>ResumableUploadSupersededError</code> passado ao <code>throwError</code> é <strong>descartado</strong>, não propagado (#895): a request que a pessoa cancelou, ou que era de uma sessão que já acabou, não é um crash, e subir com ela trocaria a tela pelo fallback do boundary. A regra é a do <a href="../http/#abort-nao-e-erro-isabortlikeerror"><code>isAbortLikeError</code></a>.</p>
 </div>
+<h2 id="hook-fora-do-provider-missingprovidererror">Hook fora do provider: <code>MissingProviderError</code></h2>
+<p>Todo hook do SDK que exige provider (<code>useTheme</code>, <code>useI18n</code>, <code>useToast</code>, <code>useModals</code>, <code>useDataProvider</code>, <code>useFeatureFlag</code>, <code>useFlagValue</code>) lança <code>MissingProviderError</code> quando chamado fora dele, e o <code>ToggleGroupItem</code> faz o mesmo fora de um <code>ToggleGroup</code>. A mensagem é a de sempre; os campos <code>hook</code> e <code>provider</code> dizem o que faltou sem você ler texto:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="kr">type</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">ReactNode</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"react"</span><span class="p">;</span>
+<span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">ErrorBoundary</span><span class="p">,</span><span class="w"> </span><span class="nx">MissingProviderError</span><span class="p">,</span><span class="w"> </span><span class="nx">useTelemetry</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">Shell</span><span class="p">({</span><span class="w"> </span><span class="nx">children</span><span class="w"> </span><span class="p">}</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">children</span><span class="o">:</span><span class="w"> </span><span class="kt">ReactNode</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">telemetry</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">useTelemetry</span><span class="p">();</span>
+
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="p">(</span>
+<span class="w">    </span><span class="p">&lt;</span><span class="nt">ErrorBoundary</span>
+<span class="w">      </span><span class="na">fallback</span><span class="o">=</span><span class="p">{&lt;</span><span class="nt">p</span><span class="p">&gt;</span><span class="nx">Algo</span><span class="w"> </span><span class="nx">deu</span><span class="w"> </span><span class="nx">errado</span><span class="p">.&lt;/</span><span class="nt">p</span><span class="p">&gt;}</span>
+<span class="w">      </span><span class="na">onError</span><span class="o">=</span><span class="p">{(</span><span class="nx">error</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">context</span><span class="w"> </span><span class="o">=</span>
+<span class="w">          </span><span class="nx">error</span><span class="w"> </span><span class="ow">instanceof</span><span class="w"> </span><span class="nx">MissingProviderError</span>
+<span class="w">            </span><span class="o">?</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">kind</span><span class="o">:</span><span class="w"> </span><span class="s2">"wiring"</span><span class="p">,</span><span class="w"> </span><span class="nx">hook</span><span class="o">:</span><span class="w"> </span><span class="kt">error.hook</span><span class="p">,</span><span class="w"> </span><span class="nx">provider</span><span class="o">:</span><span class="w"> </span><span class="kt">error.provider</span><span class="w"> </span><span class="p">}</span>
+<span class="w">            </span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">kind</span><span class="o">:</span><span class="w"> </span><span class="s2">"runtime"</span><span class="w"> </span><span class="p">};</span>
+<span class="w">        </span><span class="nx">telemetry</span><span class="o">?</span><span class="p">.</span><span class="nx">captureException</span><span class="p">(</span><span class="nx">error</span><span class="p">,</span><span class="w"> </span><span class="nx">context</span><span class="p">);</span>
+<span class="w">      </span><span class="p">}}</span>
+<span class="w">    </span><span class="p">&gt;</span>
+<span class="w">      </span><span class="p">{</span><span class="nx">children</span><span class="p">}</span>
+<span class="w">    </span><span class="p">&lt;/</span><span class="nt">ErrorBoundary</span><span class="p">&gt;</span>
+<span class="w">  </span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>É erro de montagem, não de uso: aparece no primeiro render da tela que esqueceu o provider. Hook seu que exige provider pode lançar a mesma classe: <code>new MissingProviderError("useCart", "CartProvider")</code>.</p>
 <h2 id="como-o-appproviders-monta-o-boundary">Como o AppProviders monta o boundary</h2>
 <p><code>AppProviders</code> já posiciona o <code>ErrorBoundary</code> como <strong>a camada mais externa</strong> (acima de Query, Theme e i18n), de modo que um erro de qualquer provider ou da própria UI cai no fallback. Ele é opt-in: o boundary só monta se você passar <code>errorBoundary</code> com um <code>fallback</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">AppProviders</span><span class="p">,</span><span class="w"> </span><span class="nx">ErrorState</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
@@ -4945,6 +4988,7 @@
 <li><code>onError(error, info)</code> encaminha para telemetria; <code>info.componentStack</code> localiza a falha.</li>
 <li><code>resetKeys</code> reseta o boundary quando qualquer valor (por <code>Object.is</code>) muda — ótimo com <code>location.pathname</code>.</li>
 <li><code>useErrorHandler()</code> cobre erros <strong>assíncronos</strong> re-lançando no render; aceita <code>unknown</code> e normaliza para <code>Error</code>; descarta abort (<code>isAbortLikeError</code>).</li>
+<li><code>MissingProviderError</code> (<code>hook</code>, <code>provider</code>) é o que um hook do SDK lança fora do provider dele.</li>
 <li><code>AppProviders</code> monta o boundary como camada mais externa quando você passa <code>errorBoundary={{ fallback }}</code>.</li>
 <li>Combine um boundary global com boundaries locais ao redor de widgets opcionais.</li>
 </ul>

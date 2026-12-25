@@ -3226,6 +3226,15 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#explicar-antes-de-pedir-prompt" class="md-nav__link">
+    <span class="md-ellipsis">
+      Explicar antes de pedir: prompt
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#o-que-acontece-quando-ja-existe-inscricao" class="md-nav__link">
     <span class="md-ellipsis">
       O que acontece quando já existe inscrição
@@ -5137,6 +5146,15 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#explicar-antes-de-pedir-prompt" class="md-nav__link">
+    <span class="md-ellipsis">
+      Explicar antes de pedir: prompt
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#o-que-acontece-quando-ja-existe-inscricao" class="md-nav__link">
     <span class="md-ellipsis">
       O que acontece quando já existe inscrição
@@ -5726,6 +5744,26 @@ criar linha duplicada.</p>
 <li><strong>Se já existe inscrição neste navegador, reusa ela</strong> e chama <code>onSubscribe</code> de novo.</li>
 <li>Se não existe, cria com <code>pushManager.subscribe({ userVisibleOnly: true, applicationServerKey })</code> e chama <code>onSubscribe</code>.</li>
 </ol>
+<h4 id="explicar-antes-de-pedir-prompt">Explicar antes de pedir: <code>prompt</code></h4>
+<p>Um <strong>Bloquear</strong> no diálogo de notificações é definitivo. Com <code>prompt</code>, o <code>subscribe()</code>
+abre um <a href="../components/feedback/#permissionprompt"><code>PermissionPrompt</code></a> antes dele, com o
+seu texto. Precisa de um <code>ModalsProvider</code> acima:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Button</span><span class="p">,</span><span class="w"> </span><span class="nx">usePushSubscription</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">AvisosDoPedido</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">push</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">usePushSubscription</span><span class="p">({</span>
+<span class="w">        </span><span class="nx">vapidPublicKey</span><span class="o">:</span><span class="w"> </span><span class="s2">"SUA_CHAVE_VAPID_PUBLICA"</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">onSubscribe</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="kc">undefined</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">prompt</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">title</span><span class="o">:</span><span class="w"> </span><span class="s2">"Avisos do pedido"</span><span class="p">,</span><span class="w"> </span><span class="nx">rationale</span><span class="o">:</span><span class="w"> </span><span class="s2">"Só quando o pedido mudar de status."</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">Button</span><span class="w"> </span><span class="na">onClick</span><span class="o">=</span><span class="p">{</span><span class="nx">push</span><span class="p">.</span><span class="nx">subscribe</span><span class="p">}&gt;</span><span class="nx">Receber</span><span class="w"> </span><span class="nx">avisos</span><span class="p">&lt;/</span><span class="nt">Button</span><span class="p">&gt;;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p><strong>Agora não</strong> não chama <code>Notification.requestPermission</code>: o <code>subscribe()</code> lança
+<code>WebPushPermissionDeniedError</code>, como numa recusa, mas <code>permission</code> continua <code>"default"</code> e
+dá para perguntar outro dia. Com o <code>WebPushClient</code>, a opção é por chamada e recebe o <code>ask</code>
+do <code>usePermissionPrompt</code>: <code>client.subscribe({ prompt: ask })</code> ou
+<code>client.requestPermission({ prompt: { ask, title: "Avisos do pedido" } })</code>.</p>
 <h4 id="o-que-acontece-quando-ja-existe-inscricao">O que acontece quando já existe inscrição</h4>
 <p>O passo 3 é de propósito, e é o que faz o botão servir de <strong>re-sincronização</strong>:
 chamar <code>subscribe()</code> num navegador que já está inscrito não cria inscrição nova —

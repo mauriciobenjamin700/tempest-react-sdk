@@ -5513,7 +5513,7 @@
 <h1 id="audio">Áudio</h1>
 <p>Áudio no navegador, nas duas direções.</p>
 <p><strong>Reprodução</strong> — notificação sonora (chime de mensagem, confirmação de pagamento) com <code>playAudio</code>, <code>useAudio</code> e <code>createAudioPlayer</code>, e o componente <code>AudioPlayer</code> quando você precisa de transporte (play/pause, barra, tempos).</p>
-<p><strong>Captura</strong> — <code>AudioRecorder</code> pra uma nota de voz em uma linha, e por baixo <code>useMediaPermission</code>, <code>useMediaDevices</code>, <code>useMicrophone</code>, <code>useAudioRecorder</code>, <code>createLevelMeter</code> e <code>blobToWav</code>. Nenhuma dependência nova: a fatia inteira mede <strong>5,50 KB brotli</strong>.</p>
+<p><strong>Captura</strong> — <code>AudioRecorder</code> pra uma nota de voz em uma linha, e por baixo <code>useMediaPermission</code>, <code>useMediaDevices</code>, <code>useMicrophone</code>, <code>useAudioRecorder</code>, <code>createLevelMeter</code> e <code>blobToWav</code>. Nenhuma dependência nova: a fatia inteira mede <strong>7,7 kB brotli</strong> (<code>npx size-limit</code>, <code>slice: audio capture</code>).</p>
 <div class="admonition tip">
 <p class="admonition-title">Se você só quer gravar uma nota de voz, pule para <a href="#gravacao-comece-pelo-componente">Gravação</a></p>
 <p>O resto da página é a camada de baixo, pra quando o componente não serve.</p>
@@ -5903,6 +5903,17 @@ valor até o metadado real chegar.</p>
 </tbody>
 </table>
 <p>O estado é <strong>ao vivo</strong>: se o usuário mudar a permissão nas configurações do site, o hook atualiza.</p>
+<p>Para pedir sem gravar nada ainda, chame <code>request()</code> num clique: ele abre o microfone, para as faixas na hora e resolve o novo estado. Com <code>prompt</code>, um <a href="../components/feedback/#permissionprompt"><code>PermissionPrompt</code></a> explica antes, e <strong>Agora não</strong> não chama o navegador:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Button</span><span class="p">,</span><span class="w"> </span><span class="nx">useMediaPermission</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">LiberarMicrofone</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">state</span><span class="p">,</span><span class="w"> </span><span class="nx">request</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">useMediaPermission</span><span class="p">(</span><span class="s2">"microphone"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">prompt</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">rationale</span><span class="o">:</span><span class="w"> </span><span class="s2">"O microfone só liga enquanto você grava."</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="p">});</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">state</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s2">"granted"</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span><span class="nx">Microfone</span><span class="w"> </span><span class="nx">liberado</span><span class="p">.&lt;/</span><span class="nt">p</span><span class="p">&gt;;</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="p">&lt;</span><span class="nt">Button</span><span class="w"> </span><span class="na">onClick</span><span class="o">=</span><span class="p">{()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="ow">void</span><span class="w"> </span><span class="nx">request</span><span class="p">()}&gt;</span><span class="nx">Liberar</span><span class="w"> </span><span class="nx">microfone</span><span class="p">&lt;/</span><span class="nt">Button</span><span class="p">&gt;;</span>
+<span class="p">}</span>
+</code></pre></div>
 <h2 id="dispositivos-microfone-e-saida">Dispositivos: microfone e saída</h2>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">useMediaDevices</span><span class="p">,</span><span class="w"> </span><span class="nx">isAudioOutputSelectionSupported</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
 
@@ -6116,6 +6127,7 @@ valor até o metadado real chegar.</p>
 <span class="w">  </span><span class="p">);</span>
 <span class="p">}</span>
 </code></pre></div>
+<p>Com <code>useMicrophone({ prompt: true })</code>, o <code>start()</code> abre um <a href="../components/feedback/#permissionprompt"><code>PermissionPrompt</code></a> antes do diálogo do navegador (precisa de um <code>ModalsProvider</code> acima). <strong>Agora não</strong> não chama o <code>getUserMedia</code> e vira <code>error.kind === "permission-denied"</code>; um novo <code>start()</code> pergunta de novo.</p>
 <div class="admonition danger">
 <p class="admonition-title"><code>stop()</code> no microfone não é opcional</p>
 <p>Soltar a última referência de um <code>MediaStream</code> <strong>não</strong> desliga o microfone. Cada track tem que ser parada à mão — senão o browser continua mostrando o indicador de gravação, o SO mantém o dispositivo ocupado, e o <strong>próximo</strong> <code>getUserMedia</code> (em outra aba do mesmo app, tipicamente) falha com <code>NotReadableError</code>. O <code>useMicrophone</code> para as tracks no <code>stop()</code>, no unmount e antes de reabrir.</p>

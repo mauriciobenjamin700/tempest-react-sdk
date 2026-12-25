@@ -5187,7 +5187,7 @@ language translates them by copying the keys into its own catalog:</p>
 <td><code>tempest.common.close</code></td>
 <td>Fechar</td>
 <td>Close</td>
-<td>close button of <code>Modal</code>, <code>Drawer</code>, <code>Banner</code>, <code>Alert</code></td>
+<td>close button of <code>Modal</code>, <code>Drawer</code>, <code>Banner</code>, <code>Alert</code>, <code>PermissionPrompt</code></td>
 </tr>
 <tr>
 <td><code>tempest.errorState.title</code></td>
@@ -6495,43 +6495,49 @@ language translates them by copying the keys into its own catalog:</p>
 <td><code>tempest.permission.&lt;permission&gt;.title</code></td>
 <td>Acesso à câmera (one per permission)</td>
 <td>Camera access (per permission)</td>
-<td><code>PermissionPage</code></td>
+<td><code>PermissionPage</code>, <code>PermissionPrompt</code></td>
 </tr>
 <tr>
 <td><code>tempest.permission.&lt;permission&gt;.rationale</code></td>
 <td>Precisamos da câmera para capturar fotos e escanear códigos.</td>
 <td>We need the camera to take photos and scan codes.</td>
-<td><code>PermissionPage</code></td>
+<td><code>PermissionPage</code>, <code>PermissionPrompt</code></td>
 </tr>
 <tr>
 <td><code>tempest.permission.&lt;permission&gt;.denied</code></td>
 <td>O acesso à câmera está bloqueado neste navegador. Libere nas configurações do site para continuar.</td>
 <td>Camera access is blocked in this browser. Allow it in the site settings to continue.</td>
-<td><code>PermissionPage</code></td>
+<td><code>PermissionPage</code>, <code>PermissionPrompt</code></td>
 </tr>
 <tr>
 <td><code>tempest.permission.&lt;permission&gt;.unsupported</code></td>
 <td>Este navegador não dá acesso à câmera. Confira se a página está em HTTPS ou use outro navegador.</td>
 <td>This browser has no camera access. Check that the page is on HTTPS or try another browser.</td>
-<td><code>PermissionPage</code></td>
+<td><code>PermissionPage</code>, <code>PermissionPrompt</code></td>
 </tr>
 <tr>
 <td><code>tempest.permission.&lt;permission&gt;.name</code></td>
 <td>Câmera</td>
 <td>Camera</td>
-<td><code>PermissionPage</code> (the steps' <code>{permission}</code>)</td>
+<td><code>PermissionPage</code>, <code>PermissionPrompt</code> (the steps' <code>{permission}</code>)</td>
 </tr>
 <tr>
 <td><code>tempest.permission.allow</code></td>
 <td>Permitir</td>
 <td>Allow</td>
-<td><code>PermissionPage</code></td>
+<td><code>PermissionPage</code>, <code>PermissionPrompt</code></td>
+</tr>
+<tr>
+<td><code>tempest.permission.notNow</code></td>
+<td>Agora não</td>
+<td>Not now</td>
+<td><code>PermissionPrompt</code></td>
 </tr>
 <tr>
 <td><code>tempest.permission.recheck</code></td>
 <td>Verificar de novo</td>
 <td>Check again</td>
-<td><code>PermissionPage</code></td>
+<td><code>PermissionPage</code>, <code>PermissionPrompt</code></td>
 </tr>
 <tr>
 <td><code>tempest.permission.retry</code></td>
@@ -6555,19 +6561,19 @@ language translates them by copying the keys into its own catalog:</p>
 <td><code>tempest.permission.howTo</code></td>
 <td>Como liberar</td>
 <td>How to allow it</td>
-<td><code>PermissionPage</code></td>
+<td><code>PermissionPage</code>, <code>PermissionPrompt</code></td>
 </tr>
 <tr>
 <td><code>tempest.permission.&lt;browser&gt;.1</code> / <code>.2</code></td>
 <td>steps for <code>chromium</code>, <code>firefox</code>, <code>safari</code>, <code>ios</code>, <code>other</code></td>
 <td>steps for each family</td>
-<td><code>PermissionPage</code></td>
+<td><code>PermissionPage</code>, <code>PermissionPrompt</code></td>
 </tr>
 <tr>
 <td><code>tempest.permission.back</code></td>
 <td>Volte para esta página e toque em “{recheck}”.</td>
 <td>Come back to this page and tap “{recheck}”.</td>
-<td><code>PermissionPage</code></td>
+<td><code>PermissionPage</code>, <code>PermissionPrompt</code></td>
 </tr>
 </tbody>
 </table>

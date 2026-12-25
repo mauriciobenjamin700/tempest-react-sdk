@@ -3556,6 +3556,15 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#pacote-atras-de-autenticacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      Pacote atrás de autenticação
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#checar-versao-sem-baixar-o-modelo" class="md-nav__link">
     <span class="md-ellipsis">
       Checar versão sem baixar o modelo
@@ -4998,6 +5007,15 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#pacote-atras-de-autenticacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      Pacote atrás de autenticação
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#checar-versao-sem-baixar-o-modelo" class="md-nav__link">
     <span class="md-ellipsis">
       Checar versão sem baixar o modelo
@@ -5494,8 +5512,19 @@ aba de volta até a esteira, seis meses depois.</p>
 </div>
 <div class="admonition check">
 <p class="admonition-title">O modelo é conferido contra o <code>sha256</code> do manifesto</p>
-<p>O cache é por URL e cache-first, então um modelo republicado no mesmo nome de arquivo continuava respondendo com os bytes antigos ao lado do manifesto novo — ordem de colunas nova, pesos velhos, nenhum erro. O <code>loadEdgePackage</code> agora calcula o SHA-256 dos bytes antes de entregá-los ao runtime; se não bate, busca de novo na rede uma vez (o que também troca a entrada do cache), e se ainda não bate lança <code>ModelFetchError</code>. Dois casos não são conferidos: <code>cache: false</code>, em que o runtime busca a URL sozinho e os bytes não passam por aqui, e contexto não seguro, que não tem <code>crypto.subtle</code> (nem Cache Storage).</p>
+<p>O cache é por URL e cache-first, então um modelo republicado no mesmo nome de arquivo continuava respondendo com os bytes antigos ao lado do manifesto novo — ordem de colunas nova, pesos velhos, nenhum erro. O <code>loadEdgePackage</code> agora calcula o SHA-256 dos bytes antes de entregá-los ao runtime; se não bate, busca de novo na rede uma vez (o que também troca a entrada do cache), e se ainda não bate lança <code>ModelFetchError</code>. Dois casos não são conferidos: <code>cache: false</code>, que vai à rede toda vez e não tem cópia velha para pegar, e contexto não seguro, que não tem <code>crypto.subtle</code> (nem Cache Storage).</p>
 </div>
+<h3 id="pacote-atras-de-autenticacao">Pacote atrás de autenticação</h3>
+<p>Passe as opções do <code>fetch</code> em <code>requestInit</code>. Elas valem para o manifesto e para o modelo:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">loadEdgePackage</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk/tabular"</span><span class="p">;</span>
+
+<span class="k">export</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">loadPrivateModel</span><span class="p">(</span><span class="nx">token</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">loadEdgePackage</span><span class="p">(</span><span class="s2">"https://api.example.com/models/risk/"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">requestInit</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">headers</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Authorization</span><span class="o">:</span><span class="w"> </span><span class="sb">`Bearer </span><span class="si">${</span><span class="nx">token</span><span class="si">}</span><span class="sb">`</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="p">});</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Se o modelo mora em outro lugar que o manifesto, um <code>requestInit</code> dentro de <code>cache</code> vence só para os bytes do modelo: <code>cache: { requestInit: { credentials: "omit" } }</code>.</p>
 <h3 id="checar-versao-sem-baixar-o-modelo">Checar versão sem baixar o modelo</h3>
 <div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">fetchEdgeManifest</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk/tabular"</span><span class="p">;</span>
 
@@ -5654,6 +5683,10 @@ Lote irregular também: o erro diz <strong>qual linha</strong>.</p>
 <tr>
 <td><code>InferenceError</code></td>
 <td>Rodou mas a saída não é legível (export com ZipMap)</td>
+</tr>
+<tr>
+<td><code>PredictorNotReadyError</code></td>
+<td><code>predict()</code> do <code>useTabularPredictor</code> chamado antes de <code>isReady</code> — espere, não trate como falha</td>
 </tr>
 <tr>
 <td><code>CompactFormatError</code></td>

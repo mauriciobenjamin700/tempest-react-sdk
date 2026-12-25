@@ -5121,15 +5121,21 @@
 <li><code>onLost(reason)</code> — it gave up. <strong>This</strong> is the one that deserves UI, because it is the only state the person can act on: offer a "try again" that calls <code>reconnect()</code>.</li>
 </ul>
 <h3 id="joining-is-not-dropping">Joining is not dropping</h3>
-<div class="highlight"><pre><span></span><code><span class="kd">const</span><span class="w"> </span><span class="nx">socket</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">createWebSocket</span><span class="p">(</span><span class="nx">url</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">maxRetries</span><span class="o">:</span><span class="w"> </span><span class="kt">0</span><span class="w"> </span><span class="p">});</span>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">createWebSocket</span><span class="p">,</span><span class="w"> </span><span class="nx">WebSocketOpenError</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"tempest-react-sdk"</span><span class="p">;</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">socket</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">createWebSocket</span><span class="p">(</span><span class="nx">url</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">maxRetries</span><span class="o">:</span><span class="w"> </span><span class="kt">0</span><span class="w"> </span><span class="p">});</span>
 
 <span class="k">try</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="k">await</span><span class="w"> </span><span class="nx">socket</span><span class="p">.</span><span class="nx">opened</span><span class="p">;</span>
-<span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="nx">showJoinError</span><span class="p">();</span>
+<span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="nx">error</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">error</span><span class="w"> </span><span class="ow">instanceof</span><span class="w"> </span><span class="nx">WebSocketOpenError</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">error</span><span class="p">.</span><span class="nx">code</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s2">"websocket_rejected"</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">showAccessDenied</span><span class="p">();</span>
+<span class="w">  </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">showJoinError</span><span class="p">();</span>
+<span class="w">  </span><span class="p">}</span>
 <span class="p">}</span>
 </code></pre></div>
-<p><code>opened</code> resolves on the first open and rejects when the socket dies <strong>without ever having opened</strong> (<code>websocket_rejected</code>, <code>websocket_exhausted</code> or <code>websocket_closed</code>). Failing to join is a different event from dropping mid-session: the first has to be reported, the second should reconnect quietly. Pair it with <code>maxRetries: 0</code> when the first attempt should fail fast instead of spending the whole schedule against a server that is not there.</p>
+<p><code>opened</code> resolves on the first open and rejects with a <code>WebSocketOpenError</code> when the socket dies <strong>without ever having opened</strong>. Its <code>code</code> says why: <code>websocket_rejected</code> (the server refused, or hung up during the handshake), <code>websocket_exhausted</code> (the attempts ran out) or <code>websocket_closed</code> (you called <code>close()</code> first). <code>message</code> repeats the <code>code</code>. Failing to join is a different event from dropping mid-session: the first has to be reported, the second should reconnect quietly. Pair it with <code>maxRetries: 0</code> when the first attempt should fail fast instead of spending the whole schedule against a server that is not there.</p>
 <div class="admonition warning">
 <p class="admonition-title"><code>send()</code> is a no-op when the socket isn't open</p>
 <p>If you call <code>send()</code> before the status becomes <code>"open"</code> (or after a <code>close</code>), nothing is sent and the return value is <code>false</code>. Always check <code>status === "open"</code> (or the returned boolean) before assuming the message went out.</p>
@@ -5334,7 +5340,7 @@ production, where nobody is watching a console.</p>
 <li>Three failures fire no event at all and each has its own knob: a hung handshake (<code>handshakeTimeout</code>), a link that died in flight (<code>silenceTimeout</code>), a radio that is off (<code>waitForOnline</code>).</li>
 <li>Reopening depends on the close code, not on <code>wasClean</code> alone: <code>4400</code>–<code>4499</code> is a refusal (minus <code>4408</code>, the heartbeat, which <strong>does</strong> reopen); a clean <code>1000</code> is a goodbye.</li>
 <li><code>onReconnecting</code> is a quiet state; <code>onLost</code> is what deserves UI and a "try again" button.</li>
-<li><code>opened</code> separates "could not join" from "dropped mid-session" — the first is an error, the second reconnects on its own.</li>
+<li><code>opened</code> separates "could not join" from "dropped mid-session" — the first is an error (<code>WebSocketOpenError</code>, with the reason in <code>code</code>), the second reconnects on its own.</li>
 <li><code>pingInterval</code> + <code>pingPayload</code> keep the connection alive.</li>
 <li><code>schema</code> validates each frame before delivering it — the heartbeat <code>pong</code> still goes out even when the schema refuses the ping, and that refusal does not become an <code>onValidationError</code>.</li>
 <li><code>useWebSocket</code> ties everything to the component and exposes <code>status</code>/<code>lastMessage</code>/<code>send</code>/<code>reconnect</code>/<code>setSilenceTimeout</code>.</li>

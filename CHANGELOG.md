@@ -88,8 +88,8 @@ scripts/bench-device.mjs`). Tipo novo: `WhisperCacheFailure`.
   alvo de resize/letterbox sem área e buffer do tamanho errado (`resize`, `toCHW`, `fromCv2`),
   `ImageLoadError`. Mensagens iguais, e todas continuam `instanceof Error`. Opção contraditória
   (`normalization` com `mean`/`std`) continua `RangeError`. Corrigido no upstream e re-vendorizado
-  com `npm run vendor:vision` do `main` do `ort-vision-sdk` (`web-v0.14.0-31-g1cd8e9c`), ainda sem
-  release da web.
+  com `npm run vendor:vision` da release `@mauriciobenjamin700/ort-vision-sdk-web@0.15.0` (tag
+  `web-v0.15.0`); o `VERSION` do `/vision` passa a 0.15.0.
 - **`npm run vendor:vision` carimba o commit quando o upstream não está numa release.** O cabeçalho
   de `src/vision/index.ts` dizia `ort-vision-sdk-web@<versão do package.json>` mesmo num checkout
   depois da tag, o que teria chamado de `0.14.0` o código acima. Fora da tag `web-v<versão>` ele

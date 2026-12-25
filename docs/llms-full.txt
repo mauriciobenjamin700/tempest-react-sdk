@@ -56270,6 +56270,8 @@ socket.reconnect();
 
 `onMessage` recebe `{ data, raw }` — `data` já vem JSON-parsed (fallback pra string), `raw` é o `MessageEvent` original.
 
+O mesmo controller pode ser fechado e reaberto: `close()` no logout e `reconnect()` no login seguinte. O socket que `close()` largou só avisa o próprio fechamento no `onClose`, mesmo quando esse evento chega depois do `reconnect()`; ele não entrega mais frames e não mexe no estado, nos timers nem no `onLost` da conexão nova.
+
 ### Reconexão, ping e fechamento limpo
 
 ```text

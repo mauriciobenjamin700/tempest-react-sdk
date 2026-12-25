@@ -49,10 +49,14 @@ export interface MeshDataLanes {
     open: (peerId: string) => void;
     /**
      * Make `channel` the peer's shared channel: send what was queued once it
-     * opens and hand its messages to the listeners while `isLive()` holds.
+     * opens and hand its messages to the listeners while `isLive()` holds. A
+     * channel that already closed is ignored.
      */
     adopt: (peerId: string, channel: RTCDataChannel, isLive: () => boolean) => void;
-    /** Remember an app channel, so dropping the peer closes it too. */
+    /**
+     * Remember an app channel until it closes, so dropping the peer closes it
+     * too.
+     */
     track: (peerId: string, channel: RTCDataChannel) => void;
     /**
      * Send now when the shared channel is open, queue while it is connecting.
@@ -124,7 +128,26 @@ export function createMeshDataLanes(onDropped: () => void): MeshDataLanes {
         const lane = lanes.get(peerId);
         if (lane === undefined) return;
         lanes.delete(peerId);
-        for (const channel of lane.channels) channel.close();
+        for (const channel of [...lane.channels]) channel.close();
+    };
+
+    /**
+     * Keep a channel in the lane while it is open or opening, so dropping the
+     * peer closes it, and let it go the moment it closes.
+     *
+     * A remote peer can open and close channels on its own link for as long as
+     * the link lives; without the release, every closed one stayed reachable
+     * until `removePeer` or `stop`.
+     *
+     * @param lane - The peer's lane.
+     * @param channel - The channel to hold.
+     * @returns Whether the channel was held: `false` when it had already closed.
+     */
+    const hold = (lane: MeshDataLane, channel: RTCDataChannel): boolean => {
+        if (channel.readyState === "closed") return false;
+        lane.channels.add(channel);
+        channel.addEventListener("close", () => lane.channels.delete(channel), { once: true });
+        return true;
     };
 
     return {
@@ -133,9 +156,8 @@ export function createMeshDataLanes(onDropped: () => void): MeshDataLanes {
         },
         adopt: (peerId, channel, isLive) => {
             const lane = lanes.get(peerId);
-            if (lane === undefined) return;
+            if (lane === undefined || !hold(lane, channel)) return;
             lane.channel = channel;
-            lane.channels.add(channel);
             channel.binaryType = "arraybuffer";
             channel.addEventListener("open", () => {
                 if (isLive()) flush(channel, lane);
@@ -148,7 +170,8 @@ export function createMeshDataLanes(onDropped: () => void): MeshDataLanes {
         },
         track: (peerId, channel) => {
             channel.binaryType = "arraybuffer";
-            lanes.get(peerId)?.channels.add(channel);
+            const lane = lanes.get(peerId);
+            if (lane !== undefined) hold(lane, channel);
         },
         send: (peerId, data) => {
             const lane = lanes.get(peerId);

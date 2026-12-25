@@ -56121,7 +56121,7 @@ export function createCursorMesh(send: (message: MeshMessage) => void) {
 
 - `openDataChannel(peerId, label, init?)` devolve o canal em `connecting` — envie depois do `open` — ou `null` se não há link para `peerId`.
 - `onDataChannel` avisa quando o **outro lado** abriu um canal. `onDataMessage` recebe as mensagens dos canais abertos por `openDataChannel`, dos dois lados.
-- `removePeer` e `stop()` fecham todos os canais do link.
+- `removePeer` e `stop()` fecham todos os canais do link. Um canal que fecha antes disso sai da conta na hora: um peer que abre e fecha canais o tempo todo não acumula memória na sua aba.
 
 !!! warning "Não troque o `ondatachannel` da conexão"
     Atribuir `mesh.getConnection(id).ondatachannel` substitui o handler da mesh, e o lado que responde deixa de receber o canal do `sendData`. Use `onDataChannel`.

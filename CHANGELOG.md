@@ -115,6 +115,10 @@ scripts/bench-device.mjs`). Tipo novo: `WhisperCacheFailure`.
 
 ### Budgets
 
+- **`vision entry` sobe com o re-vendor do #963** (`npm run build && npx size-limit --json`, contra a
+  `main` em `97af6c85`): 18 031 → 18 385 B brotli, teto 18.1 → 18.5 kB. Os erros tipados custam 63 B
+  (18 094 B vendorizando só o `54ec8d5` do upstream, antes do NMS); os outros 291 B são a grade e o
+  `maxDetections` do NMS. Os tetos do barrel não mudam: o `/vision` não entra na raiz.
 - **`slice: on-device speech`**: 7 212 B brotli, teto 7.2 → 7.3 kB (a volta ao laço de eventos no `transcribe`, #975).
 - **Budgets remedidos sobre a soma com a `main` ao mergear #974** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM, minified bytes` 727 752 B (teto 726.1 kB → 727.9 kB); `ceiling: full barrel CJS, minified bytes` 876 663 B (teto 874.7 kB → 876.8 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
 - **Sobem com os canais de dados do `createPeerMesh`** (`npm run build && npx size-limit --json`, contra a

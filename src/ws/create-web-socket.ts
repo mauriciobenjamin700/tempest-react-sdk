@@ -568,6 +568,15 @@ export function createWebSocket<T = unknown>(
      * timer on its way through, and schedules a retry that drops a connection
      * still in flight. `reconnect()` on a hung socket is the path that reaches
      * it.
+     *
+     * The message and close handlers act only while `socket` is still the one
+     * they were attached to. `close()` lets go of an open socket without
+     * detaching it, so the caller still hears that socket's `close`; the event
+     * arrives a round trip later, and by then `reconnect()` may have opened the
+     * next socket. Unguarded, the late event cleared the new socket's timers,
+     * orphaned it by nulling `socket`, and classified the old close code as the
+     * live connection's (a `4401` from `close(4401)` fired `onLost("rejected")`
+     * on an open connection).
      */
     function connect(): void {
         if (closed) return;
@@ -610,6 +619,7 @@ export function createWebSocket<T = unknown>(
         };
 
         ws.onmessage = (event) => {
+            if (socket !== ws) return;
             armSilence();
             const raw = typeof event.data === "string" ? event.data : "";
             const heartbeat = respondToPing && isServerPingFrame(raw);
@@ -638,8 +648,14 @@ export function createWebSocket<T = unknown>(
          * deserves no error. The one exception is a goodbye on a socket that
          * never opened — the server hung up during the handshake, which the
          * caller awaiting `opened` has to hear about.
+         *
+         * A socket the controller already let go of only reports its close.
          */
         ws.onclose = (event) => {
+            if (socket !== ws) {
+                onClose?.(event);
+                return;
+            }
             clearHandshake();
             clearPing();
             clearSilence();

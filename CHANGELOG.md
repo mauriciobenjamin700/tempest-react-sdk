@@ -43,13 +43,30 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 - **Teste que varre as classes de erro do SDK** (`test/error-names.test.ts`): nenhum arquivo de `src/`
   lê `new.target.name` ou `this.constructor.name`, e toda subclasse de `Error` exportada, renomeada
   como o minificador faria, continua reportando o próprio nome.
+- **`createWebSocket`: o socket que `close()` largou não age mais sobre o que `reconnect()` abriu
+  (#981).** `close()` num socket aberto só inicia o fechamento e deixa os handlers ligados, para o
+  `onClose` ouvir o próprio fechamento. Esse evento chega um round trip depois, e um `reconnect()`
+  nesse meio já tinha aberto o socket seguinte. O `onclose` atrasado limpava os timers do socket
+  novo, zerava a referência a ele (o socket vivo ficava órfão: `send()` devolvia `false` e um
+  `close()` seguinte não o alcançava) e classificava o código antigo como se fosse da conexão viva,
+  de modo que `close(4401)` seguido de `reconnect()` disparava `onLost("rejected")` com a conexão
+  aberta. Os handlers de mensagem e de fechamento agora só agem enquanto o socket ainda é o do
+  controller; o largado só avisa o `onClose`. Afeta quem reusa o controller entre `close()` e
+  `reconnect()`; o `useWebSocket` cria um controller novo a cada abertura. Teste em
+  `src/ws/create-web-socket.lifecycle.test.ts`, com um socket falso que entrega o `close` depois:
+  dois dos três casos falham na `main`.
 
 ### Budgets
 
 - **`vision entry` sobe com o re-vendor do #963** (`npm run build && npx size-limit --json`, contra a
-  `main` em `97af6c85`): 18 031 → 18 385 B brotli, teto 18.1 → 18.5 kB. Os erros tipados custam 63 B
-  (18 094 B vendorizando só o `54ec8d5` do upstream, antes do NMS); os outros 291 B são a grade e o
-  `maxDetections` do NMS. Os tetos do barrel não mudam: o `/vision` não entra na raiz.
+  `main` em `97af6c85`): 18 031 → 18 401 B brotli, teto 18.1 → 18.5 kB. Os erros tipados custam 63 B
+  (18 094 B vendorizando só o `54ec8d5` do upstream, antes do NMS); 291 B são a grade e o
+  `maxDetections` do NMS (18 385 B vendorizando a `main` do upstream em `1cd8e9c`); os últimos 16 B
+  vêm do re-vendor da tag `web-v0.15.0`, cujo diff no código é só o `VERSION` 0.14.0 → 0.15.0. Os
+  tetos do barrel não mudam: o `/vision` não entra na raiz.
+- **`createWebSocket` ganha o guard de dono** (`npm run build && npx size-limit --json`, contra a
+  `main` em `e0586686`): `ceiling: full barrel ESM, minified bytes` 727 874 → 727 906 B (teto
+  727.9 → 728.0 kB); barrel CJS 876 861 → 876 893 B, dentro do teto de 877.0 kB.
 
 ## [0.108.0] — 2026-12-25
 

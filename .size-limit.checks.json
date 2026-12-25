@@ -867,7 +867,7 @@
   {
     "name": "ceiling: full barrel CJS, minified bytes (no tree-shaking — worst case for require() consumers; raw, not brotli: see #778)",
     "path": "dist/tempest-react-sdk.cjs",
-    "limit": "876.8 kB",
+    "limit": "877.0 kB",
     "ignore": [
       "react",
       "react-dom",

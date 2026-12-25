@@ -6,6 +6,55 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Adicionado
 
+- **`nms` e `batchedNms` do `/vision` aceitam `{ maxDetections }`** (vem com o re-vendor do #963).
+  Param de manter caixas ao chegar no limite e devolvem exatamente as primeiras `maxDetections` da
+  resposta sem limite; sem a opção nada muda.
+
+### Alterado
+
+- **NMS de detector de uma classe no `/vision` várias vezes mais rápido, com a mesma saída** (re-vendor
+  do #963). As caixas mantidas ficam numa grade, então cada candidata só se compara com as próximas, e
+  os decoders param em `maxDetections`. Medianas do upstream (`node scripts/bench_web.mjs --reps 100
+--warmup 30` no `ort-vision-sdk`, contra o código da 0.14.0, Node 24.15.0): `nms` sobre 2000 caixas
+  espalhadas 7,97 → 1,24 ms; decode de uma classe com 2000 candidatas espalhadas 12,77 → 0,41 ms.
+  `test/nms.equivalence.test.ts` do upstream compara os índices com a implementação anterior.
+
+### Corrigido
+
+- **`error.name` do `/vision` sobrevive ao minificador (#963).** `OrtVisionError` lia o nome de
+  `new.target.name`, e o minificador renomeia a classe: empacotadas com `esbuild --minify`, as oito
+  classes reportavam uma letra (`ModelLoadError` → `"t"`). Cada classe agora declara o nome como
+  literal, como `/tabular` e `/imaging` já faziam.
+- **Falha de tarefa, decoder e preprocess do `/vision` é `OrtVisionError` (#963).** Na 0.14.0
+  vendorada, `grep -rn "throw new Error(" src/vision` achava 23 lançamentos em 7 arquivos, e todos
+  escapavam do `catch` com `instanceof OrtVisionError` que a doc ensina. A issue listava 15 em 5 arquivos;
+  `decodeYolo`/`decodeYoloAnchors`, as duas pipelines e o `fromCv2` também lançavam `Error`. Agora
+  `head` não suportado é `ModelLoadError`; saída ausente, vazia ou com shape errado, `InferenceError`;
+  alvo de resize/letterbox sem área e buffer do tamanho errado (`resize`, `toCHW`, `fromCv2`),
+  `ImageLoadError`. Mensagens iguais, e todas continuam `instanceof Error`. Opção contraditória
+  (`normalization` com `mean`/`std`) continua `RangeError`. Corrigido no upstream e re-vendorizado
+  com `npm run vendor:vision` da release `@mauriciobenjamin700/ort-vision-sdk-web@0.15.0` (tag
+  `web-v0.15.0`); o `VERSION` do `/vision` passa a 0.15.0.
+- **`npm run vendor:vision` carimba o commit quando o upstream não está numa release.** O cabeçalho
+  de `src/vision/index.ts` dizia `ort-vision-sdk-web@<versão do package.json>` mesmo num checkout
+  depois da tag, o que teria chamado de `0.14.0` o código acima. Fora da tag `web-v<versão>` ele
+  passa a dizer o `git describe` (`web-v0.14.0-31-g1cd8e9c`, `-dirty` com edição não commitada); na
+  tag, o texto é o mesmo de antes.
+- **Teste que varre as classes de erro do SDK** (`test/error-names.test.ts`): nenhum arquivo de `src/`
+  lê `new.target.name` ou `this.constructor.name`, e toda subclasse de `Error` exportada, renomeada
+  como o minificador faria, continua reportando o próprio nome.
+
+### Budgets
+
+- **`vision entry` sobe com o re-vendor do #963** (`npm run build && npx size-limit --json`, contra a
+  `main` em `97af6c85`): 18 031 → 18 385 B brotli, teto 18.1 → 18.5 kB. Os erros tipados custam 63 B
+  (18 094 B vendorizando só o `54ec8d5` do upstream, antes do NMS); os outros 291 B são a grade e o
+  `maxDetections` do NMS. Os tetos do barrel não mudam: o `/vision` não entra na raiz.
+
+## [0.108.0] — 2026-12-25
+
+### Adicionado
+
 - **`createPeerMesh` troca dados entre os peers (#969).** `sendData(peerId, data)`, `broadcast(data)` e
   `onData(listener)` usam um canal por link que a mesh abre sozinha; antes de ele abrir, até 256
   mensagens (`MESH_DATA_QUEUE_LIMIT`) esperam em ordem, e `sendData` devolve `false` quando a fila
@@ -58,46 +107,25 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
   não é `instanceof Error` em todo ambiente). O modelo carrega mesmo assim desde o #958; isto só torna a recusa observável —
   medida no Redmi 12 com o decoder fp16 de 105 MB do whisper-base (`MODELS_DIR=… node
 scripts/bench-device.mjs`). Tipo novo: `WhisperCacheFailure`.
-- **`nms` e `batchedNms` do `/vision` aceitam `{ maxDetections }`** (vem com o re-vendor do #963).
-  Param de manter caixas ao chegar no limite e devolvem exatamente as primeiras `maxDetections` da
-  resposta sem limite; sem a opção nada muda.
 
 ### Alterado
 
 - **A oferta do `createPeerMesh` passa a levar uma seção `m=application`**, do canal de dados que a mesh
   abre antes da primeira oferta (#969). Quem responde com um `RTCPeerConnection` próprio recebe no
   `ondatachannel` um canal com o rótulo `__tempest_bootstrap__`: filtre ou escute nele.
-- **NMS de detector de uma classe no `/vision` várias vezes mais rápido, com a mesma saída** (re-vendor
-  do #963). As caixas mantidas ficam numa grade, então cada candidata só se compara com as próximas, e
-  os decoders param em `maxDetections`. Medianas do upstream (`node scripts/bench_web.mjs --reps 100
---warmup 30` no `ort-vision-sdk`, contra o código da 0.14.0, Node 24.15.0): `nms` sobre 2000 caixas
-  espalhadas 7,97 → 1,24 ms; decode de uma classe com 2000 candidatas espalhadas 12,77 → 0,41 ms.
-  `test/nms.equivalence.test.ts` do upstream compara os índices com a implementação anterior.
 
 ### Corrigido
 
-- **`error.name` do `/vision` sobrevive ao minificador (#963).** `OrtVisionError` lia o nome de
-  `new.target.name`, e o minificador renomeia a classe: empacotadas com `esbuild --minify`, as oito
-  classes reportavam uma letra (`ModelLoadError` → `"t"`). Cada classe agora declara o nome como
-  literal, como `/tabular` e `/imaging` já faziam.
-- **Falha de tarefa, decoder e preprocess do `/vision` é `OrtVisionError` (#963).** Na 0.14.0
-  vendorada, `grep -rn "throw new Error(" src/vision` achava 23 lançamentos em 7 arquivos, e todos
-  escapavam do `catch` com `instanceof OrtVisionError` que a doc ensina. A issue listava 15 em 5 arquivos;
-  `decodeYolo`/`decodeYoloAnchors`, as duas pipelines e o `fromCv2` também lançavam `Error`. Agora
-  `head` não suportado é `ModelLoadError`; saída ausente, vazia ou com shape errado, `InferenceError`;
-  alvo de resize/letterbox sem área e buffer do tamanho errado (`resize`, `toCHW`, `fromCv2`),
-  `ImageLoadError`. Mensagens iguais, e todas continuam `instanceof Error`. Opção contraditória
-  (`normalization` com `mean`/`std`) continua `RangeError`. Corrigido no upstream e re-vendorizado
-  com `npm run vendor:vision` da release `@mauriciobenjamin700/ort-vision-sdk-web@0.15.0` (tag
-  `web-v0.15.0`); o `VERSION` do `/vision` passa a 0.15.0.
-- **`npm run vendor:vision` carimba o commit quando o upstream não está numa release.** O cabeçalho
-  de `src/vision/index.ts` dizia `ort-vision-sdk-web@<versão do package.json>` mesmo num checkout
-  depois da tag, o que teria chamado de `0.14.0` o código acima. Fora da tag `web-v<versão>` ele
-  passa a dizer o `git describe` (`web-v0.14.0-31-g1cd8e9c`, `-dirty` com edição não commitada); na
-  tag, o texto é o mesmo de antes.
-- **Teste que varre as classes de erro do SDK** (`test/error-names.test.ts`): nenhum arquivo de `src/`
-  lê `new.target.name` ou `this.constructor.name`, e toda subclasse de `Error` exportada, renomeada
-  como o minificador faria, continua reportando o próprio nome.
+- **`createPeerMesh` solta o canal de dados que fecha.** A mesh guardava todo canal que o peer remoto
+  abria — o compartilhado e os do app — até o `removePeer` ou o `stop()`, mesmo depois de fechado.
+  Um peer admitido podia abrir e fechar canais em laço, e a aba segurava cada um enquanto o link
+  vivesse; nem fechar o canal dentro do `onDataChannel` soltava. Agora o canal sai da lista no
+  `close`, e um que chega já fechado é ignorado. Medido em jsdom com o harness do verificador da
+  auditoria pré-tag (run-22, fora do repo; `V01_VARIANT=fixed npx vitest run src/zz-v01-retain.test.ts`): 3 500 canais abertos e
+  fechados pelo remoto, 3 500 vivos depois do GC antes da correção e 0 depois (1 com o rótulo
+  `__tempest_bootstrap__`: o canal compartilhado atual). Quanto isso pesa num navegador real
+  depende do limite de streams SCTP, que não foi medido.
+
 - **`createSpeechToText` e `transcribe` obedecem ao prazo e ao cancelamento sem `worker` (#975).** O
   `transcribe` rodava do começo ao fim sem devolver o controle ao navegador: o `setTimeout` do prazo
   e o `AbortSignal` de quem chamou nunca eram vistos. Medido no Chromium 159 com o whisper-tiny int8
@@ -115,10 +143,7 @@ scripts/bench-device.mjs`). Tipo novo: `WhisperCacheFailure`.
 
 ### Budgets
 
-- **`vision entry` sobe com o re-vendor do #963** (`npm run build && npx size-limit --json`, contra a
-  `main` em `97af6c85`): 18 031 → 18 385 B brotli, teto 18.1 → 18.5 kB. Os erros tipados custam 63 B
-  (18 094 B vendorizando só o `54ec8d5` do upstream, antes do NMS); os outros 291 B são a grade e o
-  `maxDetections` do NMS. Os tetos do barrel não mudam: o `/vision` não entra na raiz.
+- **`createPeerMesh` solta o canal que fecha** (`npm run build && npx size-limit --json`, contra a `main` em `97af6c85`): `ceiling: full barrel CJS, minified bytes` 876 739 → 876 861 B (teto 876.8 → 877.0 kB); barrel ESM 727 752 → 727 874 B, dentro do teto de 727.9 kB; `slice: createPeerMesh` 4 024 → 4 064 B, dentro de 4.1 kB.
 - **`slice: on-device speech`**: 7 212 B brotli, teto 7.2 → 7.3 kB (a volta ao laço de eventos no `transcribe`, #975).
 - **Budgets remedidos sobre a soma com a `main` ao mergear #974** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM, minified bytes` 727 752 B (teto 726.1 kB → 727.9 kB); `ceiling: full barrel CJS, minified bytes` 876 663 B (teto 874.7 kB → 876.8 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
 - **Sobem com os canais de dados do `createPeerMesh`** (`npm run build && npx size-limit --json`, contra a

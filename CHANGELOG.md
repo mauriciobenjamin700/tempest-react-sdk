@@ -4,6 +4,8 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+## [0.108.0] — 2026-12-25
+
 ### Adicionado
 
 - **`createPeerMesh` troca dados entre os peers (#969).** `sendData(peerId, data)`, `broadcast(data)` e

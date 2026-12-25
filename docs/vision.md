@@ -51,7 +51,7 @@ npm i onnxruntime-web
 
 !!! warning "Atualizando: `onnxruntime-web` agora precisa ser >= 1.22"
     Abaixo da 1.22 o `onnxruntime-web` não informa os shapes de entrada e saída
-    da sessão. A vision vendorada (`0.14.0`) lê esses shapes do próprio `.onnx`
+    da sessão. A vision vendorada (`0.15.0`) lê esses shapes do próprio `.onnx`
     quando o runtime não informa, então um modelo continua abrindo com o tamanho
     certo — mas é da 1.22 em diante que ela é testada contra o runtime real. O
     `/tabular` usa o mesmo dado para saber quantas features o modelo declara.
@@ -1144,7 +1144,7 @@ SDK não conhece, ou precisa tratar uma falha específica.
 | Entrada           | `loadImage` (qualquer `ImageInput` → `RGBImage`), `normalize`, `toTensor`, `toFloat32`/`toFloat32Tensor`, `zeroTensorData`, `fromCv2`/`toCv2` (BGR ↔ RGB) |
 | Meia precisão     | `readModelInputTypes`, `tensorTypeFor`, `asFloat32Array`, `hasFloat16Array`, `DEFAULT_TENSOR_TYPE` |
 | Preprocess fundido | `LetterboxPipeline` + `letterboxToTensorData` (detecção/segmentação), `ResizePipeline` + `resizeToTensorData` (classificação), `writePlanarFloat32` (o laço planar compartilhado) |
-| Decodificação     | `decodeYolo` (cabeça anchor-free, v8→v12), `decodeYoloAnchors` (cabeça com âncoras), `decodeYoloSeg`, `nms`, `batchedNms` |
+| Decodificação     | `decodeYolo` (cabeça anchor-free, v8→v12), `decodeYoloAnchors` (cabeça com âncoras), `decodeYoloSeg`, `nms`, `batchedNms` (`{ maxDetections }` para de manter caixas no limite) |
 | Rótulos           | `resolveLabels`, `defaultLabels`, `parseNames`, `modelNames`, `readModelMetadata`, `COCO_CLASSES`      |
 | Views em massa    | `Boxes`, `Masks`, `Probs` — as coleções "numpy-style" por trás de `result.boxes`/`.masks`/`.probs`    |
 | Erros             | `OrtVisionError` (base), `ModelLoadError`, `ImageLoadError`, `InferenceError`, `LabelMapError`, `ProviderNotAvailableError`, `NoDetectionsError`, `FusionError` |
@@ -1158,11 +1158,26 @@ SDK não conhece, ou precisa tratar uma falha específica.
     função errada não dá erro: dá caixa em lugar nenhum.
 
 !!! info "Todos os erros descendem de `OrtVisionError`"
-    Um `catch (err) { if (err instanceof OrtVisionError) … }` pega tudo que o
-    subpath lança, e as subclasses separam o que dá pra tratar: `ModelLoadError`
-    (URL errada, 404, arquivo corrompido) pede outra URL,
-    `ProviderNotAvailableError` pede outro provider, `LabelMapError` é
-    configuração sua, e `InferenceError` é o modelo recusando a entrada.
+    Um `catch (err) { if (err instanceof OrtVisionError) … }` pega toda falha de
+    sessão, tarefa, decoder e preprocess do subpath, e as subclasses separam o que
+    dá pra tratar:
+
+    | Classe | Quando |
+    | --- | --- |
+    | `ModelLoadError` | URL errada, 404, arquivo corrompido, ou `head` que a tarefa não suporta |
+    | `InferenceError` | o ONNX Runtime falhou, ou a saída do modelo falta, veio vazia ou tem o shape errado (tarefas e `decodeYolo*`) |
+    | `ImageLoadError` | a imagem não decodifica, ou `resize`/`LetterboxPipeline`/`ResizePipeline` recebem alvo sem área e `toCHW`/`fromCv2` um buffer do tamanho errado |
+    | `ProviderNotAvailableError` | o provider pedido não existe neste navegador |
+    | `LabelMapError` | rótulos que não batem com o modelo — configuração sua |
+
+    Fica de fora, de propósito, a opção contraditória: `normalization` junto de
+    `mean`/`std`, ou um preset desconhecido, é `RangeError`, porque é erro de
+    programação e não falha de visão.
+
+    `error.name` é o nome da classe também no build de produção: cada classe
+    declara o nome como literal, então o minificador do app não o troca por uma
+    letra. Dá pra agrupar a telemetria por `error.name`; no código, prefira
+    `instanceof`.
 
 ## Paridade com o `ort-vision-sdk` em Python
 

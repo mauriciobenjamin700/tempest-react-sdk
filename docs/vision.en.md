@@ -52,7 +52,7 @@ npm i onnxruntime-web
 
 !!! warning "Upgrading: `onnxruntime-web` now has to be >= 1.22"
     Below 1.22, `onnxruntime-web` does not report a session's input and output
-    shapes. The vendored vision (`0.14.0`) reads those shapes from the `.onnx`
+    shapes. The vendored vision (`0.15.0`) reads those shapes from the `.onnx`
     itself when the runtime reports none, so a model still opens at the right
     size — but 1.22 onward is what it is tested against on a real runtime.
     `/tabular` reads the same data to learn how many features the model
@@ -1148,7 +1148,7 @@ does not know, or need to handle one specific failure.
 | Input           | `loadImage` (any `ImageInput` → `RGBImage`), `normalize`, `toTensor`, `toFloat32`/`toFloat32Tensor`, `zeroTensorData`, `fromCv2`/`toCv2` (BGR ↔ RGB) |
 | Half precision  | `readModelInputTypes`, `tensorTypeFor`, `asFloat32Array`, `hasFloat16Array`, `DEFAULT_TENSOR_TYPE` |
 | Fused preprocess | `LetterboxPipeline` + `letterboxToTensorData` (detect/segment), `ResizePipeline` + `resizeToTensorData` (classify), `writePlanarFloat32` (the shared planar write) |
-| Decoding        | `decodeYolo` (anchor-free head, v8→v12), `decodeYoloAnchors` (anchor-based head), `decodeYoloSeg`, `nms`, `batchedNms` |
+| Decoding        | `decodeYolo` (anchor-free head, v8→v12), `decodeYoloAnchors` (anchor-based head), `decodeYoloSeg`, `nms`, `batchedNms` (`{ maxDetections }` stops keeping boxes at the limit) |
 | Labels          | `resolveLabels`, `defaultLabels`, `parseNames`, `modelNames`, `readModelMetadata`, `COCO_CLASSES`        |
 | Bulk views      | `Boxes`, `Masks`, `Probs` — the "numpy-style" collections behind `result.boxes`/`.masks`/`.probs`        |
 | Errors          | `OrtVisionError` (base), `ModelLoadError`, `ImageLoadError`, `InferenceError`, `LabelMapError`, `ProviderNotAvailableError`, `NoDetectionsError`, `FusionError` |
@@ -1162,11 +1162,25 @@ does not know, or need to handle one specific failure.
     raise: it puts boxes nowhere.
 
 !!! info "Every error descends from `OrtVisionError`"
-    One `catch (err) { if (err instanceof OrtVisionError) … }` catches
-    everything the subpath throws, and the subclasses separate what you can act
-    on: `ModelLoadError` (wrong URL, 404, corrupt file) wants another URL,
-    `ProviderNotAvailableError` wants another provider, `LabelMapError` is your
-    configuration, and `InferenceError` is the model rejecting the input.
+    One `catch (err) { if (err instanceof OrtVisionError) … }` catches every
+    session, task, decoder and preprocess failure of the subpath, and the
+    subclasses separate what you can act on:
+
+    | Class | When |
+    | --- | --- |
+    | `ModelLoadError` | wrong URL, 404, corrupt file, or a `head` the task does not support |
+    | `InferenceError` | ONNX Runtime failed, or the model output is missing, empty or misshapen (tasks and `decodeYolo*`) |
+    | `ImageLoadError` | the image does not decode, or `resize`/`LetterboxPipeline`/`ResizePipeline` get a target with no area and `toCHW`/`fromCv2` a buffer of the wrong length |
+    | `ProviderNotAvailableError` | the requested provider does not exist in this browser |
+    | `LabelMapError` | labels that do not match the model — your configuration |
+
+    One case stays out on purpose: a contradictory option — `normalization`
+    next to `mean`/`std`, or an unknown preset — is a `RangeError`, because it is
+    a programming error, not a vision failure.
+
+    `error.name` is the class name in a production build too: every class
+    declares its name as a literal, so the app's minifier does not turn it into
+    a letter. Group telemetry by `error.name`; in code, prefer `instanceof`.
 
 ## Parity with the Python `ort-vision-sdk`
 

@@ -10,27 +10,73 @@
 //   ORT_VISION_SRC=/path/to/ort-vision-sdk/sdk-js-web node scripts/vendor-vision.mjs
 //
 // It copies the source tree into src/vision/, drops the `.js` import extensions,
-// stamps the provenance header (with the upstream version), and runs eslint+
-// prettier. Files not present upstream (public.ts, vision.test.ts) are left
-// untouched: neither rewritten nor stamped.
+// stamps the provenance header (with the upstream version, or the commit when the
+// checkout is past the release tag), and runs eslint+prettier. Files not present
+// upstream (public.ts, vision.test.ts) are left untouched: neither rewritten nor
+// stamped.
 import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { execSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PKG_DIR = resolve(REPO_ROOT, process.env.ORT_VISION_SRC ?? "../ort-vision-sdk/sdk-js-web");
 const SRC = join(PKG_DIR, "src");
 const DST = join(REPO_ROOT, "src", "vision");
 
-function header(version) {
+/**
+ * The upstream checkout as `git describe` names it, when it is not the release itself.
+ *
+ * The version in upstream's `package.json` names the code only on the `web-v<version>`
+ * tag. Between releases upstream's `main` carries fixes that version does not have,
+ * and stamping the bare version claimed `0.14.0` for a tree with #963's typed errors
+ * in it. A checkout past the tag comes back as `web-v0.14.0-5-g1cd8e9c`, one with
+ * uncommitted edits with a `-dirty` suffix (anywhere in the upstream repo, which can
+ * over-report but never hides an edit).
+ *
+ * @param {string} pkgDir - The upstream web package directory.
+ * @param {string} version - The version its `package.json` declares.
+ * @returns {string | null} `null` on the release tag and outside a git checkout (an
+ *   extracted tarball is the release); otherwise the describe string.
+ */
+export function unreleasedRevision(pkgDir, version) {
+    let described;
+    try {
+        described = execFileSync(
+            "git",
+            ["describe", "--tags", "--match", "web-v*", "--dirty", "--always"],
+            { cwd: pkgDir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+        ).trim();
+    } catch {
+        return null;
+    }
+    return described === `web-v${version}` ? null : described;
+}
+
+/**
+ * The provenance header stamped on the vendored barrel.
+ *
+ * On a release it reads exactly as it always has, so re-vendoring a release over a
+ * release changes no header byte. Off the release it names the revision instead of
+ * the package version, which that code is not.
+ *
+ * @param {string} version - Upstream's `package.json` version.
+ * @param {string | null} revision - {@link unreleasedRevision}'s answer.
+ * @returns {string} The JSDoc block, without a trailing newline.
+ */
+export function header(version, revision) {
+    const source = revision
+        ? `\`@mauriciobenjamin700/ort-vision-sdk-web\` at upstream
+ * \`${revision}\`, commits not released after ${version} (MIT, same
+ * author)`
+        : `\`@mauriciobenjamin700/ort-vision-sdk-web@${version}\` (MIT, same
+ * author)`;
     return `/**
  * \`tempest-react-sdk/vision\` — browser computer-vision inference with ONNX
  * Runtime Web (classification, detection, segmentation).
  *
- * Vendored from \`@mauriciobenjamin700/ort-vision-sdk-web@${version}\` (MIT, same
- * author) so it ships inside this SDK without an extra package install.
+ * Vendored from ${source} so it ships inside this SDK without an extra package install.
  * \`onnxruntime-web\` stays an optional peer dependency — install it (and ship
  * the matching \`.wasm\` files) only when you use this subpath.
  *
@@ -108,7 +154,11 @@ async function main() {
     }
     const version = JSON.parse(await readFile(join(PKG_DIR, "package.json"), "utf8")).version;
 
-    console.log(`→ vendoring ort-vision-sdk-web@${version} from ${relative(REPO_ROOT, SRC)}`);
+    const revision = unreleasedRevision(PKG_DIR, version);
+
+    console.log(
+        `→ vendoring ort-vision-sdk-web@${revision ?? version} from ${relative(REPO_ROOT, SRC)}`,
+    );
     const copied = await copyTree(SRC, DST);
 
     for (const file of await listTs(DST)) {
@@ -119,7 +169,7 @@ async function main() {
         // Stamp the provenance header onto the entry barrel.
         if (file === join(DST, "index.ts")) {
             code = code.replace(/^\/\*\*[\s\S]*?\*\/\s*/, "");
-            code = `${header(version)}\n\n${code}`;
+            code = `${header(version, revision)}\n\n${code}`;
         } else if (!isTest(file) && !code.startsWith(BANNER)) {
             code = `${BANNER}${code}`;
         }
@@ -129,10 +179,12 @@ async function main() {
     console.log("→ eslint --fix + prettier on src/vision");
     execSync("npx eslint src/vision --fix", { cwd: REPO_ROOT, stdio: "inherit" });
     execSync("npx prettier --write src/vision", { cwd: REPO_ROOT, stdio: "inherit" });
-    console.log(`✓ vendored vision @${version}. Review the diff, then commit.`);
+    console.log(`✓ vendored vision @${revision ?? version}. Review the diff, then commit.`);
 }
 
-main().catch((err) => {
-    console.error(err instanceof Error ? err.message : String(err));
-    process.exit(1);
-});
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+    main().catch((err) => {
+        console.error(err instanceof Error ? err.message : String(err));
+        process.exit(1);
+    });
+}

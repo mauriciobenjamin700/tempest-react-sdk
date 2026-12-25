@@ -69,6 +69,16 @@ scripts/bench-device.mjs`). Tipo novo: `WhisperCacheFailure`.
 
 ### Corrigido
 
+- **`createPeerMesh` solta o canal de dados que fecha.** A mesh guardava todo canal que o peer remoto
+  abria — o compartilhado e os do app — até o `removePeer` ou o `stop()`, mesmo depois de fechado.
+  Um peer admitido podia abrir e fechar canais em laço, e a aba segurava cada um enquanto o link
+  vivesse; nem fechar o canal dentro do `onDataChannel` soltava. Agora o canal sai da lista no
+  `close`, e um que chega já fechado é ignorado. Medido em jsdom com o harness do verificador da
+  auditoria pré-tag (run-22, fora do repo; `V01_VARIANT=fixed npx vitest run src/zz-v01-retain.test.ts`): 3 500 canais abertos e
+  fechados pelo remoto, 3 500 vivos depois do GC antes da correção e 0 depois (1 com o rótulo
+  `__tempest_bootstrap__`: o canal compartilhado atual). Quanto isso pesa num navegador real
+  depende do limite de streams SCTP, que não foi medido.
+
 - **`createSpeechToText` e `transcribe` obedecem ao prazo e ao cancelamento sem `worker` (#975).** O
   `transcribe` rodava do começo ao fim sem devolver o controle ao navegador: o `setTimeout` do prazo
   e o `AbortSignal` de quem chamou nunca eram vistos. Medido no Chromium 159 com o whisper-tiny int8
@@ -86,6 +96,7 @@ scripts/bench-device.mjs`). Tipo novo: `WhisperCacheFailure`.
 
 ### Budgets
 
+- **`createPeerMesh` solta o canal que fecha** (`npm run build && npx size-limit --json`, contra a `main` em `97af6c85`): `ceiling: full barrel CJS, minified bytes` 876 739 → 876 861 B (teto 876.8 → 877.0 kB); barrel ESM 727 752 → 727 874 B, dentro do teto de 727.9 kB; `slice: createPeerMesh` 4 024 → 4 064 B, dentro de 4.1 kB.
 - **`slice: on-device speech`**: 7 212 B brotli, teto 7.2 → 7.3 kB (a volta ao laço de eventos no `transcribe`, #975).
 - **Budgets remedidos sobre a soma com a `main` ao mergear #974** (`npm run build && npx size-limit --json`): `ceiling: full barrel ESM, minified bytes` 727 752 B (teto 726.1 kB → 727.9 kB); `ceiling: full barrel CJS, minified bytes` 876 663 B (teto 874.7 kB → 876.8 kB). Só tetos do barrel e budgets que os dois lados do merge mexeram.
 - **Sobem com os canais de dados do `createPeerMesh`** (`npm run build && npx size-limit --json`, contra a

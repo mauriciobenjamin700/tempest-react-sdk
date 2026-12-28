@@ -6,12 +6,19 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Adicionado
 
+- **`deniedRationale` no `PermissionPrompt` e nas opções do `usePermissionPrompt` (#984).** Permite
+  definir o texto exibido acima dos passos na variante bloqueada (`deniedRationale ?? catálogo
+.denied`), separado de `rationale`.
 - **`nms` e `batchedNms` do `/vision` aceitam `{ maxDetections }`** (vem com o re-vendor do #963).
   Param de manter caixas ao chegar no limite e devolvem exatamente as primeiras `maxDetections` da
   resposta sem limite; sem a opção nada muda.
 
 ### Alterado
 
+- **`rationale` do `PermissionPrompt` vale só para o pré-pedido (#984).** Antes ele sobrescrevia
+  também a variante bloqueada e escondia `tempest.permission.<permissão>.denied`, deixando a pessoa
+  sem aviso de que a permissão está bloqueada. Quem já passa `rationale` passa a ver o texto de
+  bloqueio do catálogo, ou pode personalizá-lo com `deniedRationale`.
 - **NMS de detector de uma classe no `/vision` várias vezes mais rápido, com a mesma saída** (re-vendor
   do #963). As caixas mantidas ficam numa grade, então cada candidata só se compara com as próximas, e
   os decoders param em `maxDetections`. Medianas do upstream (`node scripts/bench_web.mjs --reps 100
@@ -21,6 +28,11 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Corrigido
 
+- **Folha mobile do `PermissionPrompt` não corta mais o 3º passo da variante bloqueada (#984).** O
+  `fitContent` do `Drawer` limita a altura a `min(70dvh, 480px)`; medido no Chromium a 390×844, o
+  corpo da variante bloqueada media 393 px dentro de 339 px e cortava o 3º passo atrás do rodapé.
+  A folha do `PermissionPrompt` sobe o teto para `85dvh` (com rolagem acima disso), mantendo o
+  tamanho do conteúdo nas variantes mais curtas.
 - **`error.name` do `/vision` sobrevive ao minificador (#963).** `OrtVisionError` lia o nome de
   `new.target.name`, e o minificador renomeia a classe: empacotadas com `esbuild --minify`, as oito
   classes reportavam uma letra (`ModelLoadError` → `"t"`). Cada classe agora declara o nome como
@@ -74,6 +86,7 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 - **`createWebSocket` ganha o guard de dono** (`npm run build && npx size-limit --json`, contra a
   `main` em `e0586686`): `ceiling: full barrel ESM, minified bytes` 727 874 → 727 906 B (teto
   727.9 → 728.0 kB); barrel CJS 876 861 → 876 893 B, dentro do teto de 877.0 kB.
+- **Soma de #985 (`reloadOnActivate`) e #984 (`deniedRationale` + folha mobile)** (`npm run build && npx size-limit --json`, contra `b01d824c`): `ceiling: full barrel ESM, minified bytes` 727 906 → 728 030 B (teto 728.0 → 728.1 kB); barrel CJS 876 893 → 877 038 B (teto 877.0 → 877.1 kB).
 
 ## [0.108.0] — 2026-12-25
 

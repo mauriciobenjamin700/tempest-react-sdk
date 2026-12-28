@@ -895,7 +895,8 @@ export function UsarLocalizacao() {
 | `onError` | `(error: Error) => void` | aviso no console em desenvolvimento | Falha que não é recusa. |
 | `presentation` | `"sheet" \| "dialog"` | por largura | Folha de baixo (`Drawer`) abaixo de `md`, diálogo central (`Modal`) a partir dele. |
 | `icon` | `ReactNode` | o ícone da permissão | `null` esconde. |
-| `title` · `rationale` | `string` | `tempest.permission.*` | Diga o que a pessoa ganha, não o nome da API. |
+| `title` · `rationale` | `string` | `tempest.permission.*` | Diga o que a pessoa ganha, não o nome da API. `rationale` vale só para o pré-pedido. |
+| `deniedRationale` | `string` | `tempest.permission.<permissão>.denied` | Texto da variante bloqueada, acima dos passos para liberar. |
 | `labels` | `{ allow, notNow, recheck }` | `tempest.permission.*` | Textos dos botões. |
 | `locale` | `"pt-BR" \| "en"` | o do `I18nProvider` | Idioma dos textos padrão. |
 | `driver` | `PermissionDriver` | as APIs do navegador | `{ get, request, subscribe? }` para outra fonte ou para teste. |

@@ -953,7 +953,8 @@ export function UseLocation() {
 | `onError` | `(error: Error) => void` | console warning in development | A failure that is not a refusal. |
 | `presentation` | `"sheet" \| "dialog"` | by width | Bottom sheet (`Drawer`) below `md`, centred dialog (`Modal`) from it up. |
 | `icon` | `ReactNode` | the permission's icon | `null` hides it. |
-| `title` · `rationale` | `string` | `tempest.permission.*` | Say what the person gets, not the name of the API. |
+| `title` · `rationale` | `string` | `tempest.permission.*` | Say what the person gets, not the name of the API. `rationale` applies only to the pre-ask. |
+| `deniedRationale` | `string` | `tempest.permission.<permission>.denied` | Text shown in the blocked variant, above the steps to unblock. |
 | `labels` | `{ allow, notNow, recheck }` | `tempest.permission.*` | Button texts. |
 | `locale` | `"pt-BR" \| "en"` | the `I18nProvider`'s | Language of the default texts. |
 | `driver` | `PermissionDriver` | the browser's APIs | `{ get, request, subscribe? }` for another source, or for a test. |

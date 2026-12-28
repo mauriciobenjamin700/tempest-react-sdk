@@ -43,6 +43,13 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 - **Teste que varre as classes de erro do SDK** (`test/error-names.test.ts`): nenhum arquivo de `src/`
   lê `new.target.name` ou `this.constructor.name`, e toda subclasse de `Error` exportada, renomeada
   como o minificador faria, continua reportando o próprio nome.
+- **`registerServiceWorker`: `reloadOnActivate` não recarrega mais no primeiro claim (#985).** Na
+  primeira visita não há `controller`, e um worker com `clientsClaim()` dispara `controllerchange`
+  ao assumir a página que já roda o build atual — isso recarregava a aba segundos depois de abrir.
+  O listener agora ignora esse primeiro claim quando não havia `controller` ao ser registrado e
+  recarrega apenas em atualizações seguintes (incluindo uma atualização posterior na mesma aba).
+  Teste em `src/sw/register-service-worker.autoupdate.test.ts` (sem controller: zero reload no
+  primeiro `controllerchange`, um reload no segundo).
 - **`createWebSocket`: o socket que `close()` largou não age mais sobre o que `reconnect()` abriu
   (#981).** `close()` num socket aberto só inicia o fechamento e deixa os handlers ligados, para o
   `onClose` ouvir o próprio fechamento. Esse evento chega um round trip depois, e um `reconnect()`

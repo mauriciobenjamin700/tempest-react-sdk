@@ -23,8 +23,9 @@ export interface RegisterServiceWorkerOptions {
      * When `true`, poll the server for a fresh service worker on an interval
      * (see {@link RegisterServiceWorkerOptions.updateIntervalMs}) and, unless
      * {@link RegisterServiceWorkerOptions.reloadOnActivate} is disabled, reload
-     * the page as soon as a new worker takes control. Mirrors the auto-update
-     * behaviour of `vite-plugin-pwa` without depending on it. Default `false`.
+     * the page when a new worker replaces the current controller. Mirrors the
+     * auto-update behaviour of `vite-plugin-pwa` without depending on it.
+     * Default `false`.
      */
     autoUpdate?: boolean;
     /**
@@ -35,9 +36,12 @@ export interface RegisterServiceWorkerOptions {
      */
     updateIntervalMs?: number;
     /**
-     * When `autoUpdate` is on, reload the page once a new worker takes control
-     * (`controllerchange`), guarded against reload loops. Set to `false` to
-     * keep polling but leave the reload to the host app. Default `true`.
+     * When `autoUpdate` is on, reload the page once a new worker replaces the
+     * controller (`controllerchange`), guarded against reload loops. A first
+     * claim on a page that had no controller when the listener was wired does
+     * not reload, because the page is already running the current build; a
+     * later update in that same session still does. Set to `false` to keep
+     * polling but leave the reload to the host app. Default `true`.
      */
     reloadOnActivate?: boolean;
     /**
@@ -179,11 +183,25 @@ function watchInstalling(
 
 let controllerReloadWired = false;
 
+/**
+ * Reload the page once a new service worker replaces an existing controller.
+ *
+ * On a first visit `navigator.serviceWorker.controller` is `null`; a worker
+ * that calls `clientsClaim()` fires `controllerchange` while the page is
+ * already running the current build. Skipping that first claim prevents a
+ * spurious reload right after opening the app, while flipping `hasController`
+ * ensures a later update in the same long-lived tab still reloads.
+ */
 function wireControllerReload(): void {
     if (controllerReloadWired) return;
     controllerReloadWired = true;
+    let hasController = navigator.serviceWorker.controller !== null;
     let refreshing = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (!hasController) {
+            hasController = true;
+            return;
+        }
         if (refreshing) return;
         refreshing = true;
         window.location.reload();

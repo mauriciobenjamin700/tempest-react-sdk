@@ -302,7 +302,7 @@ The reload goes in `controllerchange`, not right after `skipWaiting`: `skipWaiti
 
     `activateWaiting` is asked when the worker is found waiting, after every poll and on every page visibility change, until it answers `true`; a throw counts as `false`. With the answer above, the deploy lands when the person switches tabs or minimises the app — never in the middle of a form on screen. The worker must handle the `SKIP_WAITING` message (`installSkipWaitingListener` or `installPushHandler`).
 
-    Set `reloadOnActivate: false` when you want to keep polling but control the reload yourself (e.g. show a toast first).
+    Set `reloadOnActivate: false` when you want to keep polling but control the reload yourself (e.g. show a toast first). On a first visit (no `controller` when the listener is wired), the initial `controllerchange` from a worker calling `clientsClaim()` does not reload the page; a later update in the same tab still reloads.
 
 ### Subscribe the user (with the hook)
 

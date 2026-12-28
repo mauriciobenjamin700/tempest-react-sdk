@@ -121,6 +121,17 @@ export function useRoadSnap<E extends RoadEdge>(
 
 const ROAD_CULL_MARGIN_PX = 16;
 
+/** Relative street hierarchy rendered by `LiveRouteMap` when `roadCategory` is given. */
+export type RoadCategory = "local" | "collector" | "arterial" | "highway";
+
+/** Drawing order from narrowest (bottom) to widest (top) road category. */
+export const ROAD_CATEGORY_ORDER: readonly RoadCategory[] = [
+    "local",
+    "collector",
+    "arterial",
+    "highway",
+];
+
 /**
  * Serialize every road of the graph that crosses the viewport as one SVG
  * path, one `M…L…` pair per edge.
@@ -159,6 +170,46 @@ export function roadsPath(
         d += `M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
     }
     return d;
+}
+
+/**
+ * Group visible road edges by {@link RoadCategory} into at most four SVG path
+ * strings. Nodes are projected once per view, and edges whose classifier
+ * returns `undefined` fall back to `"collector"` (matching the default width).
+ *
+ * @param roads - The graph.
+ * @param view - Current view.
+ * @param viewport - Viewport size.
+ * @param getCategory - Classifier mapping each edge to a road category.
+ * @returns A map from non-empty category to its SVG `d` attribute.
+ */
+export function roadsPathsByCategory<E extends RoadEdge>(
+    roads: RoadGraph<E>,
+    view: LiveMapView,
+    viewport: LiveMapViewport,
+    getCategory: (edge: E) => RoadCategory | undefined,
+): Partial<Record<RoadCategory, string>> {
+    const points = roads.nodes.map((node) => projectLive(view, viewport, node));
+    const min = -ROAD_CULL_MARGIN_PX;
+    const maxX = viewport.width + ROAD_CULL_MARGIN_PX;
+    const maxY = viewport.height + ROAD_CULL_MARGIN_PX;
+    const parts: Partial<Record<RoadCategory, string>> = {};
+    for (const edge of roads.edges) {
+        const a = points[edge.from];
+        const b = points[edge.to];
+        if (
+            (a.x < min && b.x < min) ||
+            (a.x > maxX && b.x > maxX) ||
+            (a.y < min && b.y < min) ||
+            (a.y > maxY && b.y > maxY)
+        ) {
+            continue;
+        }
+        const category = getCategory(edge) ?? "collector";
+        const segment = `M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
+        parts[category] = (parts[category] ?? "") + segment;
+    }
+    return parts;
 }
 
 /**

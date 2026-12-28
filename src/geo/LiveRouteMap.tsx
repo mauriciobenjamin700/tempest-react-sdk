@@ -22,7 +22,14 @@ import { cn } from "@/utils/cn";
 import { boundingBox, expandBounds } from "./bounds";
 import { MarkerGlyph, VehicleGlyph } from "./live-route-glyphs";
 import { panelGapStyle, resolveMarkerScale } from "./live-route-symbols";
-import { linesPath, roadsPath, useRoadSnap } from "./live-route-roads";
+import {
+    ROAD_CATEGORY_ORDER,
+    linesPath,
+    roadsPath,
+    roadsPathsByCategory,
+    useRoadSnap,
+    type RoadCategory,
+} from "./live-route-roads";
 import {
     INITIAL_LIVE_VIEW_STATE,
     detachLiveView,
@@ -191,6 +198,13 @@ export interface LiveRouteMapProps<E extends RoadEdge = RoadEdge> extends Omit<
      */
     roads?: RoadGraph<E>;
     /**
+     * Optional classifier that draws roads in four visual stroke widths
+     * (`"local"`, `"collector"`, `"arterial"`, `"highway"`), grouping edges
+     * into at most one casing and one fill path per category. Edges returning
+     * `undefined` use `"collector"` (the default width). Only with `roads`.
+     */
+    roadCategory?: (edge: E) => RoadCategory | undefined;
+    /**
      * Fired with each new vehicle position once it is matched: the edge (your
      * own object, with its metadata), the snapped point and the distance — or
      * `null` when the position is off every road. Only with `roads`.
@@ -206,6 +220,20 @@ const DEFAULT_KIND_LABELS: Record<LiveRouteMarkerKind, string> = {
 
 const DRAG_THRESHOLD_PX = 4;
 const PANEL_MAX_WIDTH = 240;
+
+const ROAD_CASING_CLASS: Record<RoadCategory, string> = {
+    local: styles.roadCasingLocal,
+    collector: styles.roadCasingCollector,
+    arterial: styles.roadCasingArterial,
+    highway: styles.roadCasingHighway,
+};
+
+const ROAD_FILL_CLASS: Record<RoadCategory, string> = {
+    local: styles.roadLocal,
+    collector: styles.roadCollector,
+    arterial: styles.roadArterial,
+    highway: styles.roadHighway,
+};
 
 /** Serialize a polyline for the SVG `points` attribute under the current view. */
 function toPoints(
@@ -287,6 +315,7 @@ export function LiveRouteMap<E extends RoadEdge = RoadEdge>({
     tileMaxZoom = 19,
     onMarkerOpenChange,
     roads,
+    roadCategory,
     onMatch,
     className,
     style,
@@ -362,8 +391,19 @@ export function LiveRouteMap<E extends RoadEdge = RoadEdge>({
         [snap.trail, view, viewport],
     );
     const roadPath = useMemo(
-        () => (view && roads ? roadsPath(roads, view, viewport) : ""),
-        [roads, view, viewport],
+        () => (view && roads && !roadCategory ? roadsPath(roads, view, viewport) : ""),
+        [roads, roadCategory, view, viewport],
+    );
+    const categorizedRoads = useMemo(
+        () =>
+            view && roads && roadCategory
+                ? roadsPathsByCategory(roads, view, viewport, roadCategory)
+                : null,
+        [roads, roadCategory, view, viewport],
+    );
+    const visibleCategories = useMemo(
+        () => (categorizedRoads ? ROAD_CATEGORY_ORDER.filter((cat) => categorizedRoads[cat]) : []),
+        [categorizedRoads],
     );
     const tiles = useMemo(
         () => (view && tileUrl ? tilesForView(view, viewport, tileUrl, tileMaxZoom) : []),
@@ -498,6 +538,25 @@ export function LiveRouteMap<E extends RoadEdge = RoadEdge>({
                         <g aria-hidden="true" data-testid="live-route-roads">
                             <path className={styles.roadCasing} d={roadPath} />
                             <path className={styles.road} d={roadPath} />
+                        </g>
+                    ) : categorizedRoads && visibleCategories.length > 0 ? (
+                        <g aria-hidden="true" data-testid="live-route-roads">
+                            {visibleCategories.map((cat) => (
+                                <path
+                                    key={`casing-${cat}`}
+                                    className={cn(styles.roadCasing, ROAD_CASING_CLASS[cat])}
+                                    d={categorizedRoads[cat]}
+                                    data-road-category={cat}
+                                />
+                            ))}
+                            {visibleCategories.map((cat) => (
+                                <path
+                                    key={`fill-${cat}`}
+                                    className={cn(styles.road, ROAD_FILL_CLASS[cat])}
+                                    d={categorizedRoads[cat]}
+                                    data-road-category={cat}
+                                />
+                            ))}
                         </g>
                     ) : null}
                     {routePoints ? (

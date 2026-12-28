@@ -65,12 +65,29 @@ export type {
     LiveRouteMarkerKind,
     LiveVehicle,
 } from "./LiveRouteMap";
+export { ROAD_CATEGORY_ORDER } from "./live-route-roads";
+export type { RoadCategory } from "./live-route-roads";
 export { LiveRouteMapLegend } from "./LiveRouteMapLegend";
 export type {
     LiveRouteLegendItem,
     LiveRouteLegendSymbol,
     LiveRouteMapLegendProps,
 } from "./LiveRouteMapLegend";
+
+// Trace preparation for batch upload (outlier rejection, LGPD trim, Douglas–Peucker)
+export {
+    TRACE_PREP_DEFAULTS,
+    rejectTrackOutliers,
+    simplifyTrack,
+    trimTrackEnds,
+    prepareTrackForUpload,
+} from "./trace-prep";
+export type {
+    TrackOutlierPoint,
+    RejectTrackOutliersOptions,
+    TrimTrackEndsOptions,
+    PrepareTrackOptions,
+} from "./trace-prep";
 
 // Road network + HMM map-matching (pure, data-source agnostic)
 export { createRoadGraph } from "./road-graph";

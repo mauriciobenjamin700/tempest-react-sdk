@@ -255,4 +255,34 @@ describe("LiveRouteMap — roads", () => {
     it("loaded the matcher module once for every map that passed roads", () => {
         expect(loads.count).toBe(1);
     });
+
+    it("draws categorized roads with casings before fills and defaults unknown edges to collector", () => {
+        render(
+            <LiveRouteMap
+                route={ROUTE}
+                roads={GRAPH}
+                roadCategory={(edge) =>
+                    edge.name.startsWith("Rua Sul")
+                        ? "arterial"
+                        : edge.name.startsWith("Travessa")
+                          ? "local"
+                          : undefined
+                }
+            />,
+        );
+        const paths = Array.from(screen.getByTestId("live-route-roads").querySelectorAll("path"));
+        expect(paths).toHaveLength(6);
+        const order = paths.map((p) => [
+            p.getAttribute("data-road-category"),
+            p.getAttribute("class")?.includes("roadCasing") ? "casing" : "fill",
+        ]);
+        expect(order).toEqual([
+            ["local", "casing"],
+            ["collector", "casing"],
+            ["arterial", "casing"],
+            ["local", "fill"],
+            ["collector", "fill"],
+            ["arterial", "fill"],
+        ]);
+    });
 });

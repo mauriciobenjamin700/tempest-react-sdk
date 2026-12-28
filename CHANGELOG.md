@@ -4,6 +4,8 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+## [0.109.0] — 2026-12-28
+
 ### Adicionado
 
 - **`deniedRationale` no `PermissionPrompt` e nas opções do `usePermissionPrompt` (#984).** Permite

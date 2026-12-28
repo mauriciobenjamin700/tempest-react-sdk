@@ -277,6 +277,42 @@ describe("PermissionPrompt — content", () => {
         expect(screen.getByTestId("mine")).toBeInTheDocument();
     });
 
+    it("keeps the catalog denied text when only rationale is passed (#984)", async () => {
+        render(
+            <PermissionPrompt
+                permission="camera"
+                open
+                driver={driverOf("denied")}
+                rationale="Só durante a leitura."
+                {...handlers()}
+            />,
+        );
+        const dialog = await screen.findByRole("dialog", { name: "Acesso à câmera" });
+        expect(dialog).toHaveTextContent(/bloqueado neste navegador/i);
+        expect(dialog).not.toHaveTextContent("Só durante a leitura.");
+    });
+
+    it("replaces only the blocked variant copy with deniedRationale (#984)", async () => {
+        const props = {
+            permission: "camera" as const,
+            open: true,
+            rationale: "Texto do pré-pedido.",
+            deniedRationale: "A câmera está bloqueada para o app.",
+        };
+        const { unmount } = render(
+            <PermissionPrompt {...props} driver={driverOf("prompt")} {...handlers()} />,
+        );
+        const promptDialog = await screen.findByRole("dialog", { name: "Acesso à câmera" });
+        expect(promptDialog).toHaveTextContent("Texto do pré-pedido.");
+        expect(promptDialog).not.toHaveTextContent("A câmera está bloqueada para o app.");
+        unmount();
+
+        render(<PermissionPrompt {...props} driver={driverOf("denied")} {...handlers()} />);
+        const deniedDialog = await screen.findByRole("dialog", { name: "Acesso à câmera" });
+        expect(deniedDialog).toHaveTextContent("A câmera está bloqueada para o app.");
+        expect(deniedDialog).not.toHaveTextContent("Texto do pré-pedido.");
+    });
+
     it("icon={null} renders no badge", async () => {
         render(
             <PermissionPrompt

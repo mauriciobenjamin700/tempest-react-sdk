@@ -43,10 +43,15 @@ export interface PermissionPromptContent {
     /** Heading. Default: `tempest.permission.<permission>.title`. */
     title?: string;
     /**
-     * Why the app needs it. Default: `tempest.permission.<permission>.rationale`,
-     * or `.denied` in the blocked variant.
+     * Why the app needs it, shown in the pre-permission prompt only. Default:
+     * `tempest.permission.<permission>.rationale`.
      */
     rationale?: string;
+    /**
+     * Text shown in the blocked variant, above the steps to unblock. Default:
+     * `tempest.permission.<permission>.denied`.
+     */
+    deniedRationale?: string;
     /** Button texts. */
     labels?: Partial<PermissionPromptLabels>;
     /** Language of the built-in texts. Default: the `I18nProvider`'s, else pt-BR. */

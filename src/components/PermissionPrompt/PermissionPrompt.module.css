@@ -2,7 +2,15 @@
  * PermissionPrompt — the body and the buttons; the surface is the
  * Drawer's or the Modal's. Both are capped so a sheet on a wide
  * screen keeps the text and the buttons in one readable column.
+ * `.sheet[role="dialog"]` raises Drawer's fitContent ceiling
+ * (min(70dvh, 480px)) so the blocked variant's three steps fit
+ * on a 390x844 phone without clipping behind the footer (#984).
  * ============================================================ */
+.sheet[role="dialog"] {
+    max-height: 85vh;
+    max-height: 85dvh;
+}
+
 .body {
     display: flex;
     flex-direction: column;

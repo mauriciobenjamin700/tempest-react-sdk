@@ -76,6 +76,7 @@ export function PermissionPrompt({
     icon,
     title,
     rationale,
+    deniedRationale,
     labels,
     locale,
     driver,
@@ -106,7 +107,7 @@ export function PermissionPrompt({
     if (phase === "unsupported") {
         copy = t(`tempest.permission.${kind}.unsupported`);
     } else if (phase === "blocked") {
-        copy = rationale ?? t(`tempest.permission.${kind}.denied`);
+        copy = deniedRationale ?? t(`tempest.permission.${kind}.denied`);
         steps = (
             <BrowserSteps
                 browser={currentPermissionBrowser()}
@@ -187,6 +188,7 @@ function Sheet({ open, busy, label, onClose, footer, children }: SurfaceProps) {
             closeOnBackdrop={!busy}
             closeOnEsc={!busy}
             aria-label={label}
+            className={styles.sheet}
             footer={footer}
         >
             {children}

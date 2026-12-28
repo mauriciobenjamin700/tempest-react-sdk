@@ -4,6 +4,30 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Adicionado
+
+- **Preparação de rastro GPS para envio em lote (#667).** Funções puras em `src/geo/trace-prep.ts`
+  (sem Kalman, mantida a decisão da fase 0): `rejectTrackOutliers`, `simplifyTrack`
+  (Douglas–Peucker iterativo em metros), `trimTrackEnds` (corte LGPD por raio em linha reta +
+  duração opcional), `prepareTrackForUpload` (pipeline na ordem outlier → trim → simplify) e
+  `TRACE_PREP_DEFAULTS`. Padrões medidos com `npm run build && node scripts/bench-trace-prep.mjs`
+  no dataset Kubicka et al. (Zenodo 57731, 100 trajetos, 247 251 fixes): `maxSpeedMps: 60`
+  (descarta 0,18% sem perda na rota, 99,30%), `toleranceM: 10` (mantém 3,69% dos fixes, −0,17 pp
+  na rota, quebras 43 → 32), `trimM: 200` (100/100 trajetos com ≥ 2 pontos, 93,03% mantidos vs
+  95,62% por distância acumulada), `maxAccuracyM: 100` e `trimS: 0`.
+- **Espessura de rua por categoria no `LiveRouteMap` (#667).** Nova prop opcional `roadCategory`
+  classifica cada aresta como `"local"`, `"collector"`, `"arterial"` ou `"highway"`
+  (`ROAD_CATEGORY_ORDER`, tipo `RoadCategory`), agrupando em no máximo um par contorno/preenchimento
+  por categoria (todos os contornos antes dos preenchimentos). Sem a prop, nada muda.
+
+### Budgets
+
+- **`trace-prep` + `roadCategory` no `LiveRouteMap` (#667)** (`npm run build && npx size-limit --json`,
+  contra `3b2fc342`): `slice: LiveRouteMap` teto `9.4 → 9.7 kB` (9 632 B brotli);
+  `ceiling: full barrel ESM, minified bytes` `728 030 → 731 333 B` (teto `728.1 → 731.4 kB`);
+  barrel CJS `877 038 → 881 196 B` (teto `877.1 → 881.2 kB`); `styles.css` `35 552 → 35 659 B`
+  brotli (teto `35.6 → 35.7 kB`).
+
 ## [0.109.0] — 2026-12-28
 
 ### Adicionado

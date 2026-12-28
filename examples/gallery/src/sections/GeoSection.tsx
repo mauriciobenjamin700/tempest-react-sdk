@@ -487,6 +487,13 @@ function RoadSnapDemo(): ReactElement {
                 vehicle={{ position: NOISY_DRIVE[step], label: "Ônibus 7" }}
                 markers={TOWN_STOPS}
                 roads={snap ? TOWN_ROADS : undefined}
+                roadCategory={(edge) =>
+                    edge.name === "Avenida Central"
+                        ? "arterial"
+                        : edge.name === "Rua das Flores"
+                          ? "collector"
+                          : "local"
+                }
                 onMatch={setMatch}
                 follow
                 height={380}

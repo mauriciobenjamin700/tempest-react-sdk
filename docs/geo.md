@@ -630,6 +630,7 @@ export function BusOnTheStreet({ fixes }: { fixes: Coordinate[] }) {
 Pedaço por pedaço:
 
 - **`roads`** é o mesmo `RoadGraph` do [`createRoadGraph`](#de-onde-vem-o-grafo). Monte uma vez por região e passe **a mesma instância** a cada render: o encaixe guarda o histórico enquanto o objeto for o mesmo, e um grafo novo começa uma cadeia nova.
+- **`roadCategory`** (opcional) classifica cada aresta como `"local"`, `"collector"`, `"arterial"` ou `"highway"` (em `ROAD_CATEGORY_ORDER`, tipo `RoadCategory`) para variar a espessura do traço no mapa — no máximo um par contorno/preenchimento por categoria, desenhando primeiro todos os contornos e depois todos os preenchimentos para junções limpas. Aresta sem categoria (`undefined`) usa `"collector"` (espessura padrão). Sem `roadCategory`, nada muda.
 - **`vehicle.position` continua sendo a posição crua.** Você não encaixa nada: o mapa encaixa. Se o seu backend manda `heading`, ele vale; sem ele, a seta segue a rua.
 - **Posição com `timestamp` fica encadeada mesmo esparsa.** Se o veículo reporta a cada 5–30 s, mande o `timestamp` de cada posição (um `TrackPoint` já tem): o encaixe passa a aceitar a volta no quarteirão entre dois reportes em vez de cortar a cadeia. Sem `timestamp`, tudo funciona como antes — veja [Fonte esparsa](#fonte-esparsa-timestamp).
 - **`onMatch`** é chamado a cada posição nova com o encaixe — a aresta (o **seu** objeto, com nome, id, velocidade máxima), o ponto na rua (`point`) e a distância (`distanceM`) —, ou com `null` quando a posição está longe de qualquer rua.
@@ -844,6 +845,56 @@ Para comparar: o desvio fixo de 1000 m leva as quebras a 1,9 a 5 s, mas a rota a
 | `lag` (só `createRoadMatcher`) | `5` | Posições novas antes de confirmar uma. |
 
 Os padrões estão em `ROAD_MATCH_DEFAULTS` e `ROAD_MATCHER_DEFAULT_LAG`. A tabela completa da varredura (raio × k, σ × β, desvio, pré-filtro) sai do mesmo comando.
+
+## Preparar o rastro antes de enviar — `prepareTrackForUpload`
+
+Antes de subir rastros gravados para o backend (agregação de trânsito, inferência de ruas ou arquivo), limpe saltos impossíveis, corte as pontas para reduzir exposição de casa/trabalho (LGPD) e simplifique com Douglas–Peucker. **Não há filtro de Kalman**: na fase 0 e na validação brasileira com rastros do OSM, ele nunca melhorou o erro do receptor.
+
+```ts
+import {
+  TRACE_PREP_DEFAULTS,
+  prepareTrackForUpload,
+  rejectTrackOutliers,
+  simplifyTrack,
+  trimTrackEnds,
+  type TrackPoint,
+} from "tempest-react-sdk";
+
+export function uploadBatch(raw: TrackPoint[]): TrackPoint[] {
+  const ready = prepareTrackForUpload(raw);
+  if (ready.length === 0) return [];
+  return ready;
+}
+
+export function customPipeline(raw: TrackPoint[]): TrackPoint[] {
+  const clean = rejectTrackOutliers(raw, {
+    maxSpeedMps: TRACE_PREP_DEFAULTS.maxSpeedMps,
+    maxAccuracyM: 80,
+  });
+  const anon = trimTrackEnds(clean, { trimM: 250, trimS: 30 });
+  return simplifyTrack(anon, 10);
+}
+```
+
+A ordem dentro de `prepareTrackForUpload` importa:
+
+1. **`rejectTrackOutliers`**: descarta primeiro pontos com `accuracy` ruim (ou negativa/não-finita) — antes mesmo da âncora inicial — e depois saltos cuja velocidade implícita desde o último ponto mantido passa de `maxSpeedMps`.
+2. **`trimTrackEnds`**: remove os pontos dentro do raio **em linha reta** `trimM` do início e do fim (e opcionalmente nos primeiros/últimos `trimS` segundos, quando há `timestamp`). Usar raio em linha reta em vez de distância acumulada impede que manobra ou volta no quarteirão vaze a origem ou o destino. Menos de 2 pontos restantes devolve `[]`.
+3. **`simplifyTrack`**: simplificação Douglas–Peucker iterativa em metros locais, mantendo as pontas e os `timestamp` originais — assim o `matchToRoads` adapta o limite de desvio ao intervalo entre pontos.
+
+| Opção | Padrão (`TRACE_PREP_DEFAULTS`) | O que faz |
+| --- | --- | --- |
+| `maxSpeedMps` | `60` | Teto de velocidade (216 km/h). `Infinity` desliga. |
+| `maxAccuracyM` | `100` | Raio máximo de precisão horizontal em metros. `Infinity` desliga. |
+| `trimM` | `200` | Raio em linha reta cortado no início e no fim (LGPD). |
+| `trimS` | `0` | Tempo mínimo cortado no início e no fim, em segundos (quando há `timestamp`). |
+| `toleranceM` | `10` | Erro perpendicular máximo do Douglas–Peucker, em metros. `0` desliga. |
+
+Medido com `npm run build && node scripts/bench-trace-prep.mjs` no dataset Kubicka et al. (Zenodo 57731, 100 trajetos, 247 251 fixes):
+
+- **`maxSpeedMps`**: `60` descarta 0,18% dos fixes (449 saltos) com **0,00 pp** perdidos na rota encaixada (`99,30%`); tetos mais baixos cortam trechos de rodovia (`50` → `97,11%`, `40` → `94,84%`, `30` → `85,52%`).
+- **`toleranceM: 10`**: mantém **3,69%** dos fixes (`9 121` de `247 251` — **96,31% de economia**), com rota recuperada `99,30% → 99,13%` (−0,17 pp), rota extra `0,79% → 0,80%` e quebras `43 → 32`.
+- **`trimM: 200` (raio em linha reta)**: mantém `100/100` trajetos com ≥ 2 pontos (`93,03%` dos fixes, contra `95,62%` pela distância acumulada — 2,59 pp ficavam ainda dentro do círculo de 200 m da ponta).
 
 ## Recap
 

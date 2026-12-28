@@ -330,6 +330,38 @@
     stroke-width: 6;
 }
 
+.roadCasingLocal {
+    stroke-width: 6;
+}
+
+.roadLocal {
+    stroke-width: 4;
+}
+
+.roadCasingCollector {
+    stroke-width: 8;
+}
+
+.roadCollector {
+    stroke-width: 6;
+}
+
+.roadCasingArterial {
+    stroke-width: 10;
+}
+
+.roadArterial {
+    stroke-width: 8;
+}
+
+.roadCasingHighway {
+    stroke-width: 12;
+}
+
+.roadHighway {
+    stroke-width: 10;
+}
+
 .offRoad .vehicleHalo {
     fill: none;
     stroke: var(--tempest-primary);

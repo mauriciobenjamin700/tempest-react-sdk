@@ -644,6 +644,7 @@ export function BusOnTheStreet({ fixes }: { fixes: Coordinate[] }) {
 Piece by piece:
 
 - **`roads`** is the same `RoadGraph` from [`createRoadGraph`](#where-the-graph-comes-from). Build it once per region and pass **the same instance** on every render: snapping keeps its history while the object stays the same, and a new graph starts a new chain.
+- **`roadCategory`** (optional) classifies each edge as `"local"`, `"collector"`, `"arterial"` or `"highway"` (in `ROAD_CATEGORY_ORDER`, type `RoadCategory`) to vary the stroke width — at most one casing/fill path pair per category, drawing all casings before all fills for clean junctions. Edges returning `undefined` use `"collector"` (the default width). Without `roadCategory`, nothing changes.
 - **`vehicle.position` is still the raw position.** You snap nothing: the map does. If your backend sends `heading`, it wins; without it, the arrow follows the road.
 - **A position with a `timestamp` stays chained even when sparse.** If the vehicle reports every 5–30 s, send each position's `timestamp` (a `TrackPoint` has one): the snapping then accepts the trip round the block between two reports instead of cutting the chain. Without `timestamp`, everything works as before — see [Sparse sources](#sparse-sources-timestamp).
 - **`onMatch`** is called on each new position with the match — the edge (**your** object, with name, id, speed limit), the point on the road (`point`) and the distance (`distanceM`) — or with `null` when the position is far from every road.
@@ -858,6 +859,56 @@ For comparison: the fixed 1000 m detour brings breaks down to 1.9 at 5 s, but th
 | `lag` (`createRoadMatcher` only) | `5` | Newer positions before one is confirmed. |
 
 The defaults live in `ROAD_MATCH_DEFAULTS` and `ROAD_MATCHER_DEFAULT_LAG`. The full sweep table (radius × k, σ × β, detour, pre-filter) comes out of the same command.
+
+## Preparing a trace for upload — `prepareTrackForUpload`
+
+Before uploading recorded traces to the backend (traffic aggregation, road inference or archival), drop impossible jumps, trim both ends to reduce origin/destination exposure (LGPD privacy), and simplify with Douglas–Peucker. **There is no Kalman filter**: in phase 0 and the Brazil OSM validation, it never beat raw receiver fixes.
+
+```ts
+import {
+  TRACE_PREP_DEFAULTS,
+  prepareTrackForUpload,
+  rejectTrackOutliers,
+  simplifyTrack,
+  trimTrackEnds,
+  type TrackPoint,
+} from "tempest-react-sdk";
+
+export function uploadBatch(raw: TrackPoint[]): TrackPoint[] {
+  const ready = prepareTrackForUpload(raw);
+  if (ready.length === 0) return [];
+  return ready;
+}
+
+export function customPipeline(raw: TrackPoint[]): TrackPoint[] {
+  const clean = rejectTrackOutliers(raw, {
+    maxSpeedMps: TRACE_PREP_DEFAULTS.maxSpeedMps,
+    maxAccuracyM: 80,
+  });
+  const anon = trimTrackEnds(clean, { trimM: 250, trimS: 30 });
+  return simplifyTrack(anon, 10);
+}
+```
+
+The stage order inside `prepareTrackForUpload` matters:
+
+1. **`rejectTrackOutliers`**: drops fixes with poor (or negative/non-finite) `accuracy` before setting the initial anchor, then drops jumps whose implied speed from the last kept fix exceeds `maxSpeedMps`.
+2. **`trimTrackEnds`**: removes fixes inside the **straight-line** radius `trimM` of the start and end (and optionally within the first/last `trimS` seconds when timestamps exist). Straight-line radius prevents circling the block or parking manoeuvres from leaking the endpoint. Fewer than 2 remaining fixes returns `[]`.
+3. **`simplifyTrack`**: iterative Douglas–Peucker in local metres, preserving endpoints and original `timestamp` values so `matchToRoads` adapts its detour bound to the resulting intervals.
+
+| Option | Default (`TRACE_PREP_DEFAULTS`) | What it does |
+| --- | --- | --- |
+| `maxSpeedMps` | `60` | Speed cap (216 km/h). `Infinity` disables. |
+| `maxAccuracyM` | `100` | Maximum horizontal accuracy radius in metres. `Infinity` disables. |
+| `trimM` | `200` | Straight-line radius trimmed from each end (privacy). |
+| `trimS` | `0` | Minimum duration trimmed from each end, in seconds (when timed). |
+| `toleranceM` | `10` | Maximum perpendicular error for Douglas–Peucker, in metres. `0` disables. |
+
+Measured with `npm run build && node scripts/bench-trace-prep.mjs` on the Kubicka et al. dataset (Zenodo 57731, 100 drives, 247 251 fixes):
+
+- **`maxSpeedMps`**: `60` drops 0.18% of fixes (449 jumps) with **0.00 pp** lost in matched route length (`99.30%`); tighter caps cut real highway segments (`50` → `97.11%`, `40` → `94.84%`, `30` → `85.52%`).
+- **`toleranceM: 10`**: keeps **3.69%** of fixes (`9 121` of `247 251` — **96.31% saved**), with route length recovered `99.30% → 99.13%` (−0.17 pp), extra route `0.79% → 0.80%`, and breaks `43 → 32`.
+- **`trimM: 200` (straight-line radius)**: leaves `100/100` drives with ≥ 2 fixes (`93.03%` kept, vs `95.62%` cumulative — 2.59 pp still sat inside the 200 m circle around the endpoints).
 
 ## Recap
 

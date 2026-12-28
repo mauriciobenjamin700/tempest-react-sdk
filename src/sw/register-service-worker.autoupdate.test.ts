@@ -98,3 +98,71 @@ describe("registerServiceWorker — wiring guards", () => {
         );
     });
 });
+
+describe("registerServiceWorker — first claim (#985)", () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.resetModules();
+    });
+    afterEach(() => vi.useRealTimers());
+
+    async function loadFresh(controller: object | null) {
+        const listeners: Record<string, () => void> = {};
+        const registration = {
+            active: null,
+            installing: null,
+            waiting: null,
+            update: vi.fn().mockResolvedValue(undefined),
+            addEventListener: vi.fn(),
+        };
+        Object.defineProperty(navigator, "serviceWorker", {
+            configurable: true,
+            value: {
+                register: vi.fn().mockResolvedValue(registration),
+                controller,
+                getRegistrations: vi.fn().mockResolvedValue([]),
+                addEventListener: (name: string, listener: () => void) => {
+                    listeners[name] = listener;
+                },
+            },
+        });
+        const reload = vi.fn();
+        Object.defineProperty(window, "location", {
+            configurable: true,
+            value: { ...window.location, reload },
+        });
+        const mod = await import("./register-service-worker");
+        return { register: mod.registerServiceWorker, listeners, reload };
+    }
+
+    it("does not reload on the first claim when the page had no controller", async () => {
+        const { register, listeners, reload } = await loadFresh(null);
+
+        await register({ url: "/sw.js", autoUpdate: true, reloadOnActivate: true });
+
+        listeners.controllerchange?.();
+        expect(reload).not.toHaveBeenCalled();
+    });
+
+    it("reloads once on a subsequent update after skipping the first claim", async () => {
+        const { register, listeners, reload } = await loadFresh(null);
+
+        await register({ url: "/sw.js", autoUpdate: true, reloadOnActivate: true });
+
+        listeners.controllerchange?.();
+        expect(reload).not.toHaveBeenCalled();
+
+        listeners.controllerchange?.();
+        listeners.controllerchange?.();
+        expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it("reloads on the first controllerchange when a controller already existed", async () => {
+        const { register, listeners, reload } = await loadFresh({});
+
+        await register({ url: "/sw.js", autoUpdate: true, reloadOnActivate: true });
+
+        listeners.controllerchange?.();
+        expect(reload).toHaveBeenCalledTimes(1);
+    });
+});

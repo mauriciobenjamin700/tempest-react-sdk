@@ -300,7 +300,7 @@ O reload vai no `controllerchange`, não logo depois do `skipWaiting`: o `skipWa
 
     O `activateWaiting` é consultado quando o worker é encontrado em espera, depois de cada poll e a cada mudança de visibilidade da página, até responder `true`; exceção conta como `false`. Com a resposta acima, o deploy entra quando a pessoa troca de aba ou minimiza o app — nunca no meio de um formulário na tela. O worker precisa tratar a mensagem `SKIP_WAITING` (`installSkipWaitingListener` ou `installPushHandler`).
 
-    Deixe `reloadOnActivate: false` quando quiser continuar o poll mas controlar o reload você mesmo (ex.: exibir um toast antes).
+    Deixe `reloadOnActivate: false` quando quiser continuar o poll mas controlar o reload você mesmo (ex.: exibir um toast antes). Na primeira visita (sem `controller` quando o listener é registrado), o primeiro `controllerchange` de um worker com `clientsClaim()` não recarrega a página; um update seguinte na mesma aba recarrega normalmente.
 
 ### Inscrever o usuário (com o hook)
 

@@ -86,6 +86,7 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 - **`createWebSocket` ganha o guard de dono** (`npm run build && npx size-limit --json`, contra a
   `main` em `e0586686`): `ceiling: full barrel ESM, minified bytes` 727 874 → 727 906 B (teto
   727.9 → 728.0 kB); barrel CJS 876 861 → 876 893 B, dentro do teto de 877.0 kB.
+- **Soma de #985 (`reloadOnActivate`) e #984 (`deniedRationale` + folha mobile)** (`npm run build && npx size-limit --json`, contra `b01d824c`): `ceiling: full barrel ESM, minified bytes` 727 906 → 728 030 B (teto 728.0 → 728.1 kB); barrel CJS 876 893 → 877 038 B (teto 877.0 → 877.1 kB).
 
 ## [0.108.0] — 2026-12-25
 

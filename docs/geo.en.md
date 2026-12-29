@@ -910,6 +910,27 @@ Measured with `npm run build && node scripts/bench-trace-prep.mjs` on the Kubick
 - **`toleranceM: 10`**: keeps **3.69%** of fixes (`9 121` of `247 251` — **96.31% saved**), with route length recovered `99.30% → 99.13%` (−0.17 pp), extra route `0.79% → 0.80%`, and breaks `43 → 32`.
 - **`trimM: 200` (straight-line radius)**: leaves `100/100` drives with ≥ 2 fixes (`93.03%` kept, vs `95.62%` cumulative — 2.59 pp still sat inside the 200 m circle around the endpoints).
 
+## Single-point picker — `LocationPicker` and `roundPoint`
+
+To select a single coordinate (delivery address, store, meetup pin) without adding `leaflet` or
+external dependencies, `LocationPicker` reuses the Web Mercator SVG engine in `live-route-view`:
+click-to-place, draggable and keyboard-adjustable inline SVG pin (arrow keys / `Shift` + arrows),
+optional geolocation button (stopping loading with a clear message on denial/failure), configurable
+`tileUrl`/`tileAttribution`, optional `tabular-nums` coordinate readout, explicit configurable
+height, and source rounding via `roundPoint`.
+
+```tsx
+import { useState } from "react";
+import { LocationPicker, roundPoint, type Coordinate } from "tempest-react-sdk";
+
+export function AddressPin() {
+    const [point, setPoint] = useState<Coordinate | null>(
+        roundPoint({ latitude: -23.55051987, longitude: -46.63330894 }),
+    );
+    return <LocationPicker point={point} onChange={setPoint} height={320} />;
+}
+```
+
 ## Recap
 
 - **Capture**: `usePositionTracker` / `createPositionTracker` record a trajectory via `navigator.geolocation`, filtering jitter — all in the browser.

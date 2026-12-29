@@ -1,0 +1,125 @@
+.root {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tempest-space-2);
+    width: 100%;
+    font-family: var(--tempest-font-sans);
+}
+
+.viewport {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    background: var(--tempest-surface-2);
+    border: 1px solid var(--tempest-border);
+    border-radius: var(--tempest-radius-lg);
+}
+
+.svg {
+    display: block;
+    width: 100%;
+    cursor: crosshair;
+    user-select: none;
+    touch-action: none;
+}
+
+.svgDisabled {
+    cursor: default;
+}
+
+.grid line {
+    stroke: var(--tempest-border);
+    stroke-width: 1;
+    stroke-dasharray: 3 5;
+    opacity: 0.55;
+}
+
+.tiles image {
+    pointer-events: none;
+}
+
+.pin {
+    cursor: grab;
+}
+
+.pin:active {
+    cursor: grabbing;
+}
+
+.pin:focus-visible {
+    outline: none;
+}
+
+.pin:focus-visible .pinShape {
+    stroke: var(--tempest-focus-ring-color);
+    stroke-width: 3;
+}
+
+.pinShape {
+    fill: var(--tempest-primary);
+    stroke: var(--tempest-surface);
+    stroke-width: 2;
+}
+
+.pinDot {
+    fill: var(--tempest-surface);
+}
+
+.attribution {
+    position: absolute;
+    right: var(--tempest-space-2);
+    bottom: var(--tempest-space-2);
+    padding: 2px var(--tempest-space-2);
+    border-radius: var(--tempest-radius-sm);
+    background: var(--tempest-surface);
+    color: var(--tempest-text-muted);
+    font-size: var(--tempest-text-xs);
+    border: 1px solid var(--tempest-border);
+    pointer-events: none;
+}
+
+.footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--tempest-space-2);
+}
+
+.locateButton {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--tempest-space-2);
+    padding: var(--tempest-space-2) var(--tempest-space-3);
+    border: 1px solid var(--tempest-border);
+    border-radius: var(--tempest-radius-md);
+    background: var(--tempest-surface);
+    color: var(--tempest-text);
+    font-family: inherit;
+    font-size: var(--tempest-text-sm);
+    font-weight: var(--tempest-weight-medium);
+    cursor: pointer;
+    transition: var(--tempest-transition-color);
+}
+
+.locateButton:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.locateButton:focus-visible {
+    outline: var(--tempest-focus-ring-width) solid var(--tempest-focus-ring-color);
+    outline-offset: 2px;
+}
+
+.coords {
+    color: var(--tempest-text-muted);
+    font-size: var(--tempest-text-xs);
+    font-variant-numeric: tabular-nums;
+}
+
+.error {
+    margin: 0;
+    color: var(--tempest-danger);
+    font-size: var(--tempest-text-xs);
+}

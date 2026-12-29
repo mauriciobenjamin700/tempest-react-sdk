@@ -896,6 +896,27 @@ Medido com `npm run build && node scripts/bench-trace-prep.mjs` no dataset Kubic
 - **`toleranceM: 10`**: mantém **3,69%** dos fixes (`9 121` de `247 251` — **96,31% de economia**), com rota recuperada `99,30% → 99,13%` (−0,17 pp), rota extra `0,79% → 0,80%` e quebras `43 → 32`.
 - **`trimM: 200` (raio em linha reta)**: mantém `100/100` trajetos com ≥ 2 pontos (`93,03%` dos fixes, contra `95,62%` pela distância acumulada — 2,59 pp ficavam ainda dentro do círculo de 200 m da ponta).
 
+## Seletor de ponto único — `LocationPicker` e `roundPoint`
+
+Para selecionar uma única coordenada (endereço de entrega, loja, ponto de encontro) sem adicionar
+`leaflet` nem dependências externas, `LocationPicker` reutiliza o motor Web Mercator SVG de
+`live-route-view`: clique no mapa, marcador SVG inline arrastável e ajustável por teclado (setas /
+`Shift` + setas), botão opcional de geolocalização (tratando recusa/indisponibilidade encerrando o
+loading), `tileUrl`/`tileAttribution` configuráveis, exibição opcional de coordenadas com
+`tabular-nums`, altura explícita configurável e arredondamento na origem via `roundPoint`.
+
+```tsx
+import { useState } from "react";
+import { LocationPicker, roundPoint, type Coordinate } from "tempest-react-sdk";
+
+export function AddressPin() {
+    const [point, setPoint] = useState<Coordinate | null>(
+        roundPoint({ latitude: -23.55051987, longitude: -46.63330894 }),
+    );
+    return <LocationPicker point={point} onChange={setPoint} height={320} />;
+}
+```
+
 ## Recap
 
 - **Coleta**: `usePositionTracker` / `createPositionTracker` gravam trajetória via `navigator.geolocation`, filtrando jitter — tudo no navegador.

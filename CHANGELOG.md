@@ -6,6 +6,14 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Adicionado
 
+- **`LocationPicker` e `roundPoint` em `src/geo/` (#995).** Seletor de ponto único sobre o motor
+  Web Mercator SVG existente (`live-route-view`), sem adicionar `leaflet` como dependência:
+  100% SSR-safe, marcador SVG inline arrastável e ajustável por teclado (setas/`Shift`), clique no
+  mapa, botão opcional de geolocalização encerrando loading em recusa/erro, `tileUrl` /
+  `tileAttribution` configuráveis, coordenadas opcionais com `tabular-nums`, altura explícita,
+  catálogo `tempest.locationPicker.*` e arredondamento na origem via `roundPoint(point, decimals)`.
+  Budgets atualizados: barrel ESM `757.1 → 763.7 kB`, CJS `912.7 → 920.2 kB`, `styles.css`
+  `37.3 → 37.5 kB`.
 - **`MegaMenu` com `<details>` nativo, hover intent e fallback mobile (#998).** Novo componente em
   `src/components/MegaMenu/`: painel em duas colunas com gatilho `<details>`/`<summary>`
   progressive-enhanced, atraso `hoverIntentMs` cancelado no `mouseLeave`, indicador lateral medido

@@ -365,8 +365,21 @@ export type { SpacerAxis, SpacerProps } from "./Spacer";
 export { Spinner } from "./Spinner";
 export type { SpinnerProps, SpinnerSize } from "./Spinner";
 
-export { Stat } from "./Stat";
-export type { StatProps, StatTrend } from "./Stat";
+export {
+    Stat,
+    ComparisonStat,
+    formatMetricValue,
+    formatSignedPercent,
+    trendFromChange,
+} from "./Stat";
+export type {
+    ComparisonStatProps,
+    ComparisonStatSource,
+    FormatMetricValueOptions,
+    MetricUnit,
+    StatProps,
+    StatTrend,
+} from "./Stat";
 
 export { Stepper } from "./Stepper";
 export type { StepItem, StepperProps } from "./Stepper";

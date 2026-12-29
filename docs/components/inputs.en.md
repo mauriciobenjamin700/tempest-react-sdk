@@ -1088,7 +1088,9 @@ mix, digits, symbols).
 
 ## `StepperInput`
 
-`+ / −` numeric with a clamp on `min/max`.
+`+ / −` numeric stepper clamped to `min/max`. Pass `onStep={setQty}` to avoid losing
+increments when rapid clicks land in the same React batch, and/or `name="quantity"` to
+render `type="submit"` buttons carrying the clamped next value for `<form>` / SSR flows.
 
 ```tsx
 import { useState } from "react";
@@ -1100,13 +1102,16 @@ export function Quantidades() {
 
     return (
         <>
-            <StepperInput value={qty} onChange={setQty} min={1} max={10} />
+            <StepperInput value={qty} onStep={setQty} min={1} max={10} />
             <StepperInput
                 value={price}
                 onChange={setPrice}
                 step={5}
                 format={(value) => `R$ ${value}`}
             />
+            <form>
+                <StepperInput value={qty} name="quantity" min={1} max={10} />
+            </form>
         </>
     );
 }

@@ -76,3 +76,58 @@ describe("StepperInput — label branch", () => {
         expect(container).toBeDefined();
     });
 });
+
+describe("StepperInput — functional updater and native submit mode (#1000)", () => {
+    it("applies rapid consecutive clicks without losing increments via onStep", () => {
+        let state = 2;
+        const onStep = (updater: (prev: number) => number): void => {
+            state = updater(state);
+        };
+        render(<StepperInput value={2} onStep={onStep} min={1} max={5} />);
+
+        const inc = screen.getByLabelText("Aumentar");
+        fireEvent.click(inc);
+        fireEvent.click(inc);
+        fireEvent.click(inc);
+        expect(state).toBe(5);
+
+        const dec = screen.getByLabelText("Diminuir");
+        fireEvent.click(dec);
+        expect(state).toBe(4);
+    });
+
+    it("clamps functional updater calls to min and max", () => {
+        let state = 4;
+        const onStep = (updater: (prev: number) => number): void => {
+            state = updater(state);
+        };
+        render(<StepperInput value={4} onStep={onStep} min={2} max={5} step={2} />);
+
+        fireEvent.click(screen.getByLabelText("Aumentar"));
+        expect(state).toBe(5);
+    });
+
+    it("renders native submit buttons with clamped next values when name is set", () => {
+        render(
+            <form>
+                <StepperInput value={4} name="quantity" min={1} max={5} step={2} />
+            </form>,
+        );
+
+        const dec = screen.getByLabelText("Diminuir") as HTMLButtonElement;
+        const inc = screen.getByLabelText("Aumentar") as HTMLButtonElement;
+        expect(dec.type).toBe("submit");
+        expect(dec.name).toBe("quantity");
+        expect(dec.value).toBe("2");
+        expect(inc.type).toBe("submit");
+        expect(inc.name).toBe("quantity");
+        expect(inc.value).toBe("5");
+    });
+
+    it("still updates the polite live region with the displayed value", () => {
+        const { rerender } = render(<StepperInput value={2} name="quantity" />);
+        expect(screen.getByRole("status")).toHaveTextContent("2");
+        rerender(<StepperInput value={3} name="quantity" />);
+        expect(screen.getByRole("status")).toHaveTextContent("3");
+    });
+});

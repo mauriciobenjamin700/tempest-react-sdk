@@ -493,6 +493,9 @@ export type {
 export { MediaGallery } from "./MediaGallery";
 export type { MediaGalleryItem, MediaGalleryOverlays, MediaGalleryProps } from "./MediaGallery";
 
+export { MegaMenu } from "./MegaMenu";
+export type { MegaMenuItem, MegaMenuProps } from "./MegaMenu";
+
 export { VisuallyHidden } from "./VisuallyHidden";
 export type { VisuallyHiddenProps } from "./VisuallyHidden";
 export { Reveal } from "./Reveal";

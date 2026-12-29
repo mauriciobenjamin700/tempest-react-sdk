@@ -927,6 +927,34 @@ export function Visao() {
 
 **A11y**: `role="radiogroup"` + `role="radio"` with `aria-checked`.
 
+## `MegaMenu`
+
+Two-column expandable menu built on native `<details>`/`<summary>` (opens and closes without
+JavaScript), configurable hover intent delay (`hoverIntentMs`, default `90` ms), sliding side
+indicator measured via `ResizeObserver`, optional image preloading on first open
+(`preloadImages`), `resetKey` to close on client-side navigation, and an automatic `Accordion`
+fallback bounded by `dvh` on narrow viewports.
+
+Avoid placing `MegaMenu` inside an ancestor with `overflow-x: auto`, since CSS forces
+`overflow-y: auto` and clips the floating panel.
+
+```tsx
+import { MegaMenu } from "tempest-react-sdk";
+
+const categories = [
+    {
+        id: "electronics",
+        label: "Electronics",
+        href: "/c/electronics",
+        children: [{ id: "phones", label: "Phones", href: "/c/phones", count: 8 }],
+    },
+];
+
+export function CategoriesMenu() {
+    return <MegaMenu triggerLabel="Categories" items={categories} preloadImages resetKey="/" />;
+}
+```
+
 ## General A11y
 
 - Navbar: uses `<nav>` (already included); mark active items with `aria-current="page"`.

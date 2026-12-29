@@ -6,6 +6,13 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Adicionado
 
+- **`MegaMenu` com `<details>` nativo, hover intent e fallback mobile (#998).** Novo componente em
+  `src/components/MegaMenu/`: painel em duas colunas com gatilho `<details>`/`<summary>`
+  progressive-enhanced, atraso `hoverIntentMs` cancelado no `mouseLeave`, indicador lateral medido
+  via `ResizeObserver` (com guard), preload opcional de imagens (`preloadImages`), `resetKey` para
+  fechar em navegações client-side, fallback mobile com `Accordion` limitado em `dvh` e catálogo
+  `tempest.megaMenu.*`. Contagem de componentes atualizada para 152. Budgets atualizados: barrel ESM
+  `751.2 → 757.1 kB`, CJS `905.8 → 912.7 kB`, `styles.css` `36.7 → 37.3 kB`.
 - **`MediaGallery` com miniaturas, contador, overlays e `Lightbox` (#997).** Novo componente em
   `src/components/MediaGallery/`: placeholder acessível para lista vazia, ocultação de miniaturas e
   contador com item único, `aria-current="true"` na miniatura ativa, `aspectRatio`, `objectFit`,

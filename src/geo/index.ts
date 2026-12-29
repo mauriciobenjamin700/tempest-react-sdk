@@ -57,6 +57,11 @@ export type { UsePositionTrackerOptions, UsePositionTrackerResult } from "./use-
 export { TrajectoryMap } from "./TrajectoryMap";
 export type { TrajectoryMapProps } from "./TrajectoryMap";
 
+// Single-point coordinate picker (zero-dependency SVG + optional tiles)
+export { LocationPicker } from "./LocationPicker";
+export type { LocationPickerProps } from "./LocationPicker";
+export { roundPoint } from "./round-point";
+
 // Live trip map (route + trail + vehicle + markers with content, follow)
 export { LiveRouteMap } from "./LiveRouteMap";
 export type {

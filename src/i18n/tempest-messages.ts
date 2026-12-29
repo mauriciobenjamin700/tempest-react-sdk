@@ -9,6 +9,7 @@ import { IMAGE_CROPPER_MESSAGES } from "./messages/image-cropper";
 import { INSTALL_MESSAGES } from "./messages/install";
 import { KANBAN_MESSAGES } from "./messages/kanban";
 import { LIGHTBOX_MESSAGES } from "./messages/lightbox";
+import { LOCATION_PICKER_MESSAGES } from "./messages/location-picker";
 import { MEDIA_GALLERY_MESSAGES } from "./messages/media-gallery";
 import { MEGA_MENU_MESSAGES } from "./messages/mega-menu";
 import { NAVIGATION_RAIL_MESSAGES } from "./messages/navigation-rail";
@@ -112,6 +113,7 @@ const TABLES = [
     INSTALL_MESSAGES,
     KANBAN_MESSAGES,
     LIGHTBOX_MESSAGES,
+    LOCATION_PICKER_MESSAGES,
     MEDIA_GALLERY_MESSAGES,
     MEGA_MENU_MESSAGES,
     NAVIGATION_RAIL_MESSAGES,

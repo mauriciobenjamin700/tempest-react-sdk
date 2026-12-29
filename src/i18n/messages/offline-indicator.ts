@@ -7,6 +7,10 @@ export const OFFLINE_INDICATOR_MESSAGES = {
             "Você está offline. As alterações serão sincronizadas ao reconectar.",
         "tempest.offline.online": "Conexão restabelecida.",
     },
+    "pt-PT": {
+        "tempest.offline.offline":
+            "Está offline. As alterações serão sincronizadas ao ligar novamente.",
+    },
     en: {
         "tempest.offline.offline": "You're offline. Changes will sync when you reconnect.",
         "tempest.offline.online": "Connection restored.",

@@ -15,6 +15,11 @@ export const DATA_TABLE_MESSAGES = {
         "tempest.dataTable.details": "Detalhes",
         "tempest.dataTable.expandRow": "Mostrar detalhes da linha {row}",
     },
+    "pt-PT": {
+        "tempest.dataTable.search": "Pesquisar na tabela",
+        "tempest.dataTable.saved": "{column} guardado",
+        "tempest.dataTable.saveFailed": "Não foi possível guardar {column}.",
+    },
     en: {
         "tempest.dataTable.search": "Search the table",
         "tempest.dataTable.actions": "Actions",

@@ -7,6 +7,9 @@ export const ERROR_STATE_MESSAGES = {
         "tempest.errorState.description": "Não foi possível carregar essas informações.",
         "tempest.errorState.retry": "Tentar novamente",
     },
+    "pt-PT": {
+        "tempest.errorState.description": "Não foi possível carregar estas informações.",
+    },
     en: {
         "tempest.errorState.title": "Something went wrong",
         "tempest.errorState.description": "We couldn't load this information.",

@@ -91,7 +91,9 @@ export function PermissionPrompt({
         key: K,
         params?: Parameters<TempestText<K>["t"]>[1],
     ): string =>
-        locale ? fill(table[locale][key], params) : tempestText(i18n, table, key, params);
+        locale
+            ? fill(table[locale]?.[key] ?? table["pt-BR"][key], params)
+            : tempestText(i18n, table, key, params);
     const t: TempestText<keyof (typeof PERMISSION_PAGE_MESSAGES)["en"]>["t"] = (key, params) =>
         say(PERMISSION_PAGE_MESSAGES, key, params);
 

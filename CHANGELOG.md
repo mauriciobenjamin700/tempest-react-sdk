@@ -6,6 +6,16 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Adicionado
 
+- **Suporte ao locale `pt-PT` nos catálogos internos de `src/i18n/` (#1002).**
+  `isPortuguesePortugalLocale`, `TempestCatalogLocale = "pt-BR" | "pt-PT" | "en"`, overrides opcionais
+  `"pt-PT"` em `MessageTable` e `TEMPEST_MESSAGES["pt-PT"]` (herdando de `pt-BR` onde a frase é
+  idêntica). Catálogos atualizados com português europeu (`share`, `upload`, `spinner`, `charts`,
+  `refresh-indicator`, `sync-status`, `auth`, `password-input`, `data-table`, `search-bar`,
+  `location-picker`, `media-gallery`, `install`, `post-install`, `storage-usage`, `table`,
+  `presigned-error`, `command`, `chip-input`, `scroll-area`, `offline-indicator`, `error-state`,
+  `permission-page`). Default sem provider permanece `pt-BR`. Budgets atualizados: auth screens
+  `10.7 → 10.9 kB`, `PermissionPage` `5.5 → 5.7 kB`, `PermissionPrompt` `8.4 → 8.6 kB`,
+  `BarList` `1.9 → 2.0 KB`, barrel ESM `763.7 → 769.6 kB`, CJS `920.2 → 926.2 kB`.
 - **`LocationPicker` e `roundPoint` em `src/geo/` (#995).** Seletor de ponto único sobre o motor
   Web Mercator SVG existente (`live-route-view`), sem adicionar `leaflet` como dependência:
   100% SSR-safe, marcador SVG inline arrastável e ajustável por teclado (setas/`Shift`), clique no

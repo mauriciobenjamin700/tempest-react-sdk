@@ -6,6 +6,10 @@ export const SEARCH_BAR_MESSAGES = {
         "tempest.searchBar.clear": "Limpar busca",
         "tempest.searchBar.placeholder": "Buscar...",
     },
+    "pt-PT": {
+        "tempest.searchBar.clear": "Limpar pesquisa",
+        "tempest.searchBar.placeholder": "Pesquisar...",
+    },
     en: {
         "tempest.searchBar.clear": "Clear search",
         "tempest.searchBar.placeholder": "Search...",

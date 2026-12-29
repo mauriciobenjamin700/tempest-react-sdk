@@ -192,8 +192,14 @@ export type TempestMessageKey = TableKeys<(typeof TABLES)[number]>;
  *     <App />
  * </I18nProvider>
  */
-export const TEMPEST_MESSAGES: Readonly<Record<"pt-BR" | "en", Record<TempestMessageKey, string>>> =
-    {
-        "pt-BR": Object.assign({}, ...TABLES.map((table) => table["pt-BR"])),
-        en: Object.assign({}, ...TABLES.map((table) => table.en)),
-    };
+export const TEMPEST_MESSAGES: Readonly<
+    Record<"pt-BR" | "pt-PT" | "en", Record<TempestMessageKey, string>>
+> = {
+    "pt-BR": Object.assign({}, ...TABLES.map((table) => table["pt-BR"])),
+    "pt-PT": Object.assign(
+        {},
+        ...TABLES.map((table) => table["pt-BR"]),
+        ...TABLES.map((table) => ("pt-PT" in table ? table["pt-PT"] : undefined)).filter(Boolean),
+    ),
+    en: Object.assign({}, ...TABLES.map((table) => table.en)),
+};

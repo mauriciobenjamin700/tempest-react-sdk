@@ -6,6 +6,9 @@ export const CHIP_INPUT_MESSAGES = {
         "tempest.chipInput.placeholder": "Adicionar e pressionar Enter…",
         "tempest.chipInput.remove": "Remover {chip}",
     },
+    "pt-PT": {
+        "tempest.chipInput.placeholder": "Adicionar e premir Enter…",
+    },
     en: {
         "tempest.chipInput.placeholder": "Add and press Enter…",
         "tempest.chipInput.remove": "Remove {chip}",

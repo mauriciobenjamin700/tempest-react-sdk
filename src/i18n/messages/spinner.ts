@@ -5,6 +5,9 @@ export const SPINNER_MESSAGES = {
     "pt-BR": {
         "tempest.spinner.label": "Carregando",
     },
+    "pt-PT": {
+        "tempest.spinner.label": "A carregar",
+    },
     en: {
         "tempest.spinner.label": "Loading",
     },

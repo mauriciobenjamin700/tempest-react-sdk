@@ -8,11 +8,12 @@ import type { I18nContextValue } from "./i18n-context";
 export { fill };
 
 /**
- * A component's built-in sentences, keyed the same in both languages the SDK
- * ships.
+ * A component's built-in sentences, keyed the same in the languages the SDK
+ * ships (`pt-BR`, `en`, and optional `pt-PT` overrides over `pt-BR`).
  */
 export interface MessageTable<K extends string> {
     "pt-BR": Readonly<Record<K, string>>;
+    "pt-PT"?: Readonly<Partial<Record<K, string>>>;
     en: Readonly<Record<K, string>>;
 }
 
@@ -37,8 +38,32 @@ export function isEnglishLocale(locale: string | undefined): boolean {
     return locale !== undefined && /^en(-|$)/i.test(locale);
 }
 
-/** The two languages the SDK ships built-in sentences for. */
+/**
+ * Whether a locale gets the built-in European Portuguese overrides: `pt-PT` and `pt-PT-*`.
+ *
+ * @param locale - The active locale, or `undefined` with no provider.
+ * @returns `true` for a European Portuguese locale.
+ */
+export function isPortuguesePortugalLocale(locale: string | undefined): boolean {
+    return locale !== undefined && /^pt-pt(-|$)/i.test(locale);
+}
+
+/** The two languages kept by inline component string tables (`Chat`, `Tour`, `FilterBar`, …). */
 export type TempestLocale = "pt-BR" | "en";
+
+/** The languages supported by the SDK's built-in `TEMPEST_MESSAGES` catalogs. */
+export type TempestCatalogLocale = "pt-BR" | "pt-PT" | "en";
+
+function resolveBuiltinTable<K extends string>(
+    table: MessageTable<K>,
+    locale: string | undefined,
+): Readonly<Record<string, string>> {
+    if (isEnglishLocale(locale)) return table.en;
+    if (isPortuguesePortugalLocale(locale) && table["pt-PT"]) {
+        return { ...table["pt-BR"], ...table["pt-PT"] };
+    }
+    return table["pt-BR"];
+}
 
 /**
  * The language of a component that takes a `locale` prop with its own pt-BR/en
@@ -201,9 +226,7 @@ export function tempestText<K extends string>(
     key: K,
     params?: InterpolationValues,
 ): string {
-    const builtin: Readonly<Record<string, string>> = isEnglishLocale(i18n?.locale)
-        ? table.en
-        : table["pt-BR"];
+    const builtin = resolveBuiltinTable(table, i18n?.locale);
     const fallback = builtin[key] ?? key;
     return i18n ? i18n.t(key, params, { default: fallback }) : fill(fallback, params);
 }
@@ -215,8 +238,10 @@ export function tempestText<K extends string>(
  * `ErrorState` carries three sentences and not every default of the SDK —
  * `TEMPEST_MESSAGES` merges the same tables for the public catalog. The app's
  * catalog wins under the same key; on a miss the table answers in English for an
- * `en` locale and in pt-BR otherwise. With no provider it returns pt-BR, which
- * is what every component printed before (#746) — i18n stays opt-in.
+ * `en` locale, in European Portuguese for a `pt-PT` locale (falling back to
+ * `pt-BR` for identical entries), and in `pt-BR` otherwise. With no provider it
+ * returns `pt-BR`, which is what every component printed before (#746) — i18n
+ * stays opt-in.
  *
  * The miss is detected through `t`'s `default`, never by comparing the result
  * with the key, for the reason `useDescribeApiError` documents: a placeholder
@@ -228,9 +253,7 @@ export function tempestText<K extends string>(
 export function useTempestText<K extends string>(table: MessageTable<K>): TempestText<K> {
     const i18n = useOptionalI18n();
     return useMemo<TempestText<K>>(() => {
-        const builtin: Readonly<Record<string, string>> = isEnglishLocale(i18n?.locale)
-            ? table.en
-            : table["pt-BR"];
+        const builtin = resolveBuiltinTable(table, i18n?.locale);
         return {
             t: (key, params) => tempestText(i18n, table, key, params),
             plural: (base, count, params) => {

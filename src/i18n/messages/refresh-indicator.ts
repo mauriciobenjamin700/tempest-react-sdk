@@ -5,6 +5,9 @@ export const REFRESH_INDICATOR_MESSAGES = {
     "pt-BR": {
         "tempest.refresh.label": "Atualizando",
     },
+    "pt-PT": {
+        "tempest.refresh.label": "A atualizar",
+    },
     en: {
         "tempest.refresh.label": "Refreshing",
     },

@@ -11,6 +11,14 @@ export const POST_INSTALL_MESSAGES = {
         "tempest.postInstall.closeBlocked":
             "Este navegador não deixa a página fechar a própria aba: feche-a você e abra o app pelo ícone.",
     },
+    "pt-PT": {
+        "tempest.postInstall.title": "Aplicação instalada",
+        "tempest.postInstall.description":
+            "Já está no ecrã principal (ou na lista de aplicações) do seu dispositivo. Abra por lá para usar em ecrã inteiro.",
+        "tempest.postInstall.close": "Fechar este separador",
+        "tempest.postInstall.closeBlocked":
+            "Este navegador não deixa a página fechar o próprio separador: feche-o e abra a aplicação pelo ícone.",
+    },
     en: {
         "tempest.postInstall.title": "App installed",
         "tempest.postInstall.description":

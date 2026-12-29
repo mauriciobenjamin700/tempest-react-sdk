@@ -14,6 +14,10 @@ export const STORAGE_USAGE_MESSAGES = {
             "O armazenamento não é permanente: o navegador pode apagar os dados ainda não enviados.",
         "tempest.storage.persist": "Tornar armazenamento permanente",
     },
+    "pt-PT": {
+        "tempest.storage.overLimit":
+            "Armazenamento quase cheio. Sincronize antes de registar mais dados.",
+    },
     en: {
         "tempest.storage.title": "Storage",
         "tempest.storage.used": "{usage} of {quota} used",

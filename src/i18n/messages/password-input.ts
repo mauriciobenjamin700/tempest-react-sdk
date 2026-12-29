@@ -11,6 +11,10 @@ export const PASSWORD_INPUT_MESSAGES = {
         "tempest.password.strength3": "Forte",
         "tempest.password.strength4": "Excelente",
     },
+    "pt-PT": {
+        "tempest.password.show": "Mostrar palavra-passe",
+        "tempest.password.hide": "Ocultar palavra-passe",
+    },
     en: {
         "tempest.password.show": "Show password",
         "tempest.password.hide": "Hide password",

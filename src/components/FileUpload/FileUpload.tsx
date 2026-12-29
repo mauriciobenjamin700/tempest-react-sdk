@@ -1,16 +1,25 @@
 /**
  * @tempest-limits file-lines, props-count, function-lines — the picker (accept,
- * multiple, capture, maxSize, onReject) and the list of chosen files (value, onChange,
- * disabled) are one control, and title/subtitle/label exist because the empty state
- * is the biggest part of the surface.
+ * multiple, capture, maxSize, maxFiles, existingCount, showPreviews, onReject)
+ * and the list of chosen files (value, onChange, disabled) are one control, and
+ * title/subtitle/label exist because the empty state is the biggest part of the
+ * surface.
  */
 import { useRef, useState } from "react";
 import type { DragEvent, InputHTMLAttributes } from "react";
 import { UPLOAD_MESSAGES } from "@/i18n/messages/upload";
 import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
-import { matchesAccept } from "@/utils/file-accept";
+import {
+    formatFileSize,
+    useObjectUrlPreviews,
+    validateIncomingFiles,
+    type FileUploadRejection,
+    type FileUploadRejectReason,
+} from "./file-upload-utils";
 import styles from "./FileUpload.module.css";
+
+export type { FileUploadRejection, FileUploadRejectReason };
 
 export interface FileUploadProps {
     /** Files currently in the dropzone (controlled). */
@@ -32,20 +41,20 @@ export interface FileUploadProps {
     capture?: InputHTMLAttributes<HTMLInputElement>["capture"];
     /** Max file size in bytes. Files above are rejected via `onReject`. */
     maxSize?: number;
-    /** Called with rejected files when they exceed `maxSize` or fail the `accept` filter. */
-    onReject?: (rejected: { file: File; reason: "size" | "type" }[]) => void;
+    /** Maximum total files allowed (including `existingCount`). Surplus files are rejected with reason `"count"`. */
+    maxFiles?: number;
+    /** Number of already-saved files counted against `maxFiles`. Default: `0`. */
+    existingCount?: number;
+    /** Render local `blob:` thumbnail previews for image files before upload. Default: `false`. */
+    showPreviews?: boolean;
+    /** Called with rejected files when they fail `accept`, exceed `maxSize` or surpass `maxFiles`. */
+    onReject?: (rejected: FileUploadRejection[]) => void;
     disabled?: boolean;
     /** Title shown on the empty dropzone. */
     title?: string;
     /** Helper line below the title. */
     subtitle?: string;
     className?: string;
-}
-
-function formatSize(bytes: number): string {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
 /**
@@ -60,6 +69,9 @@ export function FileUpload({
     multiple = false,
     capture,
     maxSize,
+    maxFiles,
+    existingCount = 0,
+    showPreviews = false,
     onReject,
     disabled,
     title: titleProp,
@@ -70,22 +82,19 @@ export function FileUpload({
     const title = titleProp === undefined ? text.t("tempest.upload.prompt") : titleProp;
     const [dragging, setDragging] = useState<boolean>(false);
     const inputRef = useRef<HTMLInputElement>(null);
+    const previews = useObjectUrlPreviews(value, showPreviews);
 
     function addFiles(incoming: FileList | File[]): void {
-        const accepted: File[] = [];
-        const rejected: { file: File; reason: "size" | "type" }[] = [];
-
-        for (const file of Array.from(incoming)) {
-            if (!matchesAccept(file, accept)) {
-                rejected.push({ file, reason: "type" });
-                continue;
-            }
-            if (maxSize && file.size > maxSize) {
-                rejected.push({ file, reason: "size" });
-                continue;
-            }
-            accepted.push(file);
-        }
+        const remaining =
+            maxFiles === undefined
+                ? Number.POSITIVE_INFINITY
+                : Math.max(0, maxFiles - existingCount - (multiple ? value.length : 0));
+        const { accepted, rejected } = validateIncomingFiles({
+            incoming,
+            accept,
+            maxSize,
+            remaining,
+        });
 
         if (rejected.length > 0) onReject?.(rejected);
         if (accepted.length === 0) return;
@@ -155,22 +164,34 @@ export function FileUpload({
 
             {value.length > 0 && (
                 <ul className={styles.files}>
-                    {value.map((file, index) => (
-                        <li key={`${file.name}-${index}`} className={styles.file}>
-                            <div>
-                                <div>{file.name}</div>
-                                <div className={styles.fileMeta}>{formatSize(file.size)}</div>
-                            </div>
-                            <button
-                                type="button"
-                                aria-label={text.t("tempest.upload.remove", { name: file.name })}
-                                className={styles.remove}
-                                onClick={() => remove(index)}
-                            >
-                                ×
-                            </button>
-                        </li>
-                    ))}
+                    {value.map((file, index) => {
+                        const previewUrl = previews.get(file);
+                        return (
+                            <li key={`${file.name}-${index}`} className={styles.file}>
+                                <div className={styles.fileInfo}>
+                                    {previewUrl && (
+                                        <img src={previewUrl} alt="" className={styles.preview} />
+                                    )}
+                                    <div>
+                                        <div>{file.name}</div>
+                                        <div className={styles.fileMeta}>
+                                            {formatFileSize(file.size)}
+                                        </div>
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    aria-label={text.t("tempest.upload.remove", {
+                                        name: file.name,
+                                    })}
+                                    className={styles.remove}
+                                    onClick={() => remove(index)}
+                                >
+                                    ×
+                                </button>
+                            </li>
+                        );
+                    })}
                 </ul>
             )}
         </div>

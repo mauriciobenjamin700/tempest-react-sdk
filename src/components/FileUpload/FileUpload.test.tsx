@@ -163,3 +163,57 @@ describe("FileUpload — camera capture (#722)", () => {
         expect(input.hasAttribute("capture")).toBe(false);
     });
 });
+
+describe("FileUpload — maxFiles and local previews (#1001)", () => {
+    it("rejects surplus files with reason count considering existingCount", () => {
+        const onChange = vi.fn();
+        const onReject = vi.fn();
+        const existing = makeFile("already.png", 100);
+        const { container } = render(
+            <FileUpload
+                value={[existing]}
+                onChange={onChange}
+                multiple
+                maxFiles={3}
+                existingCount={1}
+                onReject={onReject}
+            />,
+        );
+
+        const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+        const ok = makeFile("ok.png", 100);
+        const surplus = makeFile("extra.png", 100);
+        fireEvent.change(input, { target: { files: [ok, surplus] } });
+
+        expect(onChange).toHaveBeenCalledWith([existing, ok]);
+        expect(onReject).toHaveBeenCalledWith([{ file: surplus, reason: "count" }]);
+    });
+
+    it("creates object URL previews for images and revokes them on removal and unmount", () => {
+        const createObjectURL = vi.fn((file: File) => `blob:${file.name}`);
+        const revokeObjectURL = vi.fn();
+        vi.stubGlobal("URL", { ...URL, createObjectURL, revokeObjectURL });
+
+        const img1 = makeFile("one.png", 100, "image/png");
+        const img2 = makeFile("two.png", 100, "image/png");
+        const doc = makeFile("spec.pdf", 100, "application/pdf");
+
+        try {
+            const { rerender, unmount, container } = render(
+                <FileUpload value={[img1, img2, doc]} onChange={() => {}} multiple showPreviews />,
+            );
+            const imgs = container.querySelectorAll("img");
+            expect(imgs).toHaveLength(2);
+            expect(imgs[0].getAttribute("src")).toBe("blob:one.png");
+            expect(imgs[1].getAttribute("src")).toBe("blob:two.png");
+
+            rerender(<FileUpload value={[img2]} onChange={() => {}} multiple showPreviews />);
+            expect(revokeObjectURL).toHaveBeenCalledWith("blob:one.png");
+
+            unmount();
+            expect(revokeObjectURL).toHaveBeenCalledWith("blob:two.png");
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+});

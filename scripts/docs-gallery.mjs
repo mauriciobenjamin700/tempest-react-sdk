@@ -78,6 +78,7 @@ const WITHOUT_SECTION = {
     ChatBubble: "one bubble of <Chat>, shown by the chat section",
     DEFAULT_PLAYBACK_RATES: "a rate preset list, not a rendered component",
     FormActions: "rendered by the form recipes, never on its own",
+    FormFileInput: "native multipart sibling of <FileUpload>, sharing its visual shell",
     FormRow: "layout piece of <FormField>, shown through it",
     FormSection: "layout piece of <FormField>, shown through it",
     Kanban: "no gallery section yet — tracked in the docs-visual issue",

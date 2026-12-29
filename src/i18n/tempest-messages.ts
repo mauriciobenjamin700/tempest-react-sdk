@@ -43,6 +43,7 @@ import { TOAST_MESSAGES } from "./messages/toast";
 import { UPDATE_PROMPT_MESSAGES } from "./messages/update-prompt";
 import { UPLOAD_MESSAGES } from "./messages/upload";
 import { COMMON_MESSAGES } from "./messages/common";
+import { COMPARISON_STAT_MESSAGES } from "./messages/comparison-stat";
 import { CONFIRM_DIALOG_MESSAGES } from "./messages/confirm-dialog";
 import { ERROR_STATE_MESSAGES } from "./messages/error-state";
 import { NAVIGATION_MESSAGES } from "./messages/navigation";
@@ -70,6 +71,7 @@ import {
 
 const TABLES = [
     COMMON_MESSAGES,
+    COMPARISON_STAT_MESSAGES,
     ERROR_STATE_MESSAGES,
     CONFIRM_DIALOG_MESSAGES,
     PROFILE_PAGE_MESSAGES,

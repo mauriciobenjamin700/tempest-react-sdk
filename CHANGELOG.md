@@ -6,6 +6,12 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Adicionado
 
+- **`ComparisonStat` e helpers de métrica comparativa sobre `Stat` (#993).** Novo componente
+  `ComparisonStat` (em `src/components/Stat/`) com formatação por unidade (`count`, `currency_brl`,
+  `percent`, `ratio`), estado estrito `null` → `"sem dados"` / `"no data"` (ocultando `delta` e
+  `Anterior:`), modo retrato (`isSnapshot` com selo `"agora"` / `"now"`) e slot opcional de fonte
+  (`source`). Exporta `formatMetricValue`, `formatSignedPercent`, `trendFromChange` e os tipos
+  `MetricUnit`, `FormatMetricValueOptions`, `ComparisonStatProps` e `ComparisonStatSource`.
 - **`PeriodPicker` e helpers de dia civil em fuso IANA explícito (#992).** Novo componente
   `PeriodPicker` em `src/components/PeriodPicker/` sobre `SegmentedControl` + dois
   `<Input type="date" />` (modo `"custom"` sem `max` nativo, erro por campo via `invalidField` /
@@ -65,6 +71,10 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Budgets
 
+- **`ComparisonStat` (#993)** (`npm run build && npx size-limit`, contra `c0faf0a0`):
+  `slice: offline + PWA surface` `7200 → 7202 B` (+2 B brotli, teto `7.2 → 7.3 kB`);
+  `ceiling: full barrel ESM` teto `741.5 → 743.8 kB` (`743.74 kB`); barrel CJS
+  `893.4 → 896.4 kB` (`896.39 kB`).
 - **`PeriodPicker` (#992)** (`npm run build && npx size-limit`, contra `51a22199`):
   `ceiling: full barrel ESM` teto `738.1 → 741.5 kB` (`741.44 kB`); barrel CJS
   `889.1 → 893.4 kB` (`893.36 kB`); `styles.css` `36.1 → 36.2 kB` (`36.12 kB` brotli, +20 B);

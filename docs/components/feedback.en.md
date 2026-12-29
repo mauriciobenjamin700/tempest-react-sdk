@@ -247,6 +247,36 @@ export function NoShowRate() {
 }
 ```
 
+### `ComparisonStat`
+
+Comparative layer over `Stat` and `Badge` for report cards: declarative unit
+formatting (`count`, `currency_brl`, `percent`, `ratio`), strict `null` handling
+as `"no data"` (hiding `delta` and `Previous:`), point-in-time snapshots
+(`isSnapshot` shows a `"now"` badge), and an optional provenance badge (`source`).
+Also exports pure helpers `formatMetricValue`, `formatSignedPercent` and
+`trendFromChange`.
+
+```tsx
+import { ComparisonStat } from "tempest-react-sdk";
+
+export function EngagementMetrics() {
+    return (
+        <>
+            <ComparisonStat
+                label="Retention"
+                value={0.42}
+                unit="ratio"
+                previous={0.35}
+                changePercent={20}
+                source={{ label: "DB", description: "Daily rollup", variant: "info" }}
+            />
+            <ComparisonStat label="Active subscribers" value={320} unit="count" isSnapshot />
+            <ComparisonStat label="Conversion" value={null} unit="percent" changePercent={10} />
+        </>
+    );
+}
+```
+
 The delta exposes `data-trend` (`up`/`down`/`flat`) and `data-tone`
 (`positive`/`negative`/`neutral`), for a test or an app style that should not
 depend on a hashed class.

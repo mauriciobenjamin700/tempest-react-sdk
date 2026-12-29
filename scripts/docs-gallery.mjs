@@ -77,6 +77,7 @@ const SECTION_OVERRIDES = {
 const WITHOUT_SECTION = {
     CALENDAR_PERIOD_PRESETS: "a preset list constant, not a rendered component",
     ChatBubble: "one bubble of <Chat>, shown by the chat section",
+    ComparisonStat: "comparative wrapper over <Stat> and <Badge>, no gallery capture yet (#993)",
     DEFAULT_PLAYBACK_RATES: "a rate preset list, not a rendered component",
     FormActions: "rendered by the form recipes, never on its own",
     FormFileInput: "native multipart sibling of <FileUpload>, sharing its visual shell",

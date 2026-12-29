@@ -64,3 +64,23 @@
     font-size: var(--tempest-text-xs);
     color: var(--tempest-text-muted);
 }
+
+.labelRow {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--tempest-space-2);
+    flex-wrap: wrap;
+}
+
+.metaRow {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--tempest-space-2);
+    flex-wrap: wrap;
+}
+
+.noData {
+    color: var(--tempest-text-muted);
+    font-size: var(--tempest-text-lg);
+    font-weight: var(--tempest-weight-medium);
+}

@@ -232,6 +232,36 @@ export function TaxaDeFaltas() {
 }
 ```
 
+### `ComparisonStat`
+
+Camada comparativa sobre `Stat` e `Badge` para cartões de relatório: formatação
+declarativa por unidade (`count`, `currency_brl`, `percent`, `ratio`), tratamento
+estrito de `null` como `"sem dados"` (ocultando `delta` e `Anterior:`), métricas
+de retrato (`isSnapshot` exibe selo `"agora"`) e selo opcional de origem (`source`).
+Também exporta os helpers puros `formatMetricValue`, `formatSignedPercent` e
+`trendFromChange`.
+
+```tsx
+import { ComparisonStat } from "tempest-react-sdk";
+
+export function MetricasEngajamento() {
+    return (
+        <>
+            <ComparisonStat
+                label="Retenção"
+                value={0.42}
+                unit="ratio"
+                previous={0.35}
+                changePercent={20}
+                source={{ label: "Banco", description: "Consolidado diário", variant: "info" }}
+            />
+            <ComparisonStat label="Assinantes ativos" value={320} unit="count" isSnapshot />
+            <ComparisonStat label="Conversão" value={null} unit="percent" changePercent={10} />
+        </>
+    );
+}
+```
+
 O delta expõe `data-trend` (`up`/`down`/`flat`) e `data-tone`
 (`positive`/`negative`/`neutral`), para teste ou estilo do app sem depender de
 classe com hash.

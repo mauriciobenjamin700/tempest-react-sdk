@@ -1,3 +1,10 @@
+.wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--tempest-space-1);
+}
+
 .clamp {
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -5,4 +12,27 @@
     line-clamp: var(--tempest-clamp-lines, 1);
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+.preLine {
+    white-space: pre-line;
+}
+
+.toggle {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--tempest-primary-on-soft);
+    font: inherit;
+    font-size: var(--tempest-text-sm);
+    font-weight: var(--tempest-weight-medium);
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.toggle:focus-visible {
+    outline: var(--tempest-focus-ring-width) solid var(--tempest-focus-ring-color);
+    outline-offset: 2px;
+    border-radius: var(--tempest-radius-sm);
 }

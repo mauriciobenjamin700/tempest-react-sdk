@@ -87,10 +87,18 @@ import { TruncateText } from "tempest-react-sdk";
 <TruncateText lines={2}>{longDescription}</TruncateText>;
 ```
 
-| Prop       | Type        | Default | Notes                                            |
-| ---------- | ----------- | ------- | ------------------------------------------------ |
-| `lines`    | `number`    | `1`     | Lines before clamping (`--tempest-clamp-lines`). |
-| `children` | `ReactNode` | —       | Content to clamp.                                |
+| Prop                 | Type                          | Default                          | Notes                                                               |
+| -------------------- | ----------------------------- | -------------------------------- | ------------------------------------------------------------------- |
+| `lines`              | `number`                      | `1`                              | Lines before clamping (`--tempest-clamp-lines`).                    |
+| `expandable`         | `boolean`                     | `false`                          | Shows an accessible expand/collapse toggle past `threshold`.        |
+| `threshold`          | `number`                      | `320`                            | Minimum string length required to render the toggle.                |
+| `defaultExpanded`    | `boolean`                     | `false`                          | Initial uncontrolled expanded state.                                |
+| `expanded`           | `boolean`                     | —                                | Controlled expanded state.                                          |
+| `onExpandedChange`   | `(expanded: boolean) => void` | —                                | Fired when expansion toggles.                                       |
+| `expandLabel`        | `string`                      | `tempest.truncateText.expand`    | Collapsed toggle label (`"Ler mais"` / `"Read more"`).              |
+| `collapseLabel`      | `string`                      | `tempest.truncateText.collapse`  | Expanded toggle label (`"Mostrar menos"` / `"Show less"`).          |
+| `preserveLineBreaks` | `boolean`                     | `false`                          | Preserves explicit newlines (`white-space: pre-line`).              |
+| `children`           | `ReactNode`                   | —                                | Content to clamp.                                                   |
 
 Extends `HTMLAttributes<HTMLDivElement>`.
 

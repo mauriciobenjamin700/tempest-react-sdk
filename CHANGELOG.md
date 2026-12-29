@@ -6,6 +6,13 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Adicionado
 
+- **Controles de curva, pontos, animação e eixos nos gráficos cartesianos (#991).**
+  `LineChart` e `AreaChart` ganham `curveType` (padrão `"monotone"`, também sobrescrevível por
+  série via `seriesStyle[cat].curveType`) e `animation` (mapeado para `isAnimationActive`);
+  `LineChart` ganha `showDots` (padrão `false`). `LineChart`, `AreaChart` e `BarChart` ganham
+  `xAxisInterval`, `xAxisPadding`, `yAxisAllowDecimals` e `yAxisDomain` (tipos `ChartCurveType`,
+  `ChartAxisInterval`, `ChartXAxisPadding`, `ChartAxisDomain` e `ChartAxisDomainItem` exportados
+  em `tempest-react-sdk/charts`).
 - **`BarList` aceita ícone por item, percentual formatado, estado nulo e `scale="percent"` (#990).**
   `BarListItem` ganha `icon?: ReactNode` (renderizado antes do rótulo com `aria-hidden="true"`) e
   `percentage?: number | null` (sobrescreve o cálculo interno; `null` exibe `"sem dados"` / `"no data"`
@@ -28,6 +35,9 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Budgets
 
+- **Controles de curva, pontos, animação e eixos nos gráficos cartesianos (#991)**
+  (`npm run build && npx size-limit`, contra `9cf9284a`): `charts entry (recharts external)`
+  teto `3.4 → 3.5 kB` (`3.45 kB` brotli, +53 B).
 - **`BarList` (#990)** (`npm run build && npx size-limit --json`, contra `957a98bd`):
   `slice: BarList` teto `1.3 → 1.9 KB` (`1871 B` brotli, inclui o helper compartilhado
   `useTempestText` + `BAR_LIST_MESSAGES`); `ceiling: full barrel ESM` `731 400 → 732 156 B` (teto

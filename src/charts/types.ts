@@ -147,7 +147,43 @@ export interface ValueAxisProps {
      * here and keep the exact one in `valueFormatter` for the tooltip.
      */
     yAxisFormatter?: (value: number) => string;
+    /**
+     * Whether the value (Y) axis may generate fractional ticks. Pass `false` for
+     * integer counts so small series never show values like `0.5` or `1.5`.
+     */
+    yAxisAllowDecimals?: boolean;
+    /**
+     * Explicit domain for the value (Y) axis (for example `[0, "auto"]` to anchor
+     * non-negative count series at zero). Forwarded directly to recharts' `YAxis`.
+     */
+    yAxisDomain?: ChartAxisDomain;
 }
+
+/** A single bound in a numeric axis domain, matching recharts' `AxisDomainItem`. */
+export type ChartAxisDomainItem =
+    string | number | ((value: number) => string | number) | "auto" | "dataMin" | "dataMax";
+
+/** Value-axis domain configuration, matching recharts' `AxisDomain`. */
+export type ChartAxisDomain =
+    | ReadonlyArray<string>
+    | ReadonlyArray<number>
+    | readonly [ChartAxisDomainItem, ChartAxisDomainItem];
+
+/** Tick-skipping strategy for the category (X) axis, matching recharts' `AxisInterval`. */
+export type ChartAxisInterval =
+    | number
+    | "preserveStart"
+    | "preserveEnd"
+    | "preserveStartEnd"
+    | "equidistantPreserveStart"
+    | "equidistantPreserveEnd";
+
+/** Horizontal padding for the category (X) axis, matching recharts' `XAxisPadding`. */
+export type ChartXAxisPadding = { left?: number; right?: number } | "gap" | "no-gap";
+
+/** Interpolation curve used by `LineChart` and `AreaChart`. */
+export type ChartCurveType =
+    "monotone" | "linear" | "step" | "stepBefore" | "stepAfter" | "natural" | "basis";
 
 /** A raw value of the category (X) axis: the `index` column of a row. */
 export type ChartCategoryValue = string | number;
@@ -189,6 +225,17 @@ export interface CategoryAxisProps {
      * tick has room for `14h`, the header for `21/12/2026 14:00`.
      */
     tooltipLabelFormatter?: (value: ChartCategoryValue) => string;
+    /**
+     * Tick interval strategy on the category (X) axis. Pass `0` or
+     * `"preserveStartEnd"` when short interval labels would otherwise drop the
+     * first tick on narrow viewports.
+     */
+    xAxisInterval?: ChartAxisInterval;
+    /**
+     * Distance between the plot edge and the first/last category tick (for example
+     * `{ left: 16, right: 16 }` or `"gap"`), forwarded to recharts' `XAxis`.
+     */
+    xAxisPadding?: ChartXAxisPadding;
     /** Horizontal reference lines drawn over the plot area. */
     referenceLines?: ChartReferenceLine[];
 }
@@ -205,6 +252,8 @@ export interface ChartSeriesStyle {
     dashed?: boolean;
     /** Stroke width in pixels. recharts' default is 1. */
     strokeWidth?: number;
+    /** Override the chart's `curveType` for this series only. */
+    curveType?: ChartCurveType;
 }
 
 /** Per-series stroke styles, for the charts that draw a stroke (Area, Line). */
@@ -217,19 +266,37 @@ export interface SeriesStyleProps {
      * dashed and thinner next to p50 and p95.
      */
     seriesStyle?: Record<string, ChartSeriesStyle>;
+    /**
+     * Interpolation curve applied to all series unless overridden in
+     * `seriesStyle`. Default `"monotone"`.
+     *
+     * Use `"linear"` or `"stepAfter"` for discrete non-negative counts that hit
+     * zero: `"monotone"` can visually dip below zero while animating or curving
+     * between steep neighbours (#991).
+     */
+    curveType?: ChartCurveType;
+    /**
+     * Toggle recharts' entrance animation (`isAnimationActive`). Default leaves
+     * recharts' default active; pass `false` for instant rendering.
+     */
+    animation?: boolean;
 }
 
 /** Props for {@link AreaChart}. */
 export type AreaChartProps = CartesianAxisChartProps & SeriesStyleProps;
 
 /**
- * Props for {@link LineChart}: {@link AreaChartProps} without `stack`.
+ * Props for {@link LineChart}: {@link AreaChartProps} without `stack`, plus
+ * `showDots`.
  *
  * recharts' `Line` has no `stackId`, so the `stack` the shared props used to
  * carry was accepted and silently ignored (#928). Leaving it out of the type turns
  * the no-op into a compile error.
  */
-export type LineChartProps = Omit<AreaChartProps, "stack">;
+export type LineChartProps = Omit<AreaChartProps, "stack"> & {
+    /** Render point markers on each line series. Default `false`. */
+    showDots?: boolean;
+};
 
 /**
  * Display name of one series: its entry in `labels`, or the key itself.

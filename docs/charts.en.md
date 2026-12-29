@@ -327,10 +327,24 @@ export function LatencyPanel() {
   drops a line outside the data's range, and a target the data never reached is
   exactly the one the reader needs to see.
 
-`ChartSeriesStyle` is `{ dashed?, strokeWidth? }`. The dashed series gets a dashed
+`ChartSeriesStyle` is `{ dashed?, strokeWidth?, curveType? }`. The dashed series gets a dashed
 stroke in the legend instead of the default icon — it is the only recharts icon
 that draws the series' dash. Applies to `LineChart` and `AreaChart`; `BarChart`
 has no stroke.
+
+For discrete non-negative count series (where `monotone` can visually dip below
+zero next to a zero point, #991), combine:
+
+- `curveType="linear"` or `"stepAfter"` (default `"monotone"`), also supported
+  per series via `seriesStyle`;
+- `showDots` on `LineChart` (default `false`) to mark each data point;
+- `animation={false}` on `LineChart` and `AreaChart` to disable the entrance
+  animation (`isAnimationActive`);
+- `xAxisInterval` (e.g. `0` or `"preserveStartEnd"`) and `xAxisPadding` (e.g.
+  `{ left: 16, right: 16 }` or `"gap"`) on `LineChart`, `AreaChart` and
+  `BarChart` to keep edge ticks from being dropped;
+- `yAxisAllowDecimals={false}` and `yAxisDomain={[0, "auto"]}` on `LineChart`,
+  `AreaChart` and `BarChart` to lock the Y axis to non-negative integers.
 
 ## Loading and empty
 

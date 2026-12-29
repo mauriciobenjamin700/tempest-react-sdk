@@ -6,6 +6,12 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Adicionado
 
+- **`RatingStars` suporta modo nativo com `<input type="radio">` para SSR e `<form>` (#999).**
+  Com `name`, renderiza `<fieldset>`/`<legend>` com rádios reais (`defaultValue`, `required`,
+  `legend`), submissão direta em `FormData`, navegação nativa por setas em ordem `1..max`,
+  preenchimento em CSS puro via `:checked`/`:has()`, alvo de toque mínimo `44×44 px` em `md`/`lg`
+  e rótulo `tempest.rating.starOf` (`"4 estrelas, 4 de 5"`). O modo controlado existente continua
+  compatível.
 - **`TruncateText` suporta expansão acessível (`expandable`) e `preserveLineBreaks` (#994).**
   Com `expandable`, textos em string maiores que `threshold` (padrão `320`) ganham botão com
   `aria-expanded`/`aria-controls` e rótulos vindos de `tempest.truncateText.expand` /
@@ -41,6 +47,10 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Budgets
 
+- **`RatingStars` modo rádio nativo (#999)** (`npm run build && npx size-limit`, contra `49967ed7`):
+  `ceiling: full barrel ESM` teto `733.1 → 734.3 kB` (`734.23 kB`); barrel CJS
+  `883.4 → 884.7 kB` (`884.65 kB`); `styles.css` `35.8 → 36.0 kB` (`35.99 kB` brotli, +188 B);
+  `styles/forms.css` `7.0 → 7.2 kB` (`7.17 kB` brotli, +167 B).
 - **`TruncateText` expansível (#994)** (`npm run build && npx size-limit`, contra `c0bac6e4`):
   `ceiling: full barrel ESM` teto `732.2 → 733.1 kB` (`733.08 kB`); barrel CJS
   `882.3 → 883.4 kB` (`883.35 kB`); `styles.css` `35.7 → 35.8 kB` (`35.76 kB` brotli, +62 B).

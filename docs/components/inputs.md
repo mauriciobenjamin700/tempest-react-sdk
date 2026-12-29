@@ -966,7 +966,10 @@ quem navega de um para o outro precisa saber em qual ponta está.
 
 ## `RatingStars`
 
-Radio group de estrelas.
+Radio group de estrelas. Sem `name`, funciona como controle React com `<button role="radio">`;
+com `name`, renderiza `<input type="radio">` nativo dentro de `<fieldset>`/`<legend>` (submissão
+direta em `<form>`/SSR, `defaultValue`, `required` e preenchimento em CSS puro via `:checked`/`:has()`,
+preservando a ordem `1..max` para setas do teclado).
 
 ```tsx
 import { useState } from "react";
@@ -979,6 +982,9 @@ export function Avaliacao() {
         <>
             <RatingStars value={rating} onChange={setRating} max={5} size="md" />
             <RatingStars value={4.5} readonly size="lg" />
+            <form>
+                <RatingStars name="rating" defaultValue={3} legend="Sua nota" required />
+            </form>
         </>
     );
 }

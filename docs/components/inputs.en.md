@@ -996,7 +996,10 @@ moving between the two needs to know which end they are on.
 
 ## `RatingStars`
 
-A radio group of stars.
+A radio group of stars. Without `name`, it renders `<button role="radio">` controls;
+with `name`, it renders native `<input type="radio">` elements inside a `<fieldset>`/`<legend>`
+(direct `<form>`/SSR submission, `defaultValue`, `required`, and pure-CSS `:checked`/`:has()`
+fill keeping DOM order `1..max` for native arrow-key navigation).
 
 ```tsx
 import { useState } from "react";
@@ -1009,6 +1012,9 @@ export function Avaliacao() {
         <>
             <RatingStars value={rating} onChange={setRating} max={5} size="md" />
             <RatingStars value={4.5} readonly size="lg" />
+            <form>
+                <RatingStars name="rating" defaultValue={3} legend="Your rating" required />
+            </form>
         </>
     );
 }

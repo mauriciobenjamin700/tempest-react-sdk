@@ -5,6 +5,96 @@
     color: var(--tempest-warning-solid);
 }
 
+.fieldset {
+    border: none;
+    margin: 0;
+    padding: 0;
+    min-inline-size: 0;
+}
+
+.legend {
+    margin-bottom: var(--tempest-space-1);
+    font-size: var(--tempest-text-sm);
+    font-weight: var(--tempest-weight-medium);
+    color: var(--tempest-text);
+}
+
+.srOnly {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.nativeRow {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.nativeStar {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px;
+    cursor: pointer;
+    color: var(--tempest-border-strong);
+    --tempest-star-fill: none;
+    line-height: 0;
+    border-radius: var(--tempest-radius-sm);
+    transition:
+        var(--tempest-transition-color),
+        transform var(--tempest-duration-fast) var(--tempest-ease-out);
+}
+
+.md .nativeStar,
+.lg .nativeStar {
+    min-width: 44px;
+    min-height: 44px;
+}
+
+.radioInput {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    pointer-events: none;
+}
+
+.nativeRow:has(.radioInput:checked) .nativeStar {
+    color: var(--tempest-warning-solid);
+    --tempest-star-fill: currentColor;
+}
+
+.nativeRow:has(.radioInput:checked) .nativeStar:has(.radioInput:checked) ~ .nativeStar {
+    color: var(--tempest-border-strong);
+    --tempest-star-fill: none;
+}
+
+.nativeStar:has(.radioInput:focus-visible) {
+    outline: var(--tempest-focus-ring-width) solid var(--tempest-focus-ring-color);
+    outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .fieldset:not(:disabled) .nativeRow:hover .nativeStar {
+        color: var(--tempest-warning-solid);
+        --tempest-star-fill: currentColor;
+    }
+
+    .fieldset:not(:disabled) .nativeRow .nativeStar:hover ~ .nativeStar {
+        color: var(--tempest-border-strong);
+        --tempest-star-fill: none;
+    }
+}
+
 .star {
     background: none;
     border: none;
@@ -36,6 +126,10 @@
 .disabled {
     cursor: not-allowed;
     opacity: 0.55;
+}
+
+.fieldset:disabled .nativeStar {
+    cursor: not-allowed;
 }
 
 .readonly {

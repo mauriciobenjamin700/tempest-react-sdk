@@ -45,3 +45,40 @@ describe("RatingStars", () => {
         expect(screen.getAllByRole("radio")[2].className).not.toMatch(/filled/);
     });
 });
+
+describe("RatingStars — native radio form mode (#999)", () => {
+    it("renders native radio inputs inside a fieldset and submits the selected value in FormData", async () => {
+        const user = userEvent.setup();
+        render(
+            <form data-testid="rating-form">
+                <RatingStars name="rating" defaultValue={2} legend="Nota" required />
+            </form>,
+        );
+
+        const form = screen.getByTestId("rating-form") as HTMLFormElement;
+        expect(screen.getByRole("group", { name: "Nota" })).toBeInTheDocument();
+
+        const radios = screen.getAllByRole("radio") as HTMLInputElement[];
+        expect(radios).toHaveLength(5);
+        expect(radios[1].checked).toBe(true);
+        expect(radios[0].required).toBe(true);
+        expect(radios[3]).toHaveAccessibleName("4 estrelas, 4 de 5");
+        expect(new FormData(form).get("rating")).toBe("2");
+
+        await user.click(radios[3]);
+        expect(radios[3].checked).toBe(true);
+        expect(new FormData(form).get("rating")).toBe("4");
+    });
+
+    it("supports controlled value and onChange alongside name", async () => {
+        const user = userEvent.setup();
+        const onChange = vi.fn();
+        render(<RatingStars name="score" value={3} onChange={onChange} />);
+
+        const radios = screen.getAllByRole("radio") as HTMLInputElement[];
+        expect(radios[2].checked).toBe(true);
+
+        await user.click(radios[4]);
+        expect(onChange).toHaveBeenCalledWith(5);
+    });
+});

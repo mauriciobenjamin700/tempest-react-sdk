@@ -77,6 +77,7 @@ const SECTION_OVERRIDES = {
 const WITHOUT_SECTION = {
     CALENDAR_PERIOD_PRESETS: "a preset list constant, not a rendered component",
     ChatBubble: "one bubble of <Chat>, shown by the chat section",
+    ColorSwatch: "swatch sub-component rendered inside <VariantPicker> (#996)",
     ComparisonStat: "comparative wrapper over <Stat> and <Badge>, no gallery capture yet (#993)",
     DEFAULT_PLAYBACK_RATES: "a rate preset list, not a rendered component",
     FormActions: "rendered by the form recipes, never on its own",
@@ -90,6 +91,8 @@ const WITHOUT_SECTION = {
     PeriodPicker: "no gallery section yet — added in #992",
     QRCapacityError: "an error type, not a rendered component",
     ToastProvider: "a provider; the toasts it renders are in the feedback section",
+    ValuePill: "pill sub-component rendered inside <VariantPicker> (#996)",
+    VariantPicker: "no gallery section yet — added in #996",
 };
 
 /**

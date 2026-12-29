@@ -1344,6 +1344,46 @@ export function FiltroPeriodo() {
 }
 ```
 
+## `VariantPicker`
+
+Seletor multi-dimensional de variantes (swatches de cor via `color_hex` e pills para as
+demais dimensões). Opções inalcançáveis permanecem visíveis e `disabled` com motivo
+acessível, cada dimensão repete o valor escolhido ao lado do nome e trocar uma dimensão
+remove automaticamente escolhas incompatíveis nas demais.
+
+Exporta também `ColorSwatch`, `ValuePill`, `useVariantChoice` e os helpers puros
+`getDimensions`, `findVariant`, `isReachable`, `isColorAttribute`, `combineValues` e
+`combinationKey`.
+
+```tsx
+import {
+    useVariantChoice,
+    VariantPicker,
+    type ProductVariant,
+    type VariantAttribute,
+} from "tempest-react-sdk";
+
+const attributes: VariantAttribute[] = [
+    { id: 1, name: "Tom", values: [{ id: 10, label: "Azul-escuro", color_hex: "#1e3a8a" }] },
+    { id: 2, name: "Tamanho", values: [{ id: 20, label: "M" }] },
+];
+const variants: ProductVariant[] = [
+    { id: 100, values: [{ attributeId: 1, valueId: 10 }, { attributeId: 2, valueId: 20 }] },
+];
+
+export function EscolhaVariante() {
+    const state = useVariantChoice({ attributes, variants });
+    return (
+        <VariantPicker
+            dimensions={state.dimensions}
+            variants={variants}
+            choice={state.choice}
+            onToggle={state.toggle}
+        />
+    );
+}
+```
+
 ## A11y
 
 - Sempre use `label` — screen readers anunciam o campo.

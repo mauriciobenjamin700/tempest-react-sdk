@@ -6,6 +6,12 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Adicionado
 
+- **`TruncateText` suporta expansão acessível (`expandable`) e `preserveLineBreaks` (#994).**
+  Com `expandable`, textos em string maiores que `threshold` (padrão `320`) ganham botão com
+  `aria-expanded`/`aria-controls` e rótulos vindos de `tempest.truncateText.expand` /
+  `tempest.truncateText.collapse` (`"Ler mais"` / `"Mostrar menos"` em `pt-BR`, `"Read more"` /
+  `"Show less"` em `en`), sobrescrevíveis por `expandLabel` / `collapseLabel`. Suporta modo
+  controlado (`expanded` + `onExpandedChange`) e não controlado (`defaultExpanded`).
 - **Controles de curva, pontos, animação e eixos nos gráficos cartesianos (#991).**
   `LineChart` e `AreaChart` ganham `curveType` (padrão `"monotone"`, também sobrescrevível por
   série via `seriesStyle[cat].curveType`) e `animation` (mapeado para `isAnimationActive`);
@@ -35,6 +41,9 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Budgets
 
+- **`TruncateText` expansível (#994)** (`npm run build && npx size-limit`, contra `c0bac6e4`):
+  `ceiling: full barrel ESM` teto `732.2 → 733.1 kB` (`733.08 kB`); barrel CJS
+  `882.3 → 883.4 kB` (`883.35 kB`); `styles.css` `35.7 → 35.8 kB` (`35.76 kB` brotli, +62 B).
 - **Controles de curva, pontos, animação e eixos nos gráficos cartesianos (#991)**
   (`npm run build && npx size-limit`, contra `9cf9284a`): `charts entry (recharts external)`
   teto `3.4 → 3.5 kB` (`3.45 kB` brotli, +53 B).

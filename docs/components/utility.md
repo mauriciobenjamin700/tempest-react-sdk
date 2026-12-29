@@ -87,10 +87,18 @@ import { TruncateText } from "tempest-react-sdk";
 <TruncateText lines={2}>{longDescription}</TruncateText>;
 ```
 
-| Prop       | Tipo        | Default | Notas                                              |
-| ---------- | ----------- | ------- | -------------------------------------------------- |
-| `lines`    | `number`    | `1`     | Linhas antes de clampar (`--tempest-clamp-lines`). |
-| `children` | `ReactNode` | —       | Conteúdo a clampar.                                |
+| Prop                 | Tipo                          | Default                          | Notas                                                                 |
+| -------------------- | ----------------------------- | -------------------------------- | --------------------------------------------------------------------- |
+| `lines`              | `number`                      | `1`                              | Linhas antes de clampar (`--tempest-clamp-lines`).                    |
+| `expandable`         | `boolean`                     | `false`                          | Exibe botão acessível de expandir/recolher acima de `threshold`.      |
+| `threshold`          | `number`                      | `320`                            | Quantidade mínima de caracteres (`children` string) para o botão.     |
+| `defaultExpanded`    | `boolean`                     | `false`                          | Estado inicial não controlado.                                        |
+| `expanded`           | `boolean`                     | —                                | Estado controlado de expansão.                                        |
+| `onExpandedChange`   | `(expanded: boolean) => void` | —                                | Callback disparado ao alternar expansão.                              |
+| `expandLabel`        | `string`                      | `tempest.truncateText.expand`    | Rótulo do botão recolhido (`"Ler mais"` / `"Read more"`).             |
+| `collapseLabel`      | `string`                      | `tempest.truncateText.collapse`  | Rótulo do botão expandido (`"Mostrar menos"` / `"Show less"`).        |
+| `preserveLineBreaks` | `boolean`                     | `false`                          | Preserva quebras de linha explícitas (`white-space: pre-line`).       |
+| `children`           | `ReactNode`                   | —                                | Conteúdo a clampar.                                                   |
 
 Estende `HTMLAttributes<HTMLDivElement>`.
 

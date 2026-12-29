@@ -24,6 +24,7 @@ import { STORAGE_USAGE_MESSAGES } from "./messages/storage-usage";
 import { PROFILE_PAGE_MESSAGES } from "./messages/profile-page";
 import { PROGRESS_MESSAGES } from "./messages/progress";
 import { TIME_PICKER_MESSAGES } from "./messages/time-picker";
+import { TRUNCATE_TEXT_MESSAGES } from "./messages/truncate-text";
 import { WIZARD_MESSAGES } from "./messages/wizard";
 import { BOTTOM_SHEET_MESSAGES } from "./messages/bottom-sheet";
 import { CHIP_INPUT_MESSAGES } from "./messages/chip-input";
@@ -115,6 +116,7 @@ const TABLES = [
     SPARKLINE_MESSAGES,
     STORAGE_USAGE_MESSAGES,
     TIME_PICKER_MESSAGES,
+    TRUNCATE_TEXT_MESSAGES,
     PROGRESS_MESSAGES,
     WIZARD_MESSAGES,
     SELECT_MESSAGES,

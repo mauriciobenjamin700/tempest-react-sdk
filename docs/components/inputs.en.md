@@ -1380,6 +1380,47 @@ export function ReportPeriodFilter() {
 }
 ```
 
+## `VariantPicker`
+
+Multi-dimensional variant picker rendering colour swatches (detected strictly by
+`color_hex`, never by attribute name) and pill buttons for other dimensions.
+Unreachable options stay visible and `disabled` with an accessible reason, each
+dimension repeats the active choice next to its name, and switching a dimension
+prunes incompatible choices automatically.
+
+Also exports `ColorSwatch`, `ValuePill`, `useVariantChoice`, and pure helpers
+`getDimensions`, `findVariant`, `isReachable`, `isColorAttribute`, `combineValues`,
+and `combinationKey`.
+
+```tsx
+import {
+    useVariantChoice,
+    VariantPicker,
+    type ProductVariant,
+    type VariantAttribute,
+} from "tempest-react-sdk";
+
+const attributes: VariantAttribute[] = [
+    { id: 1, name: "Tone", values: [{ id: 10, label: "Dark blue", color_hex: "#1e3a8a" }] },
+    { id: 2, name: "Size", values: [{ id: 20, label: "M" }] },
+];
+const variants: ProductVariant[] = [
+    { id: 100, values: [{ attributeId: 1, valueId: 10 }, { attributeId: 2, valueId: 20 }] },
+];
+
+export function VariantSelection() {
+    const state = useVariantChoice({ attributes, variants });
+    return (
+        <VariantPicker
+            dimensions={state.dimensions}
+            variants={variants}
+            choice={state.choice}
+            onToggle={state.toggle}
+        />
+    );
+}
+```
+
 ## A11y
 
 - Always use `label` — screen readers announce the field.

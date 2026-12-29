@@ -465,6 +465,31 @@ export type { TreeNode, TreeViewProps } from "./TreeView";
 export { TruncateText } from "./TruncateText";
 export type { TruncateTextProps } from "./TruncateText";
 
+export {
+    ColorSwatch,
+    ValuePill,
+    VariantPicker,
+    useVariantChoice,
+    combinationKey,
+    combineValues,
+    findVariant,
+    getDimensions,
+    isColorAttribute,
+    isReachable,
+} from "./VariantPicker";
+export type {
+    ColorSwatchProps,
+    ProductVariant,
+    UseVariantChoiceOptions,
+    UseVariantChoiceResult,
+    ValuePillProps,
+    VariantAssignment,
+    VariantAttribute,
+    VariantAttributeValue,
+    VariantChoice,
+    VariantPickerProps,
+} from "./VariantPicker";
+
 export { VisuallyHidden } from "./VisuallyHidden";
 export type { VisuallyHiddenProps } from "./VisuallyHidden";
 export { Reveal } from "./Reveal";

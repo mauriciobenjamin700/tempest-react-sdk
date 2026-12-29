@@ -42,6 +42,7 @@ import { TABLE_MESSAGES } from "./messages/table";
 import { TOAST_MESSAGES } from "./messages/toast";
 import { UPDATE_PROMPT_MESSAGES } from "./messages/update-prompt";
 import { UPLOAD_MESSAGES } from "./messages/upload";
+import { VARIANT_PICKER_MESSAGES } from "./messages/variant-picker";
 import { COMMON_MESSAGES } from "./messages/common";
 import { COMPARISON_STAT_MESSAGES } from "./messages/comparison-stat";
 import { CONFIRM_DIALOG_MESSAGES } from "./messages/confirm-dialog";
@@ -97,6 +98,7 @@ const TABLES = [
     TOAST_MESSAGES,
     UPDATE_PROMPT_MESSAGES,
     UPLOAD_MESSAGES,
+    VARIANT_PICKER_MESSAGES,
     AUTH_MESSAGES,
     AVATAR_GROUP_MESSAGES,
     BAR_LIST_MESSAGES,

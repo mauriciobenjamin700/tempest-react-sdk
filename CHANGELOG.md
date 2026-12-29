@@ -6,6 +6,12 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Adicionado
 
+- **`VariantPicker`, `useVariantChoice` e helpers de matriz de variantes (#996).** Novo componente
+  em `src/components/VariantPicker/` com `ColorSwatch` (label completo, detectado pela presença de
+  `color_hex`), `ValuePill`, opções inalcançáveis `disabled` com motivo acessível, limpeza
+  automática de escolhas incompatíveis e helpers puros (`getDimensions`, `findVariant`,
+  `isReachable`, `isColorAttribute`, `combineValues`, `combinationKey`). Contagem de componentes
+  atualizada para 150.
 - **`ComparisonStat` e helpers de métrica comparativa sobre `Stat` (#993).** Novo componente
   `ComparisonStat` (em `src/components/Stat/`) com formatação por unidade (`count`, `currency_brl`,
   `percent`, `ratio`), estado estrito `null` → `"sem dados"` / `"no data"` (ocultando `delta` e
@@ -71,6 +77,10 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Budgets
 
+- **`VariantPicker` (#996)** (`npm run build && npx size-limit`, contra `90e6775f`):
+  `ceiling: full barrel ESM` teto `743.8 → 747.7 kB` (`747.63 kB`); barrel CJS
+  `896.4 → 901.6 kB` (`901.55 kB`); `styles.css` `36.2 → 36.4 kB` (`36.32 kB` brotli, +124 B);
+  `styles/forms.css` `7.4 → 7.6 kB` (`7.53 kB` brotli, +126 B).
 - **`ComparisonStat` (#993)** (`npm run build && npx size-limit`, contra `c0faf0a0`):
   `slice: offline + PWA surface` `7200 → 7202 B` (+2 B brotli, teto `7.2 → 7.3 kB`);
   `ceiling: full barrel ESM` teto `741.5 → 743.8 kB` (`743.74 kB`); barrel CJS

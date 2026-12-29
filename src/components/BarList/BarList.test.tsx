@@ -1,6 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { I18nProvider } from "@/i18n/I18nProvider";
+
 import { BarList } from "./BarList";
 import { buildBarListRows } from "./bar-list-model";
 
@@ -268,5 +270,123 @@ describe("BarList — palette", () => {
         render(<BarList items={[{ label: "a", value: 1, color: "#ff0000" }]} />);
 
         expect(fillColor(0)).toBe("rgb(255, 0, 0)");
+    });
+});
+
+describe("BarList — icons, formatted percentages, null state and scale", () => {
+    it("renders an icon before the label while keeping the accessible text and list semantics", () => {
+        render(
+            <BarList
+                items={[
+                    {
+                        label: "Ótimo",
+                        icon: <svg data-testid="mood-icon" />,
+                        value: 12,
+                    },
+                ]}
+            />,
+        );
+        const item = screen.getByRole("listitem");
+        expect(within(item).getByText("Ótimo")).toBeInTheDocument();
+        expect(within(item).getByTestId("mood-icon")).toBeInTheDocument();
+        expect(within(item).getByTestId("mood-icon").parentElement).toHaveAttribute(
+            "aria-hidden",
+            "true",
+        );
+    });
+
+    it("formats percentages with decimals via percentageFormatter", () => {
+        const format = (percentage: number | null): string =>
+            percentage === null
+                ? "sem dados"
+                : `${percentage.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+
+        render(
+            <BarList
+                items={[
+                    { label: "Bom", value: 5, percentage: 41.7 },
+                    { label: "Sem registro", value: 0, percentage: null },
+                ]}
+                showPercentage
+                percentageFormatter={format}
+            />,
+        );
+        expect(screen.getByText("41,7%")).toBeInTheDocument();
+        expect(screen.getByText("sem dados")).toBeInTheDocument();
+        expect(screen.queryByText("0%")).not.toBeInTheDocument();
+    });
+
+    it("shows the i18n no-data label instead of 0% when percentage is null", () => {
+        const { rerender } = render(
+            <BarList items={[{ label: "Neutro", value: 0, percentage: null }]} showPercentage />,
+        );
+        expect(screen.getByText("sem dados")).toBeInTheDocument();
+        expect(screen.queryByText("0%")).not.toBeInTheDocument();
+
+        rerender(
+            <I18nProvider locale="en" messages={{ en: {} }} storageKey={null}>
+                <BarList
+                    items={[{ label: "Neutral", value: 0, percentage: null }]}
+                    showPercentage
+                />
+            </I18nProvider>,
+        );
+        expect(screen.getByText("no data")).toBeInTheDocument();
+    });
+
+    it("honours emptyPercentageLabel over the default catalog message", () => {
+        render(
+            <BarList
+                items={[{ label: "Neutro", value: 0, percentage: null }]}
+                showPercentage
+                emptyPercentageLabel="indisponível"
+            />,
+        );
+        expect(screen.getByText("indisponível")).toBeInTheDocument();
+    });
+
+    it("scales bars on 0..100 when scale is percent, leaving null at 0 width", () => {
+        render(
+            <BarList
+                items={[
+                    { label: "a", value: 50, percentage: 40 },
+                    { label: "b", value: 25, percentage: 20 },
+                    { label: "c", value: 0, percentage: null },
+                ]}
+                scale="percent"
+                showPercentage
+            />,
+        );
+        expect(fillWidth(0)).toBe("40%");
+        expect(fillWidth(1)).toBe("20%");
+        expect(fillWidth(2)).toBe("0%");
+    });
+
+    it("aggregates explicit percentages when otherLabel collapses cut rows", () => {
+        const rows = buildBarListRows({
+            items: [
+                { label: "a", value: 50, percentage: 50 },
+                { label: "b", value: 20, percentage: 20 },
+                { label: "c", value: 20, percentage: 20 },
+                { label: "d", value: 10, percentage: 10 },
+            ],
+            max: 2,
+            otherLabel: "Outros",
+            scale: "percent",
+        });
+        expect(rows[2]).toMatchObject({ label: "Outros", value: 30, percentage: 30, width: 30 });
+    });
+
+    it("keeps percentage null when all aggregated cut rows are null", () => {
+        const rows = buildBarListRows({
+            items: [
+                { label: "a", value: 10, percentage: null },
+                { label: "b", value: 0, percentage: null },
+                { label: "c", value: 0, percentage: null },
+            ],
+            max: 1,
+            otherLabel: "Outros",
+        });
+        expect(rows[1]).toMatchObject({ label: "Outros", percentage: null });
     });
 });

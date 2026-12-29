@@ -1,20 +1,42 @@
 import { useMemo, type HTMLAttributes } from "react";
 
 import { useChartColors } from "@/charts/use-chart-colors";
+import { BAR_LIST_MESSAGES } from "@/i18n/messages/bar-list";
+import { useTempestText } from "@/i18n/use-tempest-text";
 import { cn } from "@/utils/cn";
 
-import { buildBarListRows, type BarListItem, type BarListSort } from "./bar-list-model";
+import {
+    buildBarListRows,
+    type BarListItem,
+    type BarListScale,
+    type BarListSort,
+} from "./bar-list-model";
 import styles from "./BarList.module.css";
 
-export type { BarListItem, BarListSort } from "./bar-list-model";
+export type { BarListItem, BarListScale, BarListSort } from "./bar-list-model";
 
 export interface BarListProps extends Omit<HTMLAttributes<HTMLUListElement>, "children"> {
     /** The rows. Entries whose value is not finite are dropped. */
     items: readonly BarListItem[];
     /** Render the number. Defaults to the value as-is. */
     valueFormatter?: (value: number) => string;
-    /** Show each row's share of the total next to its value. Default `false`. */
+    /** Show each row's share next to its value. Default `false`. */
     showPercentage?: boolean;
+    /**
+     * Render the percentage label, including the `null` state when an item reports
+     * missing data. Defaults to `Math.round(percentage)%` or `emptyPercentageLabel`.
+     */
+    percentageFormatter?: (percentage: number | null) => string;
+    /**
+     * Fallback label shown when `row.percentage` is `null` and no
+     * `percentageFormatter` is supplied. Defaults to `tempest.barList.noData`.
+     */
+    emptyPercentageLabel?: string;
+    /**
+     * How bar widths are scaled. `"max"` (default) fills the track with the largest
+     * row; `"percent"` maps `percentage` onto `0..100%`.
+     */
+    scale?: BarListScale;
     /** Ordering. Default `"desc"`, which is what a ranking means. */
     sort?: BarListSort;
     /** Keep at most this many rows. */
@@ -44,10 +66,11 @@ export interface BarListProps extends Omit<HTMLAttributes<HTMLUListElement>, "ch
  * fill has to be re-verified against that fill, and the SDK has been caught by
  * that twice.
  *
- * Bar width is relative to the **largest** row, so the biggest bar fills the
- * track; the percentage is the row's share of the **total**. They are different
- * numbers on purpose: a width scaled by the total leaves every bar short in a
- * long list, which is when the chart is needed most.
+ * Bar width is relative to the **largest** row by default (`scale="max"`), so the
+ * biggest bar fills the track; the percentage is the row's share of the **total**.
+ * They are different numbers on purpose: a width scaled by the total leaves every
+ * bar short in a long list, which is when the chart is needed most. Pass
+ * `scale="percent"` when comparing absolute participation on a `0..100` track.
  *
  * Colors come from {@link useChartColors}, the same resolver every chart in the
  * SDK uses, so a theme that declares fewer series than the eight
@@ -74,29 +97,51 @@ export function BarList({
     items,
     valueFormatter,
     showPercentage = false,
+    percentageFormatter,
+    emptyPercentageLabel,
+    scale = "max",
     sort = "desc",
     max,
     otherLabel,
     className,
     ...rest
 }: BarListProps) {
+    const text = useTempestText(BAR_LIST_MESSAGES);
+    const noDataLabel = emptyPercentageLabel ?? text.t("tempest.barList.noData");
     const rows = useMemo(
-        () => buildBarListRows({ items, sort, max, otherLabel }),
-        [items, sort, max, otherLabel],
+        () => buildBarListRows({ items, sort, scale, max, otherLabel }),
+        [items, sort, scale, max, otherLabel],
     );
     const palette = useChartColors();
+
+    const formatPercentage = (percentage: number | null): string => {
+        if (percentageFormatter) return percentageFormatter(percentage);
+        if (percentage === null) return noDataLabel;
+        return `${Math.round(percentage)}%`;
+    };
 
     return (
         <ul className={cn(styles.list, className)} {...rest}>
             {rows.map((row) => (
                 <li key={`${row.label}-${row.index}`} className={styles.item}>
                     <div className={styles.line}>
-                        <span className={styles.label}>{row.label}</span>
+                        <span className={styles.label}>
+                            {row.icon !== undefined && (
+                                <span className={styles.icon} aria-hidden="true">
+                                    {row.icon}
+                                </span>
+                            )}
+                            {row.icon !== undefined ? (
+                                <span className={styles.labelText}>{row.label}</span>
+                            ) : (
+                                row.label
+                            )}
+                        </span>
                         <span className={styles.value}>
                             {valueFormatter ? valueFormatter(row.value) : row.value}
                             {showPercentage && (
                                 <span className={styles.percentage}>
-                                    {Math.round(row.percentage)}%
+                                    {formatPercentage(row.percentage)}
                                 </span>
                             )}
                         </span>

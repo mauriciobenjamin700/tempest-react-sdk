@@ -6,6 +6,12 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Adicionado
 
+- **`BarList` aceita ícone por item, percentual formatado, estado nulo e `scale="percent"` (#990).**
+  `BarListItem` ganha `icon?: ReactNode` (renderizado antes do rótulo com `aria-hidden="true"`) e
+  `percentage?: number | null` (sobrescreve o cálculo interno; `null` exibe `"sem dados"` / `"no data"`
+  via `tempest.barList.noData` ou `emptyPercentageLabel`, nunca `0%`). `BarListProps` ganha
+  `percentageFormatter`, `emptyPercentageLabel` e `scale?: "max" | "percent"` (`"max"` continua
+  sendo o padrão). Exportado também o tipo `BarListScale`.
 - **Preparação de rastro GPS para envio em lote (#667).** Funções puras em `src/geo/trace-prep.ts`
   (sem Kalman, mantida a decisão da fase 0): `rejectTrackOutliers`, `simplifyTrack`
   (Douglas–Peucker iterativo em metros), `trimTrackEnds` (corte LGPD por raio em linha reta +
@@ -22,6 +28,10 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Budgets
 
+- **`BarList` (#990)** (`npm run build && npx size-limit --json`, contra `957a98bd`):
+  `slice: BarList` teto `1.3 → 1.9 KB` (`1871 B` brotli, inclui o helper compartilhado
+  `useTempestText` + `BAR_LIST_MESSAGES`); `ceiling: full barrel ESM` `731 400 → 732 156 B` (teto
+  `731.4 → 732.2 kB`); barrel CJS `881 200 → 882 203 B` (teto `881.2 → 882.3 kB`).
 - **`trace-prep` + `roadCategory` no `LiveRouteMap` (#667)** (`npm run build && npx size-limit --json`,
   contra `3b2fc342`): `slice: LiveRouteMap` teto `9.4 → 9.7 kB` (9 632 B brotli);
   `ceiling: full barrel ESM, minified bytes` `728 030 → 731 333 B` (teto `728.1 → 731.4 kB`);

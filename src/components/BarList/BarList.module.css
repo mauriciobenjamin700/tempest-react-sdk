@@ -26,9 +26,25 @@
  * push its own bar down and break the alignment the list exists to show.
  */
 .label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--tempest-space-2, 0.5rem);
     min-width: 0;
     overflow: hidden;
     color: var(--tempest-text);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+}
+
+.labelText {
+    min-width: 0;
+    overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }

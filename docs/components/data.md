@@ -731,18 +731,22 @@ import { BarList } from "tempest-react-sdk";
 
 | Prop | Tipo | Default | O que faz |
 | --- | --- | --- | --- |
-| `items` | `BarListItem[]` | — | `{ label, value, color? }`. Valor não-finito é descartado. |
+| `items` | `BarListItem[]` | — | `{ label, value, icon?, percentage?, color? }`. Valor não-finito é descartado; `percentage: null` exibe o rótulo de ausência de dados. |
 | `valueFormatter` | `(value: number) => string` | — | Como o número aparece. |
-| `showPercentage` | `boolean` | `false` | Mostra a fatia do total ao lado do valor. |
+| `showPercentage` | `boolean` | `false` | Mostra a fatia ao lado do valor. |
+| `percentageFormatter` | `(percentage: number \| null) => string` | — | Formata o percentual (incluindo o estado `null`). Padrão: `Math.round(percentage)%` ou `emptyPercentageLabel`. |
+| `emptyPercentageLabel` | `string` | `tempest.barList.noData` | Texto exibido quando `percentage` é `null` e não há `percentageFormatter` (`"sem dados"` / `"no data"`). |
+| `scale` | `"max" \| "percent"` | `"max"` | Escala da largura da barra: relativa ao maior item (`"max"`) ou absoluta em `0..100%` (`"percent"`). |
 | `sort` | `"desc" \| "asc" \| "none"` | `"desc"` | Ordenação — `"none"` respeita a ordem dada. |
 | `max` | `number` | — | Mantém no máximo N linhas. |
 | `otherLabel` | `string` | — | Agrega o que `max` cortou numa linha só. |
 
 !!! info "Largura e percentual são números **diferentes**, de propósito"
-    A largura é relativa à **maior** linha, então a maior barra preenche a trilha. O
+    Por padrão (`scale="max"`), a largura é relativa à **maior** linha, então a maior barra preenche a trilha. O
     percentual é a fatia do **total**. Escalar a largura pelo total deixa toda barra
     curta numa lista de muitos valores pequenos — o gráfico para de ser legível
-    exatamente quando tem mais linhas.
+    exatamente quando tem mais linhas. Use `scale="percent"` quando precisar comparar
+    participação absoluta numa trilha de `0..100%`.
 
 !!! check "É lista, não figura"
     `<ul>`/`<li>` com o valor escrito como **texto**, e a barra `aria-hidden` atrás.

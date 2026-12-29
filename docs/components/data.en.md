@@ -741,18 +741,22 @@ import { BarList } from "tempest-react-sdk";
 
 | Prop | Type | Default | What it does |
 | --- | --- | --- | --- |
-| `items` | `BarListItem[]` | — | `{ label, value, color? }`. Non-finite values are dropped. |
+| `items` | `BarListItem[]` | — | `{ label, value, icon?, percentage?, color? }`. Non-finite values are dropped; `percentage: null` shows the no-data label. |
 | `valueFormatter` | `(value: number) => string` | — | How the number reads. |
-| `showPercentage` | `boolean` | `false` | Shows the share of the total next to the value. |
+| `showPercentage` | `boolean` | `false` | Shows the share next to the value. |
+| `percentageFormatter` | `(percentage: number \| null) => string` | — | Formats the percentage (including `null`). Defaults to `Math.round(percentage)%` or `emptyPercentageLabel`. |
+| `emptyPercentageLabel` | `string` | `tempest.barList.noData` | Text shown when `percentage` is `null` and no `percentageFormatter` is supplied (`"sem dados"` / `"no data"`). |
+| `scale` | `"max" \| "percent"` | `"max"` | Bar width scale: relative to the largest row (`"max"`) or absolute on `0..100%` (`"percent"`). |
 | `sort` | `"desc" \| "asc" \| "none"` | `"desc"` | Ordering — `"none"` keeps the given order. |
 | `max` | `number` | — | Keeps at most N rows. |
 | `otherLabel` | `string` | — | Aggregates what `max` cut into a single row. |
 
 !!! info "Width and percentage are **different** numbers, on purpose"
-    Width is relative to the **largest** row, so the biggest bar fills the track. The
+    By default (`scale="max"`), width is relative to the **largest** row, so the biggest bar fills the track. The
     percentage is the share of the **total**. Scaling width by the total leaves every
     bar short in a list of many small values — the chart stops being readable exactly
-    when it has the most rows.
+    when it has the most rows. Pass `scale="percent"` when comparing absolute
+    participation on a `0..100%` track.
 
 !!! check "It is a list, not a picture"
     `<ul>`/`<li>` with the value written as **text**, and the bar `aria-hidden`

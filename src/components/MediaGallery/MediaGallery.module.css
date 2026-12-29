@@ -158,6 +158,7 @@
         flex-direction: row;
         overflow-x: auto;
         overflow-y: hidden;
+        max-width: none;
         max-height: none;
     }
 

@@ -4,6 +4,8 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+## [0.110.0] — 2026-12-29
+
 ### Adicionado
 
 - **Suporte ao locale `pt-PT` nos catálogos internos de `src/i18n/` (#1002).**

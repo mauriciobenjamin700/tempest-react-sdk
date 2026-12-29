@@ -815,6 +815,41 @@ export function FotoDoDocumento() {
 }
 ```
 
+### Limite de quantidade e preview local
+
+Use `maxFiles` (somando `existingCount`, para arquivos já salvos no servidor) para
+rejeitar excedentes com motivo `"count"` em `onReject` antes do upload, e `showPreviews`
+para exibir miniaturas locais (`URL.createObjectURL` revogado automaticamente ao
+remover/desmontar).
+
+### Formulário HTML nativo acumulativo: `FormFileInput`
+
+Quando o envio é feito por `<form encType="multipart/form-data">` (inclusive sem JS),
+cada nova abertura da câmera no celular substituiria a seleção anterior de um único
+`<input type="file">`. `FormFileInput` mantém **um `<input type="file" name={name}>`
+por escolha**, nunca desabilita inputs já preenchidos (para que o browser os submeta),
+adota no mount arquivos escolhidos antes da hidratação e sincroniza remoções via
+`DataTransfer`.
+
+```tsx
+import { FormFileInput } from "tempest-react-sdk";
+
+export function FotosProduto() {
+    return (
+        <form method="post" encType="multipart/form-data">
+            <FormFileInput
+                name="photos"
+                label="Fotos"
+                accept="image/*"
+                maxFiles={6}
+                existingCount={2}
+                maxSize={5 * 1024 * 1024}
+            />
+        </form>
+    );
+}
+```
+
 !!! note "No desktop, `capture` não faz nada"
     O navegador de desktop ignora o atributo e abre o seletor de arquivos de sempre — o
     componente continua funcionando, só sem o atalho para a câmera. Combine com

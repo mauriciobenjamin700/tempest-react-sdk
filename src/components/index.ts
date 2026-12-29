@@ -159,8 +159,13 @@ export type {
     UsePermissionPromptResult,
 } from "./PermissionPrompt";
 
-export { FileUpload } from "./FileUpload";
-export type { FileUploadProps } from "./FileUpload";
+export { FileUpload, FormFileInput } from "./FileUpload";
+export type {
+    FileUploadProps,
+    FileUploadRejection,
+    FileUploadRejectReason,
+    FormFileInputProps,
+} from "./FileUpload";
 
 export { Form, FormSection, FormRow, FormActions } from "./Form";
 export type {

@@ -6,6 +6,13 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Adicionado
 
+- **`FileUpload`: `maxFiles`, `existingCount`, `showPreviews` e irmão nativo `FormFileInput` (#1001).**
+  `FileUpload` passa a aceitar `maxFiles` + `existingCount` (rejeição com motivo `"count"` em
+  `FileUploadRejection`) e `showPreviews` (miniaturas locais com `URL.createObjectURL` revogado ao
+  remover e no unmount). Novo componente `FormFileInput` (em `src/components/FileUpload/`) para
+  formulários HTML `multipart/form-data` acumulativos: um `<input type="file" name={name}>` por
+  escolha, inputs preenchidos nunca ficam `disabled`, adoção de arquivos pré-hidratação no mount e
+  remoção/filtragem sincronizada via `DataTransfer`.
 - **`StepperInput` aceita updater funcional (`onStep`) e modo submit nativo (`name`) (#1000).**
   `onStep` chama `(prev) => clamp(prev ± step, min, max)` para não perder cliques rápidos no mesmo
   batch do React. Quando `name` é informado, os botões `−` / `+` viram `type="submit"` com
@@ -52,6 +59,11 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Budgets
 
+- **`FileUpload` (`maxFiles`, `showPreviews`) + `FormFileInput` (#1001)**
+  (`npm run build && npx size-limit`, contra `3db50a92`): `ceiling: full barrel ESM` teto
+  `734.5 → 738.1 kB` (`738.01 kB`); barrel CJS `884.9 → 889.1 kB` (`889.08 kB`); `styles.css`
+  `36.0 → 36.1 kB` (`36.03 kB` brotli, +32 B); `styles/forms.css` `7.2 → 7.3 kB` (`7.25 kB`
+  brotli, +52 B).
 - **`StepperInput` `onStep` e `name` (#1000)** (`npm run build && npx size-limit`, contra
   `cafdb4dc`): `ceiling: full barrel ESM` teto `734.3 → 734.5 kB` (`734.4 kB`, +98 B); barrel CJS
   `884.7 → 884.9 kB` (`884.84 kB`, +138 B).

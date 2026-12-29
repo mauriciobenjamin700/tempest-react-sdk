@@ -846,6 +846,39 @@ export function DocumentPhoto() {
 }
 ```
 
+### File limit and local previews
+
+Use `maxFiles` (plus `existingCount` for already-saved files) to reject surplus files
+with reason `"count"` in `onReject` before upload, and `showPreviews` to show local
+image thumbnails (`URL.createObjectURL`, revoked automatically on removal/unmount).
+
+### Cumulative native HTML form picker: `FormFileInput`
+
+In `<form encType="multipart/form-data">` flows (including without JavaScript),
+reopening the camera on mobile replaces the previous selection on a single
+`<input type="file">`. `FormFileInput` keeps **one `<input type="file" name={name}>`
+per pick**, never disables filled inputs (so the browser submits them), adopts files
+picked before hydration on mount, and syncs removals via `DataTransfer`.
+
+```tsx
+import { FormFileInput } from "tempest-react-sdk";
+
+export function ProductPhotos() {
+    return (
+        <form method="post" encType="multipart/form-data">
+            <FormFileInput
+                name="photos"
+                label="Photos"
+                accept="image/*"
+                maxFiles={6}
+                existingCount={2}
+                maxSize={5 * 1024 * 1024}
+            />
+        </form>
+    );
+}
+```
+
 !!! note "On desktop, `capture` does nothing"
     Desktop browsers ignore the attribute and open the usual file picker — the component
     keeps working, just without the camera shortcut. Pair it with `accept="image/*"` (or

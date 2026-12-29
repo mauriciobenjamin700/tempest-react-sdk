@@ -40,10 +40,17 @@ export function LineChart({
     labels,
     yAxisWidth = "auto",
     yAxisFormatter,
+    yAxisAllowDecimals,
+    yAxisDomain,
     xAxisFormatter,
+    xAxisInterval,
+    xAxisPadding,
     tooltipLabelFormatter,
     referenceLines,
     seriesStyle,
+    curveType = "monotone",
+    showDots = false,
+    animation,
     loading,
     emptyState,
     className,
@@ -56,12 +63,16 @@ export function LineChart({
             <XAxis
                 dataKey={index}
                 tickFormatter={xAxisFormatter}
+                interval={xAxisInterval}
+                padding={xAxisPadding}
                 stroke={chrome.axis}
                 tick={{ fill: chrome.axis }}
             />
             <YAxis
                 width={yAxisWidth}
                 tickFormatter={yAxisFormatter ?? valueFormatter}
+                allowDecimals={yAxisAllowDecimals}
+                domain={yAxisDomain}
                 stroke={chrome.axis}
                 tick={{ fill: chrome.axis }}
             />
@@ -77,17 +88,21 @@ export function LineChart({
             ) : null}
             {showLegend ? <Legend formatter={renderChartLegendText} /> : null}
             {referenceLineElements(referenceLines, chrome)}
-            {categories.map((category, i) => (
-                <Line
-                    key={category}
-                    type="monotone"
-                    dataKey={category}
-                    name={seriesName(labels, category)}
-                    stroke={palette[i % palette.length]}
-                    dot={false}
-                    {...seriesStrokeProps(seriesStyle?.[category])}
-                />
-            ))}
+            {categories.map((category, i) => {
+                const style = seriesStyle?.[category];
+                return (
+                    <Line
+                        key={category}
+                        type={style?.curveType ?? curveType}
+                        dataKey={category}
+                        name={seriesName(labels, category)}
+                        stroke={palette[i % palette.length]}
+                        dot={showDots}
+                        isAnimationActive={animation}
+                        {...seriesStrokeProps(style)}
+                    />
+                );
+            })}
         </RLineChart>
     );
 

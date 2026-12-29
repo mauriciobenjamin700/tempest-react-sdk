@@ -31,7 +31,11 @@ export function BarChart({
     labels,
     yAxisWidth = "auto",
     yAxisFormatter,
+    yAxisAllowDecimals,
+    yAxisDomain,
     xAxisFormatter,
+    xAxisInterval,
+    xAxisPadding,
     tooltipLabelFormatter,
     referenceLines,
     loading,
@@ -48,12 +52,16 @@ export function BarChart({
             <XAxis
                 dataKey={index}
                 tickFormatter={xAxisFormatter}
+                interval={xAxisInterval}
+                padding={xAxisPadding}
                 stroke={chrome.axis}
                 tick={{ fill: chrome.axis }}
             />
             <YAxis
                 width={yAxisWidth}
                 tickFormatter={yAxisFormatter ?? valueFormatter}
+                allowDecimals={yAxisAllowDecimals}
+                domain={yAxisDomain}
                 stroke={chrome.axis}
                 tick={{ fill: chrome.axis }}
             />

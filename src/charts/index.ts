@@ -17,9 +17,17 @@ export {
 } from "./scales";
 export type { ChartColorToken, DivergingScaleOptions, SequentialScaleOptions } from "./scales";
 export type {
+    AreaChartProps,
     CartesianAxisChartProps,
     CartesianChartProps,
+    ChartAxisDomain,
+    ChartAxisDomainItem,
+    ChartAxisInterval,
+    ChartCurveType,
     ChartData,
+    ChartSeriesStyle,
+    ChartXAxisPadding,
+    LineChartProps,
     PieChartProps,
     ValueAxisProps,
 } from "./types";

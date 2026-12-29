@@ -40,10 +40,16 @@ export function AreaChart({
     labels,
     yAxisWidth = "auto",
     yAxisFormatter,
+    yAxisAllowDecimals,
+    yAxisDomain,
     xAxisFormatter,
+    xAxisInterval,
+    xAxisPadding,
     tooltipLabelFormatter,
     referenceLines,
     seriesStyle,
+    curveType = "monotone",
+    animation,
     loading,
     emptyState,
     className,
@@ -58,12 +64,16 @@ export function AreaChart({
             <XAxis
                 dataKey={index}
                 tickFormatter={xAxisFormatter}
+                interval={xAxisInterval}
+                padding={xAxisPadding}
                 stroke={chrome.axis}
                 tick={{ fill: chrome.axis }}
             />
             <YAxis
                 width={yAxisWidth}
                 tickFormatter={yAxisFormatter ?? valueFormatter}
+                allowDecimals={yAxisAllowDecimals}
+                domain={yAxisDomain}
                 stroke={chrome.axis}
                 tick={{ fill: chrome.axis }}
             />
@@ -81,17 +91,19 @@ export function AreaChart({
             {referenceLineElements(referenceLines, chrome)}
             {categories.map((category, i) => {
                 const color = palette[i % palette.length];
+                const style = seriesStyle?.[category];
                 return (
                     <Area
                         key={category}
-                        type="monotone"
+                        type={style?.curveType ?? curveType}
                         dataKey={category}
                         name={seriesName(labels, category)}
                         stackId={stackId}
                         stroke={color}
                         fill={color}
                         fillOpacity={0.3}
-                        {...seriesStrokeProps(seriesStyle?.[category])}
+                        isAnimationActive={animation}
+                        {...seriesStrokeProps(style)}
                     />
                 );
             })}

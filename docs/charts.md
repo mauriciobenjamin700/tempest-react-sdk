@@ -327,10 +327,24 @@ export function PainelLatencia() {
   descarta uma linha fora do alcance dos dados, e uma meta que os dados nunca
   alcançaram é justamente a que o leitor precisa ver.
 
-`ChartSeriesStyle` é `{ dashed?, strokeWidth? }`. A série tracejada ganha na
+`ChartSeriesStyle` é `{ dashed?, strokeWidth?, curveType? }`. A série tracejada ganha na
 legenda um traço tracejado no lugar do ícone padrão — é o único ícone do recharts
 que desenha o tracejado da série. Vale para `LineChart` e `AreaChart`; o
 `BarChart` não tem traço.
+
+Para séries de contagem inteira não negativa (onde `monotone` pode curvar abaixo de
+zero perto de um dia zerado, #991), combine:
+
+- `curveType="linear"` ou `"stepAfter"` (padrão `"monotone"`), também aceito por
+  série em `seriesStyle`;
+- `showDots` no `LineChart` (padrão `false`) para marcar cada ponto;
+- `animation={false}` no `LineChart` e no `AreaChart` para desligar a animação de
+  entrada (`isAnimationActive`);
+- `xAxisInterval` (ex.: `0` ou `"preserveStartEnd"`) e `xAxisPadding` (ex.:
+  `{ left: 16, right: 16 }` ou `"gap"`) em `LineChart`, `AreaChart` e `BarChart`
+  para evitar que o primeiro rótulo seja suprimido na borda;
+- `yAxisAllowDecimals={false}` e `yAxisDomain={[0, "auto"]}` em `LineChart`,
+  `AreaChart` e `BarChart` para travar o eixo Y em inteiros a partir de zero.
 
 ## Carregando e vazio
 

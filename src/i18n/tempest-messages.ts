@@ -9,6 +9,7 @@ import { IMAGE_CROPPER_MESSAGES } from "./messages/image-cropper";
 import { INSTALL_MESSAGES } from "./messages/install";
 import { KANBAN_MESSAGES } from "./messages/kanban";
 import { LIGHTBOX_MESSAGES } from "./messages/lightbox";
+import { MEDIA_GALLERY_MESSAGES } from "./messages/media-gallery";
 import { NAVIGATION_RAIL_MESSAGES } from "./messages/navigation-rail";
 import { PERF_HUD_MESSAGES } from "./messages/perf-hud";
 import { PIN_INPUT_MESSAGES } from "./messages/pin-input";
@@ -110,6 +111,7 @@ const TABLES = [
     INSTALL_MESSAGES,
     KANBAN_MESSAGES,
     LIGHTBOX_MESSAGES,
+    MEDIA_GALLERY_MESSAGES,
     NAVIGATION_RAIL_MESSAGES,
     PERF_HUD_MESSAGES,
     PIN_INPUT_MESSAGES,

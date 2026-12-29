@@ -321,6 +321,33 @@ export function GaleriaDaVistoria({ fotos }: { fotos: { url: string; descricao: 
 !!! note "`loop` é `true` de propósito"
     Em visualizador de foto, esbarrar num fim morto na última imagem é lido como bug mais vezes do que como limite. Passe `loop={false}` quando a ordem tem significado (um passo-a-passo, por exemplo) — aí os botões de navegação desabilitam nas pontas.
 
+## `MediaGallery`
+
+Galeria de mídia para páginas de produto, imóvel ou anúncio: miniaturas ao lado em
+telas largas e abaixo em mobile (com scroll horizontal), contador `1 / N` com
+`tabular-nums`, slots opcionais de overlay (`topLeft`, `topRight`, `bottomLeft`),
+`fetchPriority` para LCP e integração com o [`Lightbox`](#lightbox) ao ampliar.
+
+Com 0 itens exibe o placeholder acessível; com 1 item oculta as miniaturas e o
+contador `1 / 1`.
+
+```tsx
+import { MediaGallery } from "tempest-react-sdk";
+
+export function GaleriaProduto() {
+    return (
+        <MediaGallery
+            items={[
+                { src: "/foto-1.jpg", alt: "Vista frontal" },
+                { src: "/foto-2.jpg", alt: "Detalhe lateral" },
+            ]}
+            aspectRatio="4 / 3"
+            fetchPriority="high"
+        />
+    );
+}
+```
+
 ## Tela cheia
 
 Todo overlay do SDK monta por portal, e o alvo do portal segue o elemento em

@@ -33,6 +33,7 @@ import { DATA_TABLE_MESSAGES } from "./messages/data-table";
 import { NOTIFICATION_CENTER_MESSAGES } from "./messages/notification-center";
 import { OFFLINE_INDICATOR_MESSAGES } from "./messages/offline-indicator";
 import { PASSWORD_INPUT_MESSAGES } from "./messages/password-input";
+import { PERIOD_PICKER_MESSAGES } from "./messages/period-picker";
 import { PICKER_MESSAGES } from "./messages/pickers";
 import { SCHEDULER_MESSAGES } from "./messages/scheduler";
 import { STEPPER_INPUT_MESSAGES } from "./messages/stepper-input";
@@ -85,6 +86,7 @@ const TABLES = [
     NOTIFICATION_CENTER_MESSAGES,
     OFFLINE_INDICATOR_MESSAGES,
     PASSWORD_INPUT_MESSAGES,
+    PERIOD_PICKER_MESSAGES,
     PICKER_MESSAGES,
     SCHEDULER_MESSAGES,
     STEPPER_INPUT_MESSAGES,

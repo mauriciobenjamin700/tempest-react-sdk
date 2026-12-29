@@ -1301,6 +1301,49 @@ export function AssinaturaDaEntrega({ entregaId }: { entregaId: string }) {
 !!! note "A cor do traço segue o tema"
     O default lê a cor **computada** do canvas, que o CSS liga em `--tempest-text`. Assinatura desenhada no tema escuro sai clara; no claro, escura. Passe `penColor` só se precisar de tinta fixa (azul de caneta, por exemplo).
 
+## `PeriodPicker`
+
+Seletor compacto de período por dia civil (`YYYY-MM-DD`) em fuso IANA explícito —
+complementar ao [`DateRangePicker`](#daterangepicker) para filtros de painel admin e
+relatórios sincronizados com a URL. Reúne `SegmentedControl` com atalhos e dois
+`<Input type="date" />` no modo `"custom"` (sem `max` no navegador para preservar erros
+por campo vindos da API via `invalidField` / `invalidMessage`).
+
+Também exporta os helpers puros `todayInTimezone`, `addCalendarDays`,
+`resolveCalendarPreset`, `formatIsoDateRange` e a constante `CALENDAR_PERIOD_PRESETS`.
+
+```tsx
+import { useState } from "react";
+import {
+    CALENDAR_PERIOD_PRESETS,
+    PeriodPicker,
+    resolveCalendarPreset,
+    todayInTimezone,
+    type CalendarPeriodPresetId,
+} from "tempest-react-sdk";
+
+export function FiltroPeriodo() {
+    const today = todayInTimezone(new Date(), "America/Sao_Paulo");
+    const [preset, setPreset] = useState<CalendarPeriodPresetId>("last_7_days");
+    const [range, setRange] = useState(() => resolveCalendarPreset("last_7_days", today));
+
+    return (
+        <PeriodPicker
+            preset={preset}
+            start={range.start}
+            end={range.end}
+            timeZone="America/Sao_Paulo"
+            presets={CALENDAR_PERIOD_PRESETS}
+            onPreset={(next) => {
+                setPreset(next);
+                if (next !== "custom") setRange(resolveCalendarPreset(next, today));
+            }}
+            onCustomChange={setRange}
+        />
+    );
+}
+```
+
 ## A11y
 
 - Sempre use `label` — screen readers anunciam o campo.

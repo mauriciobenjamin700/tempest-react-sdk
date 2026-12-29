@@ -75,6 +75,7 @@ const SECTION_OVERRIDES = {
  * fixing: it shipped in P1 and never got a section.
  */
 const WITHOUT_SECTION = {
+    CALENDAR_PERIOD_PRESETS: "a preset list constant, not a rendered component",
     ChatBubble: "one bubble of <Chat>, shown by the chat section",
     DEFAULT_PLAYBACK_RATES: "a rate preset list, not a rendered component",
     FormActions: "rendered by the form recipes, never on its own",
@@ -85,6 +86,7 @@ const WITHOUT_SECTION = {
     NProgressBar: "top-of-page progress bar, invisible in a static capture",
     OfflineIndicator: "needs a real offline transition to show anything",
     PERMISSION_PROMPT_DISMISSED_KEY: "a storage key, not a rendered component",
+    PeriodPicker: "no gallery section yet — added in #992",
     QRCapacityError: "an error type, not a rendered component",
     ToastProvider: "a provider; the toasts it renders are in the feedback section",
 };

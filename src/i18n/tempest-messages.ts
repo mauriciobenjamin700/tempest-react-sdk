@@ -1,5 +1,6 @@
 import { AUTH_MESSAGES } from "./messages/auth";
 import { AVATAR_GROUP_MESSAGES } from "./messages/avatar-group";
+import { BAR_LIST_MESSAGES } from "./messages/bar-list";
 import { CALENDAR_MESSAGES } from "./messages/calendar";
 import { DATE_RANGE_MESSAGES } from "./messages/date-range";
 import { CAROUSEL_MESSAGES } from "./messages/carousel";
@@ -93,6 +94,7 @@ const TABLES = [
     UPLOAD_MESSAGES,
     AUTH_MESSAGES,
     AVATAR_GROUP_MESSAGES,
+    BAR_LIST_MESSAGES,
     CALENDAR_MESSAGES,
     DATE_RANGE_MESSAGES,
     CAROUSEL_MESSAGES,

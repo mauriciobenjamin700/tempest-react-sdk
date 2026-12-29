@@ -626,6 +626,7 @@ export { BarList } from "./BarList";
 export type {
     BarListItem,
     BarListProps,
+    BarListScale,
     BarListSort,
     BarListRow,
     BuildBarListRowsOptions,

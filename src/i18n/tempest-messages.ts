@@ -10,6 +10,7 @@ import { INSTALL_MESSAGES } from "./messages/install";
 import { KANBAN_MESSAGES } from "./messages/kanban";
 import { LIGHTBOX_MESSAGES } from "./messages/lightbox";
 import { MEDIA_GALLERY_MESSAGES } from "./messages/media-gallery";
+import { MEGA_MENU_MESSAGES } from "./messages/mega-menu";
 import { NAVIGATION_RAIL_MESSAGES } from "./messages/navigation-rail";
 import { PERF_HUD_MESSAGES } from "./messages/perf-hud";
 import { PIN_INPUT_MESSAGES } from "./messages/pin-input";
@@ -112,6 +113,7 @@ const TABLES = [
     KANBAN_MESSAGES,
     LIGHTBOX_MESSAGES,
     MEDIA_GALLERY_MESSAGES,
+    MEGA_MENU_MESSAGES,
     NAVIGATION_RAIL_MESSAGES,
     PERF_HUD_MESSAGES,
     PIN_INPUT_MESSAGES,

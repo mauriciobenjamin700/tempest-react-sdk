@@ -86,6 +86,7 @@ const WITHOUT_SECTION = {
     FormSection: "layout piece of <FormField>, shown through it",
     Kanban: "no gallery section yet — tracked in the docs-visual issue",
     MediaGallery: "no gallery section yet — added in #997",
+    MegaMenu: "no gallery section yet — added in #998",
     NProgressBar: "top-of-page progress bar, invisible in a static capture",
     OfflineIndicator: "needs a real offline transition to show anything",
     PERMISSION_PROMPT_DISMISSED_KEY: "a storage key, not a rendered component",

@@ -1050,7 +1050,9 @@ Helper exposto: `estimatePasswordStrength(value)` retorna `0-4` (length, case mi
 
 ## `StepperInput`
 
-`+ / −` numeric com clamp em `min/max`.
+`+ / −` numérico com clamp em `min/max`. Use `onStep={setQty}` para evitar perda de
+incrementos em cliques rápidos no mesmo batch do React, e/ou `name="quantity"` para
+renderizar botões `type="submit"` com o próximo valor já limitado em `<form>` / SSR.
 
 ```tsx
 import { useState } from "react";
@@ -1062,13 +1064,16 @@ export function Quantidades() {
 
     return (
         <>
-            <StepperInput value={qty} onChange={setQty} min={1} max={10} />
+            <StepperInput value={qty} onStep={setQty} min={1} max={10} />
             <StepperInput
                 value={price}
                 onChange={setPrice}
                 step={5}
                 format={(value) => `R$ ${value}`}
             />
+            <form>
+                <StepperInput value={qty} name="quantity" min={1} max={10} />
+            </form>
         </>
     );
 }

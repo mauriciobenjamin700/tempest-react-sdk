@@ -6,6 +6,11 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Adicionado
 
+- **`StepperInput` aceita updater funcional (`onStep`) e modo submit nativo (`name`) (#1000).**
+  `onStep` chama `(prev) => clamp(prev ± step, min, max)` para não perder cliques rápidos no mesmo
+  batch do React. Quando `name` é informado, os botões `−` / `+` viram `type="submit"` com
+  `name={name}` e `value={nextValue}` já limitado a `[min, max]`, mantendo o `role="status"` /
+  `aria-live="polite"`. `onChange` passa a ser opcional quando `onStep` ou `name` são usados.
 - **`RatingStars` suporta modo nativo com `<input type="radio">` para SSR e `<form>` (#999).**
   Com `name`, renderiza `<fieldset>`/`<legend>` com rádios reais (`defaultValue`, `required`,
   `legend`), submissão direta em `FormData`, navegação nativa por setas em ordem `1..max`,
@@ -47,6 +52,9 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Budgets
 
+- **`StepperInput` `onStep` e `name` (#1000)** (`npm run build && npx size-limit`, contra
+  `cafdb4dc`): `ceiling: full barrel ESM` teto `734.3 → 734.5 kB` (`734.4 kB`, +98 B); barrel CJS
+  `884.7 → 884.9 kB` (`884.84 kB`, +138 B).
 - **`RatingStars` modo rádio nativo (#999)** (`npm run build && npx size-limit`, contra `49967ed7`):
   `ceiling: full barrel ESM` teto `733.1 → 734.3 kB` (`734.23 kB`); barrel CJS
   `883.4 → 884.7 kB` (`884.65 kB`); `styles.css` `35.8 → 36.0 kB` (`35.99 kB` brotli, +188 B);

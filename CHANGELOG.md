@@ -6,6 +6,12 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Adicionado
 
+- **`PeriodPicker` e helpers de dia civil em fuso IANA explícito (#992).** Novo componente
+  `PeriodPicker` em `src/components/PeriodPicker/` sobre `SegmentedControl` + dois
+  `<Input type="date" />` (modo `"custom"` sem `max` nativo, erro por campo via `invalidField` /
+  `invalidMessage`, `timeZone` em `data-timezone` e rótulos em `tempest.periodPicker.*`). Exporta
+  `CALENDAR_PERIOD_PRESETS`, `todayInTimezone`, `addCalendarDays`, `resolveCalendarPreset` e
+  `formatIsoDateRange`. Contagem de componentes atualizada para 149.
 - **`FileUpload`: `maxFiles`, `existingCount`, `showPreviews` e irmão nativo `FormFileInput` (#1001).**
   `FileUpload` passa a aceitar `maxFiles` + `existingCount` (rejeição com motivo `"count"` em
   `FileUploadRejection`) e `showPreviews` (miniaturas locais com `URL.createObjectURL` revogado ao
@@ -59,6 +65,10 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Budgets
 
+- **`PeriodPicker` (#992)** (`npm run build && npx size-limit`, contra `51a22199`):
+  `ceiling: full barrel ESM` teto `738.1 → 741.5 kB` (`741.44 kB`); barrel CJS
+  `889.1 → 893.4 kB` (`893.36 kB`); `styles.css` `36.1 → 36.2 kB` (`36.12 kB` brotli, +20 B);
+  `styles/forms.css` `7.3 → 7.4 kB` (`7.31 kB` brotli, +12 B).
 - **`FileUpload` (`maxFiles`, `showPreviews`) + `FormFileInput` (#1001)**
   (`npm run build && npx size-limit`, contra `3db50a92`): `ceiling: full barrel ESM` teto
   `734.5 → 738.1 kB` (`738.01 kB`); barrel CJS `884.9 → 889.1 kB` (`889.08 kB`); `styles.css`

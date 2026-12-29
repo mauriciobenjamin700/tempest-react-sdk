@@ -159,6 +159,22 @@ export type {
     UsePermissionPromptResult,
 } from "./PermissionPrompt";
 
+export {
+    PeriodPicker,
+    addCalendarDays,
+    CALENDAR_PERIOD_PRESETS,
+    formatIsoDateRange,
+    resolveCalendarPreset,
+    todayInTimezone,
+} from "./PeriodPicker";
+export type {
+    CalendarDateRange,
+    CalendarPeriodPresetId,
+    CalendarPeriodPresetOption,
+    PeriodPickerProps,
+    RelativeCalendarPeriodPresetId,
+} from "./PeriodPicker";
+
 export { FileUpload, FormFileInput } from "./FileUpload";
 export type {
     FileUploadProps,

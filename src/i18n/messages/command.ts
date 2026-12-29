@@ -7,6 +7,9 @@ export const COMMAND_MESSAGES = {
         "tempest.command.empty": "Nenhum resultado",
         "tempest.command.label": "Paleta de comandos",
     },
+    "pt-PT": {
+        "tempest.command.placeholder": "Escreva um comando…",
+    },
     en: {
         "tempest.command.placeholder": "Type a command…",
         "tempest.command.empty": "No results",

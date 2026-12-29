@@ -67,6 +67,32 @@ export const PERMISSION_PAGE_MESSAGES = {
         "tempest.permission.other.2": "Mude {permission} para “Permitir”.",
         "tempest.permission.back": "Volte para esta página e toque em “{recheck}”.",
     },
+    "pt-PT": {
+        "tempest.permission.camera.title": "Acesso à câmara",
+        "tempest.permission.camera.rationale":
+            "Precisamos da câmara para capturar fotografias e ler códigos.",
+        "tempest.permission.camera.denied":
+            "O acesso à câmara está bloqueado neste navegador. Ative nas definições do site para continuar.",
+        "tempest.permission.camera.unsupported":
+            "Este navegador não dá acesso à câmara. Verifique se a página está em HTTPS ou use outro navegador.",
+        "tempest.permission.camera.name": "Câmara",
+        "tempest.permission.microphone.denied":
+            "O acesso ao microfone está bloqueado neste navegador. Ative nas definições do site para continuar.",
+        "tempest.permission.geolocation.denied":
+            "O acesso à localização está bloqueado neste navegador. Ative nas definições do site para continuar.",
+        "tempest.permission.notifications.denied":
+            "As notificações estão bloqueadas neste navegador. Ative nas definições do site para continuar.",
+        "tempest.permission.notifications.unsupported":
+            "Este navegador não envia notificações. No iPhone e no iPad, adicione a aplicação ao ecrã principal para as receber.",
+        "tempest.permission.loading": "A verificar a permissão",
+        "tempest.permission.chromium.2":
+            "Abra “Permissões” ou “Definições do site” e mude {permission} para “Permitir”.",
+        "tempest.permission.safari.1":
+            "No menu Safari, abra “Definições para Este Site…” (ou Definições › Sites › {permission}).",
+        "tempest.permission.ios.1":
+            "Toque em “aA” na barra de endereço e abra “Definições do Site”. Se a opção não aparecer, abra as Definições do dispositivo › Safari.",
+        "tempest.permission.other.1": "Abra as definições do site no menu do navegador.",
+    },
     en: {
         "tempest.permission.camera.title": "Camera access",
         "tempest.permission.camera.rationale": "We need the camera to take photos and scan codes.",

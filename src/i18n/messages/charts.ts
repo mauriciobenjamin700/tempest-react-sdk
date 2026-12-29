@@ -6,6 +6,9 @@ export const CHARTS_MESSAGES = {
         "tempest.charts.loading": "Carregando gráfico",
         "tempest.charts.empty": "Sem dados para exibir",
     },
+    "pt-PT": {
+        "tempest.charts.loading": "A carregar gráfico",
+    },
     en: {
         "tempest.charts.loading": "Loading chart",
         "tempest.charts.empty": "No data to display",

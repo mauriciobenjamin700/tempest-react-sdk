@@ -9,6 +9,9 @@ export const SYNC_STATUS_MESSAGES = {
         "tempest.sync.offline": "Offline",
         "tempest.sync.error": "Erro",
     },
+    "pt-PT": {
+        "tempest.sync.syncing": "A sincronizar…",
+    },
     en: {
         "tempest.sync.idle": "Synced",
         "tempest.sync.syncing": "Syncing…",

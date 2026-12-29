@@ -10,6 +10,11 @@ export const SHARE_MESSAGES = {
         "tempest.share.manual": "Toque e segure o link para copiar.",
         "tempest.share.field": "Link para compartilhar",
     },
+    "pt-PT": {
+        "tempest.share.whatsapp": "Partilhar no WhatsApp",
+        "tempest.share.native": "Partilhar",
+        "tempest.share.field": "Link para partilhar",
+    },
     en: {
         "tempest.share.whatsapp": "Share on WhatsApp",
         "tempest.share.native": "Share",

@@ -14,6 +14,12 @@ export const PRESIGNED_ERROR_MESSAGES = {
         "tempest.error.signedUrlInvalid": "O link de envio não aceita este arquivo.",
         "tempest.error.signedUrlExpired": "O link de envio expirou.",
     },
+    "pt-PT": {
+        "tempest.error.fileTooLarge": "Ficheiro maior que o permitido.",
+        "tempest.error.fileTooSmall": "Ficheiro menor que o permitido.",
+        "tempest.error.fileOverLimit": "Ficheiro de {size} bytes excede o limite de {limit} bytes.",
+        "tempest.error.signedUrlInvalid": "O link de envio não aceita este ficheiro.",
+    },
     en: {
         "tempest.error.fileTooLarge": "The file is larger than allowed.",
         "tempest.error.fileTooSmall": "The file is smaller than allowed.",

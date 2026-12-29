@@ -26,6 +26,13 @@ export const INSTALL_MESSAGES = {
         "tempest.install.copyManual": "Toque e segure o link para copiar.",
         "tempest.install.copyField": "Link da página",
     },
+    "pt-PT": {
+        "tempest.install.installApp": "Instalar aplicação",
+        "tempest.install.title": "Instale a aplicação",
+        "tempest.install.share": "Partilhar",
+        "tempest.install.addToHome": "Adicionar ao ecrã principal",
+        "tempest.install.inAppBrowser": "O navegador desta aplicação não instala aplicações.",
+    },
     en: {
         "tempest.install.install": "Install",
         "tempest.install.installApp": "Install app",

@@ -5,11 +5,14 @@ import { Alert } from "@/components/Alert";
 import { BottomNavigation } from "@/components/BottomNavigation";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ErrorState } from "@/components/ErrorState";
+import { MediaGallery } from "@/components/MediaGallery";
 import { Pagination } from "@/components/Pagination";
 import { SearchBar } from "@/components/SearchBar";
+import { ShareButton } from "@/components/ShareButton";
 import { Sidebar } from "@/components/Sidebar";
 import { Spinner } from "@/components/Spinner";
 import { Tag } from "@/components/Tag";
+import { LocationPicker } from "@/geo";
 import { I18nProvider } from "./I18nProvider";
 import { TEMPEST_MESSAGES } from "./tempest-messages";
 import type { Catalog } from "./create-i18n";
@@ -31,10 +34,26 @@ function inLocale(locale: string, ui: ReactNode, messages: Catalog = { [locale]:
 }
 
 describe("TEMPEST_MESSAGES", () => {
-    it("ships the same keys in pt-BR and en", () => {
+    it("ships the same keys in pt-BR, pt-PT and en", () => {
         expect(Object.keys(TEMPEST_MESSAGES.en).sort()).toEqual(
             Object.keys(TEMPEST_MESSAGES["pt-BR"]).sort(),
         );
+        expect(Object.keys(TEMPEST_MESSAGES["pt-PT"]).sort()).toEqual(
+            Object.keys(TEMPEST_MESSAGES["pt-BR"]).sort(),
+        );
+    });
+
+    it("resolves European Portuguese overrides under pt-PT while keeping pt-BR fallback", () => {
+        expect(TEMPEST_MESSAGES["pt-PT"]["tempest.share.native"]).toBe("Partilhar");
+        expect(TEMPEST_MESSAGES["pt-PT"]["tempest.dataTable.saveFailed"]).toBe(
+            "Não foi possível guardar {column}.",
+        );
+        expect(TEMPEST_MESSAGES["pt-PT"]["tempest.auth.signUp"]).toBe("Registar");
+        expect(TEMPEST_MESSAGES["pt-PT"]["tempest.mediaGallery.empty"]).toBe(
+            "Sem fotografias disponíveis",
+        );
+        expect(TEMPEST_MESSAGES["pt-PT"]["tempest.spinner.label"]).toBe("A carregar");
+        expect(TEMPEST_MESSAGES["pt-PT"]["tempest.common.close"]).toBe("Fechar");
     });
 });
 
@@ -160,5 +179,31 @@ describe("component default texts (#746)", () => {
         expect(screen.getByRole("button", { name: "Remove" })).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Clear search" })).toBeInTheDocument();
         expect(screen.getByPlaceholderText("Search...")).toBeInTheDocument();
+    });
+
+    it("speaks European Portuguese under a pt-PT provider (#1002)", () => {
+        inLocale(
+            "pt-PT",
+            <>
+                <Spinner />
+                <ShareButton title="Teste" url="https://example.com" />
+                <MediaGallery items={[]} />
+                <LocationPicker point={null} onChange={() => undefined} />
+                <SearchBar value="x" onChange={() => undefined} />
+                <ErrorState onRetry={() => undefined} />
+            </>,
+        );
+        expect(screen.getByRole("status")).toHaveAttribute("aria-label", "A carregar");
+        expect(screen.getByRole("link", { name: "Partilhar no WhatsApp" })).toBeInTheDocument();
+        expect(screen.getByText("Sem fotografias disponíveis")).toBeInTheDocument();
+        expect(
+            screen.getByRole("button", { name: "Usar a minha localização" }),
+        ).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Limpar pesquisa" })).toBeInTheDocument();
+        expect(screen.getByPlaceholderText("Pesquisar...")).toBeInTheDocument();
+        expect(
+            screen.getByText("Não foi possível carregar estas informações."),
+        ).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Tentar novamente" })).toBeInTheDocument();
     });
 });

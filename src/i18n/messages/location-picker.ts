@@ -13,6 +13,11 @@ export const LOCATION_PICKER_MESSAGES = {
         "tempest.locationPicker.pinLabel": "Marcador de localização. Use as setas para ajustar.",
         "tempest.locationPicker.coordinates": "{lat}, {lng}",
     },
+    "pt-PT": {
+        "tempest.locationPicker.useMyLocation": "Usar a minha localização",
+        "tempest.locationPicker.locating": "A obter localização…",
+        "tempest.locationPicker.geoError": "Não foi possível obter a sua localização.",
+    },
     en: {
         "tempest.locationPicker.mapLabel": "Location picker map",
         "tempest.locationPicker.useMyLocation": "Use my location",

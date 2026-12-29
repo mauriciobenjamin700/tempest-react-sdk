@@ -6,6 +6,11 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Adicionado
 
+- **`MediaGallery` com miniaturas, contador, overlays e `Lightbox` (#997).** Novo componente em
+  `src/components/MediaGallery/`: placeholder acessível para lista vazia, ocultação de miniaturas e
+  contador com item único, `aria-current="true"` na miniatura ativa, `aspectRatio`, `objectFit`,
+  `fetchPriority`, slots `overlays` (`topLeft`, `topRight`, `bottomLeft`), integração opcional com
+  `Lightbox` e catálogo `tempest.mediaGallery.*`. Contagem de componentes atualizada para 151.
 - **`VariantPicker`, `useVariantChoice` e helpers de matriz de variantes (#996).** Novo componente
   em `src/components/VariantPicker/` com `ColorSwatch` (label completo, detectado pela presença de
   `color_hex`), `ValuePill`, opções inalcançáveis `disabled` com motivo acessível, limpeza
@@ -77,6 +82,9 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Budgets
 
+- **`MediaGallery` (#997)** (`npm run build && npx size-limit`, contra `014de9ac`):
+  `ceiling: full barrel ESM` teto `747.7 → 751.2 kB` (`751.13 kB`); barrel CJS
+  `901.6 → 905.8 kB` (`905.77 kB`); `styles.css` `36.4 → 36.7 kB` (`36.68 kB` brotli, +280 B).
 - **`VariantPicker` (#996)** (`npm run build && npx size-limit`, contra `90e6775f`):
   `ceiling: full barrel ESM` teto `743.8 → 747.7 kB` (`747.63 kB`); barrel CJS
   `896.4 → 901.6 kB` (`901.55 kB`); `styles.css` `36.2 → 36.4 kB` (`36.32 kB` brotli, +124 B);

@@ -490,6 +490,9 @@ export type {
     VariantPickerProps,
 } from "./VariantPicker";
 
+export { MediaGallery } from "./MediaGallery";
+export type { MediaGalleryItem, MediaGalleryOverlays, MediaGalleryProps } from "./MediaGallery";
+
 export { VisuallyHidden } from "./VisuallyHidden";
 export type { VisuallyHiddenProps } from "./VisuallyHidden";
 export { Reveal } from "./Reveal";

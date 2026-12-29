@@ -497,6 +497,33 @@ export function InspectionGallery({ photos }: { photos: { url: string; descripti
 !!! note "`loop` is `true` on purpose"
     In a photo viewer, hitting a dead end at the last image reads as a bug more often than as a boundary. Pass `loop={false}` when order carries meaning (a step-by-step, say) — then the nav buttons disable at the ends.
 
+## `MediaGallery`
+
+Media gallery for product, listing or profile pages: side thumbnails on desktop
+and a horizontal scrolling strip on mobile, `1 / N` counter with `tabular-nums`,
+optional overlay slots (`topLeft`, `topRight`, `bottomLeft`), `fetchPriority`
+for LCP and built-in [`Lightbox`](#lightbox) integration on zoom.
+
+With 0 items it renders an accessible placeholder; with 1 item it hides both the
+thumbnail strip and the `1 / 1` counter.
+
+```tsx
+import { MediaGallery } from "tempest-react-sdk";
+
+export function ProductGallery() {
+    return (
+        <MediaGallery
+            items={[
+                { src: "/photo-1.jpg", alt: "Front view" },
+                { src: "/photo-2.jpg", alt: "Side detail" },
+            ]}
+            aspectRatio="4 / 3"
+            fetchPriority="high"
+        />
+    );
+}
+```
+
 ## Recap
 
 | Component     | Anchoring       | Purpose                          | Dismiss props                      |

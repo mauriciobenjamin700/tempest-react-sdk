@@ -4,6 +4,8 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+## [0.111.0] — 2026-12-30
+
 ### Adicionado
 
 - **`docs/llms.txt` incluído no pacote npm em `tempest-react-sdk/llms.txt` (#1023).** Adicionado

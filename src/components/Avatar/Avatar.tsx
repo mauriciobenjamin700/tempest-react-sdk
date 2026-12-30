@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { cn } from "@/utils/cn";
 import styles from "./Avatar.module.css";
@@ -6,9 +7,12 @@ export type AvatarSize = "xs" | "sm" | "md" | "lg" | "xl";
 export type AvatarStatus = "online" | "offline" | "busy";
 
 export interface AvatarProps {
-    src?: string;
+    /** Image URL. `null`, `undefined`, or an empty string skips the image request and shows `fallback` or initials. */
+    src?: string | null;
     alt?: string;
     name?: string;
+    /** Custom node rendered instead of initials when there is no usable image. */
+    fallback?: ReactNode;
     size?: AvatarSize;
     status?: AvatarStatus;
     className?: string;
@@ -23,17 +27,19 @@ function getInitials(name: string): string {
 }
 
 /**
- * Round avatar. Falls back to colored initials when the image fails to load
- * or no `src` is provided. Optional status dot in the bottom-right corner.
+ * Round avatar. Falls back to `fallback` (when provided) or colored initials
+ * when the image fails to load or no `src` is provided. Optional status dot in
+ * the bottom-right corner.
  *
  * The failure is remembered per URL, not as a flag: a new `src` is tried
- * again, while returning to the URL that just failed keeps the initials instead
+ * again, while returning to the URL that just failed keeps the fallback instead
  * of re-requesting it.
  */
 export function Avatar({
     src,
     alt,
     name = "",
+    fallback,
     size = "md",
     status,
     className,
@@ -42,7 +48,8 @@ export function Avatar({
     const [failedSrc, setFailedSrc] = useState<string | undefined>(undefined);
     const initials = useMemo(() => getInitials(name), [name]);
 
-    const showImage = src && src !== failedSrc;
+    const showImage = Boolean(src) && src !== failedSrc;
+    const hasFallback = fallback !== undefined && fallback !== null && fallback !== false;
     const role = onClick ? "button" : undefined;
     const tabIndex = onClick ? 0 : undefined;
 
@@ -63,7 +70,7 @@ export function Avatar({
                     : undefined
             }
         >
-            {showImage ? (
+            {showImage && src ? (
                 <img
                     src={src}
                     alt={alt ?? name}
@@ -71,7 +78,7 @@ export function Avatar({
                     onError={() => setFailedSrc(src)}
                 />
             ) : (
-                <span aria-label={alt ?? name}>{initials}</span>
+                <span aria-label={alt ?? name}>{hasFallback ? fallback : initials}</span>
             )}
             {status && <span className={cn(styles.dot, styles[status])} aria-hidden />}
         </span>

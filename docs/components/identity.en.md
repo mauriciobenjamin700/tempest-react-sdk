@@ -33,17 +33,18 @@ export function Identities() {
 }
 ```
 
-| Prop      | Type                                    | Default |
-| --------- | --------------------------------------- | ------- |
-| `src`     | `string`                                | —       |
-| `alt`     | `string` (image alt text)               | —       |
-| `name`    | `string` (drives the fallback initials) | `""`    |
-| `size`    | `"xs" \| "sm" \| "md" \| "lg" \| "xl"`  | `"md"`  |
-| `status`  | `"online" \| "offline" \| "busy"`       | —       |
-| `onClick` | `() => void`                            | —       |
+| Prop       | Type                                    | Default |
+| ---------- | --------------------------------------- | ------- |
+| `src`      | `string \| null`                        | —       |
+| `alt`      | `string` (image alt text)               | —       |
+| `name`     | `string` (drives the fallback initials) | `""`    |
+| `fallback` | `ReactNode` (replaces the initials)     | —       |
+| `size`     | `"xs" \| "sm" \| "md" \| "lg" \| "xl"`  | `"md"`  |
+| `status`   | `"online" \| "offline" \| "busy"`       | —       |
+| `onClick`  | `() => void`                            | —       |
 
 !!! warning "Initials come from `name`, not `alt`"
-    The initials fallback is computed from `name`. If you pass only `alt`, the avatar shows `?` when the image fails. For a multi-word name it uses the first letter of the first and last term (`"John Smith"` → `"JS"`).
+    The initials fallback is computed from `name`. If you pass only `alt` (without `fallback`), the avatar shows `?` when the image fails or `src` is `null`. For a multi-word name it uses the first letter of the first and last term (`"John Smith"` → `"JS"`). When `fallback` is provided, it replaces the initials (including `?`) while keeping `aria-label={alt ?? name}`.
 
 !!! tip "Always provide `alt` when there's a `src`"
     When `src` is set, `alt` is what screen readers announce. Describe the person (the name), not the media — avoid `"photo of…"`.

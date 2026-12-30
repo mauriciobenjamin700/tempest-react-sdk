@@ -4,6 +4,18 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Adicionado
+
+- **`Image` aceita `src?: string | null` e `fallback?: string | ReactNode` (#1017).** Quando `src`
+  é vazio, `null` ou `undefined`, o fallback é renderizado direto sem disparar request de imagem
+  (ou `null` sem fallback). Um `ReactNode` substitui o `<img>` tanto na ausência de `src` quanto
+  após `onError`, preservando o retry por `src` e o bloqueio de loop quando o fallback string falha.
+- **`Avatar` aceita `src?: string | null` e `fallback?: ReactNode` (#1021).** `src={null}` se
+  comporta como `src` ausente sem disparar request de imagem, e `fallback` substitui as iniciais
+  (inclusive `?` quando `name` está vazio) mantendo `aria-label={alt ?? name}`.
+  Budgets atualizados (`Image` + `Avatar`): barrel ESM `769.6 → 770.0 kB` (medido `769.88 kB`),
+  barrel CJS `926.2 → 926.5 kB` (medido `926.43 kB`).
+
 ## [0.110.0] — 2026-12-29
 
 ### Adicionado

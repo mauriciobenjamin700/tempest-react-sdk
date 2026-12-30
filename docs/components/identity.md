@@ -33,17 +33,18 @@ export function Identidades() {
 }
 ```
 
-| Prop      | Tipo                                        | Default |
-| --------- | ------------------------------------------- | ------- |
-| `src`     | `string`                                    | —       |
-| `alt`     | `string` (texto alternativo da imagem)      | —       |
-| `name`    | `string` (gera as iniciais do fallback)     | `""`    |
-| `size`    | `"xs" \| "sm" \| "md" \| "lg" \| "xl"`      | `"md"`  |
-| `status`  | `"online" \| "offline" \| "busy"`           | —       |
-| `onClick` | `() => void`                                | —       |
+| Prop       | Tipo                                        | Default |
+| ---------- | ------------------------------------------- | ------- |
+| `src`      | `string \| null`                            | —       |
+| `alt`      | `string` (texto alternativo da imagem)      | —       |
+| `name`     | `string` (gera as iniciais do fallback)     | `""`    |
+| `fallback` | `ReactNode` (substitui as iniciais)         | —       |
+| `size`     | `"xs" \| "sm" \| "md" \| "lg" \| "xl"`      | `"md"`  |
+| `status`   | `"online" \| "offline" \| "busy"`           | —       |
+| `onClick`  | `() => void`                                | —       |
 
 !!! warning "Iniciais vêm de `name`, não de `alt`"
-    O fallback de iniciais é calculado a partir de `name`. Se você passar só `alt`, o avatar mostra `?` quando a imagem falha. Para um nome composto, ele usa a primeira letra do primeiro e do último termo (`"João da Silva"` → `"JS"`).
+    O fallback de iniciais é calculado a partir de `name`. Se você passar só `alt` (sem `fallback`), o avatar mostra `?` quando a imagem falha ou `src` é `null`. Para um nome composto, ele usa a primeira letra do primeiro e do último termo (`"João da Silva"` → `"JS"`). Quando `fallback` é passado, ele substitui as iniciais (inclusive `?`) mantendo `aria-label={alt ?? name}`.
 
 !!! tip "Sempre forneça `alt` quando houver `src`"
     Quando `src` está setado, `alt` é o texto que leitores de tela anunciam. Descreva a pessoa (o nome), não a mídia — evite `"foto de…"`.

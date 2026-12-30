@@ -319,14 +319,14 @@ import { Image } from "tempest-react-sdk";
 <Image src={user.avatarUrl} fallback="/avatar-placeholder.png" alt={user.name} />;
 ```
 
-| Prop       | Tipo      | Default | Notas                                       |
-| ---------- | --------- | ------- | ------------------------------------------- |
-| `src`      | `string`  | —       | Fonte primária.                             |
-| `fallback` | `string`  | —       | Fonte trocada uma vez se a primária falhar. |
-| `alt`      | `string`  | —       | Texto alternativo (obrigatório).            |
-| `lazy`     | `boolean` | `true`  | `true` → `loading="lazy"`; `false` → eager. |
+| Prop       | Tipo                  | Default | Notas                                                                                        |
+| ---------- | --------------------- | ------- | -------------------------------------------------------------------------------------------- |
+| `src`      | `string \| null`      | —       | Fonte primária. Vazio, `null` ou `undefined` renderiza `fallback` direto, sem request.       |
+| `fallback` | `string \| ReactNode` | —       | URL trocada uma vez no erro, ou node renderizado no lugar do `<img>` quando falta ou falha.  |
+| `alt`      | `string`              | —       | Texto alternativo (obrigatório).                                                             |
+| `lazy`     | `boolean`             | `true`  | `true` → `loading="lazy"`; `false` → eager.                                                  |
 
-Estende `ImgHTMLAttributes` (sem `src`). O fallback é guardado pra não entrar em loop de `onError`.
+Estende `ImgHTMLAttributes` (sem `src`). O fallback é guardado por `src` pra não entrar em loop de `onError`; ao trocar `src`, a nova URL é tentada novamente.
 
 ### `DataList`
 

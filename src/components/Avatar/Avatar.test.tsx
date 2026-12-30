@@ -45,4 +45,49 @@ describe("Avatar", () => {
         rerender(<Avatar src="https://x/a.png" name="Maria Silva" />);
         expect(screen.getByRole("img")).toHaveAttribute("src", "https://x/a.png");
     });
+
+    it("renders initials without an img request when src is null", () => {
+        render(<Avatar src={null} name="Ana Lima" />);
+        expect(screen.queryByRole("img")).not.toBeInTheDocument();
+        expect(screen.getByText("AL")).toBeInTheDocument();
+    });
+
+    it("renders the fallback node instead of initials when src is null", () => {
+        render(
+            <Avatar
+                src={null}
+                alt="Usuário anônimo"
+                fallback={<span data-testid="user-icon">icon</span>}
+            />,
+        );
+        expect(screen.queryByRole("img")).not.toBeInTheDocument();
+        expect(screen.queryByText("?")).not.toBeInTheDocument();
+        expect(screen.getByTestId("user-icon")).toBeInTheDocument();
+        expect(screen.getByLabelText("Usuário anônimo")).toBeInTheDocument();
+    });
+
+    it("shows the fallback node after onError and retries a new src", () => {
+        const { rerender } = render(
+            <Avatar
+                src="https://x/bad.jpg"
+                name=""
+                alt="Perfil"
+                fallback={<span data-testid="user-icon">icon</span>}
+            />,
+        );
+        fireEvent.error(screen.getByRole("img"));
+        expect(screen.queryByRole("img")).not.toBeInTheDocument();
+        expect(screen.getByTestId("user-icon")).toBeInTheDocument();
+        expect(screen.getByLabelText("Perfil")).toBeInTheDocument();
+
+        rerender(
+            <Avatar
+                src="https://x/ok.jpg"
+                name=""
+                alt="Perfil"
+                fallback={<span data-testid="user-icon">icon</span>}
+            />,
+        );
+        expect(screen.getByRole("img")).toHaveAttribute("src", "https://x/ok.jpg");
+    });
 });

@@ -55,4 +55,52 @@ describe("Image", () => {
         rerender(<Image src="/ok.jpg" fallback="/fallback.jpg" alt="A photo" />);
         expect(screen.getByAltText("A photo").getAttribute("src")).toBe("/ok.jpg");
     });
+
+    it("renders a ReactNode fallback without an img when src is null", () => {
+        render(<Image src={null} fallback={<span>AL</span>} alt="Ana Lima" />);
+        expect(screen.getByText("AL")).toBeInTheDocument();
+        expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    });
+
+    it("renders a string fallback without requesting an empty src when src is empty", () => {
+        render(<Image src="" fallback="/placeholder.jpg" alt="Ana Lima" />);
+        const img = screen.getByAltText("Ana Lima") as HTMLImageElement;
+        expect(img.getAttribute("src")).toBe("/placeholder.jpg");
+    });
+
+    it("renders nothing when src is missing and no fallback is provided", () => {
+        const { container } = render(<Image src={undefined} alt="No image" />);
+        expect(container).toBeEmptyDOMElement();
+    });
+
+    it("swaps to a ReactNode fallback on error and retries a new src", () => {
+        const onError = vi.fn();
+        const { rerender } = render(
+            <Image
+                src="/bad.jpg"
+                fallback={<span>Fallback icon</span>}
+                alt="A photo"
+                onError={onError}
+            />,
+        );
+        fireEvent.error(screen.getByAltText("A photo"));
+        expect(onError).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole("img")).not.toBeInTheDocument();
+        expect(screen.getByText("Fallback icon")).toBeInTheDocument();
+
+        rerender(<Image src="/ok.jpg" fallback={<span>Fallback icon</span>} alt="A photo" />);
+        expect(screen.getByAltText("A photo").getAttribute("src")).toBe("/ok.jpg");
+    });
+
+    it("keeps a ReactNode fallback when returning to the src that already failed", () => {
+        const { rerender } = render(
+            <Image src="/bad.jpg" fallback={<span>Fallback icon</span>} alt="A photo" />,
+        );
+        fireEvent.error(screen.getByAltText("A photo"));
+        expect(screen.getByText("Fallback icon")).toBeInTheDocument();
+
+        rerender(<Image src="/bad.jpg" fallback={<span>Fallback icon</span>} alt="A photo" />);
+        expect(screen.queryByRole("img")).not.toBeInTheDocument();
+        expect(screen.getByText("Fallback icon")).toBeInTheDocument();
+    });
 });

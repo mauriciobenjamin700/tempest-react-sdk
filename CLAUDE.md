@@ -151,8 +151,8 @@ mais voltam:
 
 ## Estado atual (snapshot da v0.102.0 — `[Unreleased]` abre o ciclo 0.103.0)
 
-- **npm**: <https://www.npmjs.com/package/tempest-react-sdk> — 133 tags publicadas
-  (0.1.0 → 0.110.0); até a 0.82.0 com provenance via OIDC, depois publicadas da
+- **npm**: <https://www.npmjs.com/package/tempest-react-sdk> — 134 tags publicadas
+  (0.1.0 → 0.111.0); até a 0.82.0 com provenance via OIDC, depois publicadas da
   máquina do mantenedor, sem provenance. Histórico em `RELEASES.md`
   (gerado por `make releases-md`) e `CHANGELOG.md` — **não duplicar aqui**.
 - **Superfície**: 43 módulos em `src/` (`ls -d src/*/`), 152 componentes

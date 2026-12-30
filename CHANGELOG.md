@@ -6,6 +6,21 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ### Adicionado
 
+- **Guarda síncrona contra duplo submit em `AuthForm` e `AuthPasswordOptions` em `authPassword` (#1020).**
+  `AuthForm` mantém um `submittingRef` (`useRef(false)`) que descarta submissões disparadas no
+  mesmo frame antes de `formState.isSubmitting` refletir no botão. `authPassword(message?, options?)`
+  passa a aceitar `{ maxLength?, maxMessage? }` (sem limite máximo por padrão, com aviso contra
+  `max(10)` artificial e nota sobre os 72 bytes do `bcrypt`).
+- **Defaults mobile seguros em `PasswordInput` e `AuthFieldControl` (`type: "email"`) (#1019).**
+  Ambos passam a aplicar `autoCapitalize="none"`, `autoCorrect="off"` e `spellCheck={false}` por
+  padrão (`PasswordInput` aplica antes de `{...inputProps}`, mantendo override explícito).
+  Budgets atualizados (#1019 + #1020): auth screens `10.9 → 11.0 kB` (medido `10.91 kB`),
+  barrel ESM `770.0 → 770.3 kB` (medido `770.24 kB`), barrel CJS `926.5 → 926.9 kB`
+  (medido `926.79 kB`).
+- **Guia bilíngue de armadilhas e checklist de formulários de auth (#1018).** Nova seção em
+  `docs/recipes/auth-flow.md` / `.en.md` (mais referência curta em `CLAUDE.md`, `inputs.md` e
+  `auth-screens.md`) cobrindo `PasswordInput`, `authEmail`, `authPassword`, `AuthForm`,
+  `applyApiFieldErrors` e `describeApiError`.
 - **`Image` aceita `src?: string | null` e `fallback?: string | ReactNode` (#1017).** Quando `src`
   é vazio, `null` ou `undefined`, o fallback é renderizado direto sem disparar request de imagem
   (ou `null` sem fallback). Um `ReactNode` substitui o `<img>` tanto na ausência de `src` quanto

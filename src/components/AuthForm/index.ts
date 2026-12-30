@@ -31,7 +31,7 @@ export {
     resetPasswordSchema,
     signUpSchema,
 } from "./auth-schemas";
-export type { AuthSchemaMessages, AuthSchemas } from "./auth-schemas";
+export type { AuthPasswordOptions, AuthSchemaMessages, AuthSchemas } from "./auth-schemas";
 export type {
     AuthField,
     AuthFieldName,

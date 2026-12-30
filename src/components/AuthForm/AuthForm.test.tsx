@@ -74,8 +74,14 @@ describe("AuthForm", () => {
         expect(screen.getByLabelText("Nome")).toHaveAttribute("type", "text");
         expect(screen.getByLabelText("E-mail")).toHaveAttribute("type", "email");
         expect(screen.getByLabelText("E-mail")).toHaveAttribute("autocomplete", "email");
+        expect(screen.getByLabelText("E-mail")).toHaveAttribute("autocapitalize", "none");
+        expect(screen.getByLabelText("E-mail")).toHaveAttribute("autocorrect", "off");
+        expect(screen.getByLabelText("E-mail")).toHaveAttribute("spellcheck", "false");
         expect(screen.getByLabelText("Senha")).toHaveAttribute("type", "password");
         expect(screen.getByLabelText("Senha")).toHaveAttribute("autocomplete", "current-password");
+        expect(screen.getByLabelText("Senha")).toHaveAttribute("autocapitalize", "none");
+        expect(screen.getByLabelText("Senha")).toHaveAttribute("autocorrect", "off");
+        expect(screen.getByLabelText("Senha")).toHaveAttribute("spellcheck", "false");
         expect(screen.getByRole("button", { name: "Mostrar senha" })).toBeInTheDocument();
         expect(screen.getByLabelText("Celular")).toHaveAttribute("inputmode", "tel");
         expect(screen.getByLabelText("Celular")).toHaveAttribute("autocomplete", "tel");
@@ -267,6 +273,35 @@ describe("AuthForm", () => {
         expect(button).toBeDisabled();
         finish();
         await waitFor(() => expect(button).not.toHaveAttribute("aria-busy"));
+    });
+
+    it("ignores synchronous double submits fired before React flushes isSubmitting", async () => {
+        let finish: () => void = () => undefined;
+        const onSubmit = vi.fn(
+            () =>
+                new Promise<void>((resolve) => {
+                    finish = resolve;
+                }),
+        );
+        const { container } = renderInRouter(
+            <AuthForm
+                schema={loginSchema}
+                fields={LOGIN}
+                submitLabel="Entrar"
+                onSubmit={onSubmit}
+            />,
+        );
+        fillLogin();
+        const form = container.querySelector("form") as HTMLFormElement;
+        fireEvent.submit(form);
+        fireEvent.submit(form);
+        await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+        finish();
+        await waitFor(() =>
+            expect(screen.getByRole("button", { name: "Entrar" })).not.toHaveAttribute("aria-busy"),
+        );
+        fireEvent.submit(form);
+        await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
     });
 
     it("draws an 'ou' divider above the social slot", () => {

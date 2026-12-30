@@ -105,7 +105,7 @@ export async function signIn(email: string, password: string): Promise<User> {
 
 ```tsx
 // src/pages/Login.tsx
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   Alert,
   Button,
@@ -126,10 +126,13 @@ export function Login() {
   const [email, setEmail] = useState<string>("");
   const [password, setPassword] = useState<string>("");
   const [submitting, setSubmitting] = useState<boolean>(false);
+  const submittingRef = useRef<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
     setError(null);
     try {
@@ -142,6 +145,7 @@ export function Login() {
         }),
       );
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
@@ -155,6 +159,9 @@ export function Login() {
             label="E-mail"
             type="email"
             autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             required
             value={email}
             onChange={(event) => setEmail(event.target.value)}
@@ -363,6 +370,37 @@ que é o que mais ajuda em teclado de celular.
     consegue ler. Para app sensível, use refresh token em cookie httpOnly com
     `withCredentials: true` e `csrf: true`. Detalhes em
     [CSRF](../http.md#csrf-o-cookie-de-sessao-precisa-de-um-par).
+
+## Armadilhas comuns em formulários de auth
+
+Para humanos e agentes de IA que revisam ou escrevem telas de autenticação fora dos
+presets ([`LoginForm`](../components/auth-screens.md#loginform),
+[`SignUpForm`](../components/auth-screens.md#signupform),
+[`ForgotPasswordForm`](../components/auth-screens.md#forgotpasswordform),
+[`ResetPasswordForm`](../components/auth-screens.md#resetpasswordform)):
+
+| Erro comum (humano/IA) | Sintoma real | Recurso pronto do SDK |
+| --- | --- | --- |
+| `type={secure && value && !visible ? "password" : "text"}` | Teclado mobile capitaliza a 1ª letra da senha quando o campo começa vazio | [`PasswordInput`](../components/inputs.md#passwordinput) mantém `type={revealed ? "text" : "password"}` |
+| Esquecer `autoCapitalize="none"`, `autoCorrect="off"` e `spellCheck={false}` | iOS/Android alteram e-mail ou senha enquanto a pessoa digita | `PasswordInput` e `AuthForm` (`type: "email"`) já aplicam por padrão |
+| Validar e-mail sem `.trim().toLowerCase()` antes | Espaço final de gerenciador de senha rejeita login ou cria conta duplicada por case | `authEmail()` normaliza **antes** de `z.email(...)` |
+| `onClick={handleSubmit}` em `type="button"` ou junto com `type="submit"` | Enter não envia, ou envia **2×** | [`AuthForm`](../components/auth-screens.md#authform-o-formulario-a-partir-de-uma-lista) usa `<form onSubmit>` + `<Button type="submit">` |
+| Passar só prop visual `isDisabled` sem `disabled` nativo | Teclado/Enter ainda aciona o botão durante o request | `Button loading={...}` aplica `disabled` nativo e `aria-busy` |
+| Confiar só em `isSubmitting` contra clique duplo | Dois cliques no mesmo frame disparam 2 requests (o 2º token invalida o 1º e-mail) | `AuthForm` usa guarda síncrona por `useRef` + `isSubmitting` |
+| Chamar `detail.toUpperCase()` direto no modal/alerta | `TypeError` em resposta `422` onde `detail` é array | `describeApiError` / `useDescribeApiError` + `applyApiFieldErrors` |
+| Gravar `response.data.token` no cookie quando o cadastro não devolve token | Cookie recebe a string literal `"undefined"` | Só chamar `setSession` depois de confirmar que o token existe (ex.: após login ou `/auth/me`) |
+| Enviar senha ou e-mail no path da URL (`/recover/${email}`, `/user/${password}`) | Credencial vaza em logs de proxy, histórico do browser e `Referer` | Enviar sempre no body de `POST` (`api.post(..., { body: values })`) |
+| Impor limite artificial curto `max(10)` em senha no frontend | Bloqueia gerenciadores de senha e frases-senha recomendadas | `authPassword()` não impõe teto curto; use `options.maxLength` apenas para espelhar limite real do backend (ex.: 72 bytes UTF-8 do `bcrypt`) |
+
+### Checklist rápido de revisão de PR (auth/conta)
+
+- [ ] Usa `LoginForm` / `SignUpForm` / `ForgotPasswordForm` / `ResetPasswordForm` / `AuthForm` (ou replica `PasswordInput` + `authEmail` + `authPassword` + `useRef`).
+- [ ] Campos de e-mail e senha têm `autoComplete` correto, `autoCapitalize="none"`, `autoCorrect="off"` e `spellCheck={false}`.
+- [ ] `type` do campo de senha nunca depende de `value` estar preenchido.
+- [ ] Submit usa `<Button type="submit" loading={...}>` sem `onClick` duplicado e com guarda síncrona (`useRef`).
+- [ ] Erros passam por `applyApiFieldErrors` e `describeApiError` (nunca `detail.toUpperCase()`).
+- [ ] Nenhuma credencial ou e-mail sensível vai no path ou query string da URL.
+- [ ] Nenhum limite artificial curto (como `max(10)`) em senha no frontend.
 
 ## Recap
 

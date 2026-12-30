@@ -62,13 +62,41 @@ export function authEmail(
 }
 
 /**
+ * Optional upper-bound configuration for {@link authPassword}.
+ *
+ * Leave `maxLength` unset unless the backend enforces one (for example,
+ * `bcrypt` silently truncates inputs longer than 72 UTF-8 bytes). Never impose
+ * an artificial short cap such as `10` in the frontend: password managers and
+ * passphrases routinely exceed it.
+ */
+export interface AuthPasswordOptions {
+    /** Optional maximum character length. Unset by default. */
+    maxLength?: number;
+    /** Message shown when the password exceeds `maxLength`. */
+    maxMessage?: string;
+}
+
+/**
  * A password field with the minimum length every Tempest backend enforces.
  *
+ * No maximum length is enforced by default. Pass `options.maxLength` only to
+ * mirror a real backend constraint (such as bcrypt's 72-byte limit), never an
+ * artificial short cap like `10`.
+ *
  * @param message - Sentence shown below 8 characters.
+ * @param options - Optional maximum length and error message.
  * @returns The password schema.
  */
-export function authPassword(message: string = PT_BR.passwordMin): z.ZodString {
-    return z.string().min(8, message);
+export function authPassword(
+    message: string = PT_BR.passwordMin,
+    options?: AuthPasswordOptions,
+): z.ZodString {
+    const schema = z.string().min(8, message);
+    if (options?.maxLength === undefined) return schema;
+    return schema.max(
+        options.maxLength,
+        options.maxMessage ?? `A senha deve ter no máximo ${options.maxLength} caracteres`,
+    );
 }
 
 /**

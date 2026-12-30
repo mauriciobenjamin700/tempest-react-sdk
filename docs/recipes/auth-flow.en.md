@@ -107,7 +107,7 @@ export async function signIn(email: string, password: string): Promise<User> {
 
 ```tsx
 // src/pages/Login.tsx
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   Alert,
   Button,
@@ -128,10 +128,13 @@ export function Login() {
   const [email, setEmail] = useState<string>("");
   const [password, setPassword] = useState<string>("");
   const [submitting, setSubmitting] = useState<boolean>(false);
+  const submittingRef = useRef<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
     setError(null);
     try {
@@ -144,6 +147,7 @@ export function Login() {
         }),
       );
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
@@ -157,6 +161,9 @@ export function Login() {
             label="E-mail"
             type="email"
             autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             required
             value={email}
             onChange={(event) => setEmail(event.target.value)}
@@ -367,6 +374,37 @@ button, which is what helps most on a phone keyboard.
     read. For a sensitive app, use a refresh token in an httpOnly cookie with
     `withCredentials: true` and `csrf: true`. Details in
     [CSRF](../http.md#csrf-a-session-cookie-needs-its-pair).
+
+## Common auth form pitfalls
+
+For humans and AI agents writing or reviewing authentication screens outside the
+built-in presets ([`LoginForm`](../components/auth-screens.md#loginform),
+[`SignUpForm`](../components/auth-screens.md#signupform),
+[`ForgotPasswordForm`](../components/auth-screens.md#forgotpasswordform),
+[`ResetPasswordForm`](../components/auth-screens.md#resetpasswordform)):
+
+| Common mistake (human/AI) | Real symptom | Built-in SDK safeguard |
+| --- | --- | --- |
+| `type={secure && value && !visible ? "password" : "text"}` | Mobile keyboard capitalizes the 1st password letter while empty | [`PasswordInput`](../components/inputs.md#passwordinput) keeps `type={revealed ? "text" : "password"}` |
+| Missing `autoCapitalize="none"`, `autoCorrect="off"` and `spellCheck={false}` | iOS/Android alter e-mail or password while typing | `PasswordInput` and `AuthForm` (`type: "email"`) apply them by default |
+| Validating e-mail before `.trim().toLowerCase()` | Trailing space from password manager fails login or duplicates accounts by case | `authEmail()` normalizes **before** `z.email(...)` |
+| `onClick={handleSubmit}` on `type="button"` or paired with `type="submit"` | Enter does not submit, or submits **twice** | [`AuthForm`](../components/auth-screens.md#authform-the-form-from-a-list) uses `<form onSubmit>` + `<Button type="submit">` |
+| Passing only a visual `isDisabled` prop without native `disabled` | Keyboard/Enter still triggers submit while pending | `Button loading={...}` sets native `disabled` and `aria-busy` |
+| Relying on `isSubmitting` alone against double clicks | Two same-frame clicks send 2 requests (the 2nd token invalidates the 1st e-mail) | `AuthForm` uses a synchronous `useRef` guard + `isSubmitting` |
+| Calling `detail.toUpperCase()` straight in a modal/alert | `TypeError` on FastAPI `422` responses where `detail` is an array | `describeApiError` / `useDescribeApiError` + `applyApiFieldErrors` |
+| Writing `response.data.token` to a cookie when sign-up returns no token | Cookie stores the literal string `"undefined"` | Call `setSession` only after confirming a token exists (e.g. after login or `/auth/me`) |
+| Sending password or e-mail in URL paths (`/recover/${email}`, `/user/${password}`) | Secrets leak into proxy logs, browser history and `Referer` | Always send in a `POST` body (`api.post(..., { body: values })`) |
+| Setting a short artificial cap `max(10)` on passwords in the frontend | Blocks password managers and recommended passphrases | `authPassword()` sets no short cap; pass `options.maxLength` only to mirror a real backend limit (e.g. bcrypt's 72 UTF-8 bytes) |
+
+### Quick PR review checklist (auth/account)
+
+- [ ] Uses `LoginForm` / `SignUpForm` / `ForgotPasswordForm` / `ResetPasswordForm` / `AuthForm` (or pairs `PasswordInput` + `authEmail` + `authPassword` + `useRef`).
+- [ ] E-mail and password inputs set proper `autoComplete`, `autoCapitalize="none"`, `autoCorrect="off"` and `spellCheck={false}`.
+- [ ] Password input `type` never depends on `value` being non-empty.
+- [ ] Submit uses `<Button type="submit" loading={...}>` with no duplicate `onClick` and a synchronous `useRef` guard.
+- [ ] Errors flow through `applyApiFieldErrors` and `describeApiError` (never `detail.toUpperCase()`).
+- [ ] No secret or sensitive e-mail is placed in a URL path or query string.
+- [ ] No short artificial upper bound (like `max(10)`) is imposed on passwords in the frontend.
 
 ## Recap
 

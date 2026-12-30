@@ -49,6 +49,13 @@ export function estimatePasswordStrength(value: string): PasswordStrength {
 /**
  * Password field with toggle-visibility button and optional strength meter.
  *
+ * `type` depends solely on the explicit visibility toggle — never on whether
+ * the value is empty — so mobile keyboards never auto-capitalize the first
+ * character as the user starts typing. `autoCapitalize="none"`,
+ * `autoCorrect="off"`, and `spellCheck={false}` are applied before
+ * `inputProps` so mobile keyboards leave the secret untouched while still
+ * allowing an explicit override.
+ *
  * @example
  * <PasswordInput label="Senha" showStrength autoComplete="new-password" />
  */
@@ -105,6 +112,9 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
                 <div className={styles.field}>
                     <input
                         ref={ref}
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
                         {...inputProps}
                         id={inputId}
                         value={value}

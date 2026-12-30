@@ -41,6 +41,7 @@ export type {
     AuthFormProps,
     AuthFormValues,
     AuthPresetProps,
+    AuthPasswordOptions,
     AuthSchemaMessages,
     AuthSchemas,
     ForgotPasswordFormLabels,

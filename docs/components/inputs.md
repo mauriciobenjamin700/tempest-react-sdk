@@ -1076,6 +1076,13 @@ Helper exposto: `estimatePasswordStrength(value)` retorna `0-4` (length, case mi
 !!! warning "Use `autoComplete` correto"
     Em telas de cadastro use `autoComplete="new-password"`; em login use `autoComplete="current-password"`. O valor errado faz o gerenciador de senhas do navegador sugerir/salvar a senha de forma incorreta.
 
+!!! info "Defaults seguros para teclado mobile"
+    `PasswordInput` mantém `type="password"` mesmo quando o campo está vazio (nunca
+    alterna para `type="text"` conforme `value`) e aplica `autoCapitalize="none"`,
+    `autoCorrect="off"` e `spellCheck={false}` por padrão (antes de espalhar as demais
+    props, permitindo override explícito). Isso evita que o teclado do iOS/Android
+    capitaliza a primeira letra ou corrija a senha enquanto a pessoa digita.
+
 | Prop             | Tipo                                      | Default                                                  |
 | ---------------- | ----------------------------------------- | -------------------------------------------------------- |
 | `showStrength`   | `boolean`                                 | `false`                                                  |

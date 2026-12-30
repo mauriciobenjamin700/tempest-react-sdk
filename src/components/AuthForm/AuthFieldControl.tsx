@@ -46,7 +46,16 @@ function controlFor(config: AuthField): ReactElement {
         case "pin":
             return <PinInput length={config.length} />;
         case "email":
-            return <Input {...shared} type="email" inputMode="email" />;
+            return (
+                <Input
+                    {...shared}
+                    type="email"
+                    inputMode="email"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                />
+            );
         default:
             return <Input {...shared} type="text" />;
     }

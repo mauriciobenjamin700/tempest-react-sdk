@@ -31,7 +31,18 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(__dirname, "..");
 const DIST = join(REPO_ROOT, "dist");
 const BARREL = join(DIST, "tempest-react-sdk.js");
+const CHARTS_BARREL = join(DIST, "charts.js");
 const OUT = join(DIST, "styles", "manifest.json");
+
+/**
+ * Pure JSX wrapper components exported from the root barrel that intentionally
+ * have no stylesheet closure of their own.
+ *
+ * `FormField` only wires react-hook-form's `Controller` onto its child control
+ * via `cloneElement`; the stylesheet belongs to whatever control the caller
+ * passes (`Input.css`, `Select.css`, etc.), never `Form.css` (#1022).
+ */
+const ZERO_SHEET_COMPONENTS = new Set(["FormField"]);
 
 /**
  * Walk a directory for files whose name ends in a suffix.
@@ -132,17 +143,18 @@ function closure(entry, owners, graph, memo) {
 }
 
 /**
- * Map each name the root entry exports to the module that defines it.
+ * Map each name a barrel entry exports to the module that defines it.
  *
  * The barrel binds every re-export to a minified local first
  * (`import { Button as t } from "./components/Button/Button.js"`) and renames it
  * back in one trailing `export {}`. Both halves are needed: the import gives the
  * module, the export gives the public name.
  *
+ * @param {string} barrelFile - Path to the emitted barrel module.
  * @returns {Map<string, string>} Public export name → dist-relative module path.
  */
-function readBarrelExports() {
-    const code = readFileSync(BARREL, "utf8");
+function readBarrelExports(barrelFile) {
+    const code = readFileSync(barrelFile, "utf8");
     /** @type {Map<string, string>} */
     const moduleOfLocal = new Map();
 
@@ -191,9 +203,14 @@ function main() {
     const memo = new Map();
     /** @type {Record<string, string[]>} */
     const components = {};
-    for (const [name, target] of readBarrelExports()) {
-        const sheets = closure(target, owners, graph, memo);
-        if (sheets.length) components[name] = sheets;
+    const barrels = [BARREL, ...(existsSync(CHARTS_BARREL) ? [CHARTS_BARREL] : [])];
+    for (const barrel of barrels) {
+        for (const [name, target] of readBarrelExports(barrel)) {
+            const sheets = closure(target, owners, graph, memo);
+            if (sheets.length || ZERO_SHEET_COMPONENTS.has(name)) {
+                components[name] = sheets;
+            }
+        }
     }
 
     const manifest = {

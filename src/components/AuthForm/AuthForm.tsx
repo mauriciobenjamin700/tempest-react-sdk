@@ -1,5 +1,5 @@
-import { useState } from "react";
-import type { ReactNode } from "react";
+import { useRef, useState } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { FormProvider } from "react-hook-form";
 import type { DefaultValues, FieldValues } from "react-hook-form";
 import type { z } from "zod";
@@ -56,6 +56,11 @@ function initialValues(
  * `AbortError`) shows no `Alert`: the funnel returns `""` for it (#895).
  * `onError` still receives it. Pass `onError` to log.
  *
+ * A synchronous `useRef` guard blocks duplicate submits fired in the same
+ * tick before React flushes `formState.isSubmitting` to the submit button —
+ * preventing parallel password-reset or sign-up requests from invalidating
+ * each other.
+ *
  * @example
  * const schema = z.object({ email: z.email("E-mail inválido") });
  * <AuthForm
@@ -86,6 +91,7 @@ export function AuthForm<TSchema extends z.ZodTypeAny>({
         ...labels,
     };
     const describe = useDescribeApiError();
+    const submittingRef = useRef<boolean>(false);
     const [failure, setFailure] = useState<string | null>(null);
     const form = useZodForm(schema, {
         defaultValues: initialValues(fields, defaultValues) as DefaultValues<
@@ -108,9 +114,22 @@ export function AuthForm<TSchema extends z.ZodTypeAny>({
         }
     });
 
+    async function handleFormSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
+        if (submittingRef.current) {
+            event.preventDefault();
+            return;
+        }
+        submittingRef.current = true;
+        try {
+            await submit(event);
+        } finally {
+            submittingRef.current = false;
+        }
+    }
+
     return (
         <FormProvider {...form}>
-            <Form noValidate onSubmit={submit} className={cn(styles.form, className)}>
+            <Form noValidate onSubmit={handleFormSubmit} className={cn(styles.form, className)}>
                 {failure !== null && <Alert variant="danger" description={failure} />}
                 {fields.map((field) => (
                     <AuthFieldControl key={field.name} config={field} />

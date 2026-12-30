@@ -239,8 +239,9 @@ And each `type` becomes a component you already know:
 
 | `type` | Component |
 | --- | --- |
-| `text`, `email` | [`Input`](inputs.md#input) |
-| `password` | [`PasswordInput`](inputs.md#passwordinput) — with the show/hide eye |
+| `text` | [`Input`](inputs.md#input) |
+| `email` | [`Input`](inputs.md#input) with `inputMode="email"`, `autoCapitalize="none"`, `autoCorrect="off"` and `spellCheck={false}` |
+| `password` | [`PasswordInput`](inputs.md#passwordinput) — with the show/hide eye and the same mobile defaults |
 | `phone`, `cpf`, `cnpj` | `PhoneInput`, `CPFInput`, `CNPJInput` (BR masks, see [BR forms](../forms-br.md)) |
 | `checkbox` | [`Checkbox`](inputs.md#checkbox) — the value is a `boolean` |
 | `pin` | [`PinInput`](inputs.md#pininput) |
@@ -248,6 +249,14 @@ And each `type` becomes a component you already know:
 Underneath it is the SDK's [forms](../forms.md) layer: `useZodForm` +
 `FormProvider` + `FormField`. Fields not given in `defaultValues` start at `""`
 (`false` for `checkbox`).
+
+!!! info "Why `isSubmitting` alone cannot stop a synchronous double click"
+    `react-hook-form`'s `formState.isSubmitting` disables the button while the
+    promise runs, but two `submit` events fired in the **same frame** (before React's
+    next render) still reach the handler. On password reset and sign-up flows that
+    creates two parallel tokens where the second invalidates the first e-mail.
+    `AuthForm` pairs `loading={form.formState.isSubmitting}` with a synchronous
+    `useRef` guard (released in `finally`).
 
 ### A field no type covers: `render`
 
@@ -326,6 +335,12 @@ export function LoginWithErrors() {
 `errorOptions` goes straight to `describeApiError` (`codes`, `statuses`,
 `useDetail`). The form **does not rethrow** the error — a `throw` from a submit
 handler is a rejection nobody owns. Use `onError` for logging and telemetry.
+
+!!! tip "Use `describeApiError` instead of reading `detail` directly"
+    In FastAPI, `422` responses return `detail` as an **array** of objects rather
+    than a string — calling `detail.toUpperCase()` straight inside an alert or modal
+    throws a `TypeError`. `describeApiError` / `useDescribeApiError` handle
+    structured `422` payloads, status `0` (offline) and safe fallbacks.
 
 ## The presets
 
@@ -430,6 +445,12 @@ The default fields of each preset are exported — `LOGIN_FIELDS`,
 the schemas `loginSchema`, `signUpSchema`, `forgotPasswordSchema`,
 `resetPasswordSchema` and the pieces `authEmail()` and `authPassword()`. The fixed
 sentences of `AuthForm` are in `DEFAULT_AUTH_FORM_LABELS`.
+
+!!! warning "Do not enforce `max(10)` on passwords in the frontend"
+    `authPassword(message, options?)` sets no upper bound by default. Only pass
+    `options.maxLength` to mirror a real backend constraint — for example, `bcrypt`
+    silently truncates inputs longer than **72 UTF-8 bytes**. Artificial short caps
+    break password managers and strong passphrases.
 
 ### `ForgotPasswordForm`
 

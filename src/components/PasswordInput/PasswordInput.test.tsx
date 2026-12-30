@@ -67,4 +67,32 @@ describe("PasswordInput", () => {
             estimatePasswordStrength("abcdefghijkl"),
         );
     });
+
+    it("disables mobile autocapitalization, autocorrect and spellcheck by default", () => {
+        render(<PasswordInput label="Senha" />);
+        const input = screen.getByLabelText("Senha");
+        expect(input).toHaveAttribute("autocapitalize", "none");
+        expect(input).toHaveAttribute("autocorrect", "off");
+        expect(input).toHaveAttribute("spellcheck", "false");
+    });
+
+    it("allows overriding autocapitalize, autocorrect and spellcheck", () => {
+        render(
+            <PasswordInput
+                label="Senha"
+                autoCapitalize="sentences"
+                autoCorrect="on"
+                spellCheck={true}
+            />,
+        );
+        const input = screen.getByLabelText("Senha");
+        expect(input).toHaveAttribute("autocapitalize", "sentences");
+        expect(input).toHaveAttribute("autocorrect", "on");
+        expect(input).toHaveAttribute("spellcheck", "true");
+    });
+
+    it("keeps type=password even when value is empty", () => {
+        render(<PasswordInput label="Senha" value="" readOnly />);
+        expect(screen.getByLabelText("Senha")).toHaveAttribute("type", "password");
+    });
 });

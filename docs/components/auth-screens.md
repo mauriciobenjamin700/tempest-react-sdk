@@ -237,8 +237,9 @@ E cada `type` vira um componente que você já conhece:
 
 | `type` | Componente |
 | --- | --- |
-| `text`, `email` | [`Input`](inputs.md#input) |
-| `password` | [`PasswordInput`](inputs.md#passwordinput) — com o olho de mostrar/esconder |
+| `text` | [`Input`](inputs.md#input) |
+| `email` | [`Input`](inputs.md#input) com `inputMode="email"`, `autoCapitalize="none"`, `autoCorrect="off"` e `spellCheck={false}` |
+| `password` | [`PasswordInput`](inputs.md#passwordinput) — com o olho de mostrar/esconder e os mesmos defaults mobile |
 | `phone`, `cpf`, `cnpj` | `PhoneInput`, `CPFInput`, `CNPJInput` (máscara BR, ver [Formulários BR](../forms-br.md)) |
 | `checkbox` | [`Checkbox`](inputs.md#checkbox) — o valor é `boolean` |
 | `pin` | [`PinInput`](inputs.md#pininput) |
@@ -246,6 +247,14 @@ E cada `type` vira um componente que você já conhece:
 Por baixo, é a camada de [formulários](../forms.md) do SDK: `useZodForm` +
 `FormProvider` + `FormField`. Os campos não declarados em `defaultValues` começam
 em `""` (`false` no `checkbox`).
+
+!!! info "Por que `isSubmitting` sozinho não trava duplo clique síncrono"
+    O `formState.isSubmitting` do `react-hook-form` desabilita o botão enquanto a
+    promise roda, mas dois eventos `submit` disparados no **mesmo frame** (antes do
+    próximo render do React) ainda alcançam o handler. Em recuperação de senha e
+    cadastro, isso gera dois tokens paralelos e o segundo invalida o primeiro e-mail.
+    O `AuthForm` mantém uma guarda síncrona via `useRef` (`finally` libera) além do
+    `loading={form.formState.isSubmitting}` no botão.
 
 ### Um campo que nenhum tipo cobre: `render`
 
@@ -324,6 +333,12 @@ export function LoginWithErrors() {
 `errorOptions` vai direto para o `describeApiError` (`codes`, `statuses`,
 `useDetail`). O formulário **não relança** o erro — um `throw` dentro do handler
 de submit vira rejeição sem dono. Use `onError` para log e telemetria.
+
+!!! tip "Use `describeApiError` em vez de ler `detail` direto"
+    No FastAPI, erros `422` trazem `detail` como **array** de objetos, não string —
+    chamar `detail.toUpperCase()` direto em um modal ou `Alert` quebra com
+    `TypeError`. `describeApiError` / `useDescribeApiError` tratam `422` estruturado,
+    status `0` (offline) e fallback seguro.
 
 ## Os presets
 
@@ -428,6 +443,12 @@ Os campos padrão de cada preset estão exportados — `LOGIN_FIELDS`,
 schemas `loginSchema`, `signUpSchema`, `forgotPasswordSchema`,
 `resetPasswordSchema` e das peças `authEmail()` e `authPassword()`. Os textos fixos
 do `AuthForm` estão em `DEFAULT_AUTH_FORM_LABELS`.
+
+!!! warning "Não imponha `max(10)` em senhas no frontend"
+    `authPassword(message, options?)` não impõe limite máximo por padrão. Só passe
+    `options.maxLength` para espelhar uma restrição real do backend — por exemplo, o
+    `bcrypt` trunca entradas acima de **72 bytes UTF-8**. Limites artificiais curtos
+    bloqueiam gerenciadores de senha e frases-senha seguras.
 
 ### `ForgotPasswordForm`
 

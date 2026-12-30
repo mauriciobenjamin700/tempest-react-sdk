@@ -140,6 +140,14 @@ mais voltam:
 - **Worktree novo não tem os hooks do husky** até o primeiro `npm ci`: commit feito
   antes disso não passa pelo lint-staged. Parou a v0.80.0 (`RELEASES.md` sem
   formatar); o `release.sh` hoje roda `npm ci` e formata sozinho.
+- **Formulários de auth fora dos presets**: sempre usar `PasswordInput` (nunca
+  `type` dependente de `value`), `autoCapitalize="none"` / `autoCorrect="off"` /
+  `spellCheck={false}`, `authEmail()` (`.trim().toLowerCase()` antes de `z.email`),
+  `authPassword()` (sem `max(10)` artificial; `bcrypt` = 72 bytes UTF-8), guarda
+  síncrona por `useRef` além de `isSubmitting`, `describeApiError` /
+  `applyApiFieldErrors` (nunca `detail.toUpperCase()`), e nunca enviar e-mail ou
+  senha no path da URL. Tabela completa e checklist em
+  [`docs/recipes/auth-flow.md`](./docs/recipes/auth-flow.md#armadilhas-comuns-em-formularios-de-auth).
 
 ## Estado atual (snapshot da v0.102.0 — `[Unreleased]` abre o ciclo 0.103.0)
 

@@ -1112,6 +1112,14 @@ mix, digits, symbols).
     `autoComplete="current-password"`. The wrong value makes the browser's
     password manager suggest/save the password incorrectly.
 
+!!! info "Safe defaults for mobile keyboards"
+    `PasswordInput` keeps `type="password"` even when empty (it never switches to
+    `type="text"` based on `value`) and applies `autoCapitalize="none"`,
+    `autoCorrect="off"` and `spellCheck={false}` by default (before spreading the
+    remaining props, so callers can override them). This stops iOS/Android keyboards
+    from capitalizing the first character or autocorrecting the password as the user
+    types.
+
 | Prop             | Type                                      | Default                                                  |
 | ---------------- | ----------------------------------------- | -------------------------------------------------------- |
 | `showStrength`   | `boolean`                                 | `false`                                                  |

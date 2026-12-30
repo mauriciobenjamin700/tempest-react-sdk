@@ -359,7 +359,7 @@
     "import": {
       "./dist/tempest-react-sdk.js": "{ AuthPage, LoginForm }"
     },
-    "limit": "10.9 kB",
+    "limit": "11.0 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -847,7 +847,7 @@
   {
     "name": "ceiling: full barrel ESM, minified bytes (nobody imports this — tree-shaking is the real cost; raw, not brotli: see #778)",
     "path": "dist/tempest-react-sdk.js",
-    "limit": "770.0 kB",
+    "limit": "770.3 kB",
     "ignore": [
       "react",
       "react-dom",
@@ -867,7 +867,7 @@
   {
     "name": "ceiling: full barrel CJS, minified bytes (no tree-shaking — worst case for require() consumers; raw, not brotli: see #778)",
     "path": "dist/tempest-react-sdk.cjs",
-    "limit": "926.5 kB",
+    "limit": "926.9 kB",
     "ignore": [
       "react",
       "react-dom",

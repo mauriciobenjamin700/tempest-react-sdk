@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { SIGN_UP_FIELDS } from "./auth-defaults";
-import { loginSchema, resetPasswordSchema, signUpSchema } from "./auth-schemas";
+import { authPassword, loginSchema, resetPasswordSchema, signUpSchema } from "./auth-schemas";
 import { ForgotPasswordForm } from "./ForgotPasswordForm";
 import { LoginForm } from "./LoginForm";
 import { ResetPasswordForm } from "./ResetPasswordForm";
@@ -206,5 +206,23 @@ describe("ResetPasswordForm", () => {
             confirmPassword: "x",
         });
         expect(result.error?.issues[0].path).toEqual(["confirmPassword"]);
+    });
+});
+
+describe("authPassword", () => {
+    it("imposes no short artificial maximum length by default", () => {
+        const longPassword = "a".repeat(64);
+        expect(authPassword().safeParse(longPassword).success).toBe(true);
+    });
+
+    it("enforces an optional maxLength with custom or default message", () => {
+        const custom = authPassword("Curta", { maxLength: 72, maxMessage: "Muito longa" });
+        expect(custom.safeParse("a".repeat(72)).success).toBe(true);
+        expect(custom.safeParse("a".repeat(73)).error?.issues[0].message).toBe("Muito longa");
+
+        const withDefault = authPassword("Curta", { maxLength: 72 });
+        expect(withDefault.safeParse("a".repeat(73)).error?.issues[0].message).toBe(
+            "A senha deve ter no máximo 72 caracteres",
+        );
     });
 });

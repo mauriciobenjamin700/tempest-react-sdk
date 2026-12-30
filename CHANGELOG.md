@@ -4,6 +4,16 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Corrigido
+
+- **`dist/styles/manifest.json` passa a incluir os componentes de `./charts` e `FormField` (#1022).**
+  Medido em `dist/`: `scripts/gen-style-manifest.mjs` agora lê também `dist/charts.js`, expondo
+  `AreaChart`, `BarChart`, `LineChart`, `PieChart` e `RadarChart` com o fechamento transitivo real
+  (`["component/EmptyState.css", "component/Skeleton.css"]`, vindos de `ChartFrame`). `FormField`
+  entra com `[]` (wrapper puro de `Controller` + `cloneElement`, sem CSS próprio — não usa
+  `component/Form.css`). `Toast` continua ausente porque não é export de runtime (`ToastProvider` e
+  `useToast` já constam com `["component/Toast.css"]`). Coberto por `test/style-manifest.test.ts`.
+
 ### Adicionado
 
 - **Guarda síncrona contra duplo submit em `AuthForm` e `AuthPasswordOptions` em `authPassword` (#1020).**

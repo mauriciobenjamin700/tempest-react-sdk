@@ -4,6 +4,8 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+## [0.111.0] — 2026-12-30
+
 ### Adicionado
 
 - **`docs/llms.txt` incluído no pacote npm em `tempest-react-sdk/llms.txt` (#1023).** Adicionado
@@ -12,19 +14,6 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
   `node_modules/tempest-react-sdk/docs/llms.txt`. `docs/llms-full.txt` (`2 707 312 bytes`, regenerado
   junto) fica fora do tarball. Contagem de subpaths atualizada de `21` para `22`. Coberto por
   `test/llms-index.test.ts`.
-
-### Corrigido
-
-- **`dist/styles/manifest.json` passa a incluir os componentes de `./charts` e `FormField` (#1022).**
-  Medido em `dist/`: `scripts/gen-style-manifest.mjs` agora lê também `dist/charts.js`, expondo
-  `AreaChart`, `BarChart`, `LineChart`, `PieChart` e `RadarChart` com o fechamento transitivo real
-  (`["component/EmptyState.css", "component/Skeleton.css"]`, vindos de `ChartFrame`). `FormField`
-  entra com `[]` (wrapper puro de `Controller` + `cloneElement`, sem CSS próprio — não usa
-  `component/Form.css`). `Toast` continua ausente porque não é export de runtime (`ToastProvider` e
-  `useToast` já constam com `["component/Toast.css"]`). Coberto por `test/style-manifest.test.ts`.
-
-### Adicionado
-
 - **Guarda síncrona contra duplo submit em `AuthForm` e `AuthPasswordOptions` em `authPassword` (#1020).**
   `AuthForm` mantém um `submittingRef` (`useRef(false)`) que descarta submissões disparadas no
   mesmo frame antes de `formState.isSubmitting` refletir no botão. `authPassword(message?, options?)`
@@ -49,6 +38,16 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
   (inclusive `?` quando `name` está vazio) mantendo `aria-label={alt ?? name}`.
   Budgets atualizados (`Image` + `Avatar`): barrel ESM `769.6 → 770.0 kB` (medido `769.88 kB`),
   barrel CJS `926.2 → 926.5 kB` (medido `926.43 kB`).
+
+### Corrigido
+
+- **`dist/styles/manifest.json` passa a incluir os componentes de `./charts` e `FormField` (#1022).**
+  Medido em `dist/`: `scripts/gen-style-manifest.mjs` agora lê também `dist/charts.js`, expondo
+  `AreaChart`, `BarChart`, `LineChart`, `PieChart` e `RadarChart` com o fechamento transitivo real
+  (`["component/EmptyState.css", "component/Skeleton.css"]`, vindos de `ChartFrame`). `FormField`
+  entra com `[]` (wrapper puro de `Controller` + `cloneElement`, sem CSS próprio — não usa
+  `component/Form.css`). `Toast` continua ausente porque não é export de runtime (`ToastProvider` e
+  `useToast` já constam com `["component/Toast.css"]`). Coberto por `test/style-manifest.test.ts`.
 
 ## [0.110.0] — 2026-12-29
 

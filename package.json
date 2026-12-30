@@ -27,6 +27,7 @@
     "loader",
     "template",
     "template-pwa",
+    "docs/llms.txt",
     "README.md",
     "LICENSE"
   ],
@@ -116,6 +117,7 @@
     "./styles.css": "./dist/styles.css",
     "./styles/*.css": "./dist/styles/*.css",
     "./styles/manifest.json": "./dist/styles/manifest.json",
+    "./llms.txt": "./docs/llms.txt",
     "./package.json": "./package.json",
     "./utilities.css": "./dist/utilities.css"
   },

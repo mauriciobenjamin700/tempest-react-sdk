@@ -121,7 +121,7 @@ export function App() {
 
 - **npm:** <https://www.npmjs.com/package/tempest-react-sdk>
 - **GitHub:** <https://github.com/mauriciobenjamin700/tempest-react-sdk>
-- **For LLMs:** [llms.txt](llms.txt) (curated index) · [llms-full.txt](llms-full.txt) (full docs)
+- **For LLMs:** [llms.txt](llms.txt) (curated index, also shipped in npm at `tempest-react-sdk/llms.txt`) · [llms-full.txt](llms-full.txt) (full docs)
 
 > The repo README is the npm/GitHub landing page. These docs are the navigable,
 > per-module source of truth.

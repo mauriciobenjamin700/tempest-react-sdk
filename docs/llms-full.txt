@@ -6021,10 +6021,24 @@ export function PainelLatencia() {
   descarta uma linha fora do alcance dos dados, e uma meta que os dados nunca
   alcançaram é justamente a que o leitor precisa ver.
 
-`ChartSeriesStyle` é `{ dashed?, strokeWidth? }`. A série tracejada ganha na
+`ChartSeriesStyle` é `{ dashed?, strokeWidth?, curveType? }`. A série tracejada ganha na
 legenda um traço tracejado no lugar do ícone padrão — é o único ícone do recharts
 que desenha o tracejado da série. Vale para `LineChart` e `AreaChart`; o
 `BarChart` não tem traço.
+
+Para séries de contagem inteira não negativa (onde `monotone` pode curvar abaixo de
+zero perto de um dia zerado, #991), combine:
+
+- `curveType="linear"` ou `"stepAfter"` (padrão `"monotone"`), também aceito por
+  série em `seriesStyle`;
+- `showDots` no `LineChart` (padrão `false`) para marcar cada ponto;
+- `animation={false}` no `LineChart` e no `AreaChart` para desligar a animação de
+  entrada (`isAnimationActive`);
+- `xAxisInterval` (ex.: `0` ou `"preserveStartEnd"`) e `xAxisPadding` (ex.:
+  `{ left: 16, right: 16 }` ou `"gap"`) em `LineChart`, `AreaChart` e `BarChart`
+  para evitar que o primeiro rótulo seja suprimido na borda;
+- `yAxisAllowDecimals={false}` e `yAxisDomain={[0, "auto"]}` em `LineChart`,
+  `AreaChart` e `BarChart` para travar o eixo Y em inteiros a partir de zero.
 
 ## Carregando e vazio
 
@@ -7124,10 +7138,10 @@ O catálogo foi dividido por categoria para facilitar navegação. Cada arquivo 
 
 ## Categorias
 
-- **[Entrada de dados](./components/inputs.md)** — Input, Textarea, Select, Combobox, MultiSelect, Checkbox, Radio/RadioGroup, Switch, ChipInput, SearchBar, DatePicker, DateRangePicker, TimePicker, FileUpload, Dropzone, Slider, RangeSlider, RatingStars, PinInput, PasswordInput, StepperInput, Form\*, ImageCropper, SignaturePad
+- **[Entrada de dados](./components/inputs.md)** — Input, Textarea, Select, Combobox, MultiSelect, Checkbox, Radio/RadioGroup, Switch, ChipInput, SearchBar, DatePicker, DateRangePicker, PeriodPicker, TimePicker, VariantPicker, FileUpload, Dropzone, Slider, RangeSlider, RatingStars, PinInput, PasswordInput, StepperInput, Form\*, ImageCropper, SignaturePad
 - **[Ação](./components/actions.md)** — Button, FloatingActionButton, Tooltip, DropdownMenu, Popover, ConfirmDialog, InstallButton, InstallBanner, PostInstallPrompt, ShareButton, ShareActions
-- **[Navegação](./components/navigation.md)** — Navbar, AppBar, Sidebar, NavigationRail, BottomNavigation, Tabs, Stepper, Breadcrumbs, Pagination, SegmentedControl
-- **[Overlay](./components/overlay.md)** — Modal, Drawer, BottomSheet, ModalsManager, Lightbox
+- **[Navegação](./components/navigation.md)** — Navbar, AppBar, Sidebar, NavigationRail, BottomNavigation, Tabs, Stepper, Breadcrumbs, Pagination, SegmentedControl, MegaMenu
+- **[Overlay](./components/overlay.md)** — Modal, Drawer, BottomSheet, ModalsManager, Lightbox, MediaGallery
 - **[Layout](./components/layout.md)** — AppShell, Footer, Page, Container, Stack, Grid, Divider, Spacer, Center, AspectRatio, SafeArea, Show, Hide, SectionHeader/Section
 - **[Dados](./components/data.md)** — Table, VirtualList, VirtualTable, DataTable, ListTile, Accordion, Timeline, TreeView, Sparkline, BarList
 - **[Status & feedback](./components/feedback.md)** — Alert, Banner, Badge, Tag, Stat, Progress, NProgress, Spinner, Skeleton, RefreshIndicator, Toast, EmptyState, ErrorState, PermissionPage, PermissionPrompt, OfflineIndicator, SyncStatusBadge, StorageUsage, UpdatePrompt, PerfHud, NotificationCenter (em [Web Push](./push.md#inbox-na-aplicacao-notificationcenter))
@@ -10394,8 +10408,9 @@ E cada `type` vira um componente que você já conhece:
 
 | `type` | Componente |
 | --- | --- |
-| `text`, `email` | [`Input`](inputs.md#input) |
-| `password` | [`PasswordInput`](inputs.md#passwordinput) — com o olho de mostrar/esconder |
+| `text` | [`Input`](inputs.md#input) |
+| `email` | [`Input`](inputs.md#input) com `inputMode="email"`, `autoCapitalize="none"`, `autoCorrect="off"` e `spellCheck={false}` |
+| `password` | [`PasswordInput`](inputs.md#passwordinput) — com o olho de mostrar/esconder e os mesmos defaults mobile |
 | `phone`, `cpf`, `cnpj` | `PhoneInput`, `CPFInput`, `CNPJInput` (máscara BR, ver [Formulários BR](../forms-br.md)) |
 | `checkbox` | [`Checkbox`](inputs.md#checkbox) — o valor é `boolean` |
 | `pin` | [`PinInput`](inputs.md#pininput) |
@@ -10403,6 +10418,14 @@ E cada `type` vira um componente que você já conhece:
 Por baixo, é a camada de [formulários](../forms.md) do SDK: `useZodForm` +
 `FormProvider` + `FormField`. Os campos não declarados em `defaultValues` começam
 em `""` (`false` no `checkbox`).
+
+!!! info "Por que `isSubmitting` sozinho não trava duplo clique síncrono"
+    O `formState.isSubmitting` do `react-hook-form` desabilita o botão enquanto a
+    promise roda, mas dois eventos `submit` disparados no **mesmo frame** (antes do
+    próximo render do React) ainda alcançam o handler. Em recuperação de senha e
+    cadastro, isso gera dois tokens paralelos e o segundo invalida o primeiro e-mail.
+    O `AuthForm` mantém uma guarda síncrona via `useRef` (`finally` libera) além do
+    `loading={form.formState.isSubmitting}` no botão.
 
 ### Um campo que nenhum tipo cobre: `render`
 
@@ -10481,6 +10504,12 @@ export function LoginWithErrors() {
 `errorOptions` vai direto para o `describeApiError` (`codes`, `statuses`,
 `useDetail`). O formulário **não relança** o erro — um `throw` dentro do handler
 de submit vira rejeição sem dono. Use `onError` para log e telemetria.
+
+!!! tip "Use `describeApiError` em vez de ler `detail` direto"
+    No FastAPI, erros `422` trazem `detail` como **array** de objetos, não string —
+    chamar `detail.toUpperCase()` direto em um modal ou `Alert` quebra com
+    `TypeError`. `describeApiError` / `useDescribeApiError` tratam `422` estruturado,
+    status `0` (offline) e fallback seguro.
 
 ## Os presets
 
@@ -10585,6 +10614,12 @@ Os campos padrão de cada preset estão exportados — `LOGIN_FIELDS`,
 schemas `loginSchema`, `signUpSchema`, `forgotPasswordSchema`,
 `resetPasswordSchema` e das peças `authEmail()` e `authPassword()`. Os textos fixos
 do `AuthForm` estão em `DEFAULT_AUTH_FORM_LABELS`.
+
+!!! warning "Não imponha `max(10)` em senhas no frontend"
+    `authPassword(message, options?)` não impõe limite máximo por padrão. Só passe
+    `options.maxLength` para espelhar uma restrição real do backend — por exemplo, o
+    `bcrypt` trunca entradas acima de **72 bytes UTF-8**. Limites artificiais curtos
+    bloqueiam gerenciadores de senha e frases-senha seguras.
 
 ### `ForgotPasswordForm`
 
@@ -11627,18 +11662,22 @@ import { BarList } from "tempest-react-sdk";
 
 | Prop | Tipo | Default | O que faz |
 | --- | --- | --- | --- |
-| `items` | `BarListItem[]` | — | `{ label, value, color? }`. Valor não-finito é descartado. |
+| `items` | `BarListItem[]` | — | `{ label, value, icon?, percentage?, color? }`. Valor não-finito é descartado; `percentage: null` exibe o rótulo de ausência de dados. |
 | `valueFormatter` | `(value: number) => string` | — | Como o número aparece. |
-| `showPercentage` | `boolean` | `false` | Mostra a fatia do total ao lado do valor. |
+| `showPercentage` | `boolean` | `false` | Mostra a fatia ao lado do valor. |
+| `percentageFormatter` | `(percentage: number \| null) => string` | — | Formata o percentual (incluindo o estado `null`). Padrão: `Math.round(percentage)%` ou `emptyPercentageLabel`. |
+| `emptyPercentageLabel` | `string` | `tempest.barList.noData` | Texto exibido quando `percentage` é `null` e não há `percentageFormatter` (`"sem dados"` / `"no data"`). |
+| `scale` | `"max" \| "percent"` | `"max"` | Escala da largura da barra: relativa ao maior item (`"max"`) ou absoluta em `0..100%` (`"percent"`). |
 | `sort` | `"desc" \| "asc" \| "none"` | `"desc"` | Ordenação — `"none"` respeita a ordem dada. |
 | `max` | `number` | — | Mantém no máximo N linhas. |
 | `otherLabel` | `string` | — | Agrega o que `max` cortou numa linha só. |
 
 !!! info "Largura e percentual são números **diferentes**, de propósito"
-    A largura é relativa à **maior** linha, então a maior barra preenche a trilha. O
+    Por padrão (`scale="max"`), a largura é relativa à **maior** linha, então a maior barra preenche a trilha. O
     percentual é a fatia do **total**. Escalar a largura pelo total deixa toda barra
     curta numa lista de muitos valores pequenos — o gráfico para de ser legível
-    exatamente quando tem mais linhas.
+    exatamente quando tem mais linhas. Use `scale="percent"` quando precisar comparar
+    participação absoluta numa trilha de `0..100%`.
 
 !!! check "É lista, não figura"
     `<ul>`/`<li>` com o valor escrito como **texto**, e a barra `aria-hidden` atrás.
@@ -12274,6 +12313,36 @@ export function TaxaDeFaltas() {
             higherIsBetter={false}
             hint="vs. semana passada"
         />
+    );
+}
+```
+
+### `ComparisonStat`
+
+Camada comparativa sobre `Stat` e `Badge` para cartões de relatório: formatação
+declarativa por unidade (`count`, `currency_brl`, `percent`, `ratio`), tratamento
+estrito de `null` como `"sem dados"` (ocultando `delta` e `Anterior:`), métricas
+de retrato (`isSnapshot` exibe selo `"agora"`) e selo opcional de origem (`source`).
+Também exporta os helpers puros `formatMetricValue`, `formatSignedPercent` e
+`trendFromChange`.
+
+```tsx
+import { ComparisonStat } from "tempest-react-sdk";
+
+export function MetricasEngajamento() {
+    return (
+        <>
+            <ComparisonStat
+                label="Retenção"
+                value={0.42}
+                unit="ratio"
+                previous={0.35}
+                changePercent={20}
+                source={{ label: "Banco", description: "Consolidado diário", variant: "info" }}
+            />
+            <ComparisonStat label="Assinantes ativos" value={320} unit="count" isSnapshot />
+            <ComparisonStat label="Conversão" value={null} unit="percent" changePercent={10} />
+        </>
     );
 }
 ```
@@ -12941,7 +13010,8 @@ export function UsarLocalizacao() {
 | `onError` | `(error: Error) => void` | aviso no console em desenvolvimento | Falha que não é recusa. |
 | `presentation` | `"sheet" \| "dialog"` | por largura | Folha de baixo (`Drawer`) abaixo de `md`, diálogo central (`Modal`) a partir dele. |
 | `icon` | `ReactNode` | o ícone da permissão | `null` esconde. |
-| `title` · `rationale` | `string` | `tempest.permission.*` | Diga o que a pessoa ganha, não o nome da API. |
+| `title` · `rationale` | `string` | `tempest.permission.*` | Diga o que a pessoa ganha, não o nome da API. `rationale` vale só para o pré-pedido. |
+| `deniedRationale` | `string` | `tempest.permission.<permissão>.denied` | Texto da variante bloqueada, acima dos passos para liberar. |
 | `labels` | `{ allow, notNow, recheck }` | `tempest.permission.*` | Textos dos botões. |
 | `locale` | `"pt-BR" \| "en"` | o do `I18nProvider` | Idioma dos textos padrão. |
 | `driver` | `PermissionDriver` | as APIs do navegador | `{ get, request, subscribe? }` para outra fonte ou para teste. |
@@ -13176,17 +13246,18 @@ export function Identidades() {
 }
 ```
 
-| Prop      | Tipo                                        | Default |
-| --------- | ------------------------------------------- | ------- |
-| `src`     | `string`                                    | —       |
-| `alt`     | `string` (texto alternativo da imagem)      | —       |
-| `name`    | `string` (gera as iniciais do fallback)     | `""`    |
-| `size`    | `"xs" \| "sm" \| "md" \| "lg" \| "xl"`      | `"md"`  |
-| `status`  | `"online" \| "offline" \| "busy"`           | —       |
-| `onClick` | `() => void`                                | —       |
+| Prop       | Tipo                                        | Default |
+| ---------- | ------------------------------------------- | ------- |
+| `src`      | `string \| null`                            | —       |
+| `alt`      | `string` (texto alternativo da imagem)      | —       |
+| `name`     | `string` (gera as iniciais do fallback)     | `""`    |
+| `fallback` | `ReactNode` (substitui as iniciais)         | —       |
+| `size`     | `"xs" \| "sm" \| "md" \| "lg" \| "xl"`      | `"md"`  |
+| `status`   | `"online" \| "offline" \| "busy"`           | —       |
+| `onClick`  | `() => void`                                | —       |
 
 !!! warning "Iniciais vêm de `name`, não de `alt`"
-    O fallback de iniciais é calculado a partir de `name`. Se você passar só `alt`, o avatar mostra `?` quando a imagem falha. Para um nome composto, ele usa a primeira letra do primeiro e do último termo (`"João da Silva"` → `"JS"`).
+    O fallback de iniciais é calculado a partir de `name`. Se você passar só `alt` (sem `fallback`), o avatar mostra `?` quando a imagem falha ou `src` é `null`. Para um nome composto, ele usa a primeira letra do primeiro e do último termo (`"João da Silva"` → `"JS"`). Quando `fallback` é passado, ele substitui as iniciais (inclusive `?`) mantendo `aria-label={alt ?? name}`.
 
 !!! tip "Sempre forneça `alt` quando houver `src`"
     Quando `src` está setado, `alt` é o texto que leitores de tela anunciam. Descreva a pessoa (o nome), não a mídia — evite `"foto de…"`.
@@ -14232,6 +14303,41 @@ export function FotoDoDocumento() {
 }
 ```
 
+### Limite de quantidade e preview local
+
+Use `maxFiles` (somando `existingCount`, para arquivos já salvos no servidor) para
+rejeitar excedentes com motivo `"count"` em `onReject` antes do upload, e `showPreviews`
+para exibir miniaturas locais (`URL.createObjectURL` revogado automaticamente ao
+remover/desmontar).
+
+### Formulário HTML nativo acumulativo: `FormFileInput`
+
+Quando o envio é feito por `<form encType="multipart/form-data">` (inclusive sem JS),
+cada nova abertura da câmera no celular substituiria a seleção anterior de um único
+`<input type="file">`. `FormFileInput` mantém **um `<input type="file" name={name}>`
+por escolha**, nunca desabilita inputs já preenchidos (para que o browser os submeta),
+adota no mount arquivos escolhidos antes da hidratação e sincroniza remoções via
+`DataTransfer`.
+
+```tsx
+import { FormFileInput } from "tempest-react-sdk";
+
+export function FotosProduto() {
+    return (
+        <form method="post" encType="multipart/form-data">
+            <FormFileInput
+                name="photos"
+                label="Fotos"
+                accept="image/*"
+                maxFiles={6}
+                existingCount={2}
+                maxSize={5 * 1024 * 1024}
+            />
+        </form>
+    );
+}
+```
+
 !!! note "No desktop, `capture` não faz nada"
     O navegador de desktop ignora o atributo e abre o seletor de arquivos de sempre — o
     componente continua funcionando, só sem o atalho para a câmera. Combine com
@@ -14383,7 +14489,10 @@ quem navega de um para o outro precisa saber em qual ponta está.
 
 ## `RatingStars`
 
-Radio group de estrelas.
+Radio group de estrelas. Sem `name`, funciona como controle React com `<button role="radio">`;
+com `name`, renderiza `<input type="radio">` nativo dentro de `<fieldset>`/`<legend>` (submissão
+direta em `<form>`/SSR, `defaultValue`, `required` e preenchimento em CSS puro via `:checked`/`:has()`,
+preservando a ordem `1..max` para setas do teclado).
 
 ```tsx
 import { useState } from "react";
@@ -14396,6 +14505,9 @@ export function Avaliacao() {
         <>
             <RatingStars value={rating} onChange={setRating} max={5} size="md" />
             <RatingStars value={4.5} readonly size="lg" />
+            <form>
+                <RatingStars name="rating" defaultValue={3} legend="Sua nota" required />
+            </form>
         </>
     );
 }
@@ -14452,6 +14564,13 @@ Helper exposto: `estimatePasswordStrength(value)` retorna `0-4` (length, case mi
 !!! warning "Use `autoComplete` correto"
     Em telas de cadastro use `autoComplete="new-password"`; em login use `autoComplete="current-password"`. O valor errado faz o gerenciador de senhas do navegador sugerir/salvar a senha de forma incorreta.
 
+!!! info "Defaults seguros para teclado mobile"
+    `PasswordInput` mantém `type="password"` mesmo quando o campo está vazio (nunca
+    alterna para `type="text"` conforme `value`) e aplica `autoCapitalize="none"`,
+    `autoCorrect="off"` e `spellCheck={false}` por padrão (antes de espalhar as demais
+    props, permitindo override explícito). Isso evita que o teclado do iOS/Android
+    capitaliza a primeira letra ou corrija a senha enquanto a pessoa digita.
+
 | Prop             | Tipo                                      | Default                                                  |
 | ---------------- | ----------------------------------------- | -------------------------------------------------------- |
 | `showStrength`   | `boolean`                                 | `false`                                                  |
@@ -14461,7 +14580,9 @@ Helper exposto: `estimatePasswordStrength(value)` retorna `0-4` (length, case mi
 
 ## `StepperInput`
 
-`+ / −` numeric com clamp em `min/max`.
+`+ / −` numérico com clamp em `min/max`. Use `onStep={setQty}` para evitar perda de
+incrementos em cliques rápidos no mesmo batch do React, e/ou `name="quantity"` para
+renderizar botões `type="submit"` com o próximo valor já limitado em `<form>` / SSR.
 
 ```tsx
 import { useState } from "react";
@@ -14473,13 +14594,16 @@ export function Quantidades() {
 
     return (
         <>
-            <StepperInput value={qty} onChange={setQty} min={1} max={10} />
+            <StepperInput value={qty} onStep={setQty} min={1} max={10} />
             <StepperInput
                 value={price}
                 onChange={setPrice}
                 step={5}
                 format={(value) => `R$ ${value}`}
             />
+            <form>
+                <StepperInput value={qty} name="quantity" min={1} max={10} />
+            </form>
         </>
     );
 }
@@ -14671,6 +14795,89 @@ export function AssinaturaDaEntrega({ entregaId }: { entregaId: string }) {
 
 !!! note "A cor do traço segue o tema"
     O default lê a cor **computada** do canvas, que o CSS liga em `--tempest-text`. Assinatura desenhada no tema escuro sai clara; no claro, escura. Passe `penColor` só se precisar de tinta fixa (azul de caneta, por exemplo).
+
+## `PeriodPicker`
+
+Seletor compacto de período por dia civil (`YYYY-MM-DD`) em fuso IANA explícito —
+complementar ao [`DateRangePicker`](#daterangepicker) para filtros de painel admin e
+relatórios sincronizados com a URL. Reúne `SegmentedControl` com atalhos e dois
+`<Input type="date" />` no modo `"custom"` (sem `max` no navegador para preservar erros
+por campo vindos da API via `invalidField` / `invalidMessage`).
+
+Também exporta os helpers puros `todayInTimezone`, `addCalendarDays`,
+`resolveCalendarPreset`, `formatIsoDateRange` e a constante `CALENDAR_PERIOD_PRESETS`.
+
+```tsx
+import { useState } from "react";
+import {
+    CALENDAR_PERIOD_PRESETS,
+    PeriodPicker,
+    resolveCalendarPreset,
+    todayInTimezone,
+    type CalendarPeriodPresetId,
+} from "tempest-react-sdk";
+
+export function FiltroPeriodo() {
+    const today = todayInTimezone(new Date(), "America/Sao_Paulo");
+    const [preset, setPreset] = useState<CalendarPeriodPresetId>("last_7_days");
+    const [range, setRange] = useState(() => resolveCalendarPreset("last_7_days", today));
+
+    return (
+        <PeriodPicker
+            preset={preset}
+            start={range.start}
+            end={range.end}
+            timeZone="America/Sao_Paulo"
+            presets={CALENDAR_PERIOD_PRESETS}
+            onPreset={(next) => {
+                setPreset(next);
+                if (next !== "custom") setRange(resolveCalendarPreset(next, today));
+            }}
+            onCustomChange={setRange}
+        />
+    );
+}
+```
+
+## `VariantPicker`
+
+Seletor multi-dimensional de variantes (swatches de cor via `color_hex` e pills para as
+demais dimensões). Opções inalcançáveis permanecem visíveis e `disabled` com motivo
+acessível, cada dimensão repete o valor escolhido ao lado do nome e trocar uma dimensão
+remove automaticamente escolhas incompatíveis nas demais.
+
+Exporta também `ColorSwatch`, `ValuePill`, `useVariantChoice` e os helpers puros
+`getDimensions`, `findVariant`, `isReachable`, `isColorAttribute`, `combineValues` e
+`combinationKey`.
+
+```tsx
+import {
+    useVariantChoice,
+    VariantPicker,
+    type ProductVariant,
+    type VariantAttribute,
+} from "tempest-react-sdk";
+
+const attributes: VariantAttribute[] = [
+    { id: 1, name: "Tom", values: [{ id: 10, label: "Azul-escuro", color_hex: "#1e3a8a" }] },
+    { id: 2, name: "Tamanho", values: [{ id: 20, label: "M" }] },
+];
+const variants: ProductVariant[] = [
+    { id: 100, values: [{ attributeId: 1, valueId: 10 }, { attributeId: 2, valueId: 20 }] },
+];
+
+export function EscolhaVariante() {
+    const state = useVariantChoice({ attributes, variants });
+    return (
+        <VariantPicker
+            dimensions={state.dimensions}
+            variants={variants}
+            choice={state.choice}
+            onToggle={state.toggle}
+        />
+    );
+}
+```
 
 ## A11y
 
@@ -16402,6 +16609,34 @@ export function Visao() {
 
 **A11y**: `role="radiogroup"` + `role="radio"` com `aria-checked`.
 
+## `MegaMenu`
+
+Menu expansível em duas colunas baseado em `<details>`/`<summary>` nativo (abre e fecha mesmo sem
+JavaScript), atraso de intenção no hover (`hoverIntentMs`, default `90` ms), indicador lateral
+deslizante medido via `ResizeObserver`, pré-carregamento opcional de imagens na primeira abertura
+(`preloadImages`), `resetKey` para fechar em navegação client-side e fallback automático em
+`Accordion` dentro de `dvh` no mobile.
+
+Evite colocar `MegaMenu` dentro de um ancestral com `overflow-x: auto`, pois o CSS força
+`overflow-y: auto` e recorta o painel suspenso.
+
+```tsx
+import { MegaMenu } from "tempest-react-sdk";
+
+const categories = [
+    {
+        id: "electronics",
+        label: "Eletrônicos",
+        href: "/c/electronics",
+        children: [{ id: "phones", label: "Telemóveis", href: "/c/phones", count: 8 }],
+    },
+];
+
+export function CategoriesMenu() {
+    return <MegaMenu triggerLabel="Categorias" items={categories} preloadImages resetKey="/" />;
+}
+```
+
 ## A11y geral
 
 - Navbar: use `<nav>` (já incluso); marque ativos com `aria-current="page"`.
@@ -16752,6 +16987,33 @@ export function GaleriaDaVistoria({ fotos }: { fotos: { url: string; descricao: 
 
 !!! note "`loop` é `true` de propósito"
     Em visualizador de foto, esbarrar num fim morto na última imagem é lido como bug mais vezes do que como limite. Passe `loop={false}` quando a ordem tem significado (um passo-a-passo, por exemplo) — aí os botões de navegação desabilitam nas pontas.
+
+## `MediaGallery`
+
+Galeria de mídia para páginas de produto, imóvel ou anúncio: miniaturas ao lado em
+telas largas e abaixo em mobile (com scroll horizontal), contador `1 / N` com
+`tabular-nums`, slots opcionais de overlay (`topLeft`, `topRight`, `bottomLeft`),
+`fetchPriority` para LCP e integração com o [`Lightbox`](#lightbox) ao ampliar.
+
+Com 0 itens exibe o placeholder acessível; com 1 item oculta as miniaturas e o
+contador `1 / 1`.
+
+```tsx
+import { MediaGallery } from "tempest-react-sdk";
+
+export function GaleriaProduto() {
+    return (
+        <MediaGallery
+            items={[
+                { src: "/foto-1.jpg", alt: "Vista frontal" },
+                { src: "/foto-2.jpg", alt: "Detalhe lateral" },
+            ]}
+            aspectRatio="4 / 3"
+            fetchPriority="high"
+        />
+    );
+}
+```
 
 ## Tela cheia
 
@@ -17361,10 +17623,18 @@ import { TruncateText } from "tempest-react-sdk";
 <TruncateText lines={2}>{longDescription}</TruncateText>;
 ```
 
-| Prop       | Tipo        | Default | Notas                                              |
-| ---------- | ----------- | ------- | -------------------------------------------------- |
-| `lines`    | `number`    | `1`     | Linhas antes de clampar (`--tempest-clamp-lines`). |
-| `children` | `ReactNode` | —       | Conteúdo a clampar.                                |
+| Prop                 | Tipo                          | Default                          | Notas                                                                 |
+| -------------------- | ----------------------------- | -------------------------------- | --------------------------------------------------------------------- |
+| `lines`              | `number`                      | `1`                              | Linhas antes de clampar (`--tempest-clamp-lines`).                    |
+| `expandable`         | `boolean`                     | `false`                          | Exibe botão acessível de expandir/recolher acima de `threshold`.      |
+| `threshold`          | `number`                      | `320`                            | Quantidade mínima de caracteres (`children` string) para o botão.     |
+| `defaultExpanded`    | `boolean`                     | `false`                          | Estado inicial não controlado.                                        |
+| `expanded`           | `boolean`                     | —                                | Estado controlado de expansão.                                        |
+| `onExpandedChange`   | `(expanded: boolean) => void` | —                                | Callback disparado ao alternar expansão.                              |
+| `expandLabel`        | `string`                      | `tempest.truncateText.expand`    | Rótulo do botão recolhido (`"Ler mais"` / `"Read more"`).             |
+| `collapseLabel`      | `string`                      | `tempest.truncateText.collapse`  | Rótulo do botão expandido (`"Mostrar menos"` / `"Show less"`).        |
+| `preserveLineBreaks` | `boolean`                     | `false`                          | Preserva quebras de linha explícitas (`white-space: pre-line`).       |
+| `children`           | `ReactNode`                   | —                                | Conteúdo a clampar.                                                   |
 
 Estende `HTMLAttributes<HTMLDivElement>`.
 
@@ -17585,14 +17855,14 @@ import { Image } from "tempest-react-sdk";
 <Image src={user.avatarUrl} fallback="/avatar-placeholder.png" alt={user.name} />;
 ```
 
-| Prop       | Tipo      | Default | Notas                                       |
-| ---------- | --------- | ------- | ------------------------------------------- |
-| `src`      | `string`  | —       | Fonte primária.                             |
-| `fallback` | `string`  | —       | Fonte trocada uma vez se a primária falhar. |
-| `alt`      | `string`  | —       | Texto alternativo (obrigatório).            |
-| `lazy`     | `boolean` | `true`  | `true` → `loading="lazy"`; `false` → eager. |
+| Prop       | Tipo                  | Default | Notas                                                                                        |
+| ---------- | --------------------- | ------- | -------------------------------------------------------------------------------------------- |
+| `src`      | `string \| null`      | —       | Fonte primária. Vazio, `null` ou `undefined` renderiza `fallback` direto, sem request.       |
+| `fallback` | `string \| ReactNode` | —       | URL trocada uma vez no erro, ou node renderizado no lugar do `<img>` quando falta ou falha.  |
+| `alt`      | `string`              | —       | Texto alternativo (obrigatório).                                                             |
+| `lazy`     | `boolean`             | `true`  | `true` → `loading="lazy"`; `false` → eager.                                                  |
 
-Estende `ImgHTMLAttributes` (sem `src`). O fallback é guardado pra não entrar em loop de `onError`.
+Estende `ImgHTMLAttributes` (sem `src`). O fallback é guardado por `src` pra não entrar em loop de `onError`; ao trocar `src`, a nova URL é tentada novamente.
 
 ### `DataList`
 
@@ -24120,6 +24390,7 @@ export function BusOnTheStreet({ fixes }: { fixes: Coordinate[] }) {
 Pedaço por pedaço:
 
 - **`roads`** é o mesmo `RoadGraph` do [`createRoadGraph`](#de-onde-vem-o-grafo). Monte uma vez por região e passe **a mesma instância** a cada render: o encaixe guarda o histórico enquanto o objeto for o mesmo, e um grafo novo começa uma cadeia nova.
+- **`roadCategory`** (opcional) classifica cada aresta como `"local"`, `"collector"`, `"arterial"` ou `"highway"` (em `ROAD_CATEGORY_ORDER`, tipo `RoadCategory`) para variar a espessura do traço no mapa — no máximo um par contorno/preenchimento por categoria, desenhando primeiro todos os contornos e depois todos os preenchimentos para junções limpas. Aresta sem categoria (`undefined`) usa `"collector"` (espessura padrão). Sem `roadCategory`, nada muda.
 - **`vehicle.position` continua sendo a posição crua.** Você não encaixa nada: o mapa encaixa. Se o seu backend manda `heading`, ele vale; sem ele, a seta segue a rua.
 - **Posição com `timestamp` fica encadeada mesmo esparsa.** Se o veículo reporta a cada 5–30 s, mande o `timestamp` de cada posição (um `TrackPoint` já tem): o encaixe passa a aceitar a volta no quarteirão entre dois reportes em vez de cortar a cadeia. Sem `timestamp`, tudo funciona como antes — veja [Fonte esparsa](#fonte-esparsa-timestamp).
 - **`onMatch`** é chamado a cada posição nova com o encaixe — a aresta (o **seu** objeto, com nome, id, velocidade máxima), o ponto na rua (`point`) e a distância (`distanceM`) —, ou com `null` quando a posição está longe de qualquer rua.
@@ -24334,6 +24605,77 @@ Para comparar: o desvio fixo de 1000 m leva as quebras a 1,9 a 5 s, mas a rota a
 | `lag` (só `createRoadMatcher`) | `5` | Posições novas antes de confirmar uma. |
 
 Os padrões estão em `ROAD_MATCH_DEFAULTS` e `ROAD_MATCHER_DEFAULT_LAG`. A tabela completa da varredura (raio × k, σ × β, desvio, pré-filtro) sai do mesmo comando.
+
+## Preparar o rastro antes de enviar — `prepareTrackForUpload`
+
+Antes de subir rastros gravados para o backend (agregação de trânsito, inferência de ruas ou arquivo), limpe saltos impossíveis, corte as pontas para reduzir exposição de casa/trabalho (LGPD) e simplifique com Douglas–Peucker. **Não há filtro de Kalman**: na fase 0 e na validação brasileira com rastros do OSM, ele nunca melhorou o erro do receptor.
+
+```ts
+import {
+  TRACE_PREP_DEFAULTS,
+  prepareTrackForUpload,
+  rejectTrackOutliers,
+  simplifyTrack,
+  trimTrackEnds,
+  type TrackPoint,
+} from "tempest-react-sdk";
+
+export function uploadBatch(raw: TrackPoint[]): TrackPoint[] {
+  const ready = prepareTrackForUpload(raw);
+  if (ready.length === 0) return [];
+  return ready;
+}
+
+export function customPipeline(raw: TrackPoint[]): TrackPoint[] {
+  const clean = rejectTrackOutliers(raw, {
+    maxSpeedMps: TRACE_PREP_DEFAULTS.maxSpeedMps,
+    maxAccuracyM: 80,
+  });
+  const anon = trimTrackEnds(clean, { trimM: 250, trimS: 30 });
+  return simplifyTrack(anon, 10);
+}
+```
+
+A ordem dentro de `prepareTrackForUpload` importa:
+
+1. **`rejectTrackOutliers`**: descarta primeiro pontos com `accuracy` ruim (ou negativa/não-finita) — antes mesmo da âncora inicial — e depois saltos cuja velocidade implícita desde o último ponto mantido passa de `maxSpeedMps`.
+2. **`trimTrackEnds`**: remove os pontos dentro do raio **em linha reta** `trimM` do início e do fim (e opcionalmente nos primeiros/últimos `trimS` segundos, quando há `timestamp`). Usar raio em linha reta em vez de distância acumulada impede que manobra ou volta no quarteirão vaze a origem ou o destino. Menos de 2 pontos restantes devolve `[]`.
+3. **`simplifyTrack`**: simplificação Douglas–Peucker iterativa em metros locais, mantendo as pontas e os `timestamp` originais — assim o `matchToRoads` adapta o limite de desvio ao intervalo entre pontos.
+
+| Opção | Padrão (`TRACE_PREP_DEFAULTS`) | O que faz |
+| --- | --- | --- |
+| `maxSpeedMps` | `60` | Teto de velocidade (216 km/h). `Infinity` desliga. |
+| `maxAccuracyM` | `100` | Raio máximo de precisão horizontal em metros. `Infinity` desliga. |
+| `trimM` | `200` | Raio em linha reta cortado no início e no fim (LGPD). |
+| `trimS` | `0` | Tempo mínimo cortado no início e no fim, em segundos (quando há `timestamp`). |
+| `toleranceM` | `10` | Erro perpendicular máximo do Douglas–Peucker, em metros. `0` desliga. |
+
+Medido com `npm run build && node scripts/bench-trace-prep.mjs` no dataset Kubicka et al. (Zenodo 57731, 100 trajetos, 247 251 fixes):
+
+- **`maxSpeedMps`**: `60` descarta 0,18% dos fixes (449 saltos) com **0,00 pp** perdidos na rota encaixada (`99,30%`); tetos mais baixos cortam trechos de rodovia (`50` → `97,11%`, `40` → `94,84%`, `30` → `85,52%`).
+- **`toleranceM: 10`**: mantém **3,69%** dos fixes (`9 121` de `247 251` — **96,31% de economia**), com rota recuperada `99,30% → 99,13%` (−0,17 pp), rota extra `0,79% → 0,80%` e quebras `43 → 32`.
+- **`trimM: 200` (raio em linha reta)**: mantém `100/100` trajetos com ≥ 2 pontos (`93,03%` dos fixes, contra `95,62%` pela distância acumulada — 2,59 pp ficavam ainda dentro do círculo de 200 m da ponta).
+
+## Seletor de ponto único — `LocationPicker` e `roundPoint`
+
+Para selecionar uma única coordenada (endereço de entrega, loja, ponto de encontro) sem adicionar
+`leaflet` nem dependências externas, `LocationPicker` reutiliza o motor Web Mercator SVG de
+`live-route-view`: clique no mapa, marcador SVG inline arrastável e ajustável por teclado (setas /
+`Shift` + setas), botão opcional de geolocalização (tratando recusa/indisponibilidade encerrando o
+loading), `tileUrl`/`tileAttribution` configuráveis, exibição opcional de coordenadas com
+`tabular-nums`, altura explícita configurável e arredondamento na origem via `roundPoint`.
+
+```tsx
+import { useState } from "react";
+import { LocationPicker, roundPoint, type Coordinate } from "tempest-react-sdk";
+
+export function AddressPin() {
+    const [point, setPoint] = useState<Coordinate | null>(
+        roundPoint({ latitude: -23.55051987, longitude: -46.63330894 }),
+    );
+    return <LocationPicker point={point} onChange={setPoint} height={320} />;
+}
+```
 
 ## Recap
 
@@ -26764,6 +27106,12 @@ createRoot(document.getElementById("root")!).render(
 );
 ```
 
+!!! note "Suporte embutido a `pt-PT`"
+    Os catálogos internos do SDK também reconhecem `locale="pt-PT"` (e variantes `pt-PT-*`) com
+    traduções em português europeu (`"Partilhar"`, `"A carregar"`, `"Ficheiros"`, `"Registar"`,
+    `"Guardar"`, `"Sem fotografias disponíveis"`, entre outras), herdando de `pt-BR` onde a frase é
+    idêntica. Sem `I18nProvider`, o default permanece `pt-BR`.
+
 !!! tip "Grátis: `<html lang>` e persistência"
     O `I18nProvider` escreve `<html lang="pt-BR">` automaticamente (bom para SEO e leitores de tela) e persiste a escolha do usuário em `localStorage["tempest-locale"]`. Para desativar a persistência, passe `storageKey={null}`.
 
@@ -27374,7 +27722,7 @@ const ptBR = await fetch("/i18n/pt-BR.json").then((response) => response.json())
 - `t` interpola `{placeholder}`, cai no fallback e por fim devolve a própria chave — nunca quebra.
 - `plural` usa os sufixos `_one` / `_other`; plurais complexos pedem `i18next`.
 - `createI18n` roda fora do React; `withLocale` clona o objeto em outro idioma.
-- Os textos padrão dos componentes (`tempest.*`) passam pelo catálogo, com tabela embutida em pt-BR e en (`TEMPEST_MESSAGES`); prop explícita sempre vence.
+- Os textos padrão dos componentes (`tempest.*`) passam pelo catálogo, com tabela embutida em `pt-BR`, `pt-PT` e `en` (`TEMPEST_MESSAGES`); prop explícita sempre vence.
 
 ## Veja também
 
@@ -28762,7 +29110,7 @@ export function App() {
 
 - **npm:** <https://www.npmjs.com/package/tempest-react-sdk>
 - **GitHub:** <https://github.com/mauriciobenjamin700/tempest-react-sdk>
-- **Para LLMs:** [llms.txt](llms.txt) (índice curado) · [llms-full.txt](llms-full.txt) (docs completos)
+- **Para LLMs:** [llms.txt](llms.txt) (índice curado, também publicado no npm em `tempest-react-sdk/llms.txt`) · [llms-full.txt](llms-full.txt) (docs completos)
 
 > O README do repositório é a landing page do npm/GitHub. Esta documentação é a
 > fonte de verdade navegável por módulo.
@@ -32476,7 +32824,7 @@ O reload vai no `controllerchange`, não logo depois do `skipWaiting`: o `skipWa
 
     O `activateWaiting` é consultado quando o worker é encontrado em espera, depois de cada poll e a cada mudança de visibilidade da página, até responder `true`; exceção conta como `false`. Com a resposta acima, o deploy entra quando a pessoa troca de aba ou minimiza o app — nunca no meio de um formulário na tela. O worker precisa tratar a mensagem `SKIP_WAITING` (`installSkipWaitingListener` ou `installPushHandler`).
 
-    Deixe `reloadOnActivate: false` quando quiser continuar o poll mas controlar o reload você mesmo (ex.: exibir um toast antes).
+    Deixe `reloadOnActivate: false` quando quiser continuar o poll mas controlar o reload você mesmo (ex.: exibir um toast antes). Na primeira visita (sem `controller` quando o listener é registrado), o primeiro `controllerchange` de um worker com `clientsClaim()` não recarrega a página; um update seguinte na mesma aba recarrega normalmente.
 
 ### Inscrever o usuário (com o hook)
 
@@ -35361,7 +35709,7 @@ export async function signIn(email: string, password: string): Promise<User> {
 
 ```tsx
 // src/pages/Login.tsx
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   Alert,
   Button,
@@ -35382,10 +35730,13 @@ export function Login() {
   const [email, setEmail] = useState<string>("");
   const [password, setPassword] = useState<string>("");
   const [submitting, setSubmitting] = useState<boolean>(false);
+  const submittingRef = useRef<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
     setError(null);
     try {
@@ -35398,6 +35749,7 @@ export function Login() {
         }),
       );
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
@@ -35411,6 +35763,9 @@ export function Login() {
             label="E-mail"
             type="email"
             autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             required
             value={email}
             onChange={(event) => setEmail(event.target.value)}
@@ -35619,6 +35974,37 @@ que é o que mais ajuda em teclado de celular.
     consegue ler. Para app sensível, use refresh token em cookie httpOnly com
     `withCredentials: true` e `csrf: true`. Detalhes em
     [CSRF](../http.md#csrf-o-cookie-de-sessao-precisa-de-um-par).
+
+## Armadilhas comuns em formulários de auth
+
+Para humanos e agentes de IA que revisam ou escrevem telas de autenticação fora dos
+presets ([`LoginForm`](../components/auth-screens.md#loginform),
+[`SignUpForm`](../components/auth-screens.md#signupform),
+[`ForgotPasswordForm`](../components/auth-screens.md#forgotpasswordform),
+[`ResetPasswordForm`](../components/auth-screens.md#resetpasswordform)):
+
+| Erro comum (humano/IA) | Sintoma real | Recurso pronto do SDK |
+| --- | --- | --- |
+| `type={secure && value && !visible ? "password" : "text"}` | Teclado mobile capitaliza a 1ª letra da senha quando o campo começa vazio | [`PasswordInput`](../components/inputs.md#passwordinput) mantém `type={revealed ? "text" : "password"}` |
+| Esquecer `autoCapitalize="none"`, `autoCorrect="off"` e `spellCheck={false}` | iOS/Android alteram e-mail ou senha enquanto a pessoa digita | `PasswordInput` e `AuthForm` (`type: "email"`) já aplicam por padrão |
+| Validar e-mail sem `.trim().toLowerCase()` antes | Espaço final de gerenciador de senha rejeita login ou cria conta duplicada por case | `authEmail()` normaliza **antes** de `z.email(...)` |
+| `onClick={handleSubmit}` em `type="button"` ou junto com `type="submit"` | Enter não envia, ou envia **2×** | [`AuthForm`](../components/auth-screens.md#authform-o-formulario-a-partir-de-uma-lista) usa `<form onSubmit>` + `<Button type="submit">` |
+| Passar só prop visual `isDisabled` sem `disabled` nativo | Teclado/Enter ainda aciona o botão durante o request | `Button loading={...}` aplica `disabled` nativo e `aria-busy` |
+| Confiar só em `isSubmitting` contra clique duplo | Dois cliques no mesmo frame disparam 2 requests (o 2º token invalida o 1º e-mail) | `AuthForm` usa guarda síncrona por `useRef` + `isSubmitting` |
+| Chamar `detail.toUpperCase()` direto no modal/alerta | `TypeError` em resposta `422` onde `detail` é array | `describeApiError` / `useDescribeApiError` + `applyApiFieldErrors` |
+| Gravar `response.data.token` no cookie quando o cadastro não devolve token | Cookie recebe a string literal `"undefined"` | Só chamar `setSession` depois de confirmar que o token existe (ex.: após login ou `/auth/me`) |
+| Enviar senha ou e-mail no path da URL (`/recover/${email}`, `/user/${password}`) | Credencial vaza em logs de proxy, histórico do browser e `Referer` | Enviar sempre no body de `POST` (`api.post(..., { body: values })`) |
+| Impor limite artificial curto `max(10)` em senha no frontend | Bloqueia gerenciadores de senha e frases-senha recomendadas | `authPassword()` não impõe teto curto; use `options.maxLength` apenas para espelhar limite real do backend (ex.: 72 bytes UTF-8 do `bcrypt`) |
+
+### Checklist rápido de revisão de PR (auth/conta)
+
+- [ ] Usa `LoginForm` / `SignUpForm` / `ForgotPasswordForm` / `ResetPasswordForm` / `AuthForm` (ou replica `PasswordInput` + `authEmail` + `authPassword` + `useRef`).
+- [ ] Campos de e-mail e senha têm `autoComplete` correto, `autoCapitalize="none"`, `autoCorrect="off"` e `spellCheck={false}`.
+- [ ] `type` do campo de senha nunca depende de `value` estar preenchido.
+- [ ] Submit usa `<Button type="submit" loading={...}>` sem `onClick` duplicado e com guarda síncrona (`useRef`).
+- [ ] Erros passam por `applyApiFieldErrors` e `describeApiError` (nunca `detail.toUpperCase()`).
+- [ ] Nenhuma credencial ou e-mail sensível vai no path ou query string da URL.
+- [ ] Nenhum limite artificial curto (como `max(10)`) em senha no frontend.
 
 ## Recap
 
@@ -48215,7 +48601,7 @@ o app não alcança.
     faz.
 
 !!! info "`styles.css` continua publicado — e overrides do app vencem sempre via `@layer`"
-    Uma linha, todos os 148 componentes, e nada quebra. Como `styles.css` e os
+    Uma linha, todos os 152 componentes, e nada quebra. Como `styles.css` e os
     `styles/component/*.css` são arquivos distintos, o CSS do componente pode entrar
     no documento depois do CSS do seu app (por exemplo, numa rota lazy). Para que uma
     classe sua passada em `className` ou `wrapperClassName` sempre vença com a mesma
@@ -51099,7 +51485,7 @@ const theme = createTheme({ primary: "#7c3aed" });
 applyTheme(theme);
 ```
 
-Pronto: os 148 componentes passam a usar a marca nova, no claro e no escuro.
+Pronto: os 152 componentes passam a usar a marca nova, no claro e no escuro.
 
 ### O que ele gera
 

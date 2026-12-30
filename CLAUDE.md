@@ -156,7 +156,7 @@ mais voltam:
   máquina do mantenedor, sem provenance. Histórico em `RELEASES.md`
   (gerado por `make releases-md`) e `CHANGELOG.md` — **não duplicar aqui**.
 - **Superfície**: 43 módulos em `src/` (`ls -d src/*/`), 152 componentes
-  (`ls -d src/components/*/`), 56 hooks `useX` no barrel de `hooks/`, 21 subpaths
+  (`ls -d src/components/*/`), 56 hooks `useX` no barrel de `hooks/`, 22 subpaths
   — os quatro aferidos por `test/docs-counts.test.ts`. Exports de runtime na
   raiz: **744 em 06/12/2026** (72 em `/br`, 21 em `/icons`); o método de
   contagem, e por que o `--import` não é opcional, está em

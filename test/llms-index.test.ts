@@ -75,4 +75,14 @@ describe("llms.txt descriptions", () => {
         ).toBe("Curta. Esta segunda frase completa a descrição: com dois pontos.");
         expect(firstSentence("Sem ponto final")).toBe("Sem ponto final");
     });
+
+    it("ships docs/llms.txt (not llms-full.txt) in the npm package exports and files", () => {
+        const pkg = JSON.parse(
+            readFileSync(fileURLToPath(new URL("../package.json", import.meta.url)), "utf8"),
+        ) as { files: string[]; exports: Record<string, unknown> };
+        expect(pkg.files).toContain("docs/llms.txt");
+        expect(pkg.files).not.toContain("docs/llms-full.txt");
+        expect(pkg.files).not.toContain("docs");
+        expect(pkg.exports["./llms.txt"]).toBe("./docs/llms.txt");
+    });
 });

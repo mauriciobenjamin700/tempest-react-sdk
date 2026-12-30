@@ -4,6 +4,15 @@ Todas as mudanças notáveis seguirão [Keep a Changelog](https://keepachangelog
 
 ## [Unreleased]
 
+### Adicionado
+
+- **`docs/llms.txt` incluído no pacote npm em `tempest-react-sdk/llms.txt` (#1023).** Adicionado
+  `"docs/llms.txt"` (medido: `27 688 bytes`) em `package.json` → `files` e `"./llms.txt": "./docs/llms.txt"`
+  em `exports`, permitindo que ferramentas e agentes leiam o índice compacto direto de
+  `node_modules/tempest-react-sdk/docs/llms.txt`. `docs/llms-full.txt` (`2 707 312 bytes`, regenerado
+  junto) fica fora do tarball. Contagem de subpaths atualizada de `21` para `22`. Coberto por
+  `test/llms-index.test.ts`.
+
 ### Corrigido
 
 - **`dist/styles/manifest.json` passa a incluir os componentes de `./charts` e `FormField` (#1022).**

@@ -71,11 +71,11 @@ Fora de `src/`: `bin/` (CLIs `create-tempest-app` e `tempest`), `template/` e
 
 ## Subpaths
 
-A lista viva é o campo `exports` do `package.json`. Hoje são 21: `.`, `/testing`,
+A lista viva é o campo `exports` do `package.json`. Hoje são 22: `.`, `/testing`,
 `/vite`, `/sw`, `/charts`, `/editor`, `/imaging`, `/tabular`, `/vision`, `/neural`, `/speech`,
 `/pcm-worklet.js`, `/br`,
 `/icons`, `/icons/virtual`, `/styles.css`, `/styles/*.css`,
-`/styles/manifest.json`, `/utilities.css`, `/node-css-loader`, `/package.json`.
+`/styles/manifest.json`, `/llms.txt`, `/utilities.css`, `/node-css-loader`, `/package.json`.
 
 Adicionar subpath é mudança de superfície pública: entra no `exports`, no
 `files`, na doc e no CHANGELOG do mesmo commit.
